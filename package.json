@@ -1,0 +1,27 @@
+{
+  "name": "flowpilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Internal project management tool (ClickUp/Jira clone)",
+  "workspaces": [
+    "api",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w api\" \"npm run dev -w web\"",
+    "build": "npm run build -w api && npm run build -w web",
+    "test": "npm run test -w api",
+    "lint": "npm run lint -w api && npm run lint -w web",
+    "api:dev": "npm run dev -w api",
+    "api:seed": "npm run seed -w api",
+    "api:migration:run": "npm run migration:run -w api",
+    "web:dev": "npm run dev -w web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
