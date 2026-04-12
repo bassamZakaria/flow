@@ -1,0 +1,44 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { Logger } from '@nestjs/common';
+import { AppModule } from './app.module';
+import { getEnv } from './environments';
+
+async function bootstrap() {
+  const env = getEnv();
+  const logger = new Logger('Bootstrap');
+
+  const app = await NestFactory.create(AppModule, {
+    logger: env.NODE_ENV === 'production' ? ['log', 'warn', 'error'] : ['log', 'warn', 'error', 'debug', 'verbose'],
+  });
+
+  app.setGlobalPrefix(env.API_PREFIX.replace(/^\//, ''));
+
+  app.enableCors({
+    origin: env.CORS_ORIGIN.split(',').map((s) => s.trim()),
+    credentials: true,
+  });
+
+  if (env.SWAGGER_ENABLED) {
+    const config = new DocumentBuilder()
+      .setTitle('FlowPilot API')
+      .setDescription('Internal project management tool')
+      .setVersion('0.1.0')
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api/docs', app, document);
+  }
+
+  await app.listen(env.PORT);
+  logger.log(`FlowPilot API listening on http://localhost:${env.PORT}${env.API_PREFIX}`);
+  if (env.SWAGGER_ENABLED) {
+    logger.log(`Swagger docs at http://localhost:${env.PORT}/api/docs`);
+  }
+}
+
+bootstrap().catch((err) => {
+  // eslint-disable-next-line no-console
+  console.error('Fatal bootstrap error:', err);
+  process.exit(1);
+});

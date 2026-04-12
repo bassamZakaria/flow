@@ -39,3 +39,6 @@ coverage/
 # Misc
 .cache/
 tmp/
+
+# Claude harness auto-updates this file mid-session
+.claude/settings.json
