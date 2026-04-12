@@ -20,3 +20,15 @@ export function useTransitionPhase() {
     },
   });
 }
+
+export function useUpdateStep() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stepUuid, patch }: { stepUuid: string; patch: { assigneeUuid?: string | null; estimatedMinutes?: number } }) =>
+      phasesApi.updateStep(stepUuid, patch),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['phases'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+    },
+  });
+}
