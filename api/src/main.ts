@@ -30,6 +30,18 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document);
   }
 
+  // Optional auto-seed on dev startup
+  if (env.SEED_ON_STARTUP && env.NODE_ENV !== 'production') {
+    try {
+      const { SeederService } = await import('./database/seeder/seeder.service');
+      const seeder = app.get(SeederService);
+      const { created } = await seeder.run();
+      if (created) logger.log('Dev seed applied');
+    } catch (err) {
+      logger.warn(`Seed skipped: ${(err as Error).message}`);
+    }
+  }
+
   await app.listen(env.PORT);
   logger.log(`FlowPilot API listening on http://localhost:${env.PORT}${env.API_PREFIX}`);
   if (env.SWAGGER_ENABLED) {
