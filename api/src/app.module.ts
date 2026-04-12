@@ -19,6 +19,7 @@ import { TasksModule } from '@/apps/tasks/tasks.module';
 import { PhasesModule } from '@/apps/phases/phases.module';
 import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
+import { ImportModule } from '@/apps/import/import.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { ActivityModule } from '@/apps/activity/activity.module';
     PhasesModule,
     TimeTrackingModule,
     ActivityModule,
+    ImportModule,
   ],
   providers: [
     {
