@@ -1,0 +1,77 @@
+import { DateField, StringField, UUIDField } from '@/common/decorators/field.decorators';
+import { PaginationDto } from '@/common/dtos/pagination.dto';
+
+export class StartTimerDto {
+  @UUIDField()
+  taskUuid!: string;
+
+  @UUIDField({ optional: true })
+  phaseUuid?: string;
+
+  @UUIDField()
+  userUuid!: string;
+
+  @StringField({ optional: true, maxLength: 500 })
+  description?: string;
+}
+
+export class CreateManualEntryDto {
+  @UUIDField()
+  taskUuid!: string;
+
+  @UUIDField({ optional: true })
+  phaseUuid?: string;
+
+  @UUIDField()
+  userUuid!: string;
+
+  @StringField({ optional: true, maxLength: 500 })
+  description?: string;
+
+  @DateField()
+  startTime!: Date;
+
+  @DateField()
+  endTime!: Date;
+}
+
+export class UpdateTimeEntryDto {
+  @StringField({ optional: true, maxLength: 500 })
+  description?: string;
+
+  @DateField({ optional: true })
+  startTime?: Date;
+
+  @DateField({ optional: true })
+  endTime?: Date;
+}
+
+export class ListTimeEntriesDto extends PaginationDto {
+  @UUIDField({ optional: true })
+  taskUuid?: string;
+
+  @UUIDField({ optional: true })
+  userUuid?: string;
+
+  @DateField({ optional: true })
+  from?: Date;
+
+  @DateField({ optional: true })
+  to?: Date;
+}
+
+export class RunningTimerQueryDto {
+  @UUIDField()
+  userUuid!: string;
+}
+
+export class ReportSummaryDto {
+  @DateField({ optional: true })
+  from?: Date;
+
+  @DateField({ optional: true })
+  to?: Date;
+
+  @StringField({ optional: true })
+  groupBy?: 'task' | 'user' | 'day';
+}

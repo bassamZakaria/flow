@@ -1,0 +1,59 @@
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { TimeTrackingService } from './time-tracking.service';
+import {
+  CreateManualEntryDto,
+  ListTimeEntriesDto,
+  ReportSummaryDto,
+  RunningTimerQueryDto,
+  StartTimerDto,
+  UpdateTimeEntryDto,
+} from './dtos/time-entry.dto';
+
+@ApiTags('time-tracking')
+@Controller('time-entries')
+export class TimeTrackingController {
+  constructor(private readonly timeTrackingService: TimeTrackingService) {}
+
+  @Post('start')
+  start(@Body() dto: StartTimerDto) {
+    return this.timeTrackingService.startTimer(dto);
+  }
+
+  @Post(':uuid/stop')
+  stop(@Param('uuid') uuid: string) {
+    return this.timeTrackingService.stopTimer(uuid);
+  }
+
+  @Post()
+  createManual(@Body() dto: CreateManualEntryDto) {
+    return this.timeTrackingService.createManual(dto);
+  }
+
+  @Patch(':uuid')
+  update(@Param('uuid') uuid: string, @Body() dto: UpdateTimeEntryDto) {
+    return this.timeTrackingService.update(uuid, dto);
+  }
+
+  @Delete(':uuid')
+  @HttpCode(204)
+  async remove(@Param('uuid') uuid: string) {
+    await this.timeTrackingService.remove(uuid);
+    return null;
+  }
+
+  @Get()
+  list(@Query() dto: ListTimeEntriesDto) {
+    return this.timeTrackingService.list(dto);
+  }
+
+  @Get('running')
+  running(@Query() dto: RunningTimerQueryDto) {
+    return this.timeTrackingService.findRunningForUser(dto.userUuid);
+  }
+
+  @Get('reports/summary')
+  reportSummary(@Query() dto: ReportSummaryDto) {
+    return this.timeTrackingService.reportSummary(dto);
+  }
+}
