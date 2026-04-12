@@ -21,6 +21,7 @@ import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
 import { ImportModule } from '@/apps/import/import.module';
 import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
+import { AuthModule } from '@/apps/auth/auth.module';
 import { SeederModule } from '@/database/seeder/seeder.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     ActivityModule,
     ImportModule,
     SchedulingModule,
+    AuthModule,
     SeederModule,
   ],
   providers: [
