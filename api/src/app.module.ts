@@ -20,6 +20,7 @@ import { PhasesModule } from '@/apps/phases/phases.module';
 import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
 import { ImportModule } from '@/apps/import/import.module';
+import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
 import { SeederModule } from '@/database/seeder/seeder.module';
 
 @Module({
@@ -38,6 +39,7 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     TimeTrackingModule,
     ActivityModule,
     ImportModule,
+    SchedulingModule,
     SeederModule,
   ],
   providers: [

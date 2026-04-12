@@ -34,4 +34,14 @@ export class PhaseStep extends BaseUuidEntity {
 
   @Column({ type: 'int', default: 0 })
   position!: number;
+
+  // ------ Scheduling (post-MVP) ------
+  @Column({ type: 'datetime', nullable: true })
+  plannedStart?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  plannedFinish?: Date | null;
+
+  @Column({ type: 'boolean', default: false })
+  isCritical!: boolean;
 }
