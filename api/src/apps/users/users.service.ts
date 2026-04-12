@@ -39,7 +39,7 @@ export class UsersService {
     if (dto.isActive !== undefined) {
       qb.andWhere('u.is_active = :isActive', { isActive: dto.isActive });
     }
-    qb.orderBy('u.created_at', 'DESC').skip(dto.skip).take(dto.take);
+    qb.orderBy('u.createdAt', 'DESC').skip(dto.skip).take(dto.take);
     const [items, total] = await qb.getManyAndCount();
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }

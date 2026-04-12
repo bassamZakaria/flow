@@ -135,16 +135,29 @@ export class TimeTrackingService {
     items: TimeEntry[];
     meta: { page: number; pageSize: number; total: number };
   }> {
-    const qb = this.entryRepo.createQueryBuilder('e').leftJoinAndSelect('e.task', 't').leftJoinAndSelect('e.user', 'u');
+    // Build where conditions. Resolve UUIDs to IDs first to avoid
+    // query-builder join issues with getManyAndCount + orderBy.
+    const where: Record<string, unknown> = {};
 
-    if (dto.taskUuid) qb.andWhere('t.uuid = :tuuid', { tuuid: dto.taskUuid });
-    if (dto.userUuid) qb.andWhere('u.uuid = :uuuid', { uuuid: dto.userUuid });
-    if (dto.from) qb.andWhere('e.start_time >= :from', { from: dto.from });
-    if (dto.to) qb.andWhere('e.start_time <= :to', { to: dto.to });
+    if (dto.taskUuid) {
+      const task = await this.taskRepo.findOne({ where: { uuid: dto.taskUuid } });
+      if (task) where.taskId = task.id;
+      else return { items: [], meta: { page: dto.page, pageSize: dto.pageSize, total: 0 } };
+    }
+    if (dto.userUuid) {
+      const user = await this.userRepo.findOne({ where: { uuid: dto.userUuid } });
+      if (user) where.userId = user.id;
+      else return { items: [], meta: { page: dto.page, pageSize: dto.pageSize, total: 0 } };
+    }
 
-    qb.orderBy('e.start_time', 'DESC').skip(dto.skip).take(dto.take);
+    const [items, total] = await this.entryRepo.findAndCount({
+      where,
+      relations: { task: true, user: true },
+      order: { startTime: 'DESC' },
+      skip: dto.skip,
+      take: dto.take,
+    });
 
-    const [items, total] = await qb.getManyAndCount();
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 

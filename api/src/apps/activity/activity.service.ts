@@ -57,7 +57,9 @@ export class ActivityService {
       );
     }
 
-    qb.orderBy('a.created_at', 'DESC').skip(dto.skip).take(dto.take);
+    // Use camelCase property name — snake_case in orderBy crashes
+    // getManyAndCount when joins are present (TypeORM 0.3 bug).
+    qb.orderBy('a.createdAt', 'DESC').skip(dto.skip).take(dto.take);
 
     const [items, total] = await qb.getManyAndCount();
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
