@@ -4,15 +4,19 @@ import { BoardPage } from '@/pages/board-page';
 import { ListPage } from '@/pages/list-page';
 import { ProjectsPage } from '@/pages/projects-page';
 import { ImportPage } from '@/pages/import-page';
+import { DashboardPage } from '@/pages/dashboard-page';
+import { GanttPage } from '@/pages/gantt-page';
 
 export function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/projects" replace />} />
+        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/board/:projectUuid" element={<BoardPage />} />
         <Route path="/list/:projectUuid" element={<ListPage />} />
+        <Route path="/gantt/:projectUuid" element={<GanttPage />} />
         <Route path="/import" element={<ImportPage />} />
       </Route>
     </Routes>

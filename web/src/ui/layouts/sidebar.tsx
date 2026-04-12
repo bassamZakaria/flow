@@ -1,9 +1,10 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Download, LayoutDashboard, List, Trello } from 'lucide-react';
+import { Download, FolderOpen, LayoutDashboard, List, Trello } from 'lucide-react';
 import clsx from 'clsx';
 
 const NAV = [
-  { to: '/projects', label: 'Projects', icon: LayoutDashboard },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/projects', label: 'Projects', icon: FolderOpen },
   { to: '/import', label: 'Import from ClickUp', icon: Download },
 ];
 
