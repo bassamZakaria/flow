@@ -1,0 +1,110 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { Project } from '@/data-service/entities/project/project.entity';
+import { Board } from '@/data-service/entities/board/board.entity';
+import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { PaginationDto } from '@/common/dtos/pagination.dto';
+import { WorkspacesService } from '../workspaces/workspaces.service';
+import { UsersService } from '../users/users.service';
+import { CreateProjectDto } from './dtos/create-project.dto';
+import { UpdateProjectDto } from './dtos/update-project.dto';
+
+const DEFAULT_COLUMNS = [
+  { name: 'Backlog', color: '#94A3B8', position: 0 },
+  { name: 'In Progress', color: '#3B82F6', position: 1 },
+  { name: 'Review', color: '#F59E0B', position: 2 },
+  { name: 'Done', color: '#10B981', position: 3 },
+];
+
+@Injectable()
+export class ProjectsService {
+  constructor(
+    @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly workspacesService: WorkspacesService,
+    private readonly usersService: UsersService,
+  ) {}
+
+  async create(dto: CreateProjectDto): Promise<Project> {
+    const workspace = await this.workspacesService.findByUuid(dto.workspaceUuid);
+    const createdBy = dto.createdByUuid ? await this.usersService.findByUuid(dto.createdByUuid) : null;
+
+    return this.dataSource.transaction(async (manager) => {
+      const project = manager.create(Project, {
+        workspaceId: workspace.id,
+        name: dto.name,
+        description: dto.description ?? null,
+        key: dto.key.toUpperCase(),
+        color: dto.color ?? '#6366F1',
+        status: dto.status ?? undefined,
+        createdById: createdBy?.id ?? null,
+        taskSequence: 0,
+      });
+      const savedProject = await manager.save(Project, project);
+
+      // Auto-create default board with 4 columns
+      const board = manager.create(Board, {
+        projectId: savedProject.id,
+        name: 'Kanban',
+        isDefault: true,
+      });
+      const savedBoard = await manager.save(Board, board);
+
+      const columns = DEFAULT_COLUMNS.map((c) =>
+        manager.create(BoardColumn, { boardId: savedBoard.id, ...c }),
+      );
+      await manager.save(BoardColumn, columns);
+
+      savedProject.defaultBoardId = savedBoard.id;
+      return manager.save(Project, savedProject);
+    });
+  }
+
+  async findAllForWorkspace(
+    workspaceUuid: string,
+    dto: PaginationDto,
+  ): Promise<{ items: Project[]; meta: { page: number; pageSize: number; total: number } }> {
+    const workspace = await this.workspacesService.findByUuid(workspaceUuid);
+    const [items, total] = await this.projectRepo.findAndCount({
+      where: { workspaceId: workspace.id },
+      order: { createdAt: 'DESC' },
+      skip: dto.skip,
+      take: dto.take,
+    });
+    return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
+  }
+
+  async findByUuid(uuid: string): Promise<Project> {
+    const project = await this.projectRepo.findOne({ where: { uuid } });
+    if (!project) ExceptionUtility.notFound('Project', uuid);
+    return project!;
+  }
+
+  async update(uuid: string, dto: UpdateProjectDto): Promise<Project> {
+    const project = await this.findByUuid(uuid);
+    Object.assign(project, {
+      ...dto,
+      key: dto.key ? dto.key.toUpperCase() : project.key,
+    });
+    return this.projectRepo.save(project);
+  }
+
+  async remove(uuid: string): Promise<void> {
+    const project = await this.findByUuid(uuid);
+    await this.projectRepo.softRemove(project);
+  }
+
+  /**
+   * Atomically reserve the next task number for a project.
+   * Must be called inside a transaction (the manager handles row locking).
+   */
+  async reserveNextTaskNumber(projectId: number, manager: { query: (sql: string, params?: unknown[]) => Promise<unknown> }): Promise<number> {
+    // SQLite does not support SELECT FOR UPDATE, but TypeORM transactions
+    // serialize writes per-connection. This is good enough for MVP.
+    await manager.query('UPDATE project SET task_sequence = task_sequence + 1 WHERE id = ?', [projectId]);
+    const row = (await manager.query('SELECT task_sequence AS n FROM project WHERE id = ?', [projectId])) as Array<{ n: number }>;
+    return row[0]?.n ?? 1;
+  }
+}

@@ -10,6 +10,13 @@ import { buildTypeOrmOptions } from '@/config/typeorm.config';
 import { DataServiceModule } from '@/data-service/data-service.module';
 
 import { HealthModule } from '@/apps/health/health.module';
+import { UsersModule } from '@/apps/users/users.module';
+import { WorkspacesModule } from '@/apps/workspaces/workspaces.module';
+import { ProjectsModule } from '@/apps/projects/projects.module';
+import { BoardsModule } from '@/apps/boards/boards.module';
+import { LabelsModule } from '@/apps/labels/labels.module';
+import { TasksModule } from '@/apps/tasks/tasks.module';
+import { PhasesModule } from '@/apps/phases/phases.module';
 
 @Module({
   imports: [
@@ -17,6 +24,13 @@ import { HealthModule } from '@/apps/health/health.module';
     TypeOrmModule.forRoot(buildTypeOrmOptions()),
     DataServiceModule,
     HealthModule,
+    UsersModule,
+    WorkspacesModule,
+    ProjectsModule,
+    BoardsModule,
+    LabelsModule,
+    TasksModule,
+    PhasesModule,
   ],
   providers: [
     {
