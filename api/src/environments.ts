@@ -1,0 +1,109 @@
+import { plainToInstance } from 'class-transformer';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
+
+export enum NodeEnv {
+  Development = 'development',
+  Production = 'production',
+  Test = 'test',
+}
+
+export enum DatabaseType {
+  Sqlite = 'sqlite',
+  Postgres = 'postgres',
+}
+
+function toBool(value: unknown): boolean {
+  if (typeof value === 'boolean') return value;
+  if (typeof value === 'string') return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
+  return false;
+}
+
+export class Environment {
+  @IsEnum(NodeEnv)
+  NODE_ENV: NodeEnv = NodeEnv.Development;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  PORT: number = 4000;
+
+  @IsString()
+  API_PREFIX: string = '/api/v1';
+
+  @IsEnum(DatabaseType)
+  DATABASE_TYPE: DatabaseType = DatabaseType.Sqlite;
+
+  @IsString()
+  DATABASE_URL: string = './data/flowpilot.sqlite';
+
+  @IsBoolean()
+  DATABASE_SYNC: boolean = true;
+
+  @IsBoolean()
+  DATABASE_LOGGING: boolean = false;
+
+  @IsBoolean()
+  SEED_ON_STARTUP: boolean = false;
+
+  @IsString()
+  @IsOptional()
+  LOG_LEVEL: string = 'info';
+
+  @IsString()
+  CORS_ORIGIN: string = 'http://localhost:5173';
+
+  @IsString()
+  UPLOAD_DIR: string = './uploads';
+
+  @IsInt()
+  @Min(1)
+  MAX_UPLOAD_MB: number = 25;
+
+  @IsBoolean()
+  SWAGGER_ENABLED: boolean = true;
+}
+
+let cachedEnv: Environment | null = null;
+
+export function getEnv(): Environment {
+  if (cachedEnv) return cachedEnv;
+
+  const raw = {
+    NODE_ENV: process.env.NODE_ENV,
+    PORT: process.env.PORT ? Number(process.env.PORT) : undefined,
+    API_PREFIX: process.env.API_PREFIX,
+    DATABASE_TYPE: process.env.DATABASE_TYPE,
+    DATABASE_URL: process.env.DATABASE_URL,
+    DATABASE_SYNC: process.env.DATABASE_SYNC !== undefined ? toBool(process.env.DATABASE_SYNC) : undefined,
+    DATABASE_LOGGING:
+      process.env.DATABASE_LOGGING !== undefined ? toBool(process.env.DATABASE_LOGGING) : undefined,
+    SEED_ON_STARTUP:
+      process.env.SEED_ON_STARTUP !== undefined ? toBool(process.env.SEED_ON_STARTUP) : undefined,
+    LOG_LEVEL: process.env.LOG_LEVEL,
+    CORS_ORIGIN: process.env.CORS_ORIGIN,
+    UPLOAD_DIR: process.env.UPLOAD_DIR,
+    MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB ? Number(process.env.MAX_UPLOAD_MB) : undefined,
+    SWAGGER_ENABLED:
+      process.env.SWAGGER_ENABLED !== undefined ? toBool(process.env.SWAGGER_ENABLED) : undefined,
+  };
+
+  // Drop undefined so class defaults kick in
+  const cleaned = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined));
+
+  const env = plainToInstance(Environment, cleaned, { enableImplicitConversion: true });
+  const errors = validateSync(env, { skipMissingProperties: false });
+  if (errors.length) {
+    throw new Error(`Invalid environment: ${errors.map((e) => e.toString()).join('; ')}`);
+  }
+
+  cachedEnv = env;
+  return cachedEnv;
+}
+
+export function isProd(): boolean {
+  return getEnv().NODE_ENV === NodeEnv.Production;
+}
+
+export function isTest(): boolean {
+  return getEnv().NODE_ENV === NodeEnv.Test;
+}
