@@ -82,15 +82,16 @@ function ProjectDashboardSection({ project }: { project: Project }) {
     queryKey: ['dashboard-tasks', project.uuid],
     queryFn: () => tasksApi.listForProject(project.uuid, { pageSize: 200 }),
   });
-  const { data: runningEntries } = useQuery({
+  const { data: timeEntriesData } = useQuery({
     queryKey: ['dashboard-running', project.uuid],
-    queryFn: () => apiClient.get<TimeEntry[]>('/time-entries', { pageSize: 100 }),
+    queryFn: () =>
+      apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', { pageSize: 100 }),
   });
 
   const tasks = tasksData?.items ?? [];
   const metrics = useMemo(() => computeMetrics(tasks), [tasks]);
 
-  const runningTimers = (runningEntries ?? []).filter((e) => !e.endTime);
+  const runningTimers = (timeEntriesData?.items ?? []).filter((e) => !e.endTime);
 
   return (
     <Card className="p-6">
