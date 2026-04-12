@@ -1,0 +1,65 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ActivityLog } from '@/data-service/entities/activity/activity-log.entity';
+import { ActivityAction } from '@/common/enums/domain.enums';
+import { PaginationDto } from '@/common/dtos/pagination.dto';
+
+export interface LogActivityInput {
+  entityType: string;
+  entityId: number;
+  action: ActivityAction;
+  actorId?: number | null;
+  workspaceId?: number | null;
+  projectId?: number | null;
+  oldValue?: unknown;
+  newValue?: unknown;
+  metadata?: unknown;
+}
+
+@Injectable()
+export class ActivityService {
+  constructor(@InjectRepository(ActivityLog) private readonly logRepo: Repository<ActivityLog>) {}
+
+  async log(input: LogActivityInput): Promise<ActivityLog> {
+    return this.logRepo.save(
+      this.logRepo.create({
+        entityType: input.entityType,
+        entityId: input.entityId,
+        action: input.action,
+        actorId: input.actorId ?? null,
+        workspaceId: input.workspaceId ?? null,
+        projectId: input.projectId ?? null,
+        oldValue: input.oldValue !== undefined ? JSON.stringify(input.oldValue) : null,
+        newValue: input.newValue !== undefined ? JSON.stringify(input.newValue) : null,
+        metadata: input.metadata !== undefined ? JSON.stringify(input.metadata) : null,
+      }),
+    );
+  }
+
+  async list(
+    dto: PaginationDto & {
+      entityType?: string;
+      entityId?: number;
+      actorUuid?: string;
+      projectUuid?: string;
+    },
+  ): Promise<{ items: ActivityLog[]; meta: { page: number; pageSize: number; total: number } }> {
+    const qb = this.logRepo.createQueryBuilder('a').leftJoinAndSelect('a.actor', 'actor');
+
+    if (dto.entityType) qb.andWhere('a.entity_type = :type', { type: dto.entityType });
+    if (dto.entityId) qb.andWhere('a.entity_id = :id', { id: dto.entityId });
+    if (dto.actorUuid) qb.andWhere('actor.uuid = :auuid', { auuid: dto.actorUuid });
+    if (dto.projectUuid) {
+      qb.andWhere(
+        'a.project_id = (SELECT id FROM project WHERE uuid = :puuid)',
+        { puuid: dto.projectUuid },
+      );
+    }
+
+    qb.orderBy('a.created_at', 'DESC').skip(dto.skip).take(dto.take);
+
+    const [items, total] = await qb.getManyAndCount();
+    return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
+  }
+}

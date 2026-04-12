@@ -17,6 +17,8 @@ import { BoardsModule } from '@/apps/boards/boards.module';
 import { LabelsModule } from '@/apps/labels/labels.module';
 import { TasksModule } from '@/apps/tasks/tasks.module';
 import { PhasesModule } from '@/apps/phases/phases.module';
+import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
+import { ActivityModule } from '@/apps/activity/activity.module';
 
 @Module({
   imports: [
@@ -31,6 +33,8 @@ import { PhasesModule } from '@/apps/phases/phases.module';
     LabelsModule,
     TasksModule,
     PhasesModule,
+    TimeTrackingModule,
+    ActivityModule,
   ],
   providers: [
     {
