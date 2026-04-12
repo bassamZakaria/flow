@@ -1,0 +1,68 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Brackets, Repository } from 'typeorm';
+import { User } from '@/data-service/entities/user/user.entity';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { CreateUserDto } from './dtos/create-user.dto';
+import { UpdateUserDto } from './dtos/update-user.dto';
+import { ListUsersDto } from './dtos/list-users.dto';
+
+@Injectable()
+export class UsersService {
+  constructor(@InjectRepository(User) private readonly userRepo: Repository<User>) {}
+
+  async create(dto: CreateUserDto): Promise<User> {
+    const exists = await this.userRepo.findOne({ where: { email: dto.email } });
+    if (exists) ExceptionUtility.conflict(`User with email ${dto.email} already exists`);
+
+    const user = this.userRepo.create({
+      email: dto.email,
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      avatarUrl: dto.avatarUrl ?? null,
+      isActive: dto.isActive ?? true,
+    });
+    return this.userRepo.save(user);
+  }
+
+  async findAll(dto: ListUsersDto): Promise<{ items: User[]; meta: { page: number; pageSize: number; total: number } }> {
+    const qb = this.userRepo.createQueryBuilder('u');
+    if (dto.q) {
+      qb.andWhere(
+        new Brackets((b) => {
+          b.where('u.email LIKE :q', { q: `%${dto.q}%` })
+            .orWhere('u.first_name LIKE :q', { q: `%${dto.q}%` })
+            .orWhere('u.last_name LIKE :q', { q: `%${dto.q}%` });
+        }),
+      );
+    }
+    if (dto.isActive !== undefined) {
+      qb.andWhere('u.is_active = :isActive', { isActive: dto.isActive });
+    }
+    qb.orderBy('u.created_at', 'DESC').skip(dto.skip).take(dto.take);
+    const [items, total] = await qb.getManyAndCount();
+    return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
+  }
+
+  async findByUuid(uuid: string): Promise<User> {
+    const user = await this.userRepo.findOne({ where: { uuid } });
+    if (!user) ExceptionUtility.notFound('User', uuid);
+    return user!;
+  }
+
+  async findByUuids(uuids: string[]): Promise<User[]> {
+    if (uuids.length === 0) return [];
+    return this.userRepo.createQueryBuilder('u').whereInIds([]).orWhere('u.uuid IN (:...uuids)', { uuids }).getMany();
+  }
+
+  async update(uuid: string, dto: UpdateUserDto): Promise<User> {
+    const user = await this.findByUuid(uuid);
+    Object.assign(user, dto);
+    return this.userRepo.save(user);
+  }
+
+  async remove(uuid: string): Promise<void> {
+    const user = await this.findByUuid(uuid);
+    await this.userRepo.softRemove(user);
+  }
+}

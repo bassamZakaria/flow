@@ -1,0 +1,415 @@
+import { Injectable } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { Brackets, DataSource, In, Repository } from 'typeorm';
+import { Task } from '@/data-service/entities/task/task.entity';
+import { TaskLabel } from '@/data-service/entities/task/task-label.entity';
+import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
+import { TaskAttachment } from '@/data-service/entities/task/task-attachment.entity';
+import { TaskDependency } from '@/data-service/entities/task/task-dependency.entity';
+import { Board } from '@/data-service/entities/board/board.entity';
+import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
+import { Label } from '@/data-service/entities/label/label.entity';
+import {
+  DependencyType,
+  TaskOverallStatus,
+  TaskPriority,
+  TaskType,
+} from '@/common/enums/domain.enums';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { ProjectsService } from '../projects/projects.service';
+import { UsersService } from '../users/users.service';
+import { LabelsService } from '../labels/labels.service';
+import {
+  BulkUpdateTasksDto,
+  CreateCommentDto,
+  CreateDependencyDto,
+  CreateTaskDto,
+  ListTasksDto,
+  MoveTaskDto,
+  UpdateCommentDto,
+  UpdateTaskDto,
+} from './dtos/task.dto';
+import { TaskLifecycleService } from './task-lifecycle.service';
+import { computeNewPosition } from './utils/fractional-position';
+
+@Injectable()
+export class TasksService {
+  constructor(
+    @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
+    @InjectRepository(TaskLabel) private readonly taskLabelRepo: Repository<TaskLabel>,
+    @InjectRepository(TaskComment) private readonly commentRepo: Repository<TaskComment>,
+    @InjectRepository(TaskAttachment) private readonly attachmentRepo: Repository<TaskAttachment>,
+    @InjectRepository(TaskDependency) private readonly dependencyRepo: Repository<TaskDependency>,
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly projectsService: ProjectsService,
+    private readonly usersService: UsersService,
+    private readonly labelsService: LabelsService,
+    private readonly lifecycle: TaskLifecycleService,
+  ) {}
+
+  // -----------------------------------------------------------------------
+  // Create
+  // -----------------------------------------------------------------------
+  async create(dto: CreateTaskDto): Promise<Task> {
+    const project = await this.projectsService.findByUuid(dto.projectUuid);
+    const creator = dto.creatorUuid ? await this.usersService.findByUuid(dto.creatorUuid) : null;
+    const labels = dto.labelUuids?.length
+      ? await this.labelsService.findByUuids(dto.labelUuids)
+      : [];
+    const parent = dto.parentTaskUuid
+      ? await this.taskRepo.findOne({ where: { uuid: dto.parentTaskUuid } })
+      : null;
+    if (dto.parentTaskUuid && !parent) ExceptionUtility.notFound('Parent Task', dto.parentTaskUuid);
+
+    return this.dataSource.transaction(async (manager) => {
+      // Resolve target board column (either explicit or first col of default board)
+      let columnId: number | null = null;
+      if (dto.boardColumnUuid) {
+        const col = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
+        if (!col) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
+        columnId = col!.id;
+      } else if (project.defaultBoardId) {
+        const firstCol = await manager.findOne(BoardColumn, {
+          where: { boardId: project.defaultBoardId },
+          order: { position: 'ASC' },
+        });
+        columnId = firstCol?.id ?? null;
+      }
+
+      // Compute position: append to column (max + 1000)
+      let position = 1000;
+      if (columnId) {
+        const max = await manager
+          .createQueryBuilder(Task, 't')
+          .select('MAX(t.position)', 'max')
+          .where('t.board_column_id = :id', { id: columnId })
+          .getRawOne<{ max: number | null }>();
+        position = (max?.max ?? 0) + 1000;
+      }
+
+      // Reserve task number atomically (row update within transaction)
+      const taskNumber = await this.reserveNextTaskNumber(manager, project);
+
+      const task = manager.create(Task, {
+        projectId: project.id,
+        boardColumnId: columnId,
+        taskNumber,
+        title: dto.title,
+        description: dto.description ?? null,
+        type: dto.type ?? TaskType.Task,
+        priority: dto.priority ?? TaskPriority.None,
+        creatorId: creator?.id ?? null,
+        dueDate: dto.dueDate ?? null,
+        startDate: dto.startDate ?? null,
+        position,
+        parentTaskId: parent?.id ?? null,
+        overallStatus: TaskOverallStatus.Todo,
+      });
+      const saved = await manager.save(Task, task);
+
+      // Labels
+      if (labels.length) {
+        await manager.save(
+          TaskLabel,
+          labels.map((l) => manager.create(TaskLabel, { taskId: saved.id, labelId: l.id })),
+        );
+      }
+
+      // Auto-create phases + steps (for TASK/BUG types)
+      await this.lifecycle.initializePhases(manager, saved);
+
+      return saved;
+    });
+  }
+
+  /** Atomically reserve next task number for a project. */
+  private async reserveNextTaskNumber(
+    manager: DataSource['manager'] | Record<string, unknown>,
+    project: Project,
+  ): Promise<number> {
+    const m = manager as { query: (sql: string, params?: unknown[]) => Promise<unknown> };
+    await m.query('UPDATE project SET task_sequence = task_sequence + 1 WHERE id = ?', [project.id]);
+    const row = (await m.query('SELECT task_sequence AS n FROM project WHERE id = ?', [
+      project.id,
+    ])) as Array<{ n: number }>;
+    return row[0]?.n ?? 1;
+  }
+
+  // -----------------------------------------------------------------------
+  // Read
+  // -----------------------------------------------------------------------
+  async listForProject(
+    projectUuid: string,
+    dto: ListTasksDto,
+  ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
+    const project = await this.projectsService.findByUuid(projectUuid);
+
+    const qb = this.taskRepo
+      .createQueryBuilder('t')
+      .leftJoinAndSelect('t.boardColumn', 'col')
+      .where('t.project_id = :pid', { pid: project.id });
+
+    if (dto.boardUuid) {
+      qb.andWhere(
+        `col.board_id = (SELECT id FROM board WHERE uuid = :buuid)`,
+        { buuid: dto.boardUuid },
+      );
+    }
+    if (dto.columnUuid) qb.andWhere('col.uuid = :cuuid', { cuuid: dto.columnUuid });
+    if (dto.status) qb.andWhere('t.overall_status = :status', { status: dto.status });
+    if (dto.type) qb.andWhere('t.type = :type', { type: dto.type });
+    if (dto.priority) qb.andWhere('t.priority = :priority', { priority: dto.priority });
+    if (dto.labelUuid) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM task_label tl JOIN label l ON l.id = tl.label_id
+                 WHERE tl.task_id = t.id AND l.uuid = :luuid)`,
+        { luuid: dto.labelUuid },
+      );
+    }
+    if (dto.q) {
+      qb.andWhere(
+        new Brackets((b) => {
+          b.where('t.title LIKE :q', { q: `%${dto.q}%` }).orWhere(
+            't.description LIKE :q',
+            { q: `%${dto.q}%` },
+          );
+        }),
+      );
+    }
+
+    qb.orderBy('col.position', 'ASC')
+      .addOrderBy('t.position', 'ASC')
+      .skip(dto.skip)
+      .take(dto.take);
+
+    const [items, total] = await qb.getManyAndCount();
+    return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
+  }
+
+  async findByUuid(uuid: string): Promise<Task> {
+    const task = await this.taskRepo.findOne({
+      where: { uuid },
+      relations: { boardColumn: true, creator: true },
+    });
+    if (!task) ExceptionUtility.notFound('Task', uuid);
+    return task!;
+  }
+
+  async findHydrated(uuid: string): Promise<Record<string, unknown>> {
+    const task = await this.findByUuid(uuid);
+    const [labelRows, comments, attachments, outDeps, inDeps] = await Promise.all([
+      this.taskLabelRepo.find({ where: { taskId: task.id }, relations: { label: true } }),
+      this.commentRepo.find({
+        where: { taskId: task.id },
+        relations: { author: true },
+        order: { createdAt: 'ASC' },
+      }),
+      this.attachmentRepo.find({ where: { taskId: task.id } }),
+      this.dependencyRepo.find({
+        where: { predecessorTaskId: task.id },
+        relations: { successorTask: true },
+      }),
+      this.dependencyRepo.find({
+        where: { successorTaskId: task.id },
+        relations: { predecessorTask: true },
+      }),
+    ]);
+    return {
+      ...task,
+      labels: labelRows.map((r) => r.label),
+      comments,
+      attachments,
+      dependencies: {
+        outgoing: outDeps,
+        incoming: inDeps,
+      },
+    };
+  }
+
+  // -----------------------------------------------------------------------
+  // Update / delete
+  // -----------------------------------------------------------------------
+  async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
+    const task = await this.findByUuid(uuid);
+    return this.dataSource.transaction(async (manager) => {
+      if (dto.boardColumnUuid !== undefined) {
+        const col = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
+        if (!col) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
+        task.boardColumnId = col!.id;
+      }
+      if (dto.title !== undefined) task.title = dto.title;
+      if (dto.description !== undefined) task.description = dto.description;
+      if (dto.priority !== undefined) task.priority = dto.priority;
+      if (dto.overallStatus !== undefined) task.overallStatus = dto.overallStatus;
+      if (dto.doneStatus !== undefined) task.doneStatus = dto.doneStatus;
+      if (dto.dueDate !== undefined) task.dueDate = dto.dueDate;
+      if (dto.startDate !== undefined) task.startDate = dto.startDate;
+
+      const saved = await manager.save(Task, task);
+
+      if (dto.labelUuids !== undefined) {
+        await manager.delete(TaskLabel, { taskId: saved.id });
+        if (dto.labelUuids.length) {
+          const labels = await manager.find(Label, { where: { uuid: In(dto.labelUuids) } });
+          await manager.save(
+            TaskLabel,
+            labels.map((l) => manager.create(TaskLabel, { taskId: saved.id, labelId: l.id })),
+          );
+        }
+      }
+      return saved;
+    });
+  }
+
+  async remove(uuid: string): Promise<void> {
+    const task = await this.findByUuid(uuid);
+    await this.taskRepo.softRemove(task);
+  }
+
+  // -----------------------------------------------------------------------
+  // Move (fractional position)
+  // -----------------------------------------------------------------------
+  async move(uuid: string, dto: MoveTaskDto): Promise<Task> {
+    const task = await this.findByUuid(uuid);
+    const column = await this.dataSource
+      .getRepository(BoardColumn)
+      .findOne({ where: { uuid: dto.boardColumnUuid } });
+    if (!column) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
+
+    const beforeTask = dto.beforeUuid ? await this.findByUuid(dto.beforeUuid) : null;
+    const afterTask = dto.afterUuid ? await this.findByUuid(dto.afterUuid) : null;
+
+    let newPos: number;
+    if (!beforeTask && !afterTask) {
+      const max = await this.taskRepo
+        .createQueryBuilder('t')
+        .select('MAX(t.position)', 'max')
+        .where('t.board_column_id = :id', { id: column!.id })
+        .getRawOne<{ max: number | null }>();
+      newPos = (max?.max ?? 0) + 1000;
+    } else {
+      newPos = computeNewPosition(beforeTask?.position, afterTask?.position);
+    }
+
+    task.boardColumnId = column!.id;
+    task.position = newPos;
+    return this.taskRepo.save(task);
+  }
+
+  async bulkUpdate(dto: BulkUpdateTasksDto): Promise<number> {
+    if (dto.uuids.length === 0) return 0;
+    const tasks = await this.taskRepo.find({ where: { uuid: In(dto.uuids) } });
+    for (const task of tasks) {
+      await this.update(task.uuid, dto.patch);
+    }
+    return tasks.length;
+  }
+
+  // -----------------------------------------------------------------------
+  // Comments
+  // -----------------------------------------------------------------------
+  async listComments(taskUuid: string): Promise<TaskComment[]> {
+    const task = await this.findByUuid(taskUuid);
+    return this.commentRepo.find({
+      where: { taskId: task.id },
+      relations: { author: true },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  async addComment(taskUuid: string, dto: CreateCommentDto): Promise<TaskComment> {
+    const task = await this.findByUuid(taskUuid);
+    const author = dto.authorUuid ? await this.usersService.findByUuid(dto.authorUuid) : null;
+    return this.commentRepo.save(
+      this.commentRepo.create({
+        taskId: task.id,
+        authorId: author?.id ?? null,
+        content: dto.content,
+      }),
+    );
+  }
+
+  async updateComment(uuid: string, dto: UpdateCommentDto): Promise<TaskComment> {
+    const comment = await this.commentRepo.findOne({ where: { uuid } });
+    if (!comment) ExceptionUtility.notFound('Comment', uuid);
+    comment!.content = dto.content;
+    return this.commentRepo.save(comment!);
+  }
+
+  async removeComment(uuid: string): Promise<void> {
+    const comment = await this.commentRepo.findOne({ where: { uuid } });
+    if (!comment) ExceptionUtility.notFound('Comment', uuid);
+    await this.commentRepo.softRemove(comment!);
+  }
+
+  // -----------------------------------------------------------------------
+  // Attachments (list/delete; upload is wired in the controller via multer)
+  // -----------------------------------------------------------------------
+  async listAttachments(taskUuid: string): Promise<TaskAttachment[]> {
+    const task = await this.findByUuid(taskUuid);
+    return this.attachmentRepo.find({ where: { taskId: task.id } });
+  }
+
+  async addAttachment(
+    taskUuid: string,
+    data: { fileName: string; fileUrl: string; fileSize: number; mimeType: string; uploaderUuid?: string },
+  ): Promise<TaskAttachment> {
+    const task = await this.findByUuid(taskUuid);
+    const uploader = data.uploaderUuid ? await this.usersService.findByUuid(data.uploaderUuid) : null;
+    return this.attachmentRepo.save(
+      this.attachmentRepo.create({
+        taskId: task.id,
+        uploadedById: uploader?.id ?? null,
+        fileName: data.fileName,
+        fileUrl: data.fileUrl,
+        fileSize: data.fileSize,
+        mimeType: data.mimeType,
+      }),
+    );
+  }
+
+  async removeAttachment(uuid: string): Promise<void> {
+    const att = await this.attachmentRepo.findOne({ where: { uuid } });
+    if (!att) ExceptionUtility.notFound('Attachment', uuid);
+    await this.attachmentRepo.remove(att!);
+  }
+
+  // -----------------------------------------------------------------------
+  // Dependencies
+  // -----------------------------------------------------------------------
+  async listDependencies(taskUuid: string): Promise<{ outgoing: TaskDependency[]; incoming: TaskDependency[] }> {
+    const task = await this.findByUuid(taskUuid);
+    const [outgoing, incoming] = await Promise.all([
+      this.dependencyRepo.find({
+        where: { predecessorTaskId: task.id },
+        relations: { successorTask: true },
+      }),
+      this.dependencyRepo.find({
+        where: { successorTaskId: task.id },
+        relations: { predecessorTask: true },
+      }),
+    ]);
+    return { outgoing, incoming };
+  }
+
+  async addDependency(taskUuid: string, dto: CreateDependencyDto): Promise<TaskDependency> {
+    const pred = await this.findByUuid(taskUuid);
+    const succ = await this.findByUuid(dto.successorUuid);
+    if (pred.id === succ.id) ExceptionUtility.badRequest('A task cannot depend on itself');
+    const dep = this.dependencyRepo.create({
+      predecessorTaskId: pred.id,
+      successorTaskId: succ.id,
+      dependencyType:
+        (dto.dependencyType as DependencyType | undefined) ?? DependencyType.FinishToStart,
+      lagMinutes: dto.lagMinutes ?? 0,
+    });
+    return this.dependencyRepo.save(dep);
+  }
+
+  async removeDependency(uuid: string): Promise<void> {
+    const dep = await this.dependencyRepo.findOne({ where: { uuid } });
+    if (!dep) ExceptionUtility.notFound('Dependency', uuid);
+    await this.dependencyRepo.remove(dep!);
+  }
+}

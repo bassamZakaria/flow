@@ -1,0 +1,144 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
+import { User } from '@/data-service/entities/user/user.entity';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { CreateWorkspaceDto } from './dtos/create-workspace.dto';
+import { UpdateWorkspaceDto } from './dtos/update-workspace.dto';
+import { AddMemberDto, UpdateMemberRoleDto } from './dtos/add-member.dto';
+import { PaginationDto } from '@/common/dtos/pagination.dto';
+import { UsersService } from '../users/users.service';
+
+function slugify(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+}
+
+@Injectable()
+export class WorkspacesService {
+  constructor(
+    @InjectRepository(Workspace) private readonly workspaceRepo: Repository<Workspace>,
+    @InjectRepository(WorkspaceMember) private readonly memberRepo: Repository<WorkspaceMember>,
+    private readonly usersService: UsersService,
+  ) {}
+
+  async create(dto: CreateWorkspaceDto): Promise<Workspace> {
+    const owner = await this.usersService.findByUuid(dto.ownerUuid);
+    const slug = dto.slug ?? (await this.uniqueSlug(slugify(dto.name)));
+
+    const ws = this.workspaceRepo.create({
+      name: dto.name,
+      description: dto.description ?? null,
+      slug,
+      color: dto.color ?? '#6366F1',
+      icon: dto.icon ?? null,
+      ownerId: owner.id,
+    });
+    const saved = await this.workspaceRepo.save(ws);
+
+    // Owner is automatically a member with OWNER role
+    await this.memberRepo.save(
+      this.memberRepo.create({
+        workspaceId: saved.id,
+        userId: owner.id,
+        role: WorkspaceRole.Owner,
+      }),
+    );
+
+    return saved;
+  }
+
+  private async uniqueSlug(base: string): Promise<string> {
+    let candidate = base || 'workspace';
+    let i = 1;
+    while (await this.workspaceRepo.findOne({ where: { slug: candidate } })) {
+      i++;
+      candidate = `${base}-${i}`;
+    }
+    return candidate;
+  }
+
+  async findAll(
+    dto: PaginationDto,
+  ): Promise<{ items: Workspace[]; meta: { page: number; pageSize: number; total: number } }> {
+    const [items, total] = await this.workspaceRepo.findAndCount({
+      order: { createdAt: 'DESC' },
+      skip: dto.skip,
+      take: dto.take,
+    });
+    return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
+  }
+
+  async findByUuid(uuid: string): Promise<Workspace> {
+    const ws = await this.workspaceRepo.findOne({ where: { uuid } });
+    if (!ws) ExceptionUtility.notFound('Workspace', uuid);
+    return ws!;
+  }
+
+  async update(uuid: string, dto: UpdateWorkspaceDto): Promise<Workspace> {
+    const ws = await this.findByUuid(uuid);
+    Object.assign(ws, dto);
+    return this.workspaceRepo.save(ws);
+  }
+
+  async remove(uuid: string): Promise<void> {
+    const ws = await this.findByUuid(uuid);
+    await this.workspaceRepo.softRemove(ws);
+  }
+
+  // ---------- Members ----------
+  async listMembers(workspaceUuid: string): Promise<Array<WorkspaceMember & { user: User }>> {
+    const ws = await this.findByUuid(workspaceUuid);
+    return (await this.memberRepo.find({
+      where: { workspaceId: ws.id },
+      relations: { user: true },
+      order: { createdAt: 'ASC' },
+    })) as Array<WorkspaceMember & { user: User }>;
+  }
+
+  async addMember(workspaceUuid: string, dto: AddMemberDto): Promise<WorkspaceMember> {
+    const ws = await this.findByUuid(workspaceUuid);
+    const user = await this.usersService.findByUuid(dto.userUuid);
+    const existing = await this.memberRepo.findOne({
+      where: { workspaceId: ws.id, userId: user.id },
+    });
+    if (existing) ExceptionUtility.conflict('User is already a member of this workspace');
+    return this.memberRepo.save(
+      this.memberRepo.create({ workspaceId: ws.id, userId: user.id, role: dto.role }),
+    );
+  }
+
+  async updateMemberRole(
+    workspaceUuid: string,
+    userUuid: string,
+    dto: UpdateMemberRoleDto,
+  ): Promise<WorkspaceMember> {
+    const ws = await this.findByUuid(workspaceUuid);
+    const user = await this.usersService.findByUuid(userUuid);
+    const member = await this.memberRepo.findOne({
+      where: { workspaceId: ws.id, userId: user.id },
+    });
+    if (!member) ExceptionUtility.notFound('Member', userUuid);
+    member!.role = dto.role;
+    return this.memberRepo.save(member!);
+  }
+
+  async removeMember(workspaceUuid: string, userUuid: string): Promise<void> {
+    const ws = await this.findByUuid(workspaceUuid);
+    const user = await this.usersService.findByUuid(userUuid);
+    const member = await this.memberRepo.findOne({
+      where: { workspaceId: ws.id, userId: user.id },
+    });
+    if (!member) ExceptionUtility.notFound('Member', userUuid);
+    if (member!.role === WorkspaceRole.Owner) {
+      ExceptionUtility.forbidden('Cannot remove the workspace owner');
+    }
+    await this.memberRepo.remove(member!);
+  }
+}

@@ -1,0 +1,90 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { BaseDeletableEntity } from '../base-deletable.entity';
+import {
+  TaskDoneStatus,
+  TaskOverallStatus,
+  TaskPriority,
+  TaskType,
+  EpicStatus,
+} from '@/common/enums/domain.enums';
+import { Project } from '../project/project.entity';
+import { BoardColumn } from '../board/board-column.entity';
+import { User } from '../user/user.entity';
+
+@Entity('task')
+@Unique(['projectId', 'taskNumber'])
+export class Task extends BaseDeletableEntity {
+  @ManyToOne(() => Project, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'project_id' })
+  project!: Project;
+
+  @Index()
+  @Column({ name: 'project_id', type: 'int' })
+  projectId!: number;
+
+  @ManyToOne(() => BoardColumn, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'board_column_id' })
+  boardColumn?: BoardColumn | null;
+
+  @Index()
+  @Column({ name: 'board_column_id', type: 'int', nullable: true })
+  boardColumnId?: number | null;
+
+  @Column({ type: 'int' })
+  taskNumber!: number; // incremented from project.task_sequence
+
+  @Column({ type: 'varchar', length: 300 })
+  title!: string;
+
+  @Column({ type: 'text', nullable: true })
+  description?: string | null;
+
+  @Column({ type: 'varchar', length: 16, default: TaskType.Task })
+  type!: TaskType;
+
+  @Column({ type: 'varchar', length: 16, default: TaskOverallStatus.Todo })
+  overallStatus!: TaskOverallStatus;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  doneStatus?: TaskDoneStatus | null;
+
+  // For Epic-type tasks only — simple TODO/IN_PROGRESS/COMPLETED container state.
+  @Column({ type: 'varchar', length: 16, nullable: true })
+  epicStatus?: EpicStatus | null;
+
+  @Column({ type: 'varchar', length: 16, default: TaskPriority.None })
+  priority!: TaskPriority;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'creator_id' })
+  creator?: User | null;
+
+  @Column({ name: 'creator_id', type: 'int', nullable: true })
+  creatorId?: number | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  dueDate?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  startDate?: Date | null;
+
+  @Column({ type: 'int', default: 0 })
+  estimatedTotalMinutes!: number;
+
+  // Fractional indexing — see ARCHITECTURE.md §13.
+  // SQLite stores this as REAL (double), Postgres as decimal.
+  @Column({ type: 'float', default: 0 })
+  position!: number;
+
+  // Optional parent (for Epic → child tasks)
+  @Index()
+  @Column({ name: 'parent_task_id', type: 'int', nullable: true })
+  parentTaskId?: number | null;
+
+  @Index()
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  externalId?: string | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  externalSource?: string | null;
+}

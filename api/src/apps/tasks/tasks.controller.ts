@@ -1,0 +1,157 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { TasksService } from './tasks.service';
+import {
+  BulkUpdateTasksDto,
+  CreateCommentDto,
+  CreateDependencyDto,
+  CreateTaskDto,
+  ListTasksDto,
+  MoveTaskDto,
+  UpdateCommentDto,
+  UpdateTaskDto,
+} from './dtos/task.dto';
+import { getEnv } from '@/environments';
+import { diskStorage } from 'multer';
+import * as path from 'path';
+import * as fs from 'fs';
+import { v4 as uuidv4 } from 'uuid';
+
+const env = getEnv();
+const uploadsDir = path.resolve(env.UPLOAD_DIR);
+if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+@ApiTags('tasks')
+@Controller()
+export class TasksController {
+  constructor(private readonly tasksService: TasksService) {}
+
+  @Post('tasks')
+  create(@Body() dto: CreateTaskDto) {
+    return this.tasksService.create(dto);
+  }
+
+  @Get('projects/:projectUuid/tasks')
+  listForProject(@Param('projectUuid') projectUuid: string, @Query() dto: ListTasksDto) {
+    return this.tasksService.listForProject(projectUuid, dto);
+  }
+
+  @Get('tasks/:uuid')
+  findOne(@Param('uuid') uuid: string) {
+    return this.tasksService.findHydrated(uuid);
+  }
+
+  @Patch('tasks/:uuid')
+  update(@Param('uuid') uuid: string, @Body() dto: UpdateTaskDto) {
+    return this.tasksService.update(uuid, dto);
+  }
+
+  @Delete('tasks/:uuid')
+  @HttpCode(204)
+  async remove(@Param('uuid') uuid: string) {
+    await this.tasksService.remove(uuid);
+    return null;
+  }
+
+  @Post('tasks/:uuid/move')
+  move(@Param('uuid') uuid: string, @Body() dto: MoveTaskDto) {
+    return this.tasksService.move(uuid, dto);
+  }
+
+  @Post('tasks/bulk')
+  bulk(@Body() dto: BulkUpdateTasksDto) {
+    return this.tasksService.bulkUpdate(dto);
+  }
+
+  // ---------- Comments ----------
+  @Get('tasks/:uuid/comments')
+  listComments(@Param('uuid') uuid: string) {
+    return this.tasksService.listComments(uuid);
+  }
+
+  @Post('tasks/:uuid/comments')
+  addComment(@Param('uuid') uuid: string, @Body() dto: CreateCommentDto) {
+    return this.tasksService.addComment(uuid, dto);
+  }
+
+  @Patch('comments/:uuid')
+  updateComment(@Param('uuid') uuid: string, @Body() dto: UpdateCommentDto) {
+    return this.tasksService.updateComment(uuid, dto);
+  }
+
+  @Delete('comments/:uuid')
+  @HttpCode(204)
+  async removeComment(@Param('uuid') uuid: string) {
+    await this.tasksService.removeComment(uuid);
+    return null;
+  }
+
+  // ---------- Attachments ----------
+  @Get('tasks/:uuid/attachments')
+  listAttachments(@Param('uuid') uuid: string) {
+    return this.tasksService.listAttachments(uuid);
+  }
+
+  @Post('tasks/:uuid/attachments')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: uploadsDir,
+        filename: (_, file, cb) => cb(null, `${uuidv4()}${path.extname(file.originalname)}`),
+      }),
+      limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024 },
+    }),
+  )
+  addAttachment(
+    @Param('uuid') uuid: string,
+    @UploadedFile() file: Express.Multer.File,
+    @Body('uploaderUuid') uploaderUuid?: string,
+  ) {
+    return this.tasksService.addAttachment(uuid, {
+      fileName: file.originalname,
+      fileUrl: `/uploads/${file.filename}`,
+      fileSize: file.size,
+      mimeType: file.mimetype,
+      uploaderUuid,
+    });
+  }
+
+  @Delete('attachments/:uuid')
+  @HttpCode(204)
+  async removeAttachment(@Param('uuid') uuid: string) {
+    await this.tasksService.removeAttachment(uuid);
+    return null;
+  }
+
+  // ---------- Dependencies ----------
+  @Get('tasks/:uuid/dependencies')
+  listDependencies(@Param('uuid') uuid: string) {
+    return this.tasksService.listDependencies(uuid);
+  }
+
+  @Post('tasks/:uuid/dependencies')
+  addDependency(@Param('uuid') uuid: string, @Body() dto: CreateDependencyDto) {
+    return this.tasksService.addDependency(uuid, dto);
+  }
+
+  @Delete('dependencies/:uuid')
+  @HttpCode(204)
+  async removeDependency(@Param('uuid') uuid: string) {
+    await this.tasksService.removeDependency(uuid);
+    return null;
+  }
+}
