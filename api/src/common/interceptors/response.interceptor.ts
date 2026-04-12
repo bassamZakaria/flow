@@ -15,15 +15,6 @@ export class ResponseInterceptor<T> implements NestInterceptor<T, ApiResponseDto
     return next.handle().pipe(
       map((value) => {
         if (value instanceof ApiResponseDto) return value;
-        if (
-          value !== null &&
-          typeof value === 'object' &&
-          'items' in (value as object) &&
-          'meta' in (value as object)
-        ) {
-          const v = value as unknown as { items: unknown; meta: Record<string, unknown> };
-          return ApiResponseDto.ok(v.items, v.meta);
-        }
         return ApiResponseDto.ok(value);
       }),
     );
