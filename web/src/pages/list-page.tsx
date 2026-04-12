@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ChevronLeft, Plus, Trello } from 'lucide-react';
+import { useProject } from '@/core/hooks/use-projects';
+import { useTasksForProject } from '@/core/hooks/use-tasks';
+import { TaskTable } from '@/ui/components/list/task-table';
+import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
+import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
+import { Button } from '@/ui/primitives/button';
+import { Task } from '@/core/types/domain';
+
+export function ListPage() {
+  const { projectUuid } = useParams();
+  const { data: project } = useProject(projectUuid);
+  const { data: tasksData } = useTasksForProject(projectUuid, { pageSize: 100 });
+  const tasks = tasksData?.items ?? [];
+
+  const [selected, setSelected] = useState<Task | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+
+  if (!project) return <div className="text-sm text-slate-500">Loading…</div>;
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link to="/projects">
+            <Button variant="ghost" size="sm">
+              <ChevronLeft size={16} /> Projects
+            </Button>
+          </Link>
+          <div>
+            <div className="text-xs font-mono text-slate-500">{project.key}</div>
+            <h1 className="text-xl font-semibold text-slate-900">{project.name}</h1>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Link to={`/board/${project.uuid}`}>
+            <Button variant="secondary" size="sm">
+              <Trello size={14} /> Board view
+            </Button>
+          </Link>
+          <Button size="sm" onClick={() => setShowCreate(true)}>
+            <Plus size={14} /> New task
+          </Button>
+        </div>
+      </div>
+
+      <TaskTable
+        tasks={tasks}
+        projectKey={project.key}
+        onRowClick={setSelected}
+      />
+
+      <TaskDetailPanel
+        task={selected}
+        projectKey={project.key}
+        open={!!selected}
+        onOpenChange={(v) => !v && setSelected(null)}
+      />
+      <CreateTaskDialog
+        projectUuid={project.uuid}
+        open={showCreate}
+        onOpenChange={setShowCreate}
+      />
+    </div>
+  );
+}
