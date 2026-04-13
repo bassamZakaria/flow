@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { timeTrackingApi } from '@/core/api/endpoints/time-tracking.api';
+import { useToast } from '@/ui/components/shared/toast';
 
 export function useRunningTimer(userUuid: string | undefined) {
   return useQuery({
@@ -12,22 +13,28 @@ export function useRunningTimer(userUuid: string | undefined) {
 
 export function useStartTimer() {
   const qc = useQueryClient();
+  const { success, error } = useToast();
   return useMutation({
     mutationFn: timeTrackingApi.start,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['running-timer'] });
       void qc.invalidateQueries({ queryKey: ['dashboard-running'] });
+      success('Timer started');
     },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useStopTimer() {
   const qc = useQueryClient();
+  const { success, error } = useToast();
   return useMutation({
     mutationFn: (uuid: string) => timeTrackingApi.stop(uuid),
-    onSuccess: () => {
+    onSuccess: (data) => {
       void qc.invalidateQueries({ queryKey: ['running-timer'] });
       void qc.invalidateQueries({ queryKey: ['dashboard-running'] });
+      success(`Timer stopped — ${data.durationMinutes ?? 0} min logged`);
     },
+    onError: (err) => error((err as Error).message),
   });
 }

@@ -22,22 +22,23 @@ export function Sidebar() {
         <span className="text-lg font-semibold text-slate-900 dark:text-white">FlowPilot</span>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3">
-        <ul className="space-y-1">
+      <nav className="flex-1 overflow-y-auto p-3" aria-label="Main navigation">
+        <ul className="space-y-1" role="list">
           {NAV.map(({ to, label, icon: Icon }) => {
             const active = location.pathname.startsWith(to);
             return (
               <li key={to}>
                 <Link
                   to={to}
+                  aria-current={active ? 'page' : undefined}
                   className={clsx(
-                    'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                    'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
                     active
                       ? 'bg-brand-500/10 text-brand-400'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200',
                   )}
                 >
-                  <Icon size={18} />
+                  <Icon size={18} aria-hidden="true" />
                   {label}
                 </Link>
               </li>

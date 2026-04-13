@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Check, Circle, Dot, UserPlus } from 'lucide-react';
 import { PhaseStep, User } from '@/core/types/domain';
 import { Avatar } from '../shared/avatar';
 import { formatDuration, humanizeStatus } from '@/core/utils/formatters';
 import { useUpdateStep } from '@/core/hooks/use-phases';
 import { useUsers } from '@/core/hooks/use-users';
+import { useClickOutside } from '@/core/hooks/use-click-outside';
 
 interface Props {
   steps: PhaseStep[];
@@ -74,61 +75,103 @@ function StepRow({ step }: { step: PhaseStep }) {
           </button>
         )}
 
-        <div className="relative">
-          <button
-            onClick={() => setShowAssignee(!showAssignee)}
-            className="rounded p-0.5 hover:bg-slate-100"
-            title="Click to assign"
-          >
-            {step.assignee ? (
-              <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} size="sm" />
-            ) : (
-              <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 hover:border-brand hover:text-brand">
-                <UserPlus size={12} />
-              </span>
-            )}
-          </button>
-          {showAssignee && (
-            <div className="absolute right-0 top-8 z-20 w-44 rounded-md border border-slate-200 bg-white py-1 shadow-lg">
-              <button
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-500 hover:bg-slate-50"
-                onClick={() => handleAssign(null)}
-              >
-                Unassign
-              </button>
-              {users.map((u) => (
-                <button
-                  key={u.uuid}
-                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50"
-                  onClick={() => handleAssign(u)}
-                >
-                  <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
-                  {u.firstName} {u.lastName}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <AssigneeDropdown
+          current={step.assignee}
+          users={users}
+          onAssign={handleAssign}
+          show={showAssignee}
+          onToggle={() => setShowAssignee(!showAssignee)}
+          onClose={() => setShowAssignee(false)}
+        />
       </div>
     </li>
   );
 }
 
+function AssigneeDropdown({
+  current,
+  users,
+  onAssign,
+  show,
+  onToggle,
+  onClose,
+}: {
+  current?: User | null;
+  users: User[];
+  onAssign: (u: User | null) => void;
+  show: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  const dropdownRef = useClickOutside<HTMLDivElement>(
+    useCallback(() => onClose(), [onClose]),
+    show,
+  );
+
+  return (
+    <div className="relative" ref={dropdownRef}>
+      <button
+        onClick={onToggle}
+        className="rounded p-0.5 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-brand"
+        aria-haspopup="listbox"
+        aria-expanded={show}
+        aria-label={current ? `Assigned to ${current.firstName} ${current.lastName}. Click to change.` : 'Unassigned. Click to assign.'}
+      >
+        {current ? (
+          <Avatar name={`${current.firstName} ${current.lastName}`} size="sm" />
+        ) : (
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 hover:border-brand hover:text-brand dark:border-slate-600">
+            <UserPlus size={12} />
+          </span>
+        )}
+      </button>
+      {show && (
+        <div
+          role="listbox"
+          aria-label="Select assignee"
+          className="absolute right-0 top-8 z-20 w-44 rounded-md border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-600 dark:bg-slate-700"
+        >
+          <button
+            role="option"
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-600"
+            onClick={() => onAssign(null)}
+          >
+            Unassign
+          </button>
+          {users.map((u) => (
+            <button
+              key={u.uuid}
+              role="option"
+              aria-selected={current?.uuid === u.uuid}
+              className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-600"
+              onClick={() => onAssign(u)}
+            >
+              <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
+              {u.firstName} {u.lastName}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function StepIcon({ state }: { state: PhaseStep['state'] }) {
+  const label = state === 'done' ? 'Completed' : state === 'active' ? 'In progress' : 'Upcoming';
   if (state === 'done')
     return (
-      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-green-600">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400" aria-label={label} role="img">
         <Check size={14} />
       </span>
     );
   if (state === 'active')
     return (
-      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 text-brand-600">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-100 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400" aria-label={label} role="img">
         <Dot size={20} />
       </span>
     );
   return (
-    <span className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 text-slate-300">
+    <span className="flex h-5 w-5 items-center justify-center rounded-full border border-slate-200 text-slate-300 dark:border-slate-600" aria-label={label} role="img">
       <Circle size={10} />
     </span>
   );

@@ -94,8 +94,9 @@ function TaskRow({
               e.stopPropagation();
               onToggle();
             }}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100"
-            aria-label={expanded ? 'Collapse' : 'Expand'}
+            className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-brand"
+            aria-expanded={expanded}
+            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${task.title}`}
           >
             {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>

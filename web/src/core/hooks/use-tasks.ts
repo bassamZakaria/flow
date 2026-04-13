@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListTasksParams, tasksApi } from '@/core/api/endpoints/tasks.api';
+import { useToast } from '@/ui/components/shared/toast';
 
 export function useTasksForProject(projectUuid: string | undefined, params?: ListTasksParams) {
   return useQuery({
@@ -19,16 +20,20 @@ export function useTask(taskUuid: string | undefined) {
 
 export function useCreateTask() {
   const qc = useQueryClient();
+  const { success, error } = useToast();
   return useMutation({
     mutationFn: tasksApi.create,
-    onSuccess: () => {
+    onSuccess: (data) => {
       void qc.invalidateQueries({ queryKey: ['tasks'] });
+      success(`Task "${data.title}" created`);
     },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useUpdateTask() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ uuid, patch }: { uuid: string; patch: Parameters<typeof tasksApi.update>[1] }) =>
       tasksApi.update(uuid, patch),
@@ -36,6 +41,7 @@ export function useUpdateTask() {
       void qc.invalidateQueries({ queryKey: ['tasks'] });
       void qc.invalidateQueries({ queryKey: ['task'] });
     },
+    onError: (err) => error((err as Error).message),
   });
 }
 
