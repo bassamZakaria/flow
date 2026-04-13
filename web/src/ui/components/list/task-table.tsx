@@ -32,9 +32,9 @@ export function TaskTable({ tasks, projectKey, onRowClick }: Props) {
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+        <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
           <tr>
             <th className="w-10 px-3 py-2"></th>
             <th className="w-24 px-3 py-2">Key</th>
@@ -87,7 +87,7 @@ function TaskRow({
 
   return (
     <>
-      <tr className="border-t border-slate-100 hover:bg-slate-50">
+      <tr className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50">
         <td className="px-3 py-2">
           <button
             onClick={(e) => {
@@ -103,7 +103,7 @@ function TaskRow({
         <td className="px-3 py-2 font-mono text-xs text-slate-500">
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
-        <td className="cursor-pointer px-3 py-2 font-medium text-slate-900" onClick={onClick}>
+        <td className="cursor-pointer px-3 py-2 font-medium text-slate-900 dark:text-slate-100" onClick={onClick}>
           {task.title}
         </td>
         <td className="px-3 py-2 text-xs text-slate-600">{task.type}</td>

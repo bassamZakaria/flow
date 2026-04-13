@@ -53,12 +53,12 @@ export function DashboardPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-100 text-brand-700">
+        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
           <LayoutDashboard size={20} />
         </div>
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Dashboard</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Dashboard</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
             {workspace ? `Workspace: ${workspace.name}` : 'No workspace'}
           </p>
         </div>

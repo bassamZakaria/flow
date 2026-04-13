@@ -18,14 +18,14 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
 
   return (
     <div className="flex h-full w-72 shrink-0 flex-col">
-      <div className="flex items-center justify-between rounded-t-md border border-b-0 border-slate-200 bg-slate-50 px-3 py-2">
+      <div className="flex items-center justify-between rounded-t-md border border-b-0 border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
         <div className="flex items-center gap-2">
           <span
             className="h-2.5 w-2.5 rounded-full"
             style={{ background: column.color }}
           />
-          <span className="text-sm font-medium text-slate-800">{column.name}</span>
-          <span className="rounded bg-slate-200 px-1.5 text-xs text-slate-600">{tasks.length}</span>
+          <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{column.name}</span>
+          <span className="rounded bg-slate-200 px-1.5 text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-400">{tasks.length}</span>
         </div>
         {column.wipLimit != null && (
           <span className="text-xs text-slate-400">WIP {column.wipLimit}</span>
@@ -34,7 +34,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
 
       <div
         ref={setNodeRef}
-        className={`flex-1 overflow-y-auto rounded-b-md border border-slate-200 p-2 transition-colors ${isOver ? 'bg-brand-50' : 'bg-white'}`}
+        className={`flex-1 overflow-y-auto rounded-b-md border border-slate-200 p-2 transition-colors dark:border-slate-700 ${isOver ? 'bg-brand-50 dark:bg-brand-500/10' : 'bg-white dark:bg-slate-900'}`}
       >
         <SortableContext items={tasks.map((t) => t.uuid)} strategy={verticalListSortingStrategy}>
           <div className="space-y-2">

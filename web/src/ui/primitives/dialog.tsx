@@ -32,13 +32,13 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md' }: Dia
       onClick={() => onOpenChange(false)}
     >
       <div
-        className={`w-full ${sizes[size]} rounded-lg bg-white shadow-xl`}
+        className={`w-full ${sizes[size]} rounded-lg bg-white shadow-xl dark:bg-slate-800`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3 dark:border-slate-700">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
           <button
-            className="rounded p-1 text-slate-500 hover:bg-slate-100"
+            className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
             onClick={() => onOpenChange(false)}
             aria-label="Close"
           >

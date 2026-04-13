@@ -3,11 +3,14 @@ import { Task } from '@/core/types/domain';
 import { Paginated } from '@/core/types/api';
 
 export interface ListTasksParams {
+  [key: string]: unknown;
   boardUuid?: string;
   columnUuid?: string;
   status?: string;
   type?: string;
   priority?: string;
+  labelUuid?: string;
+  assigneeUuid?: string;
   q?: string;
   page?: number;
   pageSize?: number;

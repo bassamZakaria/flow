@@ -10,7 +10,7 @@ export function Badge({ className, tone, children, ...props }: BadgeProps) {
     <span
       className={clsx(
         'inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium',
-        tone ?? 'bg-slate-100 text-slate-700',
+        tone ?? 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300',
         className,
       )}
       {...props}

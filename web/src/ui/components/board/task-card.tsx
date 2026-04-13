@@ -27,7 +27,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
     <div
       ref={setNodeRef}
       style={style}
-      className="group cursor-pointer rounded-md border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-500 hover:shadow"
+      className="group cursor-pointer rounded-md border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-500 hover:shadow dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-400"
       onClick={onClick}
     >
       <div className="flex items-start justify-between gap-2">
@@ -36,7 +36,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
             <span className="font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
             <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
           </div>
-          <div className="mt-1 text-sm font-medium text-slate-900">{task.title}</div>
+          <div className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">{task.title}</div>
         </div>
         <button
           className="cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
