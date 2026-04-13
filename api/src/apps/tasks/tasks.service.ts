@@ -54,6 +54,7 @@ export class TasksService {
   async create(dto: CreateTaskDto): Promise<Task> {
     const project = await this.projectsService.findByUuid(dto.projectUuid);
     const creator = dto.creatorUuid ? await this.usersService.findByUuid(dto.creatorUuid) : null;
+    const assignee = dto.assigneeUuid ? await this.usersService.findByUuid(dto.assigneeUuid) : null;
     const labels = dto.labelUuids?.length
       ? await this.labelsService.findByUuids(dto.labelUuids)
       : [];
@@ -91,14 +92,24 @@ export class TasksService {
       // Reserve task number atomically (row update within transaction)
       const taskNumber = await this.reserveNextTaskNumber(manager, project);
 
+      // Resolve project list if specified
+      let projectListId: number | null = null;
+      if (dto.projectListUuid) {
+        const { ProjectList } = await import('@/data-service/entities/project/project-list.entity');
+        const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
+        if (list) projectListId = list.id;
+      }
+
       const task = manager.create(Task, {
         projectId: project.id,
         boardColumnId: columnId,
+        projectListId,
         taskNumber,
         title: dto.title,
         description: dto.description ?? null,
         type: dto.type ?? TaskType.Task,
         priority: dto.priority ?? TaskPriority.None,
+        assigneeId: assignee?.id ?? null,
         creatorId: creator?.id ?? null,
         dueDate: dto.dueDate ?? null,
         startDate: dto.startDate ?? null,
@@ -190,7 +201,7 @@ export class TasksService {
   async findByUuid(uuid: string): Promise<Task> {
     const task = await this.taskRepo.findOne({
       where: { uuid },
-      relations: { boardColumn: true, creator: true },
+      relations: { boardColumn: true, creator: true, assignee: true },
     });
     if (!task) ExceptionUtility.notFound('Task', uuid);
     return task!;
@@ -245,6 +256,15 @@ export class TasksService {
       if (dto.doneStatus !== undefined) task.doneStatus = dto.doneStatus;
       if (dto.dueDate !== undefined) task.dueDate = dto.dueDate;
       if (dto.startDate !== undefined) task.startDate = dto.startDate;
+      if (dto.assigneeUuid !== undefined) {
+        const assignee = await this.usersService.findByUuid(dto.assigneeUuid);
+        task.assigneeId = assignee.id;
+      }
+      if (dto.projectListUuid !== undefined) {
+        const { ProjectList } = await import('@/data-service/entities/project/project-list.entity');
+        const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
+        task.projectListId = list?.id ?? null;
+      }
 
       const saved = await manager.save(Task, task);
 

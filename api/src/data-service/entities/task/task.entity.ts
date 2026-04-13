@@ -55,12 +55,25 @@ export class Task extends BaseDeletableEntity {
   @Column({ type: 'varchar', length: 16, default: TaskPriority.None })
   priority!: TaskPriority;
 
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL', eager: false })
+  @JoinColumn({ name: 'assignee_id' })
+  assignee?: User | null;
+
+  @Index()
+  @Column({ name: 'assignee_id', type: 'int', nullable: true })
+  assigneeId?: number | null;
+
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'creator_id' })
   creator?: User | null;
 
   @Column({ name: 'creator_id', type: 'int', nullable: true })
   creatorId?: number | null;
+
+  // Sub-list within the project (optional grouping)
+  @Index()
+  @Column({ name: 'project_list_id', type: 'int', nullable: true })
+  projectListId?: number | null;
 
   @Column({ type: 'datetime', nullable: true })
   dueDate?: Date | null;

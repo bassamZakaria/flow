@@ -1,17 +1,19 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { ProjectList } from '@/data-service/entities/project/project-list.entity';
 import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
+import { ProjectListsService } from './project-lists.service';
 import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { UsersModule } from '../users/users.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Project, Board, BoardColumn]), WorkspacesModule, UsersModule],
+  imports: [TypeOrmModule.forFeature([Project, ProjectList, Board, BoardColumn]), WorkspacesModule, UsersModule],
   controllers: [ProjectsController],
-  providers: [ProjectsService],
-  exports: [ProjectsService],
+  providers: [ProjectsService, ProjectListsService],
+  exports: [ProjectsService, ProjectListsService],
 })
 export class ProjectsModule {}

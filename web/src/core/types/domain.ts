@@ -108,18 +108,31 @@ export interface Label {
   workspaceId: number;
 }
 
+export interface ProjectList {
+  id: number;
+  uuid: string;
+  projectId: number;
+  name: string;
+  description?: string | null;
+  position: number;
+  color: string;
+}
+
 export interface Task {
   id: number;
   uuid: string;
   projectId: number;
   boardColumnId?: number | null;
   boardColumn?: BoardColumn | null;
+  projectListId?: number | null;
   taskNumber: number;
   title: string;
   description?: string | null;
   type: TaskType;
   overallStatus: TaskOverallStatus;
   priority: TaskPriority;
+  assigneeId?: number | null;
+  assignee?: User | null;
   estimatedTotalMinutes: number;
   position: number;
   dueDate?: string | null;

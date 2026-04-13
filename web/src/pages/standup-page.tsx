@@ -1,229 +1,246 @@
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { CalendarClock, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock, History } from 'lucide-react';
 import { apiClient } from '@/core/api/client';
 import { useWorkspaces } from '@/core/hooks/use-workspaces';
-import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
-import { useUsers } from '@/core/hooks/use-users';
 import { Card } from '@/ui/primitives/card';
+import { Button } from '@/ui/primitives/button';
 import { Input } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
-import { Badge } from '@/ui/components/shared/badge';
-import { formatDuration, humanizeStatus, statusColor } from '@/core/utils/formatters';
-import { Task, TimeEntry, User, TaskPhase } from '@/core/types/domain';
-import { Paginated } from '@/core/types/api';
+import { PageSpinner } from '@/ui/components/shared/spinner';
+import { useToast } from '@/ui/components/shared/toast';
+import { formatDuration } from '@/core/utils/formatters';
 
-interface MemberReport {
-  user: User;
+interface MemberData {
+  user: { uuid: string; firstName: string; lastName: string; email: string };
   totalMinutes: number;
-  entries: TimeEntry[];
-  activeTasks: Task[];
-  overdueTasks: Task[];
-  todayTasks: Task[];
-  missingDataTasks: Task[];
+  entries: Array<{ taskTitle: string; taskNumber: number; projectKey: string; durationMinutes: number; description: string | null }>;
+  activeTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; status: string; priority: string; dueDate: string | null; estimatedMinutes: number }>;
+  overdueTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
+  todayTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
+  missingDataTasks: Array<{ uuid: string; title: string; missing: string[] }>;
+}
+
+interface StandupData {
+  reportDate: string;
+  dayName: string;
+  fullDate: string;
+  members: MemberData[];
+  totalMinutes: number;
+  totalMembers: number;
+  totalOverdue: number;
+  totalTasksCompleted: number;
+}
+
+interface HistoryItem {
+  uuid: string;
+  reportDate: string;
+  generatedAt: string;
+  totalMembers: number;
+  totalMinutesLogged: number;
+  totalOverdue: number;
 }
 
 export function StandupPage() {
   const { data: wsData } = useWorkspaces();
   const ws = wsData?.items?.[0];
-  const { data: projData } = useProjectsForWorkspace(ws?.uuid);
-  const projects = projData?.items ?? [];
-  const { data: usersData } = useUsers();
-  const users = usersData?.items ?? [];
+  const qc = useQueryClient();
+  const { success } = useToast();
 
   const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const dayStart = new Date(reportDate + 'T00:00:00');
-  const dayEnd = new Date(reportDate + 'T23:59:59');
-  const dayName = dayStart.toLocaleDateString('en-US', { weekday: 'long' });
-  const fullDate = dayStart.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const [showHistory, setShowHistory] = useState(false);
+  const [viewingReport, setViewingReport] = useState<string | null>(null);
 
-  // Fetch all tasks + time entries for the day
-  const firstProject = projects[0];
-  const { data: tasksData } = useQuery({
-    queryKey: ['standup-tasks', firstProject?.uuid],
-    queryFn: () => apiClient.get<Paginated<Task>>(`/projects/${firstProject!.uuid}/tasks`, { pageSize: 500 }),
-    enabled: !!firstProject,
+  const generateMut = useMutation({
+    mutationFn: () =>
+      apiClient.post<StandupData>(`/workspaces/${ws!.uuid}/standup/generate?date=${reportDate}`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['standup-history'] });
+      success('Standup report generated and saved');
+    },
   });
-  const allTasks = tasksData?.items ?? [];
 
-  const { data: entriesData } = useQuery({
-    queryKey: ['standup-entries', reportDate],
-    queryFn: () =>
-      apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', {
-        from: dayStart.toISOString(),
-        to: dayEnd.toISOString(),
-        pageSize: 500,
-      }),
+  const { data: history } = useQuery({
+    queryKey: ['standup-history', ws?.uuid],
+    queryFn: () => apiClient.get<HistoryItem[]>(`/workspaces/${ws!.uuid}/standup/history`),
+    enabled: !!ws,
   });
-  const entries = entriesData?.items ?? [];
 
-  const reports = useMemo(() => {
-    const now = new Date();
-    return users.map((user): MemberReport => {
-      const userEntries = entries.filter((e) => e.userId === user.id);
-      const totalMinutes = userEntries.reduce((s, e) => s + (e.durationMinutes ?? 0), 0);
+  const { data: savedReport } = useQuery({
+    queryKey: ['standup-report', viewingReport],
+    queryFn: () => apiClient.get<{ parsed: StandupData }>(`/standup/reports/${viewingReport}`),
+    enabled: !!viewingReport,
+  });
 
-      const activeTasks = allTasks.filter((t) => t.overallStatus === 'ACTIVE');
-      const overdueTasks = allTasks.filter((t) => t.dueDate && new Date(t.dueDate) < now && t.overallStatus !== 'DONE');
-      const todayTasks = allTasks.filter((t) => {
-        if (!t.dueDate) return false;
-        const d = new Date(t.dueDate);
-        return d.toDateString() === now.toDateString();
-      });
-      const missingDataTasks = allTasks.filter(
-        (t) => t.overallStatus !== 'DONE' && (!t.dueDate || t.estimatedTotalMinutes === 0),
-      );
+  const report = viewingReport ? savedReport?.parsed : generateMut.data;
 
-      return { user, totalMinutes, entries: userEntries, activeTasks, overdueTasks, todayTasks, missingDataTasks };
-    }).sort((a, b) => b.totalMinutes - a.totalMinutes);
-  }, [users, entries, allTasks]);
-
-  const totalLogged = reports.reduce((s, r) => s + r.totalMinutes, 0);
-  const membersWithLogs = reports.filter((r) => r.totalMinutes > 0).length;
-  const overdueCount = reports[0]?.overdueTasks?.length ?? 0;
+  if (!ws) return <PageSpinner label="Loading workspace…" />;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      {/* Header — matches clickup-cli-ops format */}
       <Card className="p-6">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Daily Standup Summary</h1>
         <div className="mt-1 flex items-center gap-2 text-slate-500 dark:text-slate-400">
           <CalendarClock size={16} />
-          <span>{fullDate}</span>
+          <span>{report?.fullDate ?? new Date(reportDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
         </div>
-        <div className="mt-1 text-sm text-slate-400 dark:text-slate-500">
-          {'─'.repeat(30)}
-        </div>
+        <div className="mt-1 text-sm text-slate-400 dark:text-slate-500">{'─'.repeat(30)}</div>
 
-        <div className="mt-3 flex items-center gap-2">
-          <label className="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Report date:</label>
-          <Input
-            type="date"
-            value={reportDate}
-            onChange={(e) => setReportDate(e.target.value)}
-            className="w-40"
-          />
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <div>
+            <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Date</label>
+            <Input type="date" value={reportDate} onChange={(e) => { setReportDate(e.target.value); setViewingReport(null); }} className="w-40" />
+          </div>
+          <Button onClick={() => { setViewingReport(null); generateMut.mutate(); }} disabled={generateMut.isPending}>
+            {generateMut.isPending ? 'Generating…' : 'Generate Report'}
+          </Button>
+          <Button variant="secondary" onClick={() => setShowHistory(!showHistory)}>
+            <History size={14} /> {showHistory ? 'Hide' : 'Show'} History
+          </Button>
         </div>
       </Card>
 
-      {/* Summary line */}
-      <div className="text-sm text-slate-600 dark:text-slate-400">
-        Total: {users.length} people logged {formatDuration(totalLogged)} | {membersWithLogs} active on {dayName}
-        {overdueCount > 0 && <span className="ml-2 text-red-500">| {overdueCount} overdue tasks</span>}
-      </div>
-
-      {/* Per-member sections — matches clickup-cli-ops format */}
-      {reports.map((r) => {
-        const emoji = r.totalMinutes === 0 ? '⏳' : r.totalMinutes < 300 ? '⏳' : '✅';
-        const suffix = r.totalMinutes > 0 && r.totalMinutes < 300 ? ' — under 5h' : '';
-
-        return (
-          <Card key={r.user.uuid} className="p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <span className="text-lg">{emoji}</span>
-                <Avatar name={`${r.user.firstName} ${r.user.lastName}`} />
-                <div>
-                  <span className="font-semibold text-slate-900 dark:text-white">
-                    {r.user.firstName} {r.user.lastName}
+      {showHistory && (
+        <Card className="p-4">
+          <h3 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <History size={14} className="mr-1 inline" /> Report History
+          </h3>
+          {(history ?? []).length === 0 ? (
+            <div className="text-sm text-slate-500 dark:text-slate-400">No saved reports yet.</div>
+          ) : (
+            <div className="space-y-1">
+              {(history ?? []).map((h) => (
+                <button
+                  key={h.uuid}
+                  onClick={() => { setViewingReport(h.uuid); setReportDate(h.reportDate); }}
+                  className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 ${viewingReport === h.uuid ? 'bg-brand-500/10 text-brand-400' : 'text-slate-700 dark:text-slate-300'}`}
+                >
+                  <span>{h.reportDate}</span>
+                  <span className="text-xs text-slate-400">
+                    {h.totalMembers} members · {formatDuration(h.totalMinutesLogged)}
+                    {h.totalOverdue > 0 && <span className="ml-1 text-red-500">· {h.totalOverdue} overdue</span>}
                   </span>
-                  <span className="ml-2 text-sm text-slate-500 dark:text-slate-400">
-                    — <Clock size={12} className="inline" /> {formatDuration(r.totalMinutes)} {dayName}{suffix}
-                  </span>
-                </div>
-              </div>
+                </button>
+              ))}
             </div>
+          )}
+        </Card>
+      )}
 
-            {r.entries.length > 0 && (
-              <div className="mt-3">
-                <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                  <Clock size={12} className="mr-1 inline" /> Logged Time — {dayName}:
+      {!report && !generateMut.isPending && (
+        <Card className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          Click <strong>Generate Report</strong> to create the standup summary.
+        </Card>
+      )}
+
+      {generateMut.isPending && <PageSpinner label="Generating standup…" />}
+
+      {report && (
+        <>
+          <div className="text-sm text-slate-600 dark:text-slate-400">
+            Total: {report.totalMembers} people logged {formatDuration(report.totalMinutes)} | {report.totalTasksCompleted} tasks done on {report.dayName}
+            {report.totalOverdue > 0 && <span className="ml-2 text-red-500">| {report.totalOverdue} overdue</span>}
+          </div>
+
+          {report.members.map((m) => {
+            const emoji = m.totalMinutes === 0 ? '⏳' : m.totalMinutes < 300 ? '⏳' : '✅';
+            const suffix = m.totalMinutes > 0 && m.totalMinutes < 300 ? ' — under 5h' : '';
+
+            return (
+              <Card key={m.user.uuid} className="p-4">
+                <div className="flex items-center gap-3">
+                  <span className="text-lg">{emoji}</span>
+                  <Avatar name={`${m.user.firstName} ${m.user.lastName}`} />
+                  <div>
+                    <span className="font-semibold text-slate-900 dark:text-white">{m.user.firstName} {m.user.lastName}</span>
+                    <span className="ml-2 text-sm text-slate-500 dark:text-slate-400">
+                      — <Clock size={12} className="inline" /> {formatDuration(m.totalMinutes)} {report.dayName}{suffix}
+                    </span>
+                  </div>
                 </div>
-                <ul className="mt-1 space-y-1 text-sm">
-                  {r.entries.map((e, i) => (
-                    <li key={e.uuid} className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                      <span className="text-slate-400">{i + 1}.</span>
-                      <span>{e.task?.title ?? `Task #${e.taskId}`}</span>
-                      {e.durationMinutes && (
-                        <span className="text-xs text-slate-500">— {formatDuration(e.durationMinutes)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
 
-            {r.entries.length === 0 && (
-              <div className="mt-2 text-sm text-slate-400 dark:text-slate-500">No records.</div>
-            )}
+                {m.entries.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                      <Clock size={12} className="mr-1 inline" /> Logged Time — {report.dayName}:
+                    </div>
+                    <ul className="mt-1 space-y-1 text-sm">
+                      {m.entries.map((e, i) => (
+                        <li key={i} className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                          <span className="text-slate-400">{i + 1}.</span>
+                          <span className="font-mono text-xs text-slate-500">{e.projectKey}-{e.taskNumber}</span>
+                          <span>{e.taskTitle}</span>
+                          <span className="text-xs text-slate-500">— {formatDuration(e.durationMinutes)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-            {/* Overdue */}
-            {r.overdueTasks.length > 0 && (
-              <div className="mt-3">
-                <div className="flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400">
-                  <AlertTriangle size={12} /> Overdue ({r.overdueTasks.length}):
-                </div>
-                <ul className="mt-1 space-y-0.5 text-sm">
-                  {r.overdueTasks.slice(0, 5).map((t) => (
-                    <li key={t.uuid} className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
-                      <span className="text-red-500">🔴</span>
-                      <span>{t.title}</span>
-                      <Badge tone={statusColor(t.overallStatus)} className="text-[10px]">{humanizeStatus(t.overallStatus)}</Badge>
-                      {t.dueDate && <span className="text-xs text-slate-400">Due {new Date(t.dueDate).toLocaleDateString()}</span>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                {m.entries.length === 0 && <div className="mt-2 text-sm text-slate-400 dark:text-slate-500">No records.</div>}
 
-            {/* Missing data */}
-            {r.missingDataTasks.length > 0 && (
-              <div className="mt-3">
-                <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                  📋 Missing Estimate / Due Date ({r.missingDataTasks.length}):
-                </div>
-                <ul className="mt-1 space-y-0.5 text-sm">
-                  {r.missingDataTasks.slice(0, 5).map((t) => (
-                    <li key={t.uuid} className="text-slate-600 dark:text-slate-400">
-                      {t.title}
-                      <span className="ml-2 text-xs text-amber-500">
-                        {!t.estimatedTotalMinutes && !t.dueDate
-                          ? '— no estimate, no due date'
-                          : !t.estimatedTotalMinutes
-                            ? '— no estimate'
-                            : '— no due date'}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                {m.overdueTasks.length > 0 && (
+                  <div className="mt-3">
+                    <div className="flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400">
+                      <AlertTriangle size={12} /> Overdue ({m.overdueTasks.length}):
+                    </div>
+                    <ul className="mt-1 space-y-0.5 text-sm">
+                      {m.overdueTasks.map((t) => (
+                        <li key={t.uuid} className="text-slate-700 dark:text-slate-300">
+                          🔴 <span className="font-mono text-xs text-slate-500">{t.projectKey}-{t.taskNumber}</span> {t.title}
+                          <span className="ml-1 text-xs text-slate-400">Due {new Date(t.dueDate).toLocaleDateString()}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {m.todayTasks.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">⚠️ At Risk — due today ({m.todayTasks.length}):</div>
+                    <ul className="mt-1 space-y-0.5 text-sm">
+                      {m.todayTasks.map((t) => (
+                        <li key={t.uuid} className="text-slate-700 dark:text-slate-300">
+                          <span className="font-mono text-xs text-slate-500">{t.projectKey}-{t.taskNumber}</span> {t.title}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {m.missingDataTasks.length > 0 && (
+                  <div className="mt-3">
+                    <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">📋 Missing Estimate / Due Date ({m.missingDataTasks.length}):</div>
+                    <ul className="mt-1 space-y-0.5 text-sm text-slate-600 dark:text-slate-400">
+                      {m.missingDataTasks.slice(0, 10).map((t) => (
+                        <li key={t.uuid}>{t.title} — <span className="text-xs text-amber-500">{t.missing.join(', ')}</span></li>
+                      ))}
+                      {m.missingDataTasks.length > 10 && <li className="text-xs text-slate-400">…and {m.missingDataTasks.length - 10} more</li>}
+                    </ul>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+
+          <Card className="p-4">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">💡 Action items for today:</h2>
+            <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-400">
+              {report.totalOverdue > 0 && <li className="text-red-600 dark:text-red-400">🔴 {report.totalOverdue} overdue task(s) — need timeline update</li>}
+              {report.members.filter((m) => m.totalMinutes > 0 && m.totalMinutes < 300).map((m) => (
+                <li key={m.user.uuid} className="text-amber-600 dark:text-amber-400">⏳ {m.user.firstName}: Only {formatDuration(m.totalMinutes)} logged — please clarify</li>
+              ))}
+              {report.members.filter((m) => m.missingDataTasks.length > 0).slice(0, 5).map((m) => (
+                <li key={m.user.uuid}>📋 {m.user.firstName}: {m.missingDataTasks.length} task(s) missing estimates/due dates</li>
+              ))}
+              {report.totalOverdue === 0 && report.members.every((m) => m.totalMinutes === 0 || m.totalMinutes >= 300) && report.members.every((m) => m.missingDataTasks.length === 0) && (
+                <li className="text-green-600 dark:text-green-400"><CheckCircle2 size={14} className="mr-1 inline" /> No critical action items detected.</li>
+              )}
+            </ul>
+            <div className="mt-3 text-xs text-slate-400 dark:text-slate-500">⏱️ Report generated at {new Date().toLocaleString()} — local time</div>
           </Card>
-        );
-      })}
-
-      {/* Action items section */}
-      <Card className="p-4">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          💡 Action items for today:
-        </h2>
-        <ul className="mt-2 space-y-1 text-sm text-slate-600 dark:text-slate-400">
-          {overdueCount > 0 && (
-            <li className="text-red-600 dark:text-red-400">🔴 {overdueCount} overdue task(s) — need timeline update</li>
-          )}
-          {reports.filter((r) => r.totalMinutes > 0 && r.totalMinutes < 300).map((r) => (
-            <li key={r.user.uuid} className="text-amber-600 dark:text-amber-400">
-              ⏳ {r.user.firstName}: Only {formatDuration(r.totalMinutes)} logged {dayName} — please clarify
-            </li>
-          ))}
-          {overdueCount === 0 && reports.every((r) => r.totalMinutes === 0 || r.totalMinutes >= 300) && (
-            <li className="text-green-600 dark:text-green-400">✅ No critical action items detected.</li>
-          )}
-        </ul>
-        <div className="mt-3 text-xs text-slate-400 dark:text-slate-500">
-          ⏱️ Report generated at {new Date().toLocaleString()} — local time
-        </div>
-      </Card>
+        </>
+      )}
     </div>
   );
 }

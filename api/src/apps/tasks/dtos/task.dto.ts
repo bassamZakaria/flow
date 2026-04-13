@@ -20,6 +20,9 @@ export class CreateTaskDto {
   @UUIDField({ optional: true })
   boardColumnUuid?: string;
 
+  @UUIDField({ optional: true })
+  projectListUuid?: string;
+
   @StringField({ maxLength: 300 })
   title!: string;
 
@@ -31,6 +34,9 @@ export class CreateTaskDto {
 
   @EnumField(() => TaskPriority, { optional: true })
   priority?: TaskPriority;
+
+  @UUIDField({ optional: true })
+  assigneeUuid?: string;
 
   @UUIDField({ optional: true })
   creatorUuid?: string;
@@ -52,6 +58,9 @@ export class UpdateTaskDto {
   @UUIDField({ optional: true })
   boardColumnUuid?: string;
 
+  @UUIDField({ optional: true })
+  projectListUuid?: string;
+
   @StringField({ optional: true, maxLength: 300 })
   title?: string;
 
@@ -66,6 +75,9 @@ export class UpdateTaskDto {
 
   @EnumField(() => TaskDoneStatus, { optional: true })
   doneStatus?: TaskDoneStatus;
+
+  @UUIDField({ optional: true })
+  assigneeUuid?: string;
 
   @UUIDField({ each: true, optional: true })
   labelUuids?: string[];
