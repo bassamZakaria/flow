@@ -5,8 +5,9 @@ import { Button } from '@/ui/primitives/button';
 import { Input, Select, Textarea } from '@/ui/primitives/input';
 import { useCreateTask } from '@/core/hooks/use-tasks';
 import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useUsers } from '@/core/hooks/use-users';
 import { apiClient } from '@/core/api/client';
-import { Label } from '@/core/types/domain';
+import { Label, ProjectList } from '@/core/types/domain';
 
 interface Props {
   projectUuid: string;
@@ -19,8 +20,11 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
   const [description, setDescription] = useState('');
   const [type, setType] = useState('TASK');
   const [priority, setPriority] = useState('NONE');
+  const [assigneeUuid, setAssigneeUuid] = useState('');
+  const [listUuid, setListUuid] = useState('');
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const createTask = useCreateTask();
+  const { data: usersData } = useUsers();
 
   const { data: wsData } = useWorkspaces();
   const ws = wsData?.items?.[0];
@@ -29,6 +33,12 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
     queryFn: () => apiClient.get<Label[]>(`/workspaces/${ws!.uuid}/labels`),
     enabled: !!ws,
   });
+  const { data: lists } = useQuery({
+    queryKey: ['project-lists', projectUuid],
+    queryFn: () => apiClient.get<ProjectList[]>(`/projects/${projectUuid}/lists`),
+    enabled: !!projectUuid,
+  });
+  const users = usersData?.items ?? [];
 
   function toggleLabel(uuid: string) {
     setSelectedLabels((prev) =>
@@ -45,12 +55,16 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
       description: description.trim() || undefined,
       type,
       priority,
+      assigneeUuid: assigneeUuid || undefined,
+      projectListUuid: listUuid || undefined,
       labelUuids: selectedLabels.length > 0 ? selectedLabels : undefined,
     });
     setTitle('');
     setDescription('');
     setType('TASK');
     setPriority('NONE');
+    setAssigneeUuid('');
+    setListUuid('');
     setSelectedLabels([]);
     onOpenChange(false);
   }
@@ -83,6 +97,24 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
               <option value="MEDIUM">Medium</option>
               <option value="HIGH">High</option>
               <option value="URGENT">Urgent</option>
+            </Select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Assignee</label>
+            <Select value={assigneeUuid} onChange={(e) => setAssigneeUuid(e.target.value)}>
+              <option value="">Unassigned</option>
+              {users.map((u) => (
+                <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">List</label>
+            <Select value={listUuid} onChange={(e) => setListUuid(e.target.value)}>
+              <option value="">No list</option>
+              {(lists ?? []).map((l) => (
+                <option key={l.uuid} value={l.uuid}>{l.name}</option>
+              ))}
             </Select>
           </div>
         </div>

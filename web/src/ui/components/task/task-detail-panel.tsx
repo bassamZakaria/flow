@@ -94,6 +94,23 @@ export function TaskDetailPanel({ task, projectKey, open, onOpenChange }: Props)
             <option value="URGENT">Urgent</option>
           </Select>
 
+          {/* Assignee picker */}
+          <Select
+            value={task.assignee?.uuid ?? ''}
+            onChange={(e) => {
+              if (e.target.value) {
+                updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuid: e.target.value } as Record<string, unknown> });
+              }
+            }}
+            className="h-8 w-36 text-xs"
+            aria-label="Assignee"
+          >
+            <option value="">Unassigned</option>
+            {users.map((u) => (
+              <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
+            ))}
+          </Select>
+
           <Badge tone={statusColor(task.overallStatus)}>{humanizeStatus(task.overallStatus)}</Badge>
           <Badge>{task.type}</Badge>
           {task.dueDate && <Badge>Due {formatDate(task.dueDate)}</Badge>}

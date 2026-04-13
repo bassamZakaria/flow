@@ -9,6 +9,7 @@ import { TaskDependency } from '@/data-service/entities/task/task-dependency.ent
 import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { ProjectList } from '@/data-service/entities/project/project-list.entity';
 import { Label } from '@/data-service/entities/label/label.entity';
 import {
   DependencyType,
@@ -95,7 +96,7 @@ export class TasksService {
       // Resolve project list if specified
       let projectListId: number | null = null;
       if (dto.projectListUuid) {
-        const { ProjectList } = await import('@/data-service/entities/project/project-list.entity');
+        // ProjectList imported at top of file
         const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
         if (list) projectListId = list.id;
       }
@@ -261,7 +262,7 @@ export class TasksService {
         task.assigneeId = assignee.id;
       }
       if (dto.projectListUuid !== undefined) {
-        const { ProjectList } = await import('@/data-service/entities/project/project-list.entity');
+        // ProjectList imported at top of file
         const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
         task.projectListId = list?.id ?? null;
       }

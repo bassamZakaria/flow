@@ -1,5 +1,6 @@
 import { Task, TaskPhase } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
+import { Avatar } from '../shared/avatar';
 import {
   formatDate,
   formatDuration,
@@ -42,6 +43,7 @@ export function TaskTable({ tasks, projectKey, onRowClick }: Props) {
             <th className="w-24 px-3 py-2">Type</th>
             <th className="w-28 px-3 py-2">Status</th>
             <th className="w-28 px-3 py-2">Priority</th>
+            <th className="w-28 px-3 py-2">Assignee</th>
             <th className="w-24 px-3 py-2">Est.</th>
             <th className="w-28 px-3 py-2">Due</th>
           </tr>
@@ -59,7 +61,7 @@ export function TaskTable({ tasks, projectKey, onRowClick }: Props) {
           ))}
           {tasks.length === 0 && (
             <tr>
-              <td colSpan={8} className="px-6 py-10 text-center text-sm text-slate-500">
+              <td colSpan={9} className="px-6 py-10 text-center text-sm text-slate-500">
                 No tasks yet
               </td>
             </tr>
@@ -114,12 +116,22 @@ function TaskRow({
         <td className="px-3 py-2">
           <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
         </td>
+        <td className="px-3 py-2">
+          {task.assignee ? (
+            <div className="flex items-center gap-1.5">
+              <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
+              <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
+            </div>
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
+          )}
+        </td>
         <td className="px-3 py-2 text-xs text-slate-600">{formatDuration(task.estimatedTotalMinutes)}</td>
         <td className="px-3 py-2 text-xs text-slate-600">{formatDate(task.dueDate)}</td>
       </tr>
       {expanded && phases && (
         <tr className="border-t border-slate-100 bg-slate-50/40">
-          <td colSpan={8} className="px-10 py-3">
+          <td colSpan={9} className="px-10 py-3">
             <div className="grid gap-4 md:grid-cols-2">
               {phases.map((phase: TaskPhase) => (
                 <div key={phase.uuid} className="rounded-md border border-slate-200 bg-white p-3">

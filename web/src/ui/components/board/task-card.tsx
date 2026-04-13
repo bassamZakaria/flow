@@ -2,6 +2,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
+import { Avatar } from '../shared/avatar';
 import { formatDate, formatTaskNumber, humanizeStatus, priorityColor } from '@/core/utils/formatters';
 import { GripVertical } from 'lucide-react';
 
@@ -49,9 +50,18 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         </button>
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
-        <span>{task.type}</span>
-        {task.dueDate && <span>Due {formatDate(task.dueDate)}</span>}
+      <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2">
+          <span>{task.type}</span>
+          {task.dueDate && <span>Due {formatDate(task.dueDate)}</span>}
+        </div>
+        {task.assignee && (
+          <Avatar
+            name={`${task.assignee.firstName} ${task.assignee.lastName}`}
+            src={task.assignee.avatarUrl}
+            size="sm"
+          />
+        )}
       </div>
     </div>
   );

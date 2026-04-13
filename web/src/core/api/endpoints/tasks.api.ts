@@ -30,10 +30,12 @@ export const tasksApi = {
     type?: string;
     priority?: string;
     boardColumnUuid?: string;
+    assigneeUuid?: string;
+    projectListUuid?: string;
     creatorUuid?: string;
     labelUuids?: string[];
   }) => apiClient.post<Task>('/tasks', body),
-  update: (uuid: string, body: Partial<Task> & { labelUuids?: string[] }) =>
+  update: (uuid: string, body: Partial<Task> & { labelUuids?: string[]; assigneeUuid?: string; projectListUuid?: string }) =>
     apiClient.patch<Task>(`/tasks/${uuid}`, body),
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),
   move: (uuid: string, body: { boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
