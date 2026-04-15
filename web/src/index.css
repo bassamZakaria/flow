@@ -40,6 +40,17 @@ body {
   color: #ccc !important;
 }
 
+/* Touch-device tap targets (44px minimum per WCAG) */
+@media (pointer: coarse) {
+  button, a, select, [role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  input, textarea {
+    min-height: 44px;
+  }
+}
+
 /* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

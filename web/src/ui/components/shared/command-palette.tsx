@@ -345,12 +345,12 @@ export function CommandPalette({ open, onOpenChange }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/50 backdrop-blur-sm pt-[15vh]"
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/50 backdrop-blur-sm pt-[5vh] sm:pt-[15vh]"
       onClick={() => onOpenChange(false)}
       role="presentation"
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-slate-800"
+        className="w-[95vw] sm:w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-slate-800"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -386,7 +386,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
           id={listboxId}
           role="listbox"
           aria-label="Command palette results"
-          className="max-h-[360px] overflow-y-auto p-2"
+          className="max-h-[50vh] sm:max-h-[360px] overflow-y-auto p-2"
         >
           {searching && taskResults.length === 0 && (
             <div className="flex items-center justify-center py-6 text-sm text-slate-400 dark:text-slate-500">

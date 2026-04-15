@@ -92,7 +92,7 @@ export function GanttPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <Breadcrumbs items={[
             { label: 'Projects', href: '/projects' },
@@ -107,15 +107,15 @@ export function GanttPage() {
             <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
           </button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link to={`/board/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Trello size={14} /> Board</Button>
+            <Button variant="ghost" size="sm"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
           </Link>
           <Link to={`/list/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><List size={14} /> List</Button>
+            <Button variant="ghost" size="sm"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
           </Link>
           <Link to={`/calendar/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Calendar size={14} /> Calendar</Button>
+            <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           </Link>
           <Button onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
             <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}

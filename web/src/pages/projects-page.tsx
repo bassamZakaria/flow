@@ -240,7 +240,7 @@ function SpaceNode({
 
           {/* Empty state */}
           {space.folders.length === 0 && space.projects.length === 0 && (
-            <div className="px-10 py-4 text-sm text-slate-400 dark:text-slate-500">
+            <div className="px-6 sm:px-10 py-4 text-sm text-slate-400 dark:text-slate-500">
               No folders or projects in this space yet.
             </div>
           )}
@@ -283,7 +283,7 @@ function FolderNode({
     <div>
       <button
         onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-2 py-2 pl-10 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+        className="flex w-full items-center gap-2 py-2 pl-6 sm:pl-10 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
       >
         {expanded ? (
           <ChevronDown size={14} className="text-slate-400" />
@@ -309,13 +309,13 @@ function FolderNode({
             <ProjectRow key={project.uuid} project={project} indent={2} />
           ))}
           {folder.projects.length === 0 && (
-            <div className="py-2 pl-20 text-xs text-slate-400 dark:text-slate-500">
+            <div className="py-2 pl-10 sm:pl-20 text-xs text-slate-400 dark:text-slate-500">
               No projects in this folder.
             </div>
           )}
           <button
             onClick={onCreateProject}
-            className="flex items-center gap-1.5 py-1.5 pl-20 pr-4 text-xs font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-400"
+            className="flex items-center gap-1.5 py-1.5 pl-10 sm:pl-20 pr-4 text-xs font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-400"
           >
             <Plus size={12} /> Add project
           </button>
@@ -334,7 +334,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
   const boardPath = `/board/${p.uuid}`;
   const fav = isFavorite(boardPath);
 
-  const paddingLeft = indent === 1 ? 'pl-10' : 'pl-20';
+  const paddingLeft = indent === 1 ? 'pl-6 sm:pl-10' : 'pl-10 sm:pl-20';
 
   return (
     <div
@@ -355,31 +355,31 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
       <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{p.key}</span>
 
       {/* Quick-nav buttons */}
-      <div className="ml-2 hidden items-center gap-0.5 group-hover:flex">
+      <div className="ml-2 flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:transition-opacity">
         <Link
           to={`/board/${p.uuid}`}
-          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="Board"
         >
           <Trello size={13} />
         </Link>
         <Link
           to={`/list/${p.uuid}`}
-          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="List"
         >
           <List size={13} />
         </Link>
         <Link
           to={`/gantt/${p.uuid}`}
-          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="Gantt"
         >
           <BarChart3 size={13} />
         </Link>
         <Link
           to={`/calendar/${p.uuid}`}
-          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="Calendar"
         >
           <Calendar size={13} />
@@ -388,7 +388,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
           onClick={() =>
             fav ? removeFavorite(boardPath) : addFavorite(`${p.name} / Board`, boardPath)
           }
-          className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
+          className="rounded p-1.5 sm:p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
           aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
         >
           <Star size={13} className={fav ? 'fill-amber-400 text-amber-400' : ''} />

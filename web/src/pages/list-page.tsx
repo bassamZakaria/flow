@@ -148,7 +148,7 @@ export function ListPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <Breadcrumbs items={[
             { label: 'Projects', href: '/projects' },
@@ -163,19 +163,19 @@ export function ListPage() {
             <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
           </button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link to={`/board/${project.uuid}`}>
-            <Button variant="secondary" size="sm"><Trello size={14} /> Board</Button>
+            <Button variant="secondary" size="sm"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
           </Link>
           <Link to={`/gantt/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><BarChart3 size={14} /> Gantt</Button>
+            <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
           </Link>
           <Link to={`/calendar/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Calendar size={14} /> Calendar</Button>
+            <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           </Link>
           <div className="relative" ref={colDropdownRef}>
             <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)}>
-              <Columns size={14} /> Columns
+              <Columns size={14} /> <span className="hidden sm:inline">Columns</span>
             </Button>
             {colDropdownOpen && (
               <div className="absolute right-0 top-full z-30 mt-1 min-w-[180px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
@@ -202,10 +202,10 @@ export function ListPage() {
             onClick={toggleDensity}
             title={density === 'comfortable' ? 'Switch to compact' : 'Switch to comfortable'}
           >
-            <AlignJustify size={14} /> {density === 'compact' ? 'Compact' : 'Comfortable'}
+            <AlignJustify size={14} /> <span className="hidden sm:inline">{density === 'compact' ? 'Compact' : 'Comfortable'}</span>
           </Button>
           <Button variant="secondary" size="sm" onClick={() => exportTasksCsv(tasks, project.key)}>
-            <Download size={14} /> Export CSV
+            <Download size={14} /> <span className="hidden sm:inline">Export CSV</span>
           </Button>
           <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task

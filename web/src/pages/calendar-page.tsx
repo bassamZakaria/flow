@@ -114,6 +114,7 @@ function groupTasksByDate(tasks: Task[]): Map<string, Task[]> {
 }
 
 const MAX_VISIBLE_TASKS = 3;
+const MAX_VISIBLE_TASKS_MOBILE = 2;
 
 export function CalendarPage() {
   const { projectUuid } = useParams();
@@ -195,7 +196,7 @@ export function CalendarPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <Breadcrumbs items={[
             { label: 'Projects', href: '/projects' },
@@ -210,17 +211,17 @@ export function CalendarPage() {
             <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
           </button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link to={`/board/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Trello size={14} /> Board</Button>
+            <Button variant="ghost" size="sm"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
           </Link>
           <Link to={`/list/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><List size={14} /> List</Button>
+            <Button variant="ghost" size="sm"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
           </Link>
           <Link to={`/gantt/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><BarChart3 size={14} /> Gantt</Button>
+            <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
           </Link>
-          <Button variant="secondary" size="sm"><Calendar size={14} /> Calendar</Button>
+          <Button variant="secondary" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
           </Button>
@@ -260,7 +261,8 @@ export function CalendarPage() {
                   : 'bg-white text-slate-500 dark:bg-slate-900 dark:text-slate-400'
               }`}
             >
-              {day}
+              <span className="sm:hidden">{day[0]}</span>
+              <span className="hidden sm:inline">{day}</span>
             </div>
           ))}
         </div>
@@ -270,13 +272,15 @@ export function CalendarPage() {
           {calendarDays.map((day) => {
             const dayTasks = tasksByDate.get(day.dateKey) ?? [];
             const isExpanded = expandedDay === day.dateKey;
-            const visibleTasks = isExpanded ? dayTasks : dayTasks.slice(0, MAX_VISIBLE_TASKS);
-            const hiddenCount = dayTasks.length - MAX_VISIBLE_TASKS;
+            const isMobile = window.innerWidth < 640;
+            const maxVisible = isMobile ? MAX_VISIBLE_TASKS_MOBILE : MAX_VISIBLE_TASKS;
+            const visibleTasks = isExpanded ? dayTasks : dayTasks.slice(0, maxVisible);
+            const hiddenCount = dayTasks.length - maxVisible;
 
             return (
               <div
                 key={day.dateKey}
-                className={`min-h-[100px] border-b border-r border-slate-200 p-1.5 dark:border-slate-700 ${
+                className={`min-h-[60px] sm:min-h-[100px] border-b border-r border-slate-200 p-1.5 dark:border-slate-700 ${
                   day.isWeekend
                     ? 'bg-slate-50 dark:bg-slate-800/30'
                     : 'bg-white dark:bg-slate-900'
@@ -306,7 +310,7 @@ export function CalendarPage() {
                   {visibleTasks.map((task) => (
                     <button
                       key={task.uuid}
-                      className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] leading-tight hover:bg-slate-100 dark:hover:bg-slate-700/60"
+                      className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[10px] sm:text-[11px] leading-tight hover:bg-slate-100 dark:hover:bg-slate-700/60"
                       onClick={() => setSelectedTask(task)}
                       title={task.title}
                     >
@@ -326,7 +330,7 @@ export function CalendarPage() {
                       +{hiddenCount} more
                     </button>
                   )}
-                  {isExpanded && dayTasks.length > MAX_VISIBLE_TASKS && (
+                  {isExpanded && dayTasks.length > maxVisible && (
                     <button
                       className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/60"
                       onClick={() => setExpandedDay(null)}

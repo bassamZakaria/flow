@@ -65,7 +65,7 @@ export function BoardPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <Breadcrumbs items={[
             { label: 'Projects', href: '/projects' },
@@ -80,15 +80,15 @@ export function BoardPage() {
             <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
           </button>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link to={`/list/${project.uuid}`}>
-            <Button variant="secondary" size="sm"><List size={14} /> List</Button>
+            <Button variant="secondary" size="sm"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
           </Link>
           <Link to={`/gantt/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><BarChart3 size={14} /> Gantt</Button>
+            <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
           </Link>
           <Link to={`/calendar/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Calendar size={14} /> Calendar</Button>
+            <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           </Link>
           <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task

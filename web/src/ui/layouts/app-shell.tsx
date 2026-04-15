@@ -1,6 +1,6 @@
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Contrast, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
+import { Contrast, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
 import { Sidebar } from './sidebar';
 import { HealthBadge } from './health-badge';
 import { useTheme } from '@/core/hooks/use-theme';
@@ -12,6 +12,7 @@ import { CommandPalette } from '@/ui/components/shared/command-palette';
 import { NotificationInbox } from '@/ui/components/shared/notification-inbox';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+import { InstallPrompt } from '@/ui/components/shared/install-prompt';
 
 export function AppShell() {
   const { theme, toggle, highContrast, toggleHighContrast } = useTheme();
@@ -78,7 +79,7 @@ export function AppShell() {
             <Sidebar />
           </div>
           <button
-            className="absolute right-4 top-4 z-50 rounded-md bg-slate-800 p-2 text-white"
+            className="absolute right-4 top-4 z-50 rounded-md bg-slate-800 p-2.5 text-white"
             onClick={() => setMobileNav(false)}
             aria-label="Close navigation"
           >
@@ -91,7 +92,7 @@ export function AppShell() {
         <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-700 dark:bg-slate-900" role="banner">
           <div className="flex items-center gap-3">
             <button
-              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+              className="rounded-md p-2.5 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
               onClick={() => setMobileNav(true)}
               aria-label="Open navigation menu"
             >
@@ -100,6 +101,13 @@ export function AppShell() {
             <span className="text-sm font-medium text-slate-500 dark:text-slate-400">FlowPilot</span>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setShowCommandPalette(true)}
+              className="rounded-md p-2.5 text-slate-500 hover:bg-slate-100 sm:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+              aria-label="Search"
+            >
+              <Search size={18} />
+            </button>
             <button
               onClick={() => setShowCommandPalette(true)}
               className="hidden rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-400 hover:bg-slate-100 sm:block dark:border-slate-600 dark:hover:bg-slate-800"
@@ -181,6 +189,7 @@ export function AppShell() {
 
       <ShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} />
       <CommandPalette open={showCommandPalette} onOpenChange={setShowCommandPalette} />
+      <InstallPrompt />
     </div>
   );
 }

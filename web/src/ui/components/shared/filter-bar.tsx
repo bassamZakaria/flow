@@ -83,7 +83,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
       {/* Saved Views dropdown */}
       {projectUuid && (
         <div className="relative" ref={dropdownRef}>
@@ -169,7 +169,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         </div>
       )}
 
-      <div className="relative flex-1 min-w-[200px]">
+      <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px]">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <Input
           placeholder="Search tasks…"
@@ -179,7 +179,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         />
       </div>
 
-      <Select value={value.status} onChange={(e) => onChange({ ...value, status: e.target.value })} className="h-8 w-32 text-xs">
+      <Select value={value.status} onChange={(e) => onChange({ ...value, status: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
         <option value="">All statuses</option>
         <option value="TODO">To Do</option>
         <option value="ACTIVE">Active</option>
@@ -187,7 +187,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         <option value="CANCELLED">Cancelled</option>
       </Select>
 
-      <Select value={value.priority} onChange={(e) => onChange({ ...value, priority: e.target.value })} className="h-8 w-28 text-xs">
+      <Select value={value.priority} onChange={(e) => onChange({ ...value, priority: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
         <option value="">All priorities</option>
         <option value="URGENT">Urgent</option>
         <option value="HIGH">High</option>
@@ -196,14 +196,14 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         <option value="NONE">None</option>
       </Select>
 
-      <Select value={value.type} onChange={(e) => onChange({ ...value, type: e.target.value })} className="h-8 w-24 text-xs">
+      <Select value={value.type} onChange={(e) => onChange({ ...value, type: e.target.value })} className="h-8 w-full sm:w-24 text-xs">
         <option value="">All types</option>
         <option value="TASK">Task</option>
         <option value="BUG">Bug</option>
         <option value="EPIC">Epic</option>
       </Select>
 
-      <Select value={value.assignee} onChange={(e) => onChange({ ...value, assignee: e.target.value })} className="h-8 w-36 text-xs">
+      <Select value={value.assignee} onChange={(e) => onChange({ ...value, assignee: e.target.value })} className="h-8 w-full sm:w-36 text-xs">
         <option value="">All assignees</option>
         {users.map((u) => (
           <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
@@ -211,7 +211,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
       </Select>
 
       {labels.length > 0 && (
-        <Select value={value.label} onChange={(e) => onChange({ ...value, label: e.target.value })} className="h-8 w-28 text-xs">
+        <Select value={value.label} onChange={(e) => onChange({ ...value, label: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
           <option value="">All tags</option>
           {labels.map((l) => (
             <option key={l.uuid} value={l.uuid}>{l.name}</option>
@@ -219,9 +219,9 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         </Select>
       )}
 
-      <div className="h-5 w-px bg-slate-200 dark:bg-slate-600" />
+      <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-600" />
 
-      <Select value={value.sort} onChange={(e) => onChange({ ...value, sort: e.target.value })} className="h-8 w-32 text-xs">
+      <Select value={value.sort} onChange={(e) => onChange({ ...value, sort: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
         <option value="">Sort: Position</option>
         <option value="title">Title</option>
         <option value="priority">Priority</option>
@@ -239,7 +239,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         {value.order === 'ASC' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
       </button>
 
-      <Select value={value.groupBy} onChange={(e) => onChange({ ...value, groupBy: e.target.value })} className="h-8 w-32 text-xs">
+      <Select value={value.groupBy} onChange={(e) => onChange({ ...value, groupBy: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
         <option value="">Group: None</option>
         <option value="overallStatus">Status</option>
         <option value="priority">Priority</option>

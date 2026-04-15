@@ -1,0 +1,65 @@
+import { useState, useEffect } from 'react';
+import { Download, X } from 'lucide-react';
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+const DISMISSED_KEY = 'pwa-install-dismissed';
+
+export function InstallPrompt() {
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY) === '1');
+
+  useEffect(() => {
+    function handler(e: Event) {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    }
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  if (!deferredPrompt || dismissed) return null;
+
+  async function handleInstall() {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setDeferredPrompt(null);
+    }
+  }
+
+  function handleDismiss() {
+    localStorage.setItem(DISMISSED_KEY, '1');
+    setDismissed(true);
+  }
+
+  return (
+    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-lg border border-slate-200 bg-white p-3 shadow-lg md:left-auto md:right-6 dark:border-slate-700 dark:bg-slate-800">
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400">
+          <Download size={18} />
+        </div>
+        <p className="flex-1 text-sm text-slate-700 dark:text-slate-200">
+          Install FlowPilot for a better experience
+        </p>
+        <button
+          onClick={handleInstall}
+          className="shrink-0 rounded-md bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-700"
+        >
+          Install
+        </button>
+        <button
+          onClick={handleDismiss}
+          className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
+          aria-label="Dismiss install prompt"
+        >
+          <X size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}

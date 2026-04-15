@@ -165,7 +165,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
         </div>
 
         {/* Dates & Estimates */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
               <Calendar size={12} /> Start date

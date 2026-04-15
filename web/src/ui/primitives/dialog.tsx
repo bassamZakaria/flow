@@ -10,9 +10,9 @@ interface DialogProps {
 }
 
 const sizes = {
-  md: 'max-w-md',
-  lg: 'max-w-2xl',
-  xl: 'max-w-4xl',
+  md: 'max-w-[95vw] sm:max-w-md',
+  lg: 'max-w-[95vw] sm:max-w-2xl',
+  xl: 'max-w-[95vw] sm:max-w-4xl',
 };
 
 export function Dialog({ open, onOpenChange, title, children, size = 'md' }: DialogProps) {
@@ -99,7 +99,7 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md' }: Dia
             <X size={18} />
           </button>
         </div>
-        <div className="p-5 overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-5 overflow-y-auto">{children}</div>
       </div>
     </div>
   );
