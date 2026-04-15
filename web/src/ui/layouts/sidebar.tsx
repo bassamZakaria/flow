@@ -26,7 +26,7 @@ export function Sidebar() {
   const { data: hierarchyData } = useHierarchy(ws?.uuid);
 
   return (
-    <aside className="flex h-full w-56 flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+    <aside data-cy="sidebar" className="flex h-full w-56 flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
       <div className="flex h-14 items-center gap-2 border-b border-slate-200 px-4 dark:border-slate-700">
         <div className="flex h-8 w-8 items-center justify-center rounded-md bg-brand text-sm font-bold text-white">
           F
@@ -34,7 +34,7 @@ export function Sidebar() {
         <span className="text-lg font-semibold text-slate-900 dark:text-white">FlowPilot</span>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3" aria-label="Main navigation">
+      <nav data-cy="main-nav" className="flex-1 overflow-y-auto p-3" aria-label="Main navigation">
         <ul className="space-y-1" role="list">
           {NAV.map(({ to, label, icon: Icon }) => {
             const active = location.pathname.startsWith(to);
@@ -42,6 +42,7 @@ export function Sidebar() {
               <li key={to}>
                 <Link
                   to={to}
+                  data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                   aria-current={active ? 'page' : undefined}
                   className={clsx(
                     'flex items-center gap-3 rounded-md px-3 py-3 sm:py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',

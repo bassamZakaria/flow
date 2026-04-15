@@ -348,7 +348,7 @@ export function SquadsPage() {
             </p>
           </div>
         </div>
-        <Button size="sm" onClick={openCreate}>
+        <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
           <Plus size={14} /> New Squad
         </Button>
       </div>

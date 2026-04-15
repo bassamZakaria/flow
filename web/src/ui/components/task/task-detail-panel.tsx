@@ -54,6 +54,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity' | 'phases'>('comments');
+  const [timerPhaseUuid, setTimerPhaseUuid] = useState<string>('');
 
   if (!task) return null;
 
@@ -120,18 +121,39 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                 <Square size={12} /> Stop timer
               </Button>
             ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  if (firstUser && task) {
-                    startTimer.mutate({ taskUuid: task.uuid, userUuid: firstUser.uuid });
-                  }
-                }}
-                disabled={startTimer.isPending || !firstUser}
-              >
-                <Play size={12} /> Start timer
-              </Button>
+              <>
+                {!isEpic && phases && phases.length > 0 && (
+                  <Select
+                    value={timerPhaseUuid}
+                    onChange={(e) => setTimerPhaseUuid(e.target.value)}
+                    className="h-7 w-36 text-xs"
+                    aria-label="Log time to phase"
+                  >
+                    <option value="">Whole task</option>
+                    {phases.map((ph: TaskPhase) => (
+                      <option key={ph.uuid} value={ph.uuid}>
+                        {ph.phaseType} — {humanizeStatus(ph.status)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    if (firstUser && task) {
+                      startTimer.mutate({
+                        taskUuid: task.uuid,
+                        userUuid: firstUser.uuid,
+                        ...(timerPhaseUuid ? { phaseUuid: timerPhaseUuid } : {}),
+                      });
+                    }
+                  }}
+                  disabled={startTimer.isPending || !firstUser}
+                >
+                  <Play size={12} /> Start timer
+                </Button>
+              </>
             )}
             {isTimerForThisTask && (
               <span className="flex items-center gap-1 text-xs text-blue-600">

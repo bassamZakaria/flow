@@ -269,6 +269,49 @@ export class TasksService {
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
+  async globalSearch(q: string): Promise<{
+    tasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; projectUuid: string; type: string; overallStatus: string; priority: string }>;
+    projects: Array<{ uuid: string; name: string; key: string }>;
+  }> {
+    if (!q || q.trim().length < 2) return { tasks: [], projects: [] };
+    const like = `%${q.trim()}%`;
+
+    const tasks = await this.taskRepo
+      .createQueryBuilder('t')
+      .leftJoin('t.project', 'p')
+      .select([
+        't.uuid AS uuid',
+        't.title AS title',
+        't.taskNumber AS taskNumber',
+        'p.key AS projectKey',
+        'p.uuid AS projectUuid',
+        't.type AS type',
+        't.overall_status AS overallStatus',
+        't.priority AS priority',
+      ])
+      .where(new Brackets((b) => {
+        b.where('t.title LIKE :q', { q: like })
+          .orWhere('t.description LIKE :q', { q: like });
+      }))
+      .andWhere('t.deleted_at IS NULL')
+      .orderBy('t.updatedAt', 'DESC')
+      .limit(15)
+      .getRawMany();
+
+    const projects = await this.dataSource
+      .getRepository(Project)
+      .createQueryBuilder('p')
+      .select(['p.uuid AS uuid', 'p.name AS name', 'p.key AS key'])
+      .where(new Brackets((b) => {
+        b.where('p.name LIKE :q', { q: like })
+          .orWhere('p.key LIKE :q', { q: like });
+      }))
+      .limit(5)
+      .getRawMany();
+
+    return { tasks, projects };
+  }
+
   async findByUuid(uuid: string): Promise<Task> {
     const task = await this.taskRepo.findOne({
       where: { uuid },

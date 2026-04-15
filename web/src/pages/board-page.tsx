@@ -90,7 +90,7 @@ export function BoardPage() {
           <Link to={`/calendar/${project.uuid}`}>
             <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           </Link>
-          <Button size="sm" onClick={() => setShowCreate(true)}>
+          <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
           </Button>
         </div>

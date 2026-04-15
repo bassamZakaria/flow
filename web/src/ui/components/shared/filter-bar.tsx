@@ -172,6 +172,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
       <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px]">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <Input
+          data-search-input
           placeholder="Search tasks…"
           value={value.q}
           onChange={(e) => onChange({ ...value, q: e.target.value })}

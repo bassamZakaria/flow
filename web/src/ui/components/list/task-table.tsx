@@ -9,7 +9,7 @@ import {
   priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePhasesForTask } from '@/core/hooks/use-phases';
 import { useBulkUpdateTasks, useCreateTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
@@ -27,6 +27,71 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+
+// ---------------------------------------------------------------------------
+// Column resize hook
+// ---------------------------------------------------------------------------
+
+const DEFAULT_WIDTHS: Record<string, number> = {
+  checkbox: 40,
+  expand: 40,
+  key: 96,
+  title: 300,
+  type: 96,
+  status: 112,
+  priority: 112,
+  assignee: 112,
+  estimate: 96,
+  due: 112,
+};
+
+const MIN_COL_WIDTH = 60;
+
+function useColumnResize(initialWidths: Record<string, number> = DEFAULT_WIDTHS) {
+  const [widths, setWidths] = useState(initialWidths);
+  const dragState = useRef<{ col: string; startX: number; startW: number } | null>(null);
+
+  useEffect(() => {
+    function onMouseMove(e: MouseEvent) {
+      if (!dragState.current) return;
+      const delta = e.clientX - dragState.current.startX;
+      const newW = Math.max(MIN_COL_WIDTH, dragState.current.startW + delta);
+      setWidths((prev) => ({ ...prev, [dragState.current!.col]: newW }));
+    }
+    function onMouseUp() {
+      dragState.current = null;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    }
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    return () => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    };
+  }, []);
+
+  function startResize(col: string, e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    dragState.current = { col, startX: e.clientX, startW: widths[col] ?? DEFAULT_WIDTHS[col] ?? 100 };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }
+
+  return { widths, startResize };
+}
+
+function ResizeHandle({ col, onMouseDown }: { col: string; onMouseDown: (col: string, e: React.MouseEvent) => void }) {
+  return (
+    <div
+      className="absolute right-0 top-0 h-full w-1 cursor-col-resize hover:bg-brand-400/50"
+      onMouseDown={(e) => onMouseDown(col, e)}
+      role="separator"
+      aria-orientation="vertical"
+    />
+  );
+}
 
 interface Props {
   tasks: Task[];
@@ -83,6 +148,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const tableRef = useRef<HTMLDivElement>(null);
   const [renderLimit, setRenderLimit] = useState(RENDER_BATCH);
+  const { widths, startResize } = useColumnResize();
 
   const col = (name: string) => visibleColumns.has(name);
   const cellPy = density === 'compact' ? 'py-1' : 'py-2';
@@ -374,10 +440,22 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
         </div>
       )}
 
-      <table className="w-full text-left text-sm">
+      <table className="w-full text-left text-sm" style={{ tableLayout: 'fixed' }}>
+        <colgroup>
+          <col style={{ width: widths.checkbox }} />
+          <col style={{ width: widths.expand }} />
+          <col style={{ width: widths.key }} />
+          <col style={{ width: widths.title }} />
+          {col('type') && <col style={{ width: widths.type }} />}
+          {col('status') && <col style={{ width: widths.status }} />}
+          {col('priority') && <col style={{ width: widths.priority }} />}
+          {col('assignee') && <col style={{ width: widths.assignee }} />}
+          {col('estimate') && <col style={{ width: widths.estimate }} />}
+          {col('due') && <col style={{ width: widths.due }} />}
+        </colgroup>
         <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
           <tr>
-            <th className={`w-10 px-3 ${cellPy}`}>
+            <th className={`px-3 ${cellPy}`}>
               <input
                 type="checkbox"
                 checked={tasks.length > 0 && selected.size === tasks.length}
@@ -386,15 +464,15 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
                 aria-label="Select all tasks"
               />
             </th>
-            <th className={`w-10 px-3 ${cellPy}`}></th>
-            <th className={`w-24 px-3 ${cellPy}`}>Key</th>
-            <th className={`px-3 ${cellPy}`}>Title</th>
-            {col('type') && <th className={`w-24 px-3 ${cellPy}`}>Type</th>}
-            {col('status') && <th className={`w-28 px-3 ${cellPy}`}>Status</th>}
-            {col('priority') && <th className={`w-28 px-3 ${cellPy}`}>Priority</th>}
-            {col('assignee') && <th className={`w-28 px-3 ${cellPy}`}>Assignee</th>}
-            {col('estimate') && <th className={`w-24 px-3 ${cellPy}`}>Est.</th>}
-            {col('due') && <th className={`w-28 px-3 ${cellPy}`}>Due</th>}
+            <th className={`px-3 ${cellPy}`}></th>
+            <th className={`relative px-3 ${cellPy}`}>Key<ResizeHandle col="key" onMouseDown={startResize} /></th>
+            <th className={`relative px-3 ${cellPy}`}>Title<ResizeHandle col="title" onMouseDown={startResize} /></th>
+            {col('type') && <th className={`relative px-3 ${cellPy}`}>Type<ResizeHandle col="type" onMouseDown={startResize} /></th>}
+            {col('status') && <th className={`relative px-3 ${cellPy}`}>Status<ResizeHandle col="status" onMouseDown={startResize} /></th>}
+            {col('priority') && <th className={`relative px-3 ${cellPy}`}>Priority<ResizeHandle col="priority" onMouseDown={startResize} /></th>}
+            {col('assignee') && <th className={`relative px-3 ${cellPy}`}>Assignee<ResizeHandle col="assignee" onMouseDown={startResize} /></th>}
+            {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Est.<ResizeHandle col="estimate" onMouseDown={startResize} /></th>}
+            {col('due') && <th className={`relative px-3 ${cellPy}`}>Due<ResizeHandle col="due" onMouseDown={startResize} /></th>}
           </tr>
         </thead>
         <tbody>

@@ -71,10 +71,10 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Create task">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} data-cy="create-task-form" className="space-y-4">
         <div>
           <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Title</label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What needs to be done?" autoFocus />
+          <Input data-cy="task-title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What needs to be done?" autoFocus />
         </div>
         <div>
           <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Description</label>
@@ -152,7 +152,7 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
 
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button type="submit" disabled={createTask.isPending}>
+          <Button type="submit" data-cy="create-task-submit" disabled={createTask.isPending}>
             {createTask.isPending ? 'Creating…' : 'Create task'}
           </Button>
         </div>

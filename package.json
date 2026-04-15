@@ -15,7 +15,9 @@
     "api:dev": "npm run dev -w api",
     "api:seed": "npm run seed -w api",
     "api:migration:run": "npm run migration:run -w api",
-    "web:dev": "npm run dev -w web"
+    "web:dev": "npm run dev -w web",
+    "e2e": "npm run cy:run -w web",
+    "e2e:open": "npm run cy:open -w web"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",

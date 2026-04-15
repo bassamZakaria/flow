@@ -49,6 +49,11 @@ export class TasksController {
     return this.tasksService.create(dto);
   }
 
+  @Get('search')
+  globalSearch(@Query('q') q: string) {
+    return this.tasksService.globalSearch(q);
+  }
+
   @Get('projects/:projectUuid/tasks')
   listForProject(@Param('projectUuid') projectUuid: string, @Query() dto: ListTasksDto) {
     return this.tasksService.listForProject(projectUuid, dto);

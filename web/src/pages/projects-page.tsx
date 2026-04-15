@@ -75,10 +75,10 @@ export function ProjectsPage() {
         </div>
         {primaryWorkspace && (
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setShowCreateSpace(true)}>
+            <Button variant="secondary" data-cy="new-space-button" onClick={() => setShowCreateSpace(true)}>
               <Layers size={16} /> New space
             </Button>
-            <Button onClick={() => setShowCreateProject({})}>
+            <Button data-cy="new-project-button" onClick={() => setShowCreateProject({})}>
               <Plus size={16} /> New project
             </Button>
           </div>

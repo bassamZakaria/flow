@@ -19,7 +19,27 @@ export interface ListTasksParams {
   order?: string;
 }
 
+export interface GlobalSearchResult {
+  tasks: Array<{
+    uuid: string;
+    title: string;
+    taskNumber: number;
+    projectKey: string;
+    projectUuid: string;
+    type: string;
+    overallStatus: string;
+    priority: string;
+  }>;
+  projects: Array<{
+    uuid: string;
+    name: string;
+    key: string;
+  }>;
+}
+
 export const tasksApi = {
+  globalSearch: (q: string) =>
+    apiClient.get<GlobalSearchResult>('/search', { q }),
   listForProject: (projectUuid: string, params?: ListTasksParams) =>
     apiClient.get<Paginated<Task>>(
       `/projects/${projectUuid}/tasks`,

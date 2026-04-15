@@ -111,6 +111,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
     <div
       ref={setNodeRef}
       style={style}
+      data-cy="task-card"
       className="group cursor-pointer rounded-md border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-500 hover:shadow dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-400"
       onClick={onClick}
       onContextMenu={handleContextMenu}

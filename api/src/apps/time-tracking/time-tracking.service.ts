@@ -5,9 +5,11 @@ import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.enti
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskPhase } from '@/data-service/entities/task/task-phase.entity';
 import { User } from '@/data-service/entities/user/user.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import {
   CreateManualEntryDto,
+  EstimatesVsActualsDto,
   ListTimeEntriesDto,
   ReportSummaryDto,
   StartTimerDto,
@@ -183,5 +185,76 @@ export class TimeTrackingService {
       totalMinutes,
       byGroup: Array.from(grouped.entries()).map(([key, minutes]) => ({ key, minutes })),
     };
+  }
+
+  async estimatesVsActuals(dto: EstimatesVsActualsDto): Promise<{
+    items: Array<{
+      taskId: number;
+      taskUuid: string;
+      taskTitle: string;
+      taskNumber: number;
+      projectKey: string;
+      estimatedMinutes: number;
+      actualMinutes: number;
+      variance: number;
+      variancePercent: number | null;
+    }>;
+    totals: { estimatedMinutes: number; actualMinutes: number; variance: number; variancePercent: number | null };
+  }> {
+    const taskQb = this.taskRepo.createQueryBuilder('t')
+      .leftJoinAndSelect('t.project', 'p');
+
+    if (dto.projectUuid) {
+      const project = await this.dataSource.getRepository(Project).findOne({ where: { uuid: dto.projectUuid } });
+      if (project) taskQb.andWhere('t.project_id = :pid', { pid: project.id });
+    }
+
+    // Only tasks with some estimate or logged time
+    taskQb.andWhere('t.estimated_total_minutes > 0');
+    const tasksWithEstimates = await taskQb.getMany();
+
+    // Get actual time per task
+    const entryQb = this.entryRepo.createQueryBuilder('e')
+      .select('e.task_id', 'taskId')
+      .addSelect('COALESCE(SUM(e.duration_minutes), 0)', 'total')
+      .groupBy('e.task_id');
+
+    if (dto.from) entryQb.andWhere('e.start_time >= :from', { from: dto.from });
+    if (dto.to) entryQb.andWhere('e.start_time <= :to', { to: dto.to });
+
+    const actuals: Array<{ taskId: number; total: number }> = await entryQb.getRawMany();
+    const actualMap = new Map(actuals.map((a) => [a.taskId, Number(a.total)]));
+
+    const items = tasksWithEstimates.map((t) => {
+      const estimated = t.estimatedTotalMinutes ?? 0;
+      const actual = actualMap.get(t.id) ?? 0;
+      const variance = actual - estimated;
+      return {
+        taskId: t.id,
+        taskUuid: t.uuid,
+        taskTitle: t.title,
+        taskNumber: t.taskNumber,
+        projectKey: (t as any).project?.key ?? '',
+        estimatedMinutes: estimated,
+        actualMinutes: actual,
+        variance,
+        variancePercent: estimated > 0 ? Math.round((variance / estimated) * 100) : null,
+      };
+    });
+
+    const totals = items.reduce(
+      (acc, i) => ({
+        estimatedMinutes: acc.estimatedMinutes + i.estimatedMinutes,
+        actualMinutes: acc.actualMinutes + i.actualMinutes,
+        variance: acc.variance + i.variance,
+        variancePercent: null as number | null,
+      }),
+      { estimatedMinutes: 0, actualMinutes: 0, variance: 0, variancePercent: null as number | null },
+    );
+    totals.variancePercent = totals.estimatedMinutes > 0
+      ? Math.round((totals.variance / totals.estimatedMinutes) * 100)
+      : null;
+
+    return { items, totals };
   }
 }

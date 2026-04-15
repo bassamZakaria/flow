@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { boardsApi } from '@/core/api/endpoints/boards.api';
 
 export function useBoardsForProject(projectUuid: string | undefined) {
@@ -14,5 +14,15 @@ export function useBoard(boardUuid: string | undefined) {
     queryKey: ['board', boardUuid],
     queryFn: () => boardsApi.get(boardUuid!),
     enabled: !!boardUuid,
+  });
+}
+
+export function useReorderColumns(boardUuid: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => boardsApi.reorderColumns(boardUuid!, ids),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['board', boardUuid] });
+    },
   });
 }

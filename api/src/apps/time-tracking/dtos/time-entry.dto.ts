@@ -75,3 +75,14 @@ export class ReportSummaryDto {
   @StringField({ optional: true })
   groupBy?: 'task' | 'user' | 'day';
 }
+
+export class EstimatesVsActualsDto {
+  @UUIDField({ optional: true })
+  projectUuid?: string;
+
+  @DateField({ optional: true })
+  from?: Date;
+
+  @DateField({ optional: true })
+  to?: Date;
+}

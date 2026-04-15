@@ -1,5 +1,7 @@
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useDroppable } from '@dnd-kit/core';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical } from 'lucide-react';
 import { BoardColumn, Task } from '@/core/types/domain';
 import { TaskCard } from './task-card';
 
@@ -8,18 +10,45 @@ interface Props {
   tasks: Task[];
   projectKey: string;
   onTaskClick: (task: Task) => void;
+  isDragOverlay?: boolean;
 }
 
 export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) {
-  const { setNodeRef, isOver } = useDroppable({
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setSortableRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
     id: column.uuid,
     data: { type: 'column', column },
   });
 
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: column.uuid,
+    data: { type: 'column', column },
+  });
+
+  const style = {
+    transform: CSS.Transform.toString(transform ? { ...transform, scaleX: 1, scaleY: 1 } : null),
+    transition,
+    opacity: isDragging ? 0.4 : 1,
+  };
+
   return (
-    <div className="flex h-full w-72 shrink-0 flex-col">
+    <div ref={setSortableRef} style={style} data-cy="kanban-column" className="flex h-full w-72 shrink-0 flex-col">
       <div className="flex items-center justify-between rounded-t-md border border-b-0 border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
         <div className="flex items-center gap-2">
+          <button
+            className="cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing dark:text-slate-500 dark:hover:text-slate-300"
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag column ${column.name}`}
+          >
+            <GripVertical size={14} />
+          </button>
           <span
             className="h-2.5 w-2.5 rounded-full"
             style={{ background: column.color }}
@@ -33,7 +62,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
       </div>
 
       <div
-        ref={setNodeRef}
+        ref={setDropRef}
         className={`flex-1 overflow-y-auto rounded-b-md border border-slate-200 p-2 transition-colors dark:border-slate-700 ${isOver ? 'bg-brand-50 dark:bg-brand-500/10' : 'bg-white dark:bg-slate-900'}`}
       >
         <SortableContext items={tasks.map((t) => t.uuid)} strategy={verticalListSortingStrategy}>

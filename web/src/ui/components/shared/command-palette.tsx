@@ -18,11 +18,10 @@ import {
   FileText,
   CornerDownLeft,
   Users,
+  Kanban,
+  User,
 } from 'lucide-react';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
-import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
-import { tasksApi } from '@/core/api/endpoints/tasks.api';
-import { Project } from '@/core/types/domain';
+import { tasksApi, GlobalSearchResult } from '@/core/api/endpoints/tasks.api';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -33,7 +32,7 @@ interface PaletteItem {
   icon: React.ReactNode;
   title: string;
   subtitle?: string;
-  section: 'tasks' | 'navigation' | 'actions';
+  section: 'tasks' | 'projects' | 'navigation' | 'actions';
   onSelect: () => void;
 }
 
@@ -46,7 +45,7 @@ interface Props {
 // Constants
 // ---------------------------------------------------------------------------
 
-const DEBOUNCE_MS = 300;
+const DEBOUNCE_MS = 250;
 
 // ---------------------------------------------------------------------------
 // Component
@@ -62,14 +61,8 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
-  const [taskResults, setTaskResults] = useState<PaletteItem[]>([]);
+  const [searchResults, setSearchResults] = useState<PaletteItem[]>([]);
   const [searching, setSearching] = useState(false);
-
-  // Fetch workspace + projects for task search
-  const { data: workspacesData } = useWorkspaces();
-  const workspace = workspacesData?.items[0];
-  const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
-  const projects = projectsData?.items ?? [];
 
   // ---------------------------------------------------------------------------
   // Navigation + action items (always shown)
@@ -125,6 +118,14 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         section: 'navigation',
         onSelect: () => navigate('/import'),
       },
+      {
+        id: 'nav-profile',
+        icon: <User size={16} />,
+        title: 'Profile & Preferences',
+        subtitle: 'User settings and preferences',
+        section: 'navigation',
+        onSelect: () => navigate('/profile'),
+      },
     ];
 
     const actions: PaletteItem[] = [
@@ -151,12 +152,12 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   }, [query]);
 
   // ---------------------------------------------------------------------------
-  // Search tasks across all projects
+  // Global search
   // ---------------------------------------------------------------------------
 
   useEffect(() => {
-    if (!debouncedQuery || projects.length === 0) {
-      setTaskResults([]);
+    if (!debouncedQuery || debouncedQuery.length < 2) {
+      setSearchResults([]);
       setSearching(false);
       return;
     }
@@ -164,42 +165,44 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     let cancelled = false;
     setSearching(true);
 
-    const projectMap = new Map<number, Project>();
-    projects.forEach((p) => projectMap.set(p.id, p));
-
-    Promise.allSettled(
-      projects.map((project) =>
-        tasksApi
-          .listForProject(project.uuid, { q: debouncedQuery, pageSize: 5 })
-          .then((res) => ({ project, tasks: res.items })),
-      ),
-    ).then((results) => {
+    tasksApi.globalSearch(debouncedQuery).then((result) => {
       if (cancelled) return;
 
       const items: PaletteItem[] = [];
-      for (const r of results) {
-        if (r.status !== 'fulfilled') continue;
-        const { project, tasks } = r.value;
-        for (const task of tasks) {
-          items.push({
-            id: `task-${task.uuid}`,
-            icon: <FileText size={16} />,
-            title: task.title,
-            subtitle: `${project.key}-${task.taskNumber} · ${project.name}`,
-            section: 'tasks',
-            onSelect: () => navigate(`/list/${project.uuid}?task=${task.uuid}`),
-          });
-        }
+
+      for (const t of result.tasks) {
+        items.push({
+          id: `task-${t.uuid}`,
+          icon: <FileText size={16} />,
+          title: t.title,
+          subtitle: `${t.projectKey}-${t.taskNumber} · ${t.type} · ${t.overallStatus}`,
+          section: 'tasks',
+          onSelect: () => navigate(`/list/${t.projectUuid}?task=${t.uuid}`),
+        });
       }
 
-      setTaskResults(items);
+      for (const p of result.projects) {
+        items.push({
+          id: `project-${p.uuid}`,
+          icon: <Kanban size={16} />,
+          title: p.name,
+          subtitle: p.key,
+          section: 'projects',
+          onSelect: () => navigate(`/board/${p.uuid}`),
+        });
+      }
+
+      setSearchResults(items);
       setSearching(false);
+    }).catch(() => {
+      if (!cancelled) {
+        setSearchResults([]);
+        setSearching(false);
+      }
     });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [debouncedQuery, projects, navigate]);
+    return () => { cancelled = true; };
+  }, [debouncedQuery, navigate]);
 
   // ---------------------------------------------------------------------------
   // Build the flat list of visible items
@@ -215,16 +218,17 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     );
   }, [query, staticItems]);
 
-  const allItems = useMemo(() => [...taskResults, ...filteredStatic], [taskResults, filteredStatic]);
+  const allItems = useMemo(() => [...searchResults, ...filteredStatic], [searchResults, filteredStatic]);
 
-  // Group items by section for rendering
   const sections = useMemo(() => {
     const grouped: { label: string; items: PaletteItem[] }[] = [];
     const taskItems = allItems.filter((i) => i.section === 'tasks');
+    const projectItems = allItems.filter((i) => i.section === 'projects');
     const navItems = allItems.filter((i) => i.section === 'navigation');
     const actionItems = allItems.filter((i) => i.section === 'actions');
 
     if (taskItems.length > 0) grouped.push({ label: 'Tasks', items: taskItems });
+    if (projectItems.length > 0) grouped.push({ label: 'Projects', items: projectItems });
     if (navItems.length > 0) grouped.push({ label: 'Navigation', items: navItems });
     if (actionItems.length > 0) grouped.push({ label: 'Actions', items: actionItems });
 
@@ -240,12 +244,10 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       previousFocus.current = document.activeElement;
       setQuery('');
       setDebouncedQuery('');
-      setTaskResults([]);
+      setSearchResults([]);
       setActiveIndex(0);
       setSearching(false);
-      // Focus the input after paint
       requestAnimationFrame(() => inputRef.current?.focus());
-      // Prevent body scroll
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -254,9 +256,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         previousFocus.current = null;
       }
     }
-    return () => {
-      document.body.style.overflow = '';
-    };
+    return () => { document.body.style.overflow = ''; };
   }, [open]);
 
   // ---------------------------------------------------------------------------
@@ -301,20 +301,14 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     [allItems, activeIndex, onOpenChange, selectItem],
   );
 
-  // Reset active index when items change
   useEffect(() => {
     setActiveIndex(0);
   }, [allItems.length]);
 
-  // Scroll the active item into view
   useEffect(() => {
     const el = listRef.current?.querySelector(`[data-index="${activeIndex}"]`);
     el?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex]);
-
-  // ---------------------------------------------------------------------------
-  // Focus trap (Escape is already handled in handleKeyDown)
-  // ---------------------------------------------------------------------------
 
   useEffect(() => {
     if (!open) return;
@@ -327,7 +321,6 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       }
     }
 
-    // Use capture so it fires before other listeners
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [open, onOpenChange]);
@@ -340,7 +333,6 @@ export function CommandPalette({ open, onOpenChange }: Props) {
 
   const activeItemId = allItems[activeIndex]?.id;
 
-  // Build a flat index counter for data-index attributes
   let flatIndex = -1;
 
   return (
@@ -365,7 +357,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Search tasks, navigate, or take an action..."
+            placeholder="Search tasks, projects, or navigate..."
             className="h-12 w-full border-0 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
             role="combobox"
             aria-expanded="true"
@@ -388,13 +380,13 @@ export function CommandPalette({ open, onOpenChange }: Props) {
           aria-label="Command palette results"
           className="max-h-[50vh] sm:max-h-[360px] overflow-y-auto p-2"
         >
-          {searching && taskResults.length === 0 && (
+          {searching && searchResults.length === 0 && (
             <div className="flex items-center justify-center py-6 text-sm text-slate-400 dark:text-slate-500">
               Searching...
             </div>
           )}
 
-          {!searching && debouncedQuery && taskResults.length === 0 && filteredStatic.length === 0 && (
+          {!searching && debouncedQuery.length >= 2 && searchResults.length === 0 && filteredStatic.length === 0 && (
             <div className="flex items-center justify-center py-6 text-sm text-slate-400 dark:text-slate-500">
               No results for &ldquo;{debouncedQuery}&rdquo;
             </div>

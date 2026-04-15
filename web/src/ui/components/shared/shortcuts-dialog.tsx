@@ -14,22 +14,35 @@ const GROUPS: ShortcutGroup[] = [
       { keys: { key: 'p', shift: true }, label: 'Go to Projects' },
       { keys: { key: 't', shift: true }, label: 'Go to Timesheets' },
       { keys: { key: 'w', shift: true }, label: 'Go to Workload' },
+      { keys: { key: 's', shift: true }, label: 'Go to Standup' },
+      { keys: { key: 'q', shift: true }, label: 'Go to Squads' },
+      { keys: { key: 'i', shift: true }, label: 'Go to Import' },
+      { keys: { key: 'u', shift: true }, label: 'Go to Profile' },
     ],
   },
   {
-    title: 'Tasks',
+    title: 'Search & Command',
+    items: [
+      { keys: { key: 'k', ctrl: true }, label: 'Open command palette' },
+      { keys: { key: '/' }, label: 'Open command palette (alt)' },
+      { keys: { key: 'f', ctrl: true }, label: 'Focus search input' },
+    ],
+  },
+  {
+    title: 'Tasks (List View)',
     items: [
       { keys: { key: 'n' }, label: 'New task' },
       { keys: { key: 'Escape' }, label: 'Close dialog / deselect' },
-      { keys: { key: 'f', ctrl: true }, label: 'Focus search' },
+      { keys: { key: 'ArrowUp' }, label: 'Previous task' },
+      { keys: { key: 'ArrowDown' }, label: 'Next task' },
+      { keys: { key: 'Enter' }, label: 'Open selected task' },
     ],
   },
   {
-    title: 'General',
+    title: 'Appearance',
     items: [
-      { keys: { key: 'k', ctrl: true }, label: 'Open command palette' },
-      { keys: { key: '?' }, label: 'Show keyboard shortcuts' },
       { keys: { key: 'd', shift: true }, label: 'Toggle dark/light mode' },
+      { keys: { key: '?' }, label: 'Show keyboard shortcuts' },
     ],
   },
 ];

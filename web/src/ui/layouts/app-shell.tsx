@@ -1,6 +1,6 @@
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Contrast, LogOut, Menu, Moon, Search, Sun, X } from 'lucide-react';
+import { Contrast, LogOut, Menu, Moon, Search, Settings, Sun, User, X } from 'lucide-react';
 import { Sidebar } from './sidebar';
 import { HealthBadge } from './health-badge';
 import { useTheme } from '@/core/hooks/use-theme';
@@ -48,13 +48,24 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts — Navigation
   useHotkey('?', () => setShowShortcuts(true), { description: 'Show keyboard shortcuts' });
   useHotkey('d', () => toggle(), { shift: true, description: 'Toggle dark/light mode' });
   useHotkey('g', () => navigate('/dashboard'), { shift: true, description: 'Go to Dashboard' });
   useHotkey('p', () => navigate('/projects'), { shift: true, description: 'Go to Projects' });
   useHotkey('t', () => navigate('/timesheets'), { shift: true, description: 'Go to Timesheets' });
   useHotkey('w', () => navigate('/workload'), { shift: true, description: 'Go to Workload' });
+  useHotkey('s', () => navigate('/standup'), { shift: true, description: 'Go to Standup' });
+  useHotkey('q', () => navigate('/squads'), { shift: true, description: 'Go to Squads' });
+  useHotkey('i', () => navigate('/import'), { shift: true, description: 'Go to Import' });
+  useHotkey('u', () => navigate('/profile'), { shift: true, description: 'Go to Profile' });
+
+  // Global — Actions
+  useHotkey('f', () => {
+    const input = document.querySelector<HTMLInputElement>('[data-search-input]');
+    if (input) { input.focus(); input.select(); }
+  }, { ctrl: true, description: 'Focus search input' });
+  useHotkey('/', () => setShowCommandPalette(true), { description: 'Open command palette' });
 
   return (
     <div className="flex h-full bg-slate-50 dark:bg-slate-950">
@@ -110,6 +121,7 @@ export function AppShell() {
             </button>
             <button
               onClick={() => setShowCommandPalette(true)}
+              data-cy="search-button"
               className="hidden rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-400 hover:bg-slate-100 sm:block dark:border-slate-600 dark:hover:bg-slate-800"
               aria-label="Search"
             >
@@ -125,6 +137,7 @@ export function AppShell() {
             <NotificationInbox />
             <button
               onClick={toggle}
+              data-cy="theme-toggle"
               className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
               title={theme === 'dark' ? 'Switch to light mode (Shift+D)' : 'Switch to dark mode (Shift+D)'}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -140,21 +153,28 @@ export function AppShell() {
             >
               <Contrast size={16} />
             </button>
-            {flags.authEnabled && user && (
-              <div className="relative" ref={userMenuRef}>
-                <button
-                  onClick={() => setShowUserMenu((v) => !v)}
-                  className="rounded-full ring-2 ring-transparent hover:ring-brand-400 transition-shadow"
-                  aria-label="User menu"
-                >
+            <div className="relative" ref={userMenuRef}>
+              <button
+                onClick={() => setShowUserMenu((v) => !v)}
+                data-cy="user-menu-button"
+                className="rounded-full ring-2 ring-transparent hover:ring-brand-400 transition-shadow"
+                aria-label="User menu"
+              >
+                {flags.authEnabled && user ? (
                   <Avatar
                     name={`${user.firstName} ${user.lastName}`}
                     src={user.avatarUrl}
                     size="sm"
                   />
-                </button>
-                {showUserMenu && (
-                  <div className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-50">
+                ) : (
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                    <User size={14} />
+                  </div>
+                )}
+              </button>
+              {showUserMenu && (
+                <div className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-50">
+                  {flags.authEnabled && user && (
                     <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
                         {user.firstName} {user.lastName}
@@ -163,6 +183,18 @@ export function AppShell() {
                         {user.email}
                       </p>
                     </div>
+                  )}
+                  <button
+                    onClick={() => {
+                      setShowUserMenu(false);
+                      navigate('/profile');
+                    }}
+                    className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
+                  >
+                    <Settings size={14} />
+                    Profile & Preferences
+                  </button>
+                  {flags.authEnabled && user && (
                     <button
                       onClick={() => {
                         setShowUserMenu(false);
@@ -173,14 +205,14 @@ export function AppShell() {
                       <LogOut size={14} />
                       Sign out
                     </button>
-                  </div>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
+            </div>
             <HealthBadge />
           </div>
         </header>
-        <main id="main-content" className="flex-1 overflow-auto p-4 md:p-6" role="main" tabIndex={-1}>
+        <main id="main-content" data-cy="main-content" className="flex-1 overflow-auto p-4 md:p-6" role="main" tabIndex={-1}>
           <Suspense fallback={<PageSpinner label="Loading..." />}>
             <Outlet />
           </Suspense>

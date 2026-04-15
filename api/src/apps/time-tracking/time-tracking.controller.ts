@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { TimeTrackingService } from './time-tracking.service';
 import {
   CreateManualEntryDto,
+  EstimatesVsActualsDto,
   ListTimeEntriesDto,
   ReportSummaryDto,
   RunningTimerQueryDto,
@@ -55,5 +56,10 @@ export class TimeTrackingController {
   @Get('reports/summary')
   reportSummary(@Query() dto: ReportSummaryDto) {
     return this.timeTrackingService.reportSummary(dto);
+  }
+
+  @Get('reports/estimates-vs-actuals')
+  estimatesVsActuals(@Query() dto: EstimatesVsActualsDto) {
+    return this.timeTrackingService.estimatesVsActuals(dto);
   }
 }
