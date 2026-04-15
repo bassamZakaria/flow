@@ -29,7 +29,7 @@ export function TimesheetsPage() {
         from: new Date(dateFrom).toISOString(),
         to: new Date(dateTo + 'T23:59:59').toISOString(),
         ...(selectedUser ? { userUuid: selectedUser } : {}),
-        pageSize: 500,
+        pageSize: 100,
       }),
   });
   const entries = entriesData?.items ?? [];

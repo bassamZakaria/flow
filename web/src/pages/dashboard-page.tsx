@@ -2,12 +2,9 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
   CheckCircle2,
   Circle,
-  Clock,
   Flame,
-  Hourglass,
   LayoutDashboard,
   LucideIcon,
   PlayCircle,
@@ -17,41 +14,51 @@ import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { apiClient } from '@/core/api/client';
 import { Card } from '@/ui/primitives/card';
-import { Badge } from '@/ui/components/shared/badge';
-import { formatDuration, humanizeStatus, priorityColor, statusColor } from '@/core/utils/formatters';
-import { Project, Task, TimeEntry } from '@/core/types/domain';
+import { formatDuration } from '@/core/utils/formatters';
+import { Project, Task, User } from '@/core/types/domain';
 
-interface StatCardProps {
-  icon: LucideIcon;
-  label: string;
-  value: string | number;
-  tone?: string;
-}
+// Dashboard widgets
+import { StatusChart } from '@/ui/components/dashboard/status-chart';
+import { PriorityBar } from '@/ui/components/dashboard/priority-bar';
+import { OverdueTasks } from '@/ui/components/dashboard/overdue-tasks';
+import { RecentActivity } from '@/ui/components/dashboard/recent-activity';
+import { MyTasks } from '@/ui/components/dashboard/my-tasks';
+import { TimeSummary } from '@/ui/components/dashboard/time-summary';
 
-function StatCard({ icon: Icon, label, value, tone = 'text-slate-700' }: StatCardProps) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-start justify-between">
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
-          <div className={`mt-1 text-3xl font-semibold ${tone}`}>{value}</div>
-        </div>
-        <div className={`rounded-md bg-slate-50 p-2 ${tone}`}>
-          <Icon size={20} />
-        </div>
-      </div>
-    </Card>
-  );
-}
-
+// ---------------------------------------------------------------------------
+// Dashboard page
+// ---------------------------------------------------------------------------
 export function DashboardPage() {
   const { data: workspacesData } = useWorkspaces();
   const workspace = workspacesData?.items[0];
   const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
   const projects = projectsData?.items ?? [];
 
+  // Fetch all tasks across all projects
+  const projectUuids = projects.map((p) => p.uuid);
+  const { data: allTasksArrays } = useQuery({
+    queryKey: ['dashboard-all-tasks', projectUuids],
+    queryFn: async () => {
+      if (projectUuids.length === 0) return [];
+      const results = await Promise.all(
+        projectUuids.map((uuid) => tasksApi.listForProject(uuid, { pageSize: 200 })),
+      );
+      return results.flatMap((r) => r.items);
+    },
+    enabled: projectUuids.length > 0,
+  });
+  const allTasks: Task[] = allTasksArrays ?? [];
+
+  // Fetch first user (since no auth yet)
+  const { data: usersData } = useQuery({
+    queryKey: ['dashboard-users'],
+    queryFn: () => apiClient.get<{ items: User[]; meta: unknown }>('/users', { pageSize: 1 }),
+  });
+  const currentUser = usersData?.items?.[0];
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6">
+      {/* Header */}
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
           <LayoutDashboard size={20} />
@@ -60,144 +67,129 @@ export function DashboardPage() {
           <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Dashboard</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {workspace ? `Workspace: ${workspace.name}` : 'No workspace'}
+            {currentUser && (
+              <span className="ml-2 text-slate-400 dark:text-slate-500">
+                | {currentUser.firstName} {currentUser.lastName}
+              </span>
+            )}
           </p>
         </div>
       </div>
 
-      {projects.length === 0 && (
-        <Card className="p-6 text-center text-sm text-slate-500">
-          No projects yet — <Link className="text-brand-600 underline" to="/projects">create one</Link> to see metrics.
+      {projects.length === 0 ? (
+        <Card className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+          No projects yet &mdash;{' '}
+          <Link className="text-brand-600 underline dark:text-brand-400" to="/projects">
+            create one
+          </Link>{' '}
+          to see metrics.
         </Card>
-      )}
+      ) : (
+        <>
+          {/* ================================================================
+              Widget Grid
+              ================================================================ */}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {/* Row 1 */}
+            <StatusChart tasks={allTasks} />
+            <PriorityBar tasks={allTasks} />
+            <TimeSummary />
 
-      {projects.map((project) => (
-        <ProjectDashboardSection key={project.uuid} project={project} />
-      ))}
+            {/* Row 2 */}
+            <OverdueTasks tasks={allTasks} projects={projects} />
+            <MyTasks tasks={allTasks} projects={projects} currentUserId={currentUser?.id} />
+            <RecentActivity />
+          </div>
+
+          {/* ================================================================
+              Per-project summaries (kept from previous dashboard)
+              ================================================================ */}
+          <div>
+            <h2 className="mb-4 text-lg font-semibold text-slate-900 dark:text-white">Projects</h2>
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {projects.map((project) => (
+                <ProjectSummaryCard key={project.uuid} project={project} allTasks={allTasks} />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function ProjectDashboardSection({ project }: { project: Project }) {
-  const { data: tasksData } = useQuery({
-    queryKey: ['dashboard-tasks', project.uuid],
-    queryFn: () => tasksApi.listForProject(project.uuid, { pageSize: 200 }),
-  });
-  const { data: timeEntriesData } = useQuery({
-    queryKey: ['dashboard-running', project.uuid],
-    queryFn: () =>
-      apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', { pageSize: 100 }),
-  });
+// ---------------------------------------------------------------------------
+// Compact project summary card (replaces the old full-width sections)
+// ---------------------------------------------------------------------------
+function ProjectSummaryCard({ project, allTasks }: { project: Project; allTasks: Task[] }) {
+  const projectTasks = useMemo(
+    () => allTasks.filter((t) => t.projectId === project.id),
+    [allTasks, project.id],
+  );
 
-  const tasks = tasksData?.items ?? [];
-  const metrics = useMemo(() => computeMetrics(tasks), [tasks]);
-
-  const runningTimers = (timeEntriesData?.items ?? []).filter((e) => !e.endTime);
+  const metrics = useMemo(() => computeMetrics(projectTasks), [projectTasks]);
 
   return (
-    <Card className="p-6">
-      <div className="mb-4 flex items-center justify-between">
+    <Card className="p-5">
+      <div className="mb-3 flex items-center justify-between">
         <div>
-          <div className="text-xs font-mono text-slate-500">{project.key}</div>
-          <h2 className="text-lg font-semibold text-slate-900">{project.name}</h2>
+          <div className="font-mono text-xs text-slate-500 dark:text-slate-400">{project.key}</div>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">{project.name}</h3>
         </div>
         <Link
           to={`/board/${project.uuid}`}
-          className="text-sm text-brand-600 hover:underline"
+          className="text-xs text-brand-600 hover:underline dark:text-brand-400"
         >
-          Open board →
+          Board &rarr;
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard icon={Circle} label="To do" value={metrics.todo} tone="text-slate-700" />
-        <StatCard icon={PlayCircle} label="In progress" value={metrics.active} tone="text-blue-600" />
-        <StatCard icon={CheckCircle2} label="Done" value={metrics.done} tone="text-green-600" />
-        <StatCard icon={Flame} label="Urgent" value={metrics.urgent} tone="text-red-600" />
+      {/* Mini stat row */}
+      <div className="grid grid-cols-4 gap-2">
+        <MiniStat icon={Circle} label="Todo" value={metrics.todo} tone="text-slate-500" />
+        <MiniStat icon={PlayCircle} label="Active" value={metrics.active} tone="text-blue-500" />
+        <MiniStat icon={CheckCircle2} label="Done" value={metrics.done} tone="text-green-500" />
+        <MiniStat icon={Flame} label="Urgent" value={metrics.urgent} tone="text-red-500" />
       </div>
 
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <Hourglass size={16} /> Tasks by status
+      {/* Progress bar */}
+      {projectTasks.length > 0 && (
+        <div className="mt-3">
+          <div className="mb-1 flex items-center justify-between text-xs">
+            <span className="text-slate-500 dark:text-slate-400">Progress</span>
+            <span className="font-medium text-slate-700 dark:text-slate-300">
+              {Math.round((metrics.done / projectTasks.length) * 100)}%
+            </span>
           </div>
-          <div className="space-y-2">
-            {tasks.slice(0, 6).map((t) => (
-              <div
-                key={t.uuid}
-                className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50 px-3 py-2"
-              >
-                <div className="flex-1 truncate">
-                  <span className="mr-2 font-mono text-xs text-slate-500">
-                    {project.key}-{t.taskNumber}
-                  </span>
-                  <span className="text-sm text-slate-900">{t.title}</span>
-                </div>
-                <div className="flex gap-1">
-                  <Badge tone={statusColor(t.overallStatus)}>
-                    {humanizeStatus(t.overallStatus)}
-                  </Badge>
-                  <Badge tone={priorityColor(t.priority)}>{humanizeStatus(t.priority)}</Badge>
-                </div>
-              </div>
-            ))}
-            {tasks.length === 0 && (
-              <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
-                No tasks yet
-              </div>
-            )}
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+              style={{ width: `${(metrics.done / projectTasks.length) * 100}%` }}
+            />
           </div>
         </div>
+      )}
 
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <Clock size={16} /> Running timers
-          </div>
-          {runningTimers.length > 0 ? (
-            <div className="space-y-2">
-              {runningTimers.map((e) => (
-                <div
-                  key={e.uuid}
-                  className="flex items-center justify-between rounded-md border border-blue-200 bg-blue-50 px-3 py-2"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500"></span>
-                    </span>
-                    <span className="text-sm text-slate-700">
-                      {e.description ?? 'Untitled timer'}
-                    </span>
-                  </div>
-                  <span className="text-xs text-slate-500">
-                    started {new Date(e.startTime).toLocaleTimeString()}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
-              No running timers
-            </div>
-          )}
-
-          <div className="mt-4 flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <Activity size={16} /> Estimates rolled up
-          </div>
-          <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-500">Total estimated</span>
-              <span className="font-medium text-slate-900">
-                {formatDuration(metrics.totalEstimate)}
-              </span>
-            </div>
-            <div className="mt-1 flex justify-between">
-              <span className="text-slate-500">Tasks with estimates</span>
-              <span className="font-medium text-slate-900">{metrics.tasksWithEstimates} / {tasks.length}</span>
-            </div>
-          </div>
+      {/* Estimate */}
+      {metrics.totalEstimate > 0 && (
+        <div className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+          <span>Estimated total</span>
+          <span className="font-medium text-slate-700 dark:text-slate-300">
+            {formatDuration(metrics.totalEstimate)}
+          </span>
         </div>
-      </div>
+      )}
     </Card>
+  );
+}
+
+function MiniStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: number; tone: string }) {
+  return (
+    <div className="text-center">
+      <Icon size={14} className={`mx-auto ${tone}`} />
+      <div className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-white">{value}</div>
+      <div className="text-[10px] uppercase tracking-wider text-slate-400">{label}</div>
+    </div>
   );
 }
 

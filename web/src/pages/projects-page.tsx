@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FolderOpen, Plus, Trello, List } from 'lucide-react';
+import { BarChart3, FolderOpen, Plus, Star, Trello, List } from 'lucide-react';
 import { useWorkspaces, useCreateWorkspace } from '@/core/hooks/use-workspaces';
 import { useProjectsForWorkspace, useCreateProject } from '@/core/hooks/use-projects';
-import { useMutation } from '@tanstack/react-query';
+import { useFavorites } from '@/core/hooks/use-favorites';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { usersApi } from '@/core/api/endpoints/users.api';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Input } from '@/ui/primitives/input';
 import { EmptyState } from '@/ui/components/shared/empty-state';
+import { PageSpinner } from '@/ui/components/shared/spinner';
 
 export function ProjectsPage() {
   const { data: workspacesData, isLoading } = useWorkspaces();
@@ -22,15 +25,15 @@ export function ProjectsPage() {
   const [showCreateProj, setShowCreateProj] = useState(false);
 
   if (isLoading) {
-    return <div className="text-sm text-slate-500">Loading…</div>;
+    return <PageSpinner label="Loading projects…" />;
   }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">Projects</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Projects</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {primaryWorkspace
               ? `Workspace: ${primaryWorkspace.name}`
               : 'Create a workspace to get started'}
@@ -72,31 +75,7 @@ export function ProjectsPage() {
       {projects.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => (
-            <Card key={p.uuid} className="p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-xs font-mono text-slate-500">{p.key}</div>
-                  <div className="mt-1 text-base font-semibold text-slate-900">{p.name}</div>
-                </div>
-                <span
-                  className="h-3 w-3 rounded-full"
-                  style={{ background: p.color }}
-                  aria-hidden
-                />
-              </div>
-              <div className="mt-4 flex gap-2">
-                <Link to={`/board/${p.uuid}`}>
-                  <Button size="sm" variant="secondary">
-                    <Trello size={14} /> Board
-                  </Button>
-                </Link>
-                <Link to={`/list/${p.uuid}`}>
-                  <Button size="sm" variant="ghost">
-                    <List size={14} /> List
-                  </Button>
-                </Link>
-              </div>
-            </Card>
+            <ProjectCard key={p.uuid} project={p} />
           ))}
         </div>
       )}
@@ -110,6 +89,64 @@ export function ProjectsPage() {
         />
       )}
     </div>
+  );
+}
+
+function ProjectCard({ project: p }: { project: { uuid: string; key: string; name: string; color: string } }) {
+  const { data: tasksData } = useQuery({
+    queryKey: ['project-task-counts', p.uuid],
+    queryFn: () => tasksApi.listForProject(p.uuid, { pageSize: 1 }),
+    enabled: !!p.uuid,
+  });
+  const taskCount = tasksData?.meta?.total ?? 0;
+
+  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const boardPath = `/board/${p.uuid}`;
+  const fav = isFavorite(boardPath);
+
+  return (
+    <Card className="p-4 transition-shadow hover:shadow-md">
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{p.key}</div>
+          <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white">{p.name}</div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => fav ? removeFavorite(boardPath) : addFavorite(`${p.name} / Board`, boardPath)}
+            className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
+            aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            <Star size={14} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
+          </button>
+          <span
+            className="h-3 w-3 rounded-full"
+            style={{ background: p.color }}
+            aria-hidden
+          />
+        </div>
+      </div>
+      <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
+      </div>
+      <div className="mt-3 flex gap-2">
+        <Link to={`/board/${p.uuid}`}>
+          <Button size="sm" variant="secondary">
+            <Trello size={14} /> Board
+          </Button>
+        </Link>
+        <Link to={`/list/${p.uuid}`}>
+          <Button size="sm" variant="ghost">
+            <List size={14} /> List
+          </Button>
+        </Link>
+        <Link to={`/gantt/${p.uuid}`}>
+          <Button size="sm" variant="ghost">
+            <BarChart3 size={14} /> Gantt
+          </Button>
+        </Link>
+      </div>
+    </Card>
   );
 }
 
@@ -147,17 +184,17 @@ function CreateWorkspaceDialog({
     <Dialog open={open} onOpenChange={onOpenChange} title="Create workspace">
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600">Workspace name</label>
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Workspace name</label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="My team" autoFocus />
         </div>
-        <div className="text-xs font-medium uppercase text-slate-600">Owner</div>
+        <div className="text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Owner</div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mb-1 block text-xs text-slate-500">First name</label>
+            <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">First name</label>
             <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-slate-500">Last name</label>
+            <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Last name</label>
             <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
           </div>
         </div>
@@ -211,11 +248,11 @@ function CreateProjectDialog({
     <Dialog open={open} onOpenChange={onOpenChange} title="Create project">
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600">Name</label>
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Name</label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="My cool project" autoFocus />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600">Key</label>
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Key</label>
           <Input
             value={key}
             onChange={(e) => setKey(e.target.value.toUpperCase())}

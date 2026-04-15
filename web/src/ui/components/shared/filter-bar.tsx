@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Input, Select } from '@/ui/primitives/input';
-import { Search, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bookmark, Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { useUsers } from '@/core/hooks/use-users';
+import { useViewsForProject, useCreateView, useDeleteView } from '@/core/hooks/use-views';
 
 export interface FilterState {
   q: string;
@@ -10,24 +11,164 @@ export interface FilterState {
   type: string;
   assignee: string;
   label: string;
+  sort: string;
+  order: string;
+  groupBy: string;
 }
 
-const EMPTY: FilterState = { q: '', status: '', priority: '', type: '', assignee: '', label: '' };
+const EMPTY: FilterState = { q: '', status: '', priority: '', type: '', assignee: '', label: '', sort: '', order: 'ASC', groupBy: '' };
 
 interface Props {
   value: FilterState;
   onChange: (f: FilterState) => void;
   labels?: Array<{ uuid: string; name: string; color: string }>;
+  projectUuid?: string;
 }
 
-export function FilterBar({ value, onChange, labels = [] }: Props) {
+export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) {
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
 
-  const hasFilters = Object.values(value).some((v) => v !== '');
+  const hasFilters = value.q !== '' || value.status !== '' || value.priority !== '' || value.type !== '' || value.assignee !== '' || value.label !== '' || value.sort !== '' || value.order !== 'ASC' || value.groupBy !== '';
+
+  // Saved views state
+  const [viewsOpen, setViewsOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [viewName, setViewName] = useState('');
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const { data: views } = useViewsForProject(projectUuid);
+  const createView = useCreateView();
+  const deleteView = useDeleteView();
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    if (!viewsOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setViewsOpen(false);
+        setSaving(false);
+        setViewName('');
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [viewsOpen]);
+
+  function applyView(filtersJson: string) {
+    try {
+      const parsed = JSON.parse(filtersJson) as FilterState;
+      onChange({ ...EMPTY, ...parsed });
+    } catch {
+      // ignore invalid JSON
+    }
+    setViewsOpen(false);
+  }
+
+  function handleSaveView() {
+    if (!viewName.trim() || !projectUuid) return;
+    createView.mutate(
+      { projectUuid, name: viewName.trim(), filters: JSON.stringify(value) },
+      {
+        onSuccess: () => {
+          setViewName('');
+          setSaving(false);
+        },
+      },
+    );
+  }
+
+  function handleDeleteView(uuid: string) {
+    deleteView.mutate(uuid);
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
+      {/* Saved Views dropdown */}
+      {projectUuid && (
+        <div className="relative" ref={dropdownRef}>
+          <button
+            onClick={() => { setViewsOpen(!viewsOpen); setSaving(false); setViewName(''); }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+            title="Saved views"
+          >
+            <Bookmark size={14} />
+            Views
+          </button>
+
+          {viewsOpen && (
+            <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+              <div className="max-h-60 overflow-y-auto p-1">
+                {(!views || views.length === 0) && !saving && (
+                  <div className="px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+                    No saved views yet
+                  </div>
+                )}
+                {views?.map((v) => (
+                  <div
+                    key={v.uuid}
+                    className="group flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer"
+                  >
+                    <button
+                      className="flex flex-1 items-center gap-2 text-left"
+                      onClick={() => applyView(v.filters)}
+                    >
+                      {v.icon ? (
+                        <span className="text-xs">{v.icon}</span>
+                      ) : (
+                        <Bookmark size={12} className="shrink-0 text-slate-400" style={v.color ? { color: v.color } : undefined} />
+                      )}
+                      <span className="truncate text-slate-700 dark:text-slate-300">{v.name}</span>
+                      {v.isDefault && (
+                        <span className="ml-auto shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-600 dark:bg-brand-900/30 dark:text-brand-400">
+                          default
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      onClick={(e) => { e.stopPropagation(); handleDeleteView(v.uuid); }}
+                      className="shrink-0 rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-red-900/30"
+                      title="Delete view"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-slate-200 p-2 dark:border-slate-700">
+                {saving ? (
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      placeholder="View name…"
+                      value={viewName}
+                      onChange={(e) => setViewName(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') handleSaveView(); if (e.key === 'Escape') { setSaving(false); setViewName(''); } }}
+                      className="h-7 flex-1 text-xs"
+                      autoFocus
+                    />
+                    <button
+                      onClick={handleSaveView}
+                      disabled={!viewName.trim() || createView.isPending}
+                      className="inline-flex h-7 items-center gap-1 rounded-md bg-brand-600 px-2 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+                    >
+                      <Save size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setSaving(true)}
+                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700/50"
+                  >
+                    <Plus size={12} /> Save current view
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="relative flex-1 min-w-[200px]">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <Input
@@ -77,6 +218,34 @@ export function FilterBar({ value, onChange, labels = [] }: Props) {
           ))}
         </Select>
       )}
+
+      <div className="h-5 w-px bg-slate-200 dark:bg-slate-600" />
+
+      <Select value={value.sort} onChange={(e) => onChange({ ...value, sort: e.target.value })} className="h-8 w-32 text-xs">
+        <option value="">Sort: Position</option>
+        <option value="title">Title</option>
+        <option value="priority">Priority</option>
+        <option value="overallStatus">Status</option>
+        <option value="dueDate">Due Date</option>
+        <option value="estimatedTotalMinutes">Estimate</option>
+        <option value="createdAt">Created</option>
+      </Select>
+
+      <button
+        onClick={() => onChange({ ...value, order: value.order === 'ASC' ? 'DESC' : 'ASC' })}
+        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+        title={`Sort ${value.order === 'ASC' ? 'ascending' : 'descending'}`}
+      >
+        {value.order === 'ASC' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+      </button>
+
+      <Select value={value.groupBy} onChange={(e) => onChange({ ...value, groupBy: e.target.value })} className="h-8 w-32 text-xs">
+        <option value="">Group: None</option>
+        <option value="overallStatus">Status</option>
+        <option value="priority">Priority</option>
+        <option value="type">Type</option>
+        <option value="assignee">Assignee</option>
+      </Select>
 
       {hasFilters && (
         <button

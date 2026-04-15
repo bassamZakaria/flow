@@ -13,6 +13,7 @@ const GROUPS: ShortcutGroup[] = [
       { keys: { key: 'g', shift: true }, label: 'Go to Dashboard' },
       { keys: { key: 'p', shift: true }, label: 'Go to Projects' },
       { keys: { key: 't', shift: true }, label: 'Go to Timesheets' },
+      { keys: { key: 'w', shift: true }, label: 'Go to Workload' },
     ],
   },
   {
@@ -26,6 +27,7 @@ const GROUPS: ShortcutGroup[] = [
   {
     title: 'General',
     items: [
+      { keys: { key: 'k', ctrl: true }, label: 'Open command palette' },
       { keys: { key: '?' }, label: 'Show keyboard shortcuts' },
       { keys: { key: 'd', shift: true }, label: 'Toggle dark/light mode' },
     ],

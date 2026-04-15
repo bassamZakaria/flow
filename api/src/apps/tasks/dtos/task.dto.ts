@@ -1,4 +1,5 @@
 import {
+  BooleanField,
   DateField,
   EnumField,
   NumberField,
@@ -37,6 +38,9 @@ export class CreateTaskDto {
 
   @UUIDField({ optional: true })
   assigneeUuid?: string;
+
+  @UUIDField({ each: true, optional: true })
+  assigneeUuids?: string[];
 
   @UUIDField({ optional: true })
   creatorUuid?: string;
@@ -80,6 +84,15 @@ export class UpdateTaskDto {
   assigneeUuid?: string;
 
   @UUIDField({ each: true, optional: true })
+  assigneeUuids?: string[];
+
+  @UUIDField({ optional: true, nullable: true })
+  parentTaskUuid?: string | null;
+
+  @NumberField({ optional: true, int: true, min: 0 })
+  estimatedTotalMinutes?: number;
+
+  @UUIDField({ each: true, optional: true })
   labelUuids?: string[];
 
   @DateField({ optional: true })
@@ -119,6 +132,12 @@ export class ListTasksDto extends PaginationDto {
   @UUIDField({ optional: true })
   labelUuid?: string;
 
+  @UUIDField({ optional: true })
+  assigneeUuid?: string;
+
+  @UUIDField({ optional: true })
+  parentTaskUuid?: string;
+
   @StringField({ optional: true })
   q?: string;
 }
@@ -143,6 +162,44 @@ export class UpdateCommentDto {
   content!: string;
 }
 
+// -----------------------------------------------------------------------
+// Checklists
+// -----------------------------------------------------------------------
+export class CreateChecklistDto {
+  @StringField({ maxLength: 200 })
+  name!: string;
+}
+
+export class CreateChecklistItemDto {
+  @StringField({ maxLength: 500 })
+  name!: string;
+
+  @UUIDField({ optional: true })
+  assigneeUuid?: string;
+}
+
+export class UpdateChecklistItemDto {
+  @StringField({ optional: true, maxLength: 500 })
+  name?: string;
+
+  @BooleanField({ optional: true })
+  resolved?: boolean;
+
+  @UUIDField({ optional: true, nullable: true })
+  assigneeUuid?: string | null;
+}
+
+// -----------------------------------------------------------------------
+// Relationships (linked tasks)
+// -----------------------------------------------------------------------
+export class CreateRelationshipDto {
+  @UUIDField()
+  targetTaskUuid!: string;
+
+  @StringField({ optional: true, maxLength: 64 })
+  label?: string;
+}
+
 export class CreateDependencyDto {
   @UUIDField()
   successorUuid!: string;
@@ -152,4 +209,12 @@ export class CreateDependencyDto {
 
   @NumberField({ optional: true, int: true, min: 0 })
   lagMinutes?: number;
+}
+
+// -----------------------------------------------------------------------
+// Watchers
+// -----------------------------------------------------------------------
+export class AddWatcherDto {
+  @UUIDField()
+  userUuid!: string;
 }

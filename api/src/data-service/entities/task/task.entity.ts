@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { BaseDeletableEntity } from '../base-deletable.entity';
 import {
   TaskDoneStatus,
@@ -90,6 +90,13 @@ export class Task extends BaseDeletableEntity {
   position!: number;
 
   // Optional parent (for Epic → child tasks)
+  @ManyToOne(() => Task, (t) => t.children, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'parent_task_id' })
+  parentTask?: Task | null;
+
+  @OneToMany(() => Task, (t) => t.parentTask)
+  children?: Task[];
+
   @Index()
   @Column({ name: 'parent_task_id', type: 'int', nullable: true })
   parentTaskId?: number | null;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight, Clock, Play, Square } from 'lucide-react';
-import { Task, TaskPhase } from '@/core/types/domain';
+import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, Eye, Hourglass, Layers, MessageSquare, Play, Plus, Square, X } from 'lucide-react';
+import { Task, TaskPhase, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { PhaseStepList } from './phase-step-list';
 import {
@@ -8,26 +8,37 @@ import {
   formatDuration,
   formatTaskNumber,
   humanizeStatus,
+  priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
 import { usePhasesForTask, useTransitionPhase } from '@/core/hooks/use-phases';
-import { useUpdateTask } from '@/core/hooks/use-tasks';
+import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { getNextStatuses, isPhaseComplete } from '@/core/utils/phase-transitions';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Select, Input, Textarea } from '@/ui/primitives/input';
+import { Avatar } from '../shared/avatar';
+import { ChecklistSection } from './checklist-section';
+import { RelationshipsSection } from './relationships-section';
+import { DependenciesSection } from './dependencies-section';
+import { CommentsSection } from './comments-section';
+import { ActivitySection } from './activity-section';
+import { Markdown } from '../shared/markdown';
 
 interface Props {
   task: Task | null;
   projectKey: string;
+  projectUuid?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export function TaskDetailPanel({ task, projectKey, open, onOpenChange }: Props) {
+export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenChange }: Props) {
   const { data: phases } = usePhasesForTask(task?.uuid);
+  const isEpic = task?.type === 'EPIC';
+  const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
   const updateTask = useUpdateTask();
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
@@ -42,6 +53,7 @@ export function TaskDetailPanel({ task, projectKey, open, onOpenChange }: Props)
   const [titleDraft, setTitleDraft] = useState('');
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
+  const [activeTab, setActiveTab] = useState<'comments' | 'activity' | 'phases'>('comments');
 
   if (!task) return null;
 
@@ -72,7 +84,7 @@ export function TaskDetailPanel({ task, projectKey, open, onOpenChange }: Props)
           />
         ) : (
           <h3
-            className="cursor-pointer text-xl font-semibold text-slate-900 hover:text-brand"
+            className="cursor-pointer text-xl font-semibold text-slate-900 hover:text-brand dark:text-white dark:hover:text-brand-400"
             onClick={() => { setTitleDraft(task.title); setEditingTitle(true); }}
             title="Click to edit title"
           >
@@ -94,27 +106,8 @@ export function TaskDetailPanel({ task, projectKey, open, onOpenChange }: Props)
             <option value="URGENT">Urgent</option>
           </Select>
 
-          {/* Assignee picker */}
-          <Select
-            value={task.assignee?.uuid ?? ''}
-            onChange={(e) => {
-              if (e.target.value) {
-                updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuid: e.target.value } as Record<string, unknown> });
-              }
-            }}
-            className="h-8 w-36 text-xs"
-            aria-label="Assignee"
-          >
-            <option value="">Unassigned</option>
-            {users.map((u) => (
-              <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
-            ))}
-          </Select>
-
           <Badge tone={statusColor(task.overallStatus)}>{humanizeStatus(task.overallStatus)}</Badge>
           <Badge>{task.type}</Badge>
-          {task.dueDate && <Badge>Due {formatDate(task.dueDate)}</Badge>}
-          <Badge>Est: {formatDuration(task.estimatedTotalMinutes)}</Badge>
 
           <div className="ml-auto flex items-center gap-2">
             {isTimerForThisTask ? (
@@ -151,7 +144,7 @@ export function TaskDetailPanel({ task, projectKey, open, onOpenChange }: Props)
 
         {/* Description — click to edit */}
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Description</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Description</div>
           {editingDesc ? (
             <div className="mt-1">
               <Textarea value={descDraft} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
@@ -162,29 +155,164 @@ export function TaskDetailPanel({ task, projectKey, open, onOpenChange }: Props)
             </div>
           ) : (
             <div
-              className="mt-1 min-h-[40px] cursor-pointer whitespace-pre-wrap rounded border border-transparent p-1 text-sm text-slate-700 hover:border-slate-200 hover:bg-slate-50"
+              className="mt-1 min-h-[40px] cursor-pointer rounded border border-transparent p-1 text-sm text-slate-700 hover:border-slate-200 hover:bg-slate-50 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/50"
               onClick={() => { setDescDraft(task.description ?? ''); setEditingDesc(true); }}
               title="Click to edit"
             >
-              {task.description || <span className="text-slate-400">Click to add description…</span>}
+              {task.description ? <Markdown content={task.description} /> : <span className="text-slate-400">Click to add description...</span>}
             </div>
           )}
         </div>
 
-        {/* Phases with transition controls */}
-        {phases && phases.length > 0 && (
-          <div className="grid gap-4 md:grid-cols-2">
-            {phases.map((phase: TaskPhase) => (
-              <PhaseCard key={phase.uuid} phase={phase} />
+        {/* Dates & Estimates */}
+        <div className="grid grid-cols-3 gap-3">
+          <div>
+            <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              <Calendar size={12} /> Start date
+            </label>
+            <Input
+              type="date"
+              value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''}
+              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } as Record<string, unknown> })}
+              className="h-8 text-xs"
+            />
+          </div>
+          <div>
+            <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              <Calendar size={12} /> Due date
+            </label>
+            <Input
+              type="date"
+              value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''}
+              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } as Record<string, unknown> })}
+              className="h-8 text-xs"
+            />
+          </div>
+          <div>
+            <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              <Hourglass size={12} /> Estimate (min)
+            </label>
+            <Input
+              type="number"
+              min={0}
+              value={task.estimatedTotalMinutes ?? 0}
+              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { estimatedTotalMinutes: parseInt(e.target.value, 10) || 0 } as Record<string, unknown> })}
+              className="h-8 text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Assignees (multi) */}
+        <div>
+          <div className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Assignees</div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(task.assignees ?? (task.assignee ? [task.assignee] : [])).map((u) => (
+              <span key={u.uuid} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs dark:border-slate-600 dark:bg-slate-700">
+                <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
+                <span className="text-slate-700 dark:text-slate-300">{u.firstName} {u.lastName}</span>
+                <button
+                  onClick={() => {
+                    const currentUuids = (task.assignees ?? []).map((a) => a.uuid);
+                    updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: currentUuids.filter((id) => id !== u.uuid) } as Record<string, unknown> });
+                  }}
+                  className="ml-0.5 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-600 dark:hover:text-red-400"
+                  aria-label={`Remove ${u.firstName}`}
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            ))}
+            <Select
+              value=""
+              onChange={(e) => {
+                if (!e.target.value) return;
+                const currentUuids = (task.assignees ?? []).map((a) => a.uuid);
+                if (!currentUuids.includes(e.target.value)) {
+                  updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: [...currentUuids, e.target.value] } as Record<string, unknown> });
+                }
+                e.target.value = '';
+              }}
+              className="h-7 w-32 text-xs"
+              aria-label="Add assignee"
+            >
+              <option value="">+ Add…</option>
+              {users
+                .filter((u) => !(task.assignees ?? []).some((a) => a.uuid === u.uuid))
+                .map((u) => (
+                  <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
+                ))}
+            </Select>
+          </div>
+        </div>
+
+        {/* Watchers */}
+        <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />
+
+        {/* Checklists */}
+        <ChecklistSection taskUuid={task.uuid} />
+
+        {/* Linked Tasks */}
+        <RelationshipsSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
+
+        {/* Dependencies */}
+        <DependenciesSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
+
+        {/* Tabbed section: Comments / Activity / Phases */}
+        <div>
+          <div className="flex border-b border-slate-200 dark:border-slate-700">
+            {([
+              { key: 'comments' as const, label: 'Comments', icon: <MessageSquare size={14} /> },
+              { key: 'activity' as const, label: 'Activity', icon: <Activity size={14} /> },
+              { key: 'phases' as const, label: 'Phases', icon: <Layers size={14} /> },
+            ]).map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                  activeTab === tab.key
+                    ? 'border-brand-500 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-300'
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
             ))}
           </div>
-        )}
 
-        {phases && phases.length === 0 && (
-          <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
-            Epic task — no phase lifecycle.
+          <div className="pt-4">
+            {activeTab === 'comments' && (
+              <CommentsSection taskUuid={task.uuid} />
+            )}
+
+            {activeTab === 'activity' && (
+              <ActivitySection taskId={task.id} />
+            )}
+
+            {activeTab === 'phases' && (
+              <>
+                {phases && phases.length > 0 && (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {phases.map((phase: TaskPhase) => (
+                      <PhaseCard key={phase.uuid} phase={phase} />
+                    ))}
+                  </div>
+                )}
+
+                {phases && phases.length === 0 && !isEpic && (
+                  <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-slate-600 dark:text-slate-400">
+                    No phase lifecycle for this task.
+                  </div>
+                )}
+
+                {/* Epic subtasks section */}
+                {isEpic && task && (
+                  <SubtaskSection task={task} projectKey={projectKey} projectUuid={projectUuid} />
+                )}
+              </>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </Dialog>
   );
@@ -196,9 +324,9 @@ function PhaseCard({ phase }: { phase: TaskPhase }) {
   const completed = isPhaseComplete(phase.status);
 
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+    <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-700/50">
       <div className="mb-2 flex items-center justify-between">
-        <div className="text-sm font-semibold text-slate-900">{phase.phaseType}</div>
+        <div className="text-sm font-semibold text-slate-900 dark:text-white">{phase.phaseType}</div>
         <Badge tone={completed ? 'bg-green-100 text-green-700' : undefined}>
           {humanizeStatus(phase.status)}
         </Badge>
@@ -207,8 +335,8 @@ function PhaseCard({ phase }: { phase: TaskPhase }) {
       <PhaseStepList steps={phase.steps} />
 
       {nextStatuses.length > 0 && (
-        <div className="mt-3 border-t border-slate-200 pt-3">
-          <div className="mb-1.5 text-xs font-medium text-slate-500">Advance to:</div>
+        <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-600">
+          <div className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">Advance to:</div>
           <div className="flex flex-wrap gap-1.5">
             {nextStatuses.map((status) => (
               <Button
@@ -232,9 +360,9 @@ function PhaseCard({ phase }: { phase: TaskPhase }) {
       )}
 
       {phase.reviewRounds && phase.reviewRounds.length > 0 && (
-        <div className="mt-2 border-t border-slate-200 pt-2">
-          <div className="text-xs font-medium uppercase text-slate-500">Review rounds</div>
-          <ul className="mt-1 space-y-1 text-xs text-slate-600">
+        <div className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-600">
+          <div className="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Review rounds</div>
+          <ul className="mt-1 space-y-1 text-xs text-slate-600 dark:text-slate-400">
             {phase.reviewRounds.map((r) => (
               <li key={r.uuid} className="flex items-center justify-between">
                 <span>Round {r.roundNumber}</span>
@@ -244,6 +372,187 @@ function PhaseCard({ phase }: { phase: TaskPhase }) {
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; projectKey: string; projectUuid?: string }) {
+  const { data: subtasks } = useSubtasks(task.uuid);
+  const createTask = useCreateTask();
+  const [showAdd, setShowAdd] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+
+  async function handleAddSubtask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim() || !projectUuid) return;
+    await createTask.mutateAsync({
+      projectUuid,
+      title: newTitle.trim(),
+      parentTaskUuid: task.uuid,
+    });
+    setNewTitle('');
+    setShowAdd(false);
+  }
+
+  const doneCount = (subtasks ?? []).filter((s) => s.overallStatus === 'DONE').length;
+  const totalCount = (subtasks ?? []).length;
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+          <Layers size={16} />
+          Subtasks
+          {totalCount > 0 && (
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+              {doneCount}/{totalCount} done
+            </span>
+          )}
+        </div>
+        <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
+          <Plus size={14} /> Add
+        </Button>
+      </div>
+
+      {/* Progress bar */}
+      {totalCount > 0 && (
+        <div className="mb-3 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700">
+          <div
+            className="h-1.5 rounded-full bg-green-500 transition-all"
+            style={{ width: `${(doneCount / totalCount) * 100}%` }}
+          />
+        </div>
+      )}
+
+      {/* Add subtask form */}
+      {showAdd && (
+        <form onSubmit={handleAddSubtask} className="mb-3 flex gap-2">
+          <Input
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            placeholder="Subtask title…"
+            autoFocus
+            className="h-8 flex-1 text-xs"
+          />
+          <Button size="sm" type="submit" disabled={createTask.isPending || !newTitle.trim()}>
+            {createTask.isPending ? '…' : 'Add'}
+          </Button>
+          <Button size="sm" variant="ghost" type="button" onClick={() => { setShowAdd(false); setNewTitle(''); }}>
+            Cancel
+          </Button>
+        </form>
+      )}
+
+      {/* Subtask list */}
+      <div className="space-y-1">
+        {(subtasks ?? []).map((sub) => (
+          <div
+            key={sub.uuid}
+            className="flex items-center gap-3 rounded-md border border-slate-100 px-3 py-2 dark:border-slate-700"
+          >
+            {sub.overallStatus === 'DONE' ? (
+              <CheckCircle2 size={16} className="shrink-0 text-green-500" />
+            ) : (
+              <Circle size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
+            )}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                  {formatTaskNumber(projectKey, sub.taskNumber)}
+                </span>
+                <span className={`truncate text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
+                  {sub.title}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Badge tone={priorityColor(sub.priority)} className="text-[10px]">
+                {humanizeStatus(sub.priority)}
+              </Badge>
+              <Badge tone={statusColor(sub.overallStatus)} className="text-[10px]">
+                {humanizeStatus(sub.overallStatus)}
+              </Badge>
+              {sub.assignee && (
+                <Avatar
+                  name={`${sub.assignee.firstName} ${sub.assignee.lastName}`}
+                  size="sm"
+                />
+              )}
+            </div>
+          </div>
+        ))}
+        {(subtasks ?? []).length === 0 && !showAdd && (
+          <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500">
+            No subtasks yet — click <strong>Add</strong> to create one
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; users: User[]; assignees: User[] }) {
+  const { data: watchers } = useWatchers(taskUuid);
+  const addWatcher = useAddWatcher();
+  const removeWatcher = useRemoveWatcher();
+
+  const watcherList = watchers ?? [];
+  const assigneeUuids = new Set(assignees.map((a) => a.uuid));
+  const watcherUuids = new Set(watcherList.map((w) => w.uuid));
+
+  // Filter out users who are already watchers or assignees
+  const availableUsers = users.filter(
+    (u) => !watcherUuids.has(u.uuid) && !assigneeUuids.has(u.uuid),
+  );
+
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <Eye size={12} />
+        Watchers
+        {watcherList.length > 0 && (
+          <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-600 dark:bg-slate-600 dark:text-slate-300">
+            {watcherList.length}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {watcherList.map((u) => (
+          <span
+            key={u.uuid}
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs dark:border-slate-600 dark:bg-slate-700"
+          >
+            <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
+            <span className="text-slate-700 dark:text-slate-300">
+              {u.firstName} {u.lastName}
+            </span>
+            <button
+              onClick={() => removeWatcher.mutate({ taskUuid, userUuid: u.uuid })}
+              className="ml-0.5 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-600 dark:hover:text-red-400"
+              aria-label={`Remove watcher ${u.firstName}`}
+            >
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+        <Select
+          value=""
+          onChange={(e) => {
+            if (!e.target.value) return;
+            addWatcher.mutate({ taskUuid, userUuid: e.target.value });
+            e.target.value = '';
+          }}
+          className="h-7 w-32 text-xs"
+          aria-label="Add watcher"
+        >
+          <option value="">+ Watch...</option>
+          {availableUsers.map((u) => (
+            <option key={u.uuid} value={u.uuid}>
+              {u.firstName} {u.lastName}
+            </option>
+          ))}
+        </Select>
+      </div>
     </div>
   );
 }

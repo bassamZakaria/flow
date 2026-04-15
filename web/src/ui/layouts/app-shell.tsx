@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import { Sidebar } from './sidebar';
@@ -6,12 +6,27 @@ import { HealthBadge } from './health-badge';
 import { useTheme } from '@/core/hooks/use-theme';
 import { useHotkey } from '@/core/hooks/use-hotkeys';
 import { ShortcutsDialog } from '@/ui/components/shared/shortcuts-dialog';
+import { CommandPalette } from '@/ui/components/shared/command-palette';
+import { NotificationInbox } from '@/ui/components/shared/notification-inbox';
 
 export function AppShell() {
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
+
+  // Cmd+K / Ctrl+K to open command palette
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setShowCommandPalette(true);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Global keyboard shortcuts
   useHotkey('?', () => setShowShortcuts(true), { description: 'Show keyboard shortcuts' });
@@ -19,6 +34,7 @@ export function AppShell() {
   useHotkey('g', () => navigate('/dashboard'), { shift: true, description: 'Go to Dashboard' });
   useHotkey('p', () => navigate('/projects'), { shift: true, description: 'Go to Projects' });
   useHotkey('t', () => navigate('/timesheets'), { shift: true, description: 'Go to Timesheets' });
+  useHotkey('w', () => navigate('/workload'), { shift: true, description: 'Go to Workload' });
 
   return (
     <div className="flex h-full bg-slate-50 dark:bg-slate-950">
@@ -66,12 +82,20 @@ export function AppShell() {
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={() => setShowCommandPalette(true)}
+              className="hidden rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-400 hover:bg-slate-100 sm:block dark:border-slate-600 dark:hover:bg-slate-800"
+              aria-label="Search"
+            >
+              <kbd className="font-mono">⌘K</kbd> Search
+            </button>
+            <button
               onClick={() => setShowShortcuts(true)}
               className="hidden rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-400 hover:bg-slate-100 sm:block dark:border-slate-600 dark:hover:bg-slate-800"
               aria-label="Keyboard shortcuts"
             >
               <kbd className="font-mono">?</kbd> Shortcuts
             </button>
+            <NotificationInbox />
             <button
               onClick={toggle}
               className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
@@ -89,6 +113,7 @@ export function AppShell() {
       </div>
 
       <ShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} />
+      <CommandPalette open={showCommandPalette} onOpenChange={setShowCommandPalette} />
     </div>
   );
 }

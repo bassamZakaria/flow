@@ -23,14 +23,24 @@ import { UsersService } from '../users/users.service';
 import { LabelsService } from '../labels/labels.service';
 import {
   BulkUpdateTasksDto,
+  CreateChecklistDto,
+  CreateChecklistItemDto,
   CreateCommentDto,
   CreateDependencyDto,
+  CreateRelationshipDto,
   CreateTaskDto,
   ListTasksDto,
   MoveTaskDto,
+  UpdateChecklistItemDto,
   UpdateCommentDto,
   UpdateTaskDto,
 } from './dtos/task.dto';
+import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
+import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
+import { TaskAssignee } from '@/data-service/entities/task/task-assignee.entity';
+import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
+import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
+import { User } from '@/data-service/entities/user/user.entity';
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { computeNewPosition } from './utils/fractional-position';
 
@@ -42,6 +52,11 @@ export class TasksService {
     @InjectRepository(TaskComment) private readonly commentRepo: Repository<TaskComment>,
     @InjectRepository(TaskAttachment) private readonly attachmentRepo: Repository<TaskAttachment>,
     @InjectRepository(TaskDependency) private readonly dependencyRepo: Repository<TaskDependency>,
+    @InjectRepository(TaskChecklist) private readonly checklistRepo: Repository<TaskChecklist>,
+    @InjectRepository(ChecklistItem) private readonly checklistItemRepo: Repository<ChecklistItem>,
+    @InjectRepository(TaskAssignee) private readonly taskAssigneeRepo: Repository<TaskAssignee>,
+    @InjectRepository(TaskRelationship) private readonly relationshipRepo: Repository<TaskRelationship>,
+    @InjectRepository(TaskWatcher) private readonly watcherRepo: Repository<TaskWatcher>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly projectsService: ProjectsService,
     private readonly usersService: UsersService,
@@ -128,6 +143,16 @@ export class TasksService {
         );
       }
 
+      // Multiple assignees
+      const assigneeUuids = dto.assigneeUuids ?? (dto.assigneeUuid ? [dto.assigneeUuid] : []);
+      if (assigneeUuids.length) {
+        const assigneeUsers = await manager.find(User, { where: { uuid: In(assigneeUuids) } });
+        await manager.save(
+          TaskAssignee,
+          assigneeUsers.map((u) => manager.create(TaskAssignee, { taskId: saved.id, userId: u.id })),
+        );
+      }
+
       // Auto-create phases + steps (for TASK/BUG types)
       await this.lifecycle.initializePhases(manager, saved);
 
@@ -179,6 +204,18 @@ export class TasksService {
         { luuid: dto.labelUuid },
       );
     }
+    if (dto.assigneeUuid) {
+      qb.andWhere(
+        `t.assignee_id = (SELECT id FROM user WHERE uuid = :auuid)`,
+        { auuid: dto.assigneeUuid },
+      );
+    }
+    if (dto.parentTaskUuid) {
+      qb.andWhere(
+        `t.parent_task_id = (SELECT id FROM task WHERE uuid = :puuid)`,
+        { puuid: dto.parentTaskUuid },
+      );
+    }
     if (dto.q) {
       qb.andWhere(
         new Brackets((b) => {
@@ -190,12 +227,45 @@ export class TasksService {
       );
     }
 
-    qb.orderBy('col.position', 'ASC')
+    qb.leftJoinAndSelect('t.assignee', 'assignee')
+      .orderBy('col.position', 'ASC')
       .addOrderBy('t.position', 'ASC')
       .skip(dto.skip)
       .take(dto.take);
 
     const [items, total] = await qb.getManyAndCount();
+
+    // Attach subtask counts in a single query
+    if (items.length > 0) {
+      const ids = items.map((i) => i.id);
+      const counts = await this.taskRepo
+        .createQueryBuilder('c')
+        .select('c.parent_task_id', 'parentId')
+        .addSelect('COUNT(*)', 'count')
+        .where('c.parent_task_id IN (:...ids)', { ids })
+        .andWhere('c.deleted_at IS NULL')
+        .groupBy('c.parent_task_id')
+        .getRawMany<{ parentId: number; count: string }>();
+      const countMap = new Map(counts.map((r) => [r.parentId, parseInt(r.count, 10)]));
+
+      // Batch load multiple assignees
+      const assigneeRows = await this.taskAssigneeRepo.find({
+        where: { taskId: In(ids) },
+        relations: { user: true },
+      });
+      const assigneeMap = new Map<number, User[]>();
+      for (const row of assigneeRows) {
+        const arr = assigneeMap.get(row.taskId) ?? [];
+        arr.push(row.user);
+        assigneeMap.set(row.taskId, arr);
+      }
+
+      for (const item of items) {
+        (item as unknown as Record<string, unknown>)['subtaskCount'] = countMap.get(item.id) ?? 0;
+        (item as unknown as Record<string, unknown>)['assignees'] = assigneeMap.get(item.id) ?? [];
+      }
+    }
+
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
@@ -208,9 +278,18 @@ export class TasksService {
     return task!;
   }
 
+  async listSubtasks(parentUuid: string): Promise<Task[]> {
+    const parent = await this.findByUuid(parentUuid);
+    return this.taskRepo.find({
+      where: { parentTaskId: parent.id },
+      relations: { boardColumn: true, assignee: true },
+      order: { position: 'ASC' },
+    });
+  }
+
   async findHydrated(uuid: string): Promise<Record<string, unknown>> {
     const task = await this.findByUuid(uuid);
-    const [labelRows, comments, attachments, outDeps, inDeps] = await Promise.all([
+    const [labelRows, comments, attachments, outDeps, inDeps, subtasks, parentTask, checklists, assigneeRows, relationships, watchers] = await Promise.all([
       this.taskLabelRepo.find({ where: { taskId: task.id }, relations: { label: true } }),
       this.commentRepo.find({
         where: { taskId: task.id },
@@ -226,6 +305,18 @@ export class TasksService {
         where: { successorTaskId: task.id },
         relations: { predecessorTask: true },
       }),
+      this.taskRepo.find({
+        where: { parentTaskId: task.id },
+        relations: { boardColumn: true, assignee: true },
+        order: { position: 'ASC' },
+      }),
+      task.parentTaskId
+        ? this.taskRepo.findOne({ where: { id: task.parentTaskId }, relations: { boardColumn: true } })
+        : null,
+      this.listChecklists(uuid),
+      this.taskAssigneeRepo.find({ where: { taskId: task.id }, relations: { user: true } }),
+      this.listRelationships(uuid),
+      this.listWatchers(uuid),
     ]);
     return {
       ...task,
@@ -236,6 +327,13 @@ export class TasksService {
         outgoing: outDeps,
         incoming: inDeps,
       },
+      subtasks,
+      subtaskCount: subtasks.length,
+      parentTask: parentTask ?? null,
+      assignees: assigneeRows.map((r) => r.user),
+      checklists,
+      relationships,
+      watchers,
     };
   }
 
@@ -257,14 +355,24 @@ export class TasksService {
       if (dto.doneStatus !== undefined) task.doneStatus = dto.doneStatus;
       if (dto.dueDate !== undefined) task.dueDate = dto.dueDate;
       if (dto.startDate !== undefined) task.startDate = dto.startDate;
+      if (dto.estimatedTotalMinutes !== undefined) task.estimatedTotalMinutes = dto.estimatedTotalMinutes;
       if (dto.assigneeUuid !== undefined) {
         const assignee = await this.usersService.findByUuid(dto.assigneeUuid);
         task.assigneeId = assignee.id;
       }
       if (dto.projectListUuid !== undefined) {
-        // ProjectList imported at top of file
         const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
         task.projectListId = list?.id ?? null;
+      }
+      if (dto.parentTaskUuid !== undefined) {
+        if (dto.parentTaskUuid === null || dto.parentTaskUuid === '') {
+          task.parentTaskId = null;
+        } else {
+          const parent = await manager.findOne(Task, { where: { uuid: dto.parentTaskUuid } });
+          if (!parent) ExceptionUtility.notFound('Parent Task', dto.parentTaskUuid);
+          if (parent!.id === task.id) ExceptionUtility.badRequest('A task cannot be its own parent');
+          task.parentTaskId = parent!.id;
+        }
       }
 
       const saved = await manager.save(Task, task);
@@ -276,6 +384,16 @@ export class TasksService {
           await manager.save(
             TaskLabel,
             labels.map((l) => manager.create(TaskLabel, { taskId: saved.id, labelId: l.id })),
+          );
+        }
+      }
+      if (dto.assigneeUuids !== undefined) {
+        await manager.delete(TaskAssignee, { taskId: saved.id });
+        if (dto.assigneeUuids.length) {
+          const assigneeUsers = await manager.find(User, { where: { uuid: In(dto.assigneeUuids) } });
+          await manager.save(
+            TaskAssignee,
+            assigneeUsers.map((u) => manager.create(TaskAssignee, { taskId: saved.id, userId: u.id })),
           );
         }
       }
@@ -432,5 +550,184 @@ export class TasksService {
     const dep = await this.dependencyRepo.findOne({ where: { uuid } });
     if (!dep) ExceptionUtility.notFound('Dependency', uuid);
     await this.dependencyRepo.remove(dep!);
+  }
+
+  // -----------------------------------------------------------------------
+  // Checklists
+  // -----------------------------------------------------------------------
+  async listChecklists(taskUuid: string): Promise<(TaskChecklist & { items: ChecklistItem[] })[]> {
+    const task = await this.findByUuid(taskUuid);
+    const checklists = await this.checklistRepo.find({
+      where: { taskId: task.id },
+      order: { position: 'ASC' },
+    });
+    const result: (TaskChecklist & { items: ChecklistItem[] })[] = [];
+    for (const cl of checklists) {
+      const items = await this.checklistItemRepo.find({
+        where: { checklistId: cl.id },
+        relations: { assignee: true },
+        order: { position: 'ASC' },
+      });
+      result.push(Object.assign(cl, { items }));
+    }
+    return result;
+  }
+
+  async addChecklist(taskUuid: string, dto: CreateChecklistDto): Promise<TaskChecklist> {
+    const task = await this.findByUuid(taskUuid);
+    const max = await this.checklistRepo
+      .createQueryBuilder('c')
+      .select('MAX(c.position)', 'max')
+      .where('c.task_id = :id', { id: task.id })
+      .getRawOne<{ max: number | null }>();
+    return this.checklistRepo.save(
+      this.checklistRepo.create({
+        taskId: task.id,
+        name: dto.name,
+        position: (max?.max ?? 0) + 1,
+      }),
+    );
+  }
+
+  async removeChecklist(uuid: string): Promise<void> {
+    const cl = await this.checklistRepo.findOne({ where: { uuid } });
+    if (!cl) ExceptionUtility.notFound('Checklist', uuid);
+    await this.checklistRepo.remove(cl!);
+  }
+
+  async addChecklistItem(checklistUuid: string, dto: CreateChecklistItemDto): Promise<ChecklistItem> {
+    const cl = await this.checklistRepo.findOne({ where: { uuid: checklistUuid } });
+    if (!cl) ExceptionUtility.notFound('Checklist', checklistUuid);
+    const assignee = dto.assigneeUuid ? await this.usersService.findByUuid(dto.assigneeUuid) : null;
+    const max = await this.checklistItemRepo
+      .createQueryBuilder('i')
+      .select('MAX(i.position)', 'max')
+      .where('i.checklist_id = :id', { id: cl!.id })
+      .getRawOne<{ max: number | null }>();
+    return this.checklistItemRepo.save(
+      this.checklistItemRepo.create({
+        checklistId: cl!.id,
+        name: dto.name,
+        assigneeId: assignee?.id ?? null,
+        position: (max?.max ?? 0) + 1,
+      }),
+    );
+  }
+
+  async updateChecklistItem(uuid: string, dto: UpdateChecklistItemDto): Promise<ChecklistItem> {
+    const item = await this.checklistItemRepo.findOne({ where: { uuid } });
+    if (!item) ExceptionUtility.notFound('ChecklistItem', uuid);
+    if (dto.name !== undefined) item!.name = dto.name;
+    if (dto.resolved !== undefined) item!.resolved = dto.resolved;
+    if (dto.assigneeUuid !== undefined) {
+      if (dto.assigneeUuid === null || dto.assigneeUuid === '') {
+        item!.assigneeId = null;
+      } else {
+        const user = await this.usersService.findByUuid(dto.assigneeUuid);
+        item!.assigneeId = user.id;
+      }
+    }
+    return this.checklistItemRepo.save(item!);
+  }
+
+  async removeChecklistItem(uuid: string): Promise<void> {
+    const item = await this.checklistItemRepo.findOne({ where: { uuid } });
+    if (!item) ExceptionUtility.notFound('ChecklistItem', uuid);
+    await this.checklistItemRepo.remove(item!);
+  }
+
+  // -----------------------------------------------------------------------
+  // Relationships (linked tasks — bidirectional, non-blocking)
+  // -----------------------------------------------------------------------
+  async listRelationships(taskUuid: string): Promise<Array<{ uuid: string; label: string | null; task: Task }>> {
+    const task = await this.findByUuid(taskUuid);
+    const [asSource, asTarget] = await Promise.all([
+      this.relationshipRepo.find({
+        where: { sourceTaskId: task.id },
+        relations: { targetTask: true },
+      }),
+      this.relationshipRepo.find({
+        where: { targetTaskId: task.id },
+        relations: { sourceTask: true },
+      }),
+    ]);
+    return [
+      ...asSource.map((r) => ({ uuid: r.uuid, label: r.label ?? null, task: r.targetTask })),
+      ...asTarget.map((r) => ({ uuid: r.uuid, label: r.label ?? null, task: r.sourceTask })),
+    ];
+  }
+
+  async addRelationship(taskUuid: string, dto: CreateRelationshipDto): Promise<TaskRelationship> {
+    const source = await this.findByUuid(taskUuid);
+    const target = await this.findByUuid(dto.targetTaskUuid);
+    if (source.id === target.id) ExceptionUtility.badRequest('Cannot link a task to itself');
+
+    // Normalize: always store smaller id as source to avoid duplicate pairs
+    const [sId, tId] = source.id < target.id ? [source.id, target.id] : [target.id, source.id];
+
+    const existing = await this.relationshipRepo.findOne({
+      where: { sourceTaskId: sId, targetTaskId: tId },
+    });
+    if (existing) return existing;
+
+    return this.relationshipRepo.save(
+      this.relationshipRepo.create({
+        sourceTaskId: sId,
+        targetTaskId: tId,
+        label: dto.label ?? null,
+      }),
+    );
+  }
+
+  async removeRelationship(uuid: string): Promise<void> {
+    const rel = await this.relationshipRepo.findOne({ where: { uuid } });
+    if (!rel) ExceptionUtility.notFound('Relationship', uuid);
+    await this.relationshipRepo.remove(rel!);
+  }
+
+  // -----------------------------------------------------------------------
+  // Watchers
+  // -----------------------------------------------------------------------
+  async listWatchers(taskUuid: string): Promise<User[]> {
+    const task = await this.findByUuid(taskUuid);
+    const rows = await this.watcherRepo.find({
+      where: { taskId: task.id },
+      relations: { user: true },
+    });
+    return rows.map((r) => r.user);
+  }
+
+  async addWatcher(taskUuid: string, userUuid: string): Promise<User> {
+    const task = await this.findByUuid(taskUuid);
+    const user = await this.usersService.findByUuid(userUuid);
+
+    const existing = await this.watcherRepo.findOne({
+      where: { taskId: task.id, userId: user.id },
+      withDeleted: true,
+    });
+    if (existing) {
+      // Restore if soft-deleted, otherwise no-op
+      if (existing.deletedAt) {
+        existing.deletedAt = null;
+        await this.watcherRepo.save(existing);
+      }
+      return user;
+    }
+
+    await this.watcherRepo.save(
+      this.watcherRepo.create({ taskId: task.id, userId: user.id }),
+    );
+    return user;
+  }
+
+  async removeWatcher(taskUuid: string, userUuid: string): Promise<void> {
+    const task = await this.findByUuid(taskUuid);
+    const user = await this.usersService.findByUuid(userUuid);
+    const watcher = await this.watcherRepo.findOne({
+      where: { taskId: task.id, userId: user.id },
+    });
+    if (watcher) {
+      await this.watcherRepo.softRemove(watcher);
+    }
   }
 }

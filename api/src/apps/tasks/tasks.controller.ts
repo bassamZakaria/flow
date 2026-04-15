@@ -15,12 +15,17 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
 import {
+  AddWatcherDto,
   BulkUpdateTasksDto,
+  CreateChecklistDto,
+  CreateChecklistItemDto,
   CreateCommentDto,
   CreateDependencyDto,
+  CreateRelationshipDto,
   CreateTaskDto,
   ListTasksDto,
   MoveTaskDto,
+  UpdateChecklistItemDto,
   UpdateCommentDto,
   UpdateTaskDto,
 } from './dtos/task.dto';
@@ -64,6 +69,11 @@ export class TasksController {
   async remove(@Param('uuid') uuid: string) {
     await this.tasksService.remove(uuid);
     return null;
+  }
+
+  @Get('tasks/:uuid/subtasks')
+  listSubtasks(@Param('uuid') uuid: string) {
+    return this.tasksService.listSubtasks(uuid);
   }
 
   @Post('tasks/:uuid/move')
@@ -137,6 +147,59 @@ export class TasksController {
     return null;
   }
 
+  // ---------- Checklists ----------
+  @Get('tasks/:uuid/checklists')
+  listChecklists(@Param('uuid') uuid: string) {
+    return this.tasksService.listChecklists(uuid);
+  }
+
+  @Post('tasks/:uuid/checklists')
+  addChecklist(@Param('uuid') uuid: string, @Body() dto: CreateChecklistDto) {
+    return this.tasksService.addChecklist(uuid, dto);
+  }
+
+  @Delete('checklists/:uuid')
+  @HttpCode(204)
+  async removeChecklist(@Param('uuid') uuid: string) {
+    await this.tasksService.removeChecklist(uuid);
+    return null;
+  }
+
+  @Post('checklists/:uuid/items')
+  addChecklistItem(@Param('uuid') uuid: string, @Body() dto: CreateChecklistItemDto) {
+    return this.tasksService.addChecklistItem(uuid, dto);
+  }
+
+  @Patch('checklist-items/:uuid')
+  updateChecklistItem(@Param('uuid') uuid: string, @Body() dto: UpdateChecklistItemDto) {
+    return this.tasksService.updateChecklistItem(uuid, dto);
+  }
+
+  @Delete('checklist-items/:uuid')
+  @HttpCode(204)
+  async removeChecklistItem(@Param('uuid') uuid: string) {
+    await this.tasksService.removeChecklistItem(uuid);
+    return null;
+  }
+
+  // ---------- Relationships (linked tasks) ----------
+  @Get('tasks/:uuid/relationships')
+  listRelationships(@Param('uuid') uuid: string) {
+    return this.tasksService.listRelationships(uuid);
+  }
+
+  @Post('tasks/:uuid/relationships')
+  addRelationship(@Param('uuid') uuid: string, @Body() dto: CreateRelationshipDto) {
+    return this.tasksService.addRelationship(uuid, dto);
+  }
+
+  @Delete('relationships/:uuid')
+  @HttpCode(204)
+  async removeRelationship(@Param('uuid') uuid: string) {
+    await this.tasksService.removeRelationship(uuid);
+    return null;
+  }
+
   // ---------- Dependencies ----------
   @Get('tasks/:uuid/dependencies')
   listDependencies(@Param('uuid') uuid: string) {
@@ -152,6 +215,24 @@ export class TasksController {
   @HttpCode(204)
   async removeDependency(@Param('uuid') uuid: string) {
     await this.tasksService.removeDependency(uuid);
+    return null;
+  }
+
+  // ---------- Watchers ----------
+  @Get('tasks/:uuid/watchers')
+  listWatchers(@Param('uuid') uuid: string) {
+    return this.tasksService.listWatchers(uuid);
+  }
+
+  @Post('tasks/:uuid/watchers')
+  addWatcher(@Param('uuid') uuid: string, @Body() dto: AddWatcherDto) {
+    return this.tasksService.addWatcher(uuid, dto.userUuid);
+  }
+
+  @Delete('tasks/:uuid/watchers/:userUuid')
+  @HttpCode(204)
+  async removeWatcher(@Param('uuid') uuid: string, @Param('userUuid') userUuid: string) {
+    await this.tasksService.removeWatcher(uuid, userUuid);
     return null;
   }
 }

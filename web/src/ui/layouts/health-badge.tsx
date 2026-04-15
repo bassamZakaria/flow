@@ -22,8 +22,8 @@ export function HealthBadge() {
       className={clsx(
         'flex items-center gap-2 rounded-md border px-3 py-1 text-xs font-medium',
         ok
-          ? 'border-green-200 bg-green-50 text-green-700'
-          : 'border-red-200 bg-red-50 text-red-700',
+          ? 'border-green-200 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-900/30 dark:text-green-400'
+          : 'border-red-200 bg-red-50 text-red-700 dark:border-red-700 dark:bg-red-900/30 dark:text-red-400',
       )}
     >
       <span

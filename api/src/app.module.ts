@@ -23,6 +23,7 @@ import { ImportModule } from '@/apps/import/import.module';
 import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
 import { AuthModule } from '@/apps/auth/auth.module';
 import { StandupModule } from '@/apps/standup/standup.module';
+import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
 import { SeederModule } from '@/database/seeder/seeder.module';
 
 @Module({
@@ -44,6 +45,7 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     SchedulingModule,
     AuthModule,
     StandupModule,
+    SavedViewsModule,
     SeederModule,
   ],
   providers: [

@@ -1,5 +1,5 @@
 import { apiClient } from '@/core/api/client';
-import { Task } from '@/core/types/domain';
+import { ChecklistItem, Task, TaskChecklist, TaskComment, TaskDependency, TaskRelationship, User } from '@/core/types/domain';
 import { Paginated } from '@/core/types/api';
 
 export interface ListTasksParams {
@@ -11,9 +11,12 @@ export interface ListTasksParams {
   priority?: string;
   labelUuid?: string;
   assigneeUuid?: string;
+  parentTaskUuid?: string;
   q?: string;
   page?: number;
   pageSize?: number;
+  sort?: string;
+  order?: string;
 }
 
 export const tasksApi = {
@@ -33,11 +36,57 @@ export const tasksApi = {
     assigneeUuid?: string;
     projectListUuid?: string;
     creatorUuid?: string;
+    parentTaskUuid?: string;
     labelUuids?: string[];
   }) => apiClient.post<Task>('/tasks', body),
-  update: (uuid: string, body: Partial<Task> & { labelUuids?: string[]; assigneeUuid?: string; projectListUuid?: string }) =>
+  update: (uuid: string, body: Partial<Task> & { labelUuids?: string[]; assigneeUuid?: string; projectListUuid?: string; parentTaskUuid?: string | null }) =>
     apiClient.patch<Task>(`/tasks/${uuid}`, body),
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),
   move: (uuid: string, body: { boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
     apiClient.post<Task>(`/tasks/${uuid}/move`, body),
+  listSubtasks: (parentUuid: string) =>
+    apiClient.get<Task[]>(`/tasks/${parentUuid}/subtasks`),
+  // Checklists
+  listChecklists: (taskUuid: string) =>
+    apiClient.get<TaskChecklist[]>(`/tasks/${taskUuid}/checklists`),
+  addChecklist: (taskUuid: string, name: string) =>
+    apiClient.post<TaskChecklist>(`/tasks/${taskUuid}/checklists`, { name }),
+  removeChecklist: (uuid: string) =>
+    apiClient.delete<void>(`/checklists/${uuid}`),
+  addChecklistItem: (checklistUuid: string, name: string) =>
+    apiClient.post<ChecklistItem>(`/checklists/${checklistUuid}/items`, { name }),
+  updateChecklistItem: (uuid: string, body: { name?: string; resolved?: boolean; assigneeUuid?: string | null }) =>
+    apiClient.patch<ChecklistItem>(`/checklist-items/${uuid}`, body),
+  removeChecklistItem: (uuid: string) =>
+    apiClient.delete<void>(`/checklist-items/${uuid}`),
+  // Relationships (linked tasks)
+  listRelationships: (taskUuid: string) =>
+    apiClient.get<TaskRelationship[]>(`/tasks/${taskUuid}/relationships`),
+  addRelationship: (taskUuid: string, targetTaskUuid: string, label?: string) =>
+    apiClient.post<TaskRelationship>(`/tasks/${taskUuid}/relationships`, { targetTaskUuid, label }),
+  removeRelationship: (uuid: string) =>
+    apiClient.delete<void>(`/relationships/${uuid}`),
+  // Dependencies
+  listDependencies: (taskUuid: string) =>
+    apiClient.get<TaskDependency[]>(`/tasks/${taskUuid}/dependencies`),
+  addDependency: (taskUuid: string, targetTaskUuid: string, type: string) =>
+    apiClient.post<TaskDependency>(`/tasks/${taskUuid}/dependencies`, { targetTaskUuid, type }),
+  removeDependency: (uuid: string) =>
+    apiClient.delete<void>(`/dependencies/${uuid}`),
+  // Comments
+  listComments: (taskUuid: string) =>
+    apiClient.get<TaskComment[]>(`/tasks/${taskUuid}/comments`),
+  addComment: (taskUuid: string, content: string, authorUuid?: string) =>
+    apiClient.post<TaskComment>(`/tasks/${taskUuid}/comments`, { content, authorUuid }),
+  updateComment: (uuid: string, content: string) =>
+    apiClient.patch<TaskComment>(`/comments/${uuid}`, { content }),
+  removeComment: (uuid: string) =>
+    apiClient.delete<void>(`/comments/${uuid}`),
+  // Watchers
+  listWatchers: (taskUuid: string) =>
+    apiClient.get<User[]>(`/tasks/${taskUuid}/watchers`),
+  addWatcher: (taskUuid: string, userUuid: string) =>
+    apiClient.post<void>(`/tasks/${taskUuid}/watchers`, { userUuid }),
+  removeWatcher: (taskUuid: string, userUuid: string) =>
+    apiClient.delete<void>(`/tasks/${taskUuid}/watchers/${userUuid}`),
 };

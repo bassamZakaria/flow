@@ -1,4 +1,4 @@
-import { Task, TaskPhase } from '@/core/types/domain';
+import { Task, TaskPhase, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import {
@@ -9,19 +9,212 @@ import {
   priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { usePhasesForTask } from '@/core/hooks/use-phases';
+import { useBulkUpdateTasks, useCreateTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useUsers } from '@/core/hooks/use-users';
 import { PhaseStepList } from '../task/phase-step-list';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
+import { useToast } from '@/ui/components/shared/toast';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Circle,
+  ClipboardCopy,
+  Copy,
+  Layers,
+  Trash2,
+  X,
+} from 'lucide-react';
 
 interface Props {
   tasks: Task[];
   projectKey: string;
   onRowClick?: (task: Task) => void;
+  groupBy?: string;
 }
 
-export function TaskTable({ tasks, projectKey, onRowClick }: Props) {
+function getGroupKey(task: Task, field: string): string {
+  switch (field) {
+    case 'overallStatus':
+      return task.overallStatus || 'None';
+    case 'priority':
+      return task.priority || 'None';
+    case 'type':
+      return task.type || 'None';
+    case 'assignee':
+      return task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : 'Unassigned';
+    default:
+      return 'None';
+  }
+}
+
+function getGroupLabel(field: string): string {
+  switch (field) {
+    case 'overallStatus': return 'Status';
+    case 'priority': return 'Priority';
+    case 'type': return 'Type';
+    case 'assignee': return 'Assignee';
+    default: return '';
+  }
+}
+
+function buildGroups(tasks: Task[], field: string): [string, Task[]][] {
+  const groups = new Map<string, Task[]>();
+  for (const task of tasks) {
+    const key = getGroupKey(task, field);
+    const list = groups.get(key) ?? [];
+    list.push(task);
+    groups.set(key, list);
+  }
+  return Array.from(groups.entries());
+}
+
+export function TaskTable({ tasks, projectKey, onRowClick, groupBy }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+
+  // Multi-select state
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const lastClickedRef = useRef<string | null>(null);
+
+  // Bulk action dropdown state
+  const [bulkDropdown, setBulkDropdown] = useState<'status' | 'priority' | 'assignee' | null>(null);
+
+  // Context menu state
+  const [contextMenu, setContextMenu] = useState<{ position: { x: number; y: number }; task: Task } | null>(null);
+
+  const bulkUpdate = useBulkUpdateTasks();
+  const updateTask = useUpdateTask();
+  const createTask = useCreateTask();
+  const { data: usersData } = useUsers();
+  const users = usersData?.items ?? [];
+  const { success } = useToast();
+
+  // Flat list of visible task uuids for shift+click range selection
+  const flatTaskUuids = groups_memoized();
+  function groups_memoized(): string[] {
+    if (groupBy) {
+      const groups = buildGroups(tasks, groupBy);
+      return groups.flatMap(([name, groupTasks]) =>
+        collapsedGroups.has(name) ? [] : groupTasks.map((t) => t.uuid),
+      );
+    }
+    return tasks.map((t) => t.uuid);
+  }
+
+  function toggleSelect(uuid: string, shiftKey: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (shiftKey && lastClickedRef.current && lastClickedRef.current !== uuid) {
+        const startIdx = flatTaskUuids.indexOf(lastClickedRef.current);
+        const endIdx = flatTaskUuids.indexOf(uuid);
+        if (startIdx !== -1 && endIdx !== -1) {
+          const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+          for (let i = from; i <= to; i++) {
+            next.add(flatTaskUuids[i]);
+          }
+        }
+      } else {
+        if (next.has(uuid)) next.delete(uuid);
+        else next.add(uuid);
+      }
+      return next;
+    });
+    lastClickedRef.current = uuid;
+  }
+
+  function selectAll() {
+    if (selected.size === tasks.length) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(tasks.map((t) => t.uuid)));
+    }
+  }
+
+  function clearSelection() {
+    setSelected(new Set());
+    setBulkDropdown(null);
+  }
+
+  function handleBulkAction(patch: Record<string, unknown>) {
+    bulkUpdate.mutate({ uuids: Array.from(selected), patch }, {
+      onSuccess: () => clearSelection(),
+    });
+  }
+
+  const handleContextMenu = useCallback((e: React.MouseEvent, task: Task) => {
+    e.preventDefault();
+    setContextMenu({ position: { x: e.clientX, y: e.clientY }, task });
+  }, []);
+
+  function buildContextMenuItems(task: Task): ContextMenuItem[] {
+    const taskKey = formatTaskNumber(projectKey, task.taskNumber);
+    return [
+      {
+        label: `Copy key (${taskKey})`,
+        icon: <ClipboardCopy size={14} />,
+        onClick: () => { void navigator.clipboard.writeText(taskKey); success('Copied to clipboard'); },
+      },
+      {
+        label: 'Set Status: Todo',
+        divider: true,
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'TODO' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Set Status: Active',
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'ACTIVE' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Set Status: Done',
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'DONE' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Set Status: Cancelled',
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'CANCELLED' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Priority: Urgent',
+        divider: true,
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { priority: 'URGENT' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Priority: High',
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { priority: 'HIGH' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Priority: Medium',
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { priority: 'MEDIUM' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Priority: Low',
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { priority: 'LOW' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Priority: None',
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { priority: 'NONE' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+      {
+        label: 'Duplicate task',
+        icon: <Copy size={14} />,
+        divider: true,
+        onClick: () => createTask.mutate({
+          projectUuid: String(task.projectId),
+          title: `${task.title} (copy)`,
+          description: task.description ?? undefined,
+          type: task.type,
+        }),
+      },
+      {
+        label: 'Delete task',
+        icon: <Trash2 size={14} />,
+        danger: true,
+        divider: true,
+        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'CANCELLED' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+      },
+    ];
+  }
 
   function toggle(uuid: string) {
     setExpanded((prev) => {
@@ -32,11 +225,128 @@ export function TaskTable({ tasks, projectKey, onRowClick }: Props) {
     });
   }
 
+  function toggleGroup(name: string) {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }
+
+  const groups = groupBy ? buildGroups(tasks, groupBy) : null;
+  const groupLabel = groupBy ? getGroupLabel(groupBy) : '';
+
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+      {/* Bulk Action Toolbar */}
+      {selected.size > 0 && (
+        <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-brand-600 bg-brand-500 px-4 py-2 text-sm text-white">
+          <button
+            onClick={clearSelection}
+            className="rounded p-1 hover:bg-brand-600"
+            aria-label="Deselect all"
+          >
+            <X size={16} />
+          </button>
+          <span className="font-medium">{selected.size} task{selected.size > 1 ? 's' : ''} selected</span>
+          <div className="ml-auto flex items-center gap-2">
+            {/* Status dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setBulkDropdown(bulkDropdown === 'status' ? null : 'status')}
+                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
+              >
+                Set Status
+              </button>
+              {bulkDropdown === 'status' && (
+                <div className="absolute right-0 top-full mt-1 min-w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                  {['TODO', 'ACTIVE', 'DONE', 'CANCELLED'].map((s) => (
+                    <button
+                      key={s}
+                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                      onClick={() => { handleBulkAction({ overallStatus: s }); setBulkDropdown(null); }}
+                    >
+                      {humanizeStatus(s)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {/* Priority dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setBulkDropdown(bulkDropdown === 'priority' ? null : 'priority')}
+                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
+              >
+                Set Priority
+              </button>
+              {bulkDropdown === 'priority' && (
+                <div className="absolute right-0 top-full mt-1 min-w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                  {['URGENT', 'HIGH', 'MEDIUM', 'LOW', 'NONE'].map((p) => (
+                    <button
+                      key={p}
+                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                      onClick={() => { handleBulkAction({ priority: p }); setBulkDropdown(null); }}
+                    >
+                      {humanizeStatus(p)}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {/* Assignee dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setBulkDropdown(bulkDropdown === 'assignee' ? null : 'assignee')}
+                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
+              >
+                Set Assignee
+              </button>
+              {bulkDropdown === 'assignee' && (
+                <div className="absolute right-0 top-full mt-1 max-h-48 min-w-[180px] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                  <button
+                    className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                    onClick={() => { handleBulkAction({ assigneeUuid: null }); setBulkDropdown(null); }}
+                  >
+                    Unassigned
+                  </button>
+                  {users.map((u: User) => (
+                    <button
+                      key={u.uuid}
+                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                      onClick={() => { handleBulkAction({ assigneeUuid: u.uuid }); setBulkDropdown(null); }}
+                    >
+                      {u.firstName} {u.lastName}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {/* Delete */}
+            <button
+              onClick={() => handleBulkAction({ overallStatus: 'CANCELLED' })}
+              className="rounded bg-red-600 px-3 py-1 text-xs font-medium hover:bg-red-700"
+            >
+              <Trash2 size={14} className="inline mr-1" />
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
+
       <table className="w-full text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
           <tr>
+            <th className="w-10 px-3 py-2">
+              <input
+                type="checkbox"
+                checked={tasks.length > 0 && selected.size === tasks.length}
+                onChange={selectAll}
+                className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
+                aria-label="Select all tasks"
+              />
+            </th>
             <th className="w-10 px-3 py-2"></th>
             <th className="w-24 px-3 py-2">Key</th>
             <th className="px-3 py-2">Title</th>
@@ -49,26 +359,118 @@ export function TaskTable({ tasks, projectKey, onRowClick }: Props) {
           </tr>
         </thead>
         <tbody>
-          {tasks.map((task) => (
-            <TaskRow
-              key={task.uuid}
-              task={task}
-              projectKey={projectKey}
-              expanded={expanded.has(task.uuid)}
-              onToggle={() => toggle(task.uuid)}
-              onClick={() => onRowClick?.(task)}
-            />
-          ))}
+          {groups ? (
+            groups.map(([groupName, groupTasks]) => (
+              <GroupSection
+                key={groupName}
+                label={groupLabel}
+                groupName={groupName}
+                tasks={groupTasks}
+                projectKey={projectKey}
+                expanded={expanded}
+                collapsed={collapsedGroups.has(groupName)}
+                onToggleRow={toggle}
+                onToggleGroup={() => toggleGroup(groupName)}
+                onRowClick={onRowClick}
+                selected={selected}
+                onToggleSelect={toggleSelect}
+                onContextMenu={handleContextMenu}
+              />
+            ))
+          ) : (
+            tasks.map((task) => (
+              <TaskRow
+                key={task.uuid}
+                task={task}
+                projectKey={projectKey}
+                expanded={expanded.has(task.uuid)}
+                onToggle={() => toggle(task.uuid)}
+                onClick={() => onRowClick?.(task)}
+                onSubtaskClick={(sub) => onRowClick?.(sub)}
+                isSelected={selected.has(task.uuid)}
+                onToggleSelect={toggleSelect}
+                onContextMenu={handleContextMenu}
+              />
+            ))
+          )}
           {tasks.length === 0 && (
             <tr>
-              <td colSpan={9} className="px-6 py-10 text-center text-sm text-slate-500">
+              <td colSpan={10} className="px-6 py-10 text-center text-sm text-slate-500">
                 No tasks yet
               </td>
             </tr>
           )}
         </tbody>
       </table>
+
+      {/* Context Menu */}
+      {contextMenu && (
+        <ContextMenu
+          items={buildContextMenuItems(contextMenu.task)}
+          position={contextMenu.position}
+          onClose={() => setContextMenu(null)}
+        />
+      )}
     </div>
+  );
+}
+
+function GroupSection({
+  label,
+  groupName,
+  tasks,
+  projectKey,
+  expanded,
+  collapsed,
+  onToggleRow,
+  onToggleGroup,
+  onRowClick,
+  selected,
+  onToggleSelect,
+  onContextMenu,
+}: {
+  label: string;
+  groupName: string;
+  tasks: Task[];
+  projectKey: string;
+  expanded: Set<string>;
+  collapsed: boolean;
+  onToggleRow: (uuid: string) => void;
+  onToggleGroup: () => void;
+  onRowClick?: (task: Task) => void;
+  selected: Set<string>;
+  onToggleSelect: (uuid: string, shiftKey: boolean) => void;
+  onContextMenu: (e: React.MouseEvent, task: Task) => void;
+}) {
+  return (
+    <>
+      <tr
+        className="cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-900/60"
+        onClick={onToggleGroup}
+      >
+        <td colSpan={10} className="px-4 py-2">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+            {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+            {label}: {humanizeStatus(groupName)}
+            <span className="font-normal text-slate-400 dark:text-slate-500">({tasks.length})</span>
+          </div>
+        </td>
+      </tr>
+      {!collapsed && tasks.map((task) => (
+        <TaskRow
+          key={task.uuid}
+          task={task}
+          projectKey={projectKey}
+          expanded={expanded.has(task.uuid)}
+          onToggle={() => onToggleRow(task.uuid)}
+          onClick={() => onRowClick?.(task)}
+          onSubtaskClick={(sub) => onRowClick?.(sub)}
+          isSelected={selected.has(task.uuid)}
+          onToggleSelect={onToggleSelect}
+          onContextMenu={onContextMenu}
+        />
+      ))}
+    </>
   );
 }
 
@@ -78,18 +480,62 @@ function TaskRow({
   expanded,
   onToggle,
   onClick,
+  onSubtaskClick,
+  isSelected,
+  onToggleSelect,
+  onContextMenu,
 }: {
   task: Task;
   projectKey: string;
   expanded: boolean;
   onToggle: () => void;
   onClick: () => void;
+  onSubtaskClick: (sub: Task) => void;
+  isSelected?: boolean;
+  onToggleSelect?: (uuid: string, shiftKey: boolean) => void;
+  onContextMenu?: (e: React.MouseEvent, task: Task) => void;
 }) {
-  const { data: phases } = usePhasesForTask(expanded ? task.uuid : undefined);
+  const isEpic = task.type === 'EPIC';
+  const { data: phases } = usePhasesForTask(expanded && !isEpic ? task.uuid : undefined);
+  const { data: subtasks } = useSubtasks(expanded && isEpic ? task.uuid : undefined);
+  const updateTask = useUpdateTask();
+  const { data: usersData } = useUsers();
+  const users = usersData?.items ?? [];
+
+  // Inline editing state
+  const [editingField, setEditingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
+
+  function handleInlineChange(field: string, value: string | null) {
+    const patch: Record<string, unknown> = {};
+    if (field === 'overallStatus') patch.overallStatus = value;
+    else if (field === 'priority') patch.priority = value;
+    else if (field === 'assigneeUuid') patch.assigneeUuid = value || null;
+    else if (field === 'dueDate') patch.dueDate = value || null;
+    updateTask.mutate({ uuid: task.uuid, patch: patch as Parameters<typeof updateTask.mutate>[0]['patch'] });
+    setEditingField(null);
+  }
 
   return (
     <>
-      <tr className="border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50">
+      <tr
+        className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 ${isSelected ? 'bg-brand-50 dark:bg-brand-900/20' : ''}`}
+        onClick={onClick}
+        onContextMenu={(e) => onContextMenu?.(e, task)}
+      >
+        {/* Checkbox column */}
+        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={!!isSelected}
+            onChange={(e) => {
+              e.stopPropagation();
+              onToggleSelect?.(task.uuid, e.nativeEvent instanceof MouseEvent ? e.nativeEvent.shiftKey : false);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
+            aria-label={`Select ${task.title}`}
+          />
+        </td>
         <td className="px-3 py-2">
           <button
             onClick={(e) => {
@@ -106,37 +552,181 @@ function TaskRow({
         <td className="px-3 py-2 font-mono text-xs text-slate-500">
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
-        <td className="cursor-pointer px-3 py-2 font-medium text-slate-900 dark:text-slate-100" onClick={onClick}>
-          {task.title}
+        <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+          <span className="flex items-center gap-2">
+            {task.title}
+            {(task.subtaskCount ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 text-xs font-normal text-brand-500">
+                <Layers size={12} /> {task.subtaskCount}
+              </span>
+            )}
+          </span>
         </td>
-        <td className="px-3 py-2 text-xs text-slate-600">{task.type}</td>
-        <td className="px-3 py-2">
-          <Badge tone={statusColor(task.overallStatus)}>{humanizeStatus(task.overallStatus)}</Badge>
-        </td>
-        <td className="px-3 py-2">
-          <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
-        </td>
-        <td className="px-3 py-2">
-          {task.assignee ? (
-            <div className="flex items-center gap-1.5">
-              <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
-              <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
-            </div>
+        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">{task.type}</td>
+
+        {/* Status — inline editable */}
+        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+          {editingField === 'status' ? (
+            <select
+              autoFocus
+              value={task.overallStatus}
+              onChange={(e) => handleInlineChange('overallStatus', e.target.value)}
+              onBlur={() => setEditingField(null)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
+              className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="TODO">Todo</option>
+              <option value="ACTIVE">Active</option>
+              <option value="DONE">Done</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
           ) : (
-            <span className="text-xs text-slate-400">—</span>
+            <div className="cursor-pointer" onClick={() => setEditingField('status')} title="Click to change status">
+              <Badge tone={statusColor(task.overallStatus)}>{humanizeStatus(task.overallStatus)}</Badge>
+            </div>
           )}
         </td>
-        <td className="px-3 py-2 text-xs text-slate-600">{formatDuration(task.estimatedTotalMinutes)}</td>
-        <td className="px-3 py-2 text-xs text-slate-600">{formatDate(task.dueDate)}</td>
+
+        {/* Priority — inline editable */}
+        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+          {editingField === 'priority' ? (
+            <select
+              autoFocus
+              value={task.priority}
+              onChange={(e) => handleInlineChange('priority', e.target.value)}
+              onBlur={() => setEditingField(null)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
+              className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="NONE">None</option>
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+              <option value="URGENT">Urgent</option>
+            </select>
+          ) : (
+            <div className="cursor-pointer" onClick={() => setEditingField('priority')} title="Click to change priority">
+              <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
+            </div>
+          )}
+        </td>
+
+        {/* Assignee — inline editable */}
+        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+          {editingField === 'assignee' ? (
+            <select
+              autoFocus
+              value={task.assignee?.uuid ?? ''}
+              onChange={(e) => handleInlineChange('assigneeUuid', e.target.value)}
+              onBlur={() => setEditingField(null)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
+              className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">Unassigned</option>
+              {users.map((u: User) => (
+                <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
+              ))}
+            </select>
+          ) : (
+            <div className="cursor-pointer" onClick={() => setEditingField('assignee')} title="Click to change assignee">
+              {task.assignee ? (
+                <div className="flex items-center gap-1.5">
+                  <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
+                  <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
+                </div>
+              ) : (
+                <span className="text-xs text-slate-400">--</span>
+              )}
+            </div>
+          )}
+        </td>
+
+        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">{formatDuration(task.estimatedTotalMinutes)}</td>
+
+        {/* Due date — inline editable */}
+        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+          {editingField === 'dueDate' ? (
+            <input
+              type="date"
+              autoFocus
+              value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''}
+              onChange={(e) => handleInlineChange('dueDate', e.target.value)}
+              onBlur={() => setEditingField(null)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
+              className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            />
+          ) : (
+            <div className="cursor-pointer text-xs text-slate-600 dark:text-slate-400" onClick={() => setEditingField('dueDate')} title="Click to change due date">
+              {formatDate(task.dueDate)}
+            </div>
+          )}
+        </td>
       </tr>
-      {expanded && phases && (
-        <tr className="border-t border-slate-100 bg-slate-50/40">
-          <td colSpan={9} className="px-10 py-3">
+
+      {/* Expanded: Epic shows subtasks, regular tasks show phases */}
+      {expanded && isEpic && (
+        <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
+          <td colSpan={10} className="py-1">
+            {(subtasks ?? []).length === 0 ? (
+              <div className="px-10 py-4 text-xs text-slate-500 dark:text-slate-400">No subtasks yet.</div>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <tbody>
+                  {(subtasks ?? []).map((sub) => (
+                    <tr
+                      key={sub.uuid}
+                      className="cursor-pointer border-t border-slate-100 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/50"
+                      onClick={() => onSubtaskClick(sub)}
+                    >
+                      <td className="w-10 px-3 py-1.5 pl-10">
+                        {sub.overallStatus === 'DONE' ? (
+                          <CheckCircle2 size={14} className="text-green-500" />
+                        ) : (
+                          <Circle size={14} className="text-slate-300 dark:text-slate-600" />
+                        )}
+                      </td>
+                      <td className="w-24 px-3 py-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                        {formatTaskNumber(projectKey, sub.taskNumber)}
+                      </td>
+                      <td className={`px-3 py-1.5 text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'}`}>
+                        {sub.title}
+                      </td>
+                      <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{sub.type}</td>
+                      <td className="w-28 px-3 py-1.5">
+                        <Badge tone={statusColor(sub.overallStatus)}>{humanizeStatus(sub.overallStatus)}</Badge>
+                      </td>
+                      <td className="w-28 px-3 py-1.5">
+                        <Badge tone={priorityColor(sub.priority)}>{humanizeStatus(sub.priority)}</Badge>
+                      </td>
+                      <td className="w-28 px-3 py-1.5">
+                        {sub.assignee ? (
+                          <div className="flex items-center gap-1.5">
+                            <Avatar name={`${sub.assignee.firstName} ${sub.assignee.lastName}`} size="sm" />
+                            <span className="text-xs text-slate-600 dark:text-slate-400">{sub.assignee.firstName}</span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDuration(sub.estimatedTotalMinutes)}</td>
+                      <td className="w-28 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.dueDate)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </td>
+        </tr>
+      )}
+
+      {expanded && !isEpic && phases && (
+        <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
+          <td colSpan={10} className="px-10 py-3">
             <div className="grid gap-4 md:grid-cols-2">
               {phases.map((phase: TaskPhase) => (
-                <div key={phase.uuid} className="rounded-md border border-slate-200 bg-white p-3">
+                <div key={phase.uuid} className="rounded-md border border-slate-200 bg-white p-3 dark:border-slate-600 dark:bg-slate-800">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                       {phase.phaseType}
                     </span>
                     <Badge>{humanizeStatus(phase.status)}</Badge>
@@ -145,8 +735,8 @@ function TaskRow({
                 </div>
               ))}
               {phases.length === 0 && (
-                <div className="col-span-2 text-xs text-slate-500">
-                  Epic task — no phases.
+                <div className="col-span-2 text-xs text-slate-500 dark:text-slate-400">
+                  No phases for this task.
                 </div>
               )}
             </div>

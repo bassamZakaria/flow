@@ -1,18 +1,22 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, ChevronLeft, List, Plus } from 'lucide-react';
+import { BarChart3, Calendar, List, Plus, Star } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useBoardsForProject, useBoard } from '@/core/hooks/use-boards';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useRecents } from '@/core/hooks/use-recents';
+import { useFavorites } from '@/core/hooks/use-favorites';
 import { KanbanBoard } from '@/ui/components/board/kanban-board';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
+import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { FilterBar, useFilterState } from '@/ui/components/shared/filter-bar';
 import { Button } from '@/ui/primitives/button';
 import { Task, Label } from '@/core/types/domain';
 import { apiClient } from '@/core/api/client';
+import { PageSpinner } from '@/ui/components/shared/spinner';
 
 export function BoardPage() {
   const { projectUuid } = useParams();
@@ -26,7 +30,7 @@ export function BoardPage() {
   const [filters, setFilters] = useFilterState();
   const { data: tasksData } = useTasksForProject(projectUuid, {
     boardUuid: defaultBoard?.uuid,
-    pageSize: 200,
+    pageSize: 100,
     q: filters.q || undefined,
     status: filters.status || undefined,
     priority: filters.priority || undefined,
@@ -44,21 +48,35 @@ export function BoardPage() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
 
+  const { addRecent } = useRecents();
+  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const pagePath = `/board/${projectUuid}`;
+  const fav = isFavorite(pagePath);
+
+  useEffect(() => {
+    if (project) addRecent(`${project.name} / Board`, pagePath);
+  }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!project || !board) {
-    return <div className="text-sm text-slate-500 dark:text-slate-400">Loading board…</div>;
+    return <PageSpinner label="Loading board…" />;
   }
 
   return (
     <div className="flex h-full flex-col">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Link to="/projects">
-            <Button variant="ghost" size="sm"><ChevronLeft size={16} /> Projects</Button>
-          </Link>
-          <div>
-            <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{project.key}</div>
-            <h1 className="text-xl font-semibold text-slate-900 dark:text-white">{project.name}</h1>
-          </div>
+          <Breadcrumbs items={[
+            { label: 'Projects', href: '/projects' },
+            { label: project.key, href: `/board/${project.uuid}` },
+            { label: 'Board' },
+          ]} />
+          <button
+            onClick={() => fav ? removeFavorite(pagePath) : addFavorite(`${project.name} / Board`, pagePath)}
+            className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
+            aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
+          >
+            <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
+          </button>
         </div>
         <div className="flex gap-2">
           <Link to={`/list/${project.uuid}`}>
@@ -67,13 +85,16 @@ export function BoardPage() {
           <Link to={`/gantt/${project.uuid}`}>
             <Button variant="ghost" size="sm"><BarChart3 size={14} /> Gantt</Button>
           </Link>
+          <Link to={`/calendar/${project.uuid}`}>
+            <Button variant="ghost" size="sm"><Calendar size={14} /> Calendar</Button>
+          </Link>
           <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
           </Button>
         </div>
       </div>
 
-      <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} />
+      <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} projectUuid={projectUuid} />
 
       <div className="mt-3 flex-1 overflow-hidden">
         <KanbanBoard
@@ -87,6 +108,7 @@ export function BoardPage() {
       <TaskDetailPanel
         task={selectedTask}
         projectKey={project.key}
+        projectUuid={project.uuid}
         open={!!selectedTask}
         onOpenChange={(v) => !v && setSelectedTask(null)}
       />

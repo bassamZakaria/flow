@@ -125,6 +125,8 @@ export interface Task {
   boardColumnId?: number | null;
   boardColumn?: BoardColumn | null;
   projectListId?: number | null;
+  parentTaskId?: number | null;
+  parentTask?: Task | null;
   taskNumber: number;
   title: string;
   description?: string | null;
@@ -133,11 +135,14 @@ export interface Task {
   priority: TaskPriority;
   assigneeId?: number | null;
   assignee?: User | null;
+  assignees?: User[];
   estimatedTotalMinutes: number;
   position: number;
   dueDate?: string | null;
   startDate?: string | null;
   labels?: Label[];
+  subtasks?: Task[];
+  subtaskCount?: number;
 }
 
 export interface PhaseStep {
@@ -176,6 +181,54 @@ export interface ReviewRound {
   feedback?: string | null;
   startedAt?: string | null;
   completedAt?: string | null;
+}
+
+export interface TaskRelationship {
+  uuid: string;
+  label: string | null;
+  task: Task;
+}
+
+export interface ChecklistItem {
+  id: number;
+  uuid: string;
+  checklistId: number;
+  name: string;
+  resolved: boolean;
+  assigneeId?: number | null;
+  assignee?: User | null;
+  position: number;
+}
+
+export interface TaskChecklist {
+  id: number;
+  uuid: string;
+  taskId: number;
+  name: string;
+  position: number;
+  items: ChecklistItem[];
+}
+
+export interface TaskComment {
+  id: number;
+  uuid: string;
+  taskId: number;
+  content: string;
+  authorId: number | null;
+  author?: User | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskDependency {
+  id: number;
+  uuid: string;
+  predecessorTaskId: number;
+  successorTaskId: number;
+  predecessorTask?: Task;
+  successorTask?: Task;
+  type: 'FINISH_TO_START' | 'START_TO_START' | 'FINISH_TO_FINISH' | 'START_TO_FINISH';
+  lagMinutes: number;
 }
 
 export interface TimeEntry {

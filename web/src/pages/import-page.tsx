@@ -27,20 +27,20 @@ export function ImportPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Import from ClickUp</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Import from ClickUp</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Upload a ClickUp JSON export. Re-importing is safe — FlowPilot will update existing entities by their ClickUp ID.
         </p>
       </div>
 
       <Card className="p-6">
-        <div className="flex items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
+        <div className="flex items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 p-10 text-center dark:border-slate-600 dark:bg-slate-700/50">
           <div>
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-600 dark:text-slate-400">
               <Upload size={22} />
             </div>
-            <div className="text-sm font-medium text-slate-900">Select a file</div>
-            <div className="mt-1 text-xs text-slate-500">JSON or CSV</div>
+            <div className="text-sm font-medium text-slate-900 dark:text-white">Select a file</div>
+            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">JSON or CSV</div>
             <label className="mt-3 inline-block">
               <input
                 type="file"
@@ -62,9 +62,9 @@ export function ImportPage() {
 
         {result && (
           <div className="mt-6">
-            <div className="mb-2 text-sm font-semibold text-slate-900">Import result</div>
+            <div className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">Import result</div>
             <table className="w-full text-left text-sm">
-              <thead className="text-xs uppercase text-slate-500">
+              <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="py-1">Entity</th>
                   <th className="py-1">Created</th>
@@ -73,7 +73,7 @@ export function ImportPage() {
               </thead>
               <tbody>
                 {Object.entries(result.counts).map(([entity, counts]) => (
-                  <tr key={entity} className="border-t border-slate-100">
+                  <tr key={entity} className="border-t border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-300">
                     <td className="py-1 capitalize">{entity}</td>
                     <td className="py-1">{counts.created}</td>
                     <td className="py-1">{counts.updated}</td>
