@@ -1,5 +1,5 @@
-import { Module, ValidationPipe } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { Module, ValidationPipe, Provider } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClsModule } from 'nestjs-cls';
 
@@ -13,6 +13,7 @@ import { HealthModule } from '@/apps/health/health.module';
 import { UsersModule } from '@/apps/users/users.module';
 import { WorkspacesModule } from '@/apps/workspaces/workspaces.module';
 import { ProjectsModule } from '@/apps/projects/projects.module';
+import { SpacesModule } from '@/apps/spaces/spaces.module';
 import { BoardsModule } from '@/apps/boards/boards.module';
 import { LabelsModule } from '@/apps/labels/labels.module';
 import { TasksModule } from '@/apps/tasks/tasks.module';
@@ -24,7 +25,11 @@ import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
 import { AuthModule } from '@/apps/auth/auth.module';
 import { StandupModule } from '@/apps/standup/standup.module';
 import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
+import { SquadsModule } from '@/apps/squads/squads.module';
+import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
+import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { SeederModule } from '@/database/seeder/seeder.module';
+import { getEnv } from '@/environments';
 
 @Module({
   imports: [
@@ -35,6 +40,7 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     UsersModule,
     WorkspacesModule,
     ProjectsModule,
+    SpacesModule,
     BoardsModule,
     LabelsModule,
     TasksModule,
@@ -46,6 +52,8 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     AuthModule,
     StandupModule,
     SavedViewsModule,
+    SquadsModule,
+    FeatureFlagsModule,
     SeederModule,
   ],
   providers: [
@@ -60,6 +68,9 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+    ...(getEnv().FEATURE_AUTH_ENABLED
+      ? [{ provide: APP_GUARD, useClass: JwtAuthGuard } as Provider]
+      : []),
   ],
 })
 export class AppModule {}

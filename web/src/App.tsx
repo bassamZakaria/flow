@@ -1,17 +1,23 @@
+import { lazy } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/ui/layouts/app-shell';
-import { BoardPage } from '@/pages/board-page';
-import { ListPage } from '@/pages/list-page';
-import { ProjectsPage } from '@/pages/projects-page';
-import { ImportPage } from '@/pages/import-page';
-import { DashboardPage } from '@/pages/dashboard-page';
-import { GanttPage } from '@/pages/gantt-page';
-import { CalendarPage } from '@/pages/calendar-page';
-import { TimesheetsPage } from '@/pages/timesheets-page';
-import { WorkloadPage } from '@/pages/workload-page';
-import { StandupPage } from '@/pages/standup-page';
+import { LoginPage } from '@/pages/login-page';
 import { Button } from '@/ui/primitives/button';
 import { ErrorBoundary } from '@/ui/components/shared/error-boundary';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
+
+const DashboardPage = lazy(() => import('@/pages/dashboard-page').then(m => ({ default: m.DashboardPage })));
+const ProjectsPage = lazy(() => import('@/pages/projects-page').then(m => ({ default: m.ProjectsPage })));
+const BoardPage = lazy(() => import('@/pages/board-page').then(m => ({ default: m.BoardPage })));
+const ListPage = lazy(() => import('@/pages/list-page').then(m => ({ default: m.ListPage })));
+const GanttPage = lazy(() => import('@/pages/gantt-page').then(m => ({ default: m.GanttPage })));
+const CalendarPage = lazy(() => import('@/pages/calendar-page').then(m => ({ default: m.CalendarPage })));
+const TimesheetsPage = lazy(() => import('@/pages/timesheets-page').then(m => ({ default: m.TimesheetsPage })));
+const WorkloadPage = lazy(() => import('@/pages/workload-page').then(m => ({ default: m.WorkloadPage })));
+const StandupPage = lazy(() => import('@/pages/standup-page').then(m => ({ default: m.StandupPage })));
+const ImportPage = lazy(() => import('@/pages/import-page').then(m => ({ default: m.ImportPage })));
+const SquadsPage = lazy(() => import('@/pages/squads-page').then(m => ({ default: m.SquadsPage })));
 
 function NotFoundPage() {
   return (
@@ -26,6 +32,21 @@ function NotFoundPage() {
 }
 
 export function App() {
+  const flags = useFeatureFlags();
+  const { user, loading } = useAuth();
+
+  if (flags.authEnabled && loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div className="text-sm text-slate-500">Loading...</div>
+      </div>
+    );
+  }
+
+  if (flags.authEnabled && !user) {
+    return <LoginPage />;
+  }
+
   return (
     <Routes>
       <Route element={<AppShell />}>
@@ -37,6 +58,7 @@ export function App() {
         <Route path="/gantt/:projectUuid" element={<ErrorBoundary><GanttPage /></ErrorBoundary>} />
         <Route path="/calendar/:projectUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
         <Route path="/timesheets" element={<ErrorBoundary><TimesheetsPage /></ErrorBoundary>} />
+        <Route path="/squads" element={<ErrorBoundary><SquadsPage /></ErrorBoundary>} />
         <Route path="/workload" element={<ErrorBoundary><WorkloadPage /></ErrorBoundary>} />
         <Route path="/standup" element={<ErrorBoundary><StandupPage /></ErrorBoundary>} />
         <Route path="/import" element={<ErrorBoundary><ImportPage /></ErrorBoundary>} />

@@ -8,6 +8,7 @@ import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useWorkspaces } from '@/core/hooks/use-workspaces';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useDebounce } from '@/core/hooks/use-debounce';
 import { KanbanBoard } from '@/ui/components/board/kanban-board';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
@@ -28,10 +29,11 @@ export function BoardPage() {
   const { data: board } = useBoard(defaultBoard?.uuid);
 
   const [filters, setFilters] = useFilterState();
+  const debouncedSearch = useDebounce(filters.q, 300);
   const { data: tasksData } = useTasksForProject(projectUuid, {
     boardUuid: defaultBoard?.uuid,
     pageSize: 100,
-    q: filters.q || undefined,
+    q: debouncedSearch || undefined,
     status: filters.status || undefined,
     priority: filters.priority || undefined,
     type: filters.type || undefined,

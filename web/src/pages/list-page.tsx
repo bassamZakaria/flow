@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Calendar, Download, Plus, Star, Trello } from 'lucide-react';
+import { AlignJustify, BarChart3, Calendar, Columns, Download, Plus, Star, Trello } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskTable } from '@/ui/components/list/task-table';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
@@ -17,6 +18,7 @@ import { Task, Label } from '@/core/types/domain';
 import { apiClient } from '@/core/api/client';
 import { useWorkspaces } from '@/core/hooks/use-workspaces';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+import { SkeletonTable } from '@/ui/components/shared/skeleton';
 
 function exportTasksCsv(tasks: Task[], projectKey: string) {
   const headers = ['Key', 'Title', 'Type', 'Status', 'Priority', 'Assignee', 'Estimate (hrs)', 'Due Date', 'Start Date', 'Description'];
@@ -55,10 +57,12 @@ export function ListPage() {
     setPage(1);
   }, [setFiltersRaw]);
 
-  const { data: tasksData } = useTasksForProject(projectUuid, {
+  const debouncedSearch = useDebounce(filters.q, 300);
+
+  const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(projectUuid, {
     page,
     pageSize: 25,
-    q: filters.q || undefined,
+    q: debouncedSearch || undefined,
     status: filters.status || undefined,
     priority: filters.priority || undefined,
     type: filters.type || undefined,
@@ -77,6 +81,59 @@ export function ListPage() {
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+
+  const TOGGLEABLE_COLUMNS = [
+    { key: 'type', label: 'Type' },
+    { key: 'status', label: 'Status' },
+    { key: 'priority', label: 'Priority' },
+    { key: 'assignee', label: 'Assignee' },
+    { key: 'estimate', label: 'Estimate' },
+    { key: 'due', label: 'Due Date' },
+  ] as const;
+
+  const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
+    try {
+      const stored = localStorage.getItem('fp-column-visibility');
+      if (stored) return new Set(JSON.parse(stored));
+    } catch { /* ignore */ }
+    return new Set(TOGGLEABLE_COLUMNS.map((c) => c.key));
+  });
+
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
+    return (localStorage.getItem('fp-table-density') as 'comfortable' | 'compact') || 'comfortable';
+  });
+
+  const [colDropdownOpen, setColDropdownOpen] = useState(false);
+  const colDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!colDropdownOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (colDropdownRef.current && !colDropdownRef.current.contains(e.target as Node)) {
+        setColDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [colDropdownOpen]);
+
+  function toggleColumn(key: string) {
+    setVisibleColumns((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      localStorage.setItem('fp-column-visibility', JSON.stringify([...next]));
+      return next;
+    });
+  }
+
+  function toggleDensity() {
+    setDensity((prev) => {
+      const next = prev === 'comfortable' ? 'compact' : 'comfortable';
+      localStorage.setItem('fp-table-density', next);
+      return next;
+    });
+  }
 
   const { addRecent } = useRecents();
   const { isFavorite, addFavorite, removeFavorite } = useFavorites();
@@ -116,6 +173,37 @@ export function ListPage() {
           <Link to={`/calendar/${project.uuid}`}>
             <Button variant="ghost" size="sm"><Calendar size={14} /> Calendar</Button>
           </Link>
+          <div className="relative" ref={colDropdownRef}>
+            <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)}>
+              <Columns size={14} /> Columns
+            </Button>
+            {colDropdownOpen && (
+              <div className="absolute right-0 top-full z-30 mt-1 min-w-[180px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                {TOGGLEABLE_COLUMNS.map((c) => (
+                  <label
+                    key={c.key}
+                    className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={visibleColumns.has(c.key)}
+                      onChange={() => toggleColumn(c.key)}
+                      className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
+                    />
+                    {c.label}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggleDensity}
+            title={density === 'comfortable' ? 'Switch to compact' : 'Switch to comfortable'}
+          >
+            <AlignJustify size={14} /> {density === 'compact' ? 'Compact' : 'Comfortable'}
+          </Button>
           <Button variant="secondary" size="sm" onClick={() => exportTasksCsv(tasks, project.key)}>
             <Download size={14} /> Export CSV
           </Button>
@@ -127,7 +215,11 @@ export function ListPage() {
 
       <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} projectUuid={projectUuid} />
 
-      <TaskTable tasks={tasks} projectKey={project.key} onRowClick={setSelected} groupBy={filters.groupBy || undefined} />
+      {tasksLoading ? (
+        <SkeletonTable rows={8} />
+      ) : (
+        <TaskTable tasks={tasks} projectKey={project.key} onRowClick={setSelected} groupBy={filters.groupBy || undefined} visibleColumns={visibleColumns} density={density} />
+      )}
 
       <Pagination page={page} pageSize={25} total={total} onPageChange={setPage} />
 

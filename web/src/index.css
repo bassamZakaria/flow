@@ -20,3 +20,31 @@ body {
 
 /* Dark mode base overrides */
 .dark body { color-scheme: dark; }
+
+/* High contrast mode */
+.high-contrast {
+  --brand: #0066cc;
+}
+.high-contrast * {
+  border-color: #333 !important;
+}
+.dark.high-contrast * {
+  border-color: #ccc !important;
+}
+.high-contrast .text-slate-400,
+.high-contrast .text-slate-500 {
+  color: #333 !important;
+}
+.dark.high-contrast .text-slate-400,
+.dark.high-contrast .text-slate-500 {
+  color: #ccc !important;
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

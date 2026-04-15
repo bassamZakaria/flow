@@ -16,6 +16,11 @@ export enum ProjectStatus {
   Archived = 'ARCHIVED',
 }
 
+export enum SquadRole {
+  Lead = 'LEAD',
+  Member = 'MEMBER',
+}
+
 // ------------------ Task-level ------------------
 export enum TaskType {
   Epic = 'EPIC',

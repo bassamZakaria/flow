@@ -1,35 +1,69 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, FolderOpen, Plus, Star, Trello, List } from 'lucide-react';
+import {
+  BarChart3,
+  Calendar,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  FolderClosed,
+  FolderOpen,
+  FolderPlus,
+  Layers,
+  List,
+  Plus,
+  Star,
+  Trello,
+} from 'lucide-react';
 import { useWorkspaces, useCreateWorkspace } from '@/core/hooks/use-workspaces';
 import { useProjectsForWorkspace, useCreateProject } from '@/core/hooks/use-projects';
+import { useHierarchy, useCreateSpace, useCreateFolder } from '@/core/hooks/use-spaces';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { usersApi } from '@/core/api/endpoints/users.api';
+import { HierarchySpace } from '@/core/api/endpoints/spaces.api';
+import { Project, Folder } from '@/core/types/domain';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
-import { Input } from '@/ui/primitives/input';
+import { Input, Select } from '@/ui/primitives/input';
 import { EmptyState } from '@/ui/components/shared/empty-state';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+
+// ---------------------------------------------------------------------------
+// Main page
+// ---------------------------------------------------------------------------
 
 export function ProjectsPage() {
   const { data: workspacesData, isLoading } = useWorkspaces();
   const workspaces = workspacesData?.items ?? [];
   const primaryWorkspace = workspaces[0];
+
+  const { data: hierarchyData } = useHierarchy(primaryWorkspace?.uuid);
+  const spaces = hierarchyData?.spaces ?? [];
+
+  // Fallback to flat project list when hierarchy API is not available yet
   const { data: projectsData } = useProjectsForWorkspace(primaryWorkspace?.uuid);
-  const projects = projectsData?.items ?? [];
+  const flatProjects = projectsData?.items ?? [];
 
   const [showCreateWs, setShowCreateWs] = useState(false);
-  const [showCreateProj, setShowCreateProj] = useState(false);
+  const [showCreateSpace, setShowCreateSpace] = useState(false);
+  const [showCreateFolder, setShowCreateFolder] = useState<string | null>(null); // spaceUuid
+  const [showCreateProject, setShowCreateProject] = useState<{
+    spaceUuid?: string;
+    folderUuid?: string;
+  } | null>(null);
 
   if (isLoading) {
-    return <PageSpinner label="Loading projects…" />;
+    return <PageSpinner label="Loading projects..." />;
   }
 
+  const hasHierarchy = spaces.length > 0;
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-6xl space-y-6">
+      {/* Header */}
       <div className="flex items-start justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Projects</h1>
@@ -40,12 +74,18 @@ export function ProjectsPage() {
           </p>
         </div>
         {primaryWorkspace && (
-          <Button onClick={() => setShowCreateProj(true)}>
-            <Plus size={16} /> New project
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setShowCreateSpace(true)}>
+              <Layers size={16} /> New space
+            </Button>
+            <Button onClick={() => setShowCreateProject({})}>
+              <Plus size={16} /> New project
+            </Button>
+          </div>
         )}
       </div>
 
+      {/* No workspace */}
       {!primaryWorkspace && (
         <EmptyState
           icon={FolderOpen}
@@ -59,40 +99,314 @@ export function ProjectsPage() {
         />
       )}
 
-      {primaryWorkspace && projects.length === 0 && (
-        <EmptyState
-          icon={FolderOpen}
-          title="No projects yet"
-          description="Create your first project to start tracking tasks."
-          action={
-            <Button onClick={() => setShowCreateProj(true)}>
-              <Plus size={16} /> Create project
-            </Button>
-          }
-        />
-      )}
-
-      {projects.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {projects.map((p) => (
-            <ProjectCard key={p.uuid} project={p} />
+      {/* Hierarchy tree */}
+      {primaryWorkspace && hasHierarchy && (
+        <div className="space-y-2">
+          {spaces.map((space) => (
+            <SpaceNode
+              key={space.uuid}
+              space={space}
+              onCreateFolder={() => setShowCreateFolder(space.uuid)}
+              onCreateProject={(folderUuid) =>
+                setShowCreateProject({ spaceUuid: space.uuid, folderUuid })
+              }
+            />
           ))}
         </div>
       )}
 
+      {/* Flat project list fallback when no hierarchy data */}
+      {primaryWorkspace && !hasHierarchy && flatProjects.length === 0 && (
+        <EmptyState
+          icon={FolderOpen}
+          title="No projects yet"
+          description="Create your first space and project to start tracking tasks."
+          action={
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => setShowCreateSpace(true)}>
+                <Layers size={16} /> Create space
+              </Button>
+              <Button onClick={() => setShowCreateProject({})}>
+                <Plus size={16} /> Create project
+              </Button>
+            </div>
+          }
+        />
+      )}
+
+      {primaryWorkspace && !hasHierarchy && flatProjects.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            All projects (no spaces configured)
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {flatProjects.map((p) => (
+              <ProjectCard key={p.uuid} project={p} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Dialogs */}
       <CreateWorkspaceDialog open={showCreateWs} onOpenChange={setShowCreateWs} />
+
       {primaryWorkspace && (
+        <CreateSpaceDialog
+          workspaceUuid={primaryWorkspace.uuid}
+          open={showCreateSpace}
+          onOpenChange={setShowCreateSpace}
+        />
+      )}
+
+      {showCreateFolder && (
+        <CreateFolderDialog
+          spaceUuid={showCreateFolder}
+          open={!!showCreateFolder}
+          onOpenChange={(v) => !v && setShowCreateFolder(null)}
+        />
+      )}
+
+      {primaryWorkspace && showCreateProject !== null && (
         <CreateProjectDialog
           workspaceUuid={primaryWorkspace.uuid}
-          open={showCreateProj}
-          onOpenChange={setShowCreateProj}
+          spaceUuid={showCreateProject.spaceUuid}
+          folderUuid={showCreateProject.folderUuid}
+          spaces={spaces}
+          open={true}
+          onOpenChange={(v) => !v && setShowCreateProject(null)}
         />
       )}
     </div>
   );
 }
 
-function ProjectCard({ project: p }: { project: { uuid: string; key: string; name: string; color: string } }) {
+// ---------------------------------------------------------------------------
+// Space tree node
+// ---------------------------------------------------------------------------
+
+function SpaceNode({
+  space,
+  onCreateFolder,
+  onCreateProject,
+}: {
+  space: HierarchySpace;
+  onCreateFolder: () => void;
+  onCreateProject: (folderUuid?: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+
+  const totalProjects =
+    space.projects.length +
+    space.folders.reduce((sum, f) => sum + f.projects.length, 0);
+
+  return (
+    <Card className="overflow-hidden">
+      {/* Space header */}
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+      >
+        {expanded ? (
+          <ChevronDown size={16} className="text-slate-400" />
+        ) : (
+          <ChevronRight size={16} className="text-slate-400" />
+        )}
+        <span
+          className="h-3 w-3 rounded-full shrink-0"
+          style={{ background: space.color }}
+          aria-hidden
+        />
+        <span className="font-semibold text-slate-900 dark:text-white">{space.name}</span>
+        <span className="ml-auto text-xs text-slate-400 dark:text-slate-500">
+          {totalProjects} {totalProjects === 1 ? 'project' : 'projects'}
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="border-t border-slate-100 dark:border-slate-700/50">
+          {/* Folders */}
+          {space.folders.map((folder) => (
+            <FolderNode
+              key={folder.uuid}
+              folder={folder}
+              onCreateProject={() => onCreateProject(folder.uuid)}
+            />
+          ))}
+
+          {/* Folderless projects */}
+          {space.projects.map((project) => (
+            <ProjectRow key={project.uuid} project={project} indent={1} />
+          ))}
+
+          {/* Empty state */}
+          {space.folders.length === 0 && space.projects.length === 0 && (
+            <div className="px-10 py-4 text-sm text-slate-400 dark:text-slate-500">
+              No folders or projects in this space yet.
+            </div>
+          )}
+
+          {/* Actions */}
+          <div className="flex gap-2 border-t border-slate-100 px-4 py-2 dark:border-slate-700/50">
+            <button
+              onClick={onCreateFolder}
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+            >
+              <FolderPlus size={14} /> Add folder
+            </button>
+            <button
+              onClick={() => onCreateProject()}
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+            >
+              <Plus size={14} /> Add project
+            </button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Folder tree node
+// ---------------------------------------------------------------------------
+
+function FolderNode({
+  folder,
+  onCreateProject,
+}: {
+  folder: Folder & { projects: Project[] };
+  onCreateProject: () => void;
+}) {
+  const [expanded, setExpanded] = useState(true);
+
+  return (
+    <div>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center gap-2 py-2 pl-10 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+      >
+        {expanded ? (
+          <ChevronDown size={14} className="text-slate-400" />
+        ) : (
+          <ChevronRight size={14} className="text-slate-400" />
+        )}
+        {expanded ? (
+          <FolderOpen size={14} className="text-amber-500" />
+        ) : (
+          <FolderClosed size={14} className="text-amber-500" />
+        )}
+        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+          {folder.name}
+        </span>
+        <span className="ml-auto text-xs text-slate-400 dark:text-slate-500">
+          {folder.projects.length}
+        </span>
+      </button>
+
+      {expanded && (
+        <div>
+          {folder.projects.map((project) => (
+            <ProjectRow key={project.uuid} project={project} indent={2} />
+          ))}
+          {folder.projects.length === 0 && (
+            <div className="py-2 pl-20 text-xs text-slate-400 dark:text-slate-500">
+              No projects in this folder.
+            </div>
+          )}
+          <button
+            onClick={onCreateProject}
+            className="flex items-center gap-1.5 py-1.5 pl-20 pr-4 text-xs font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-400"
+          >
+            <Plus size={12} /> Add project
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Project row inside tree
+// ---------------------------------------------------------------------------
+
+function ProjectRow({ project: p, indent }: { project: Project; indent: number }) {
+  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const boardPath = `/board/${p.uuid}`;
+  const fav = isFavorite(boardPath);
+
+  const paddingLeft = indent === 1 ? 'pl-10' : 'pl-20';
+
+  return (
+    <div
+      className={`group flex items-center gap-2 py-1.5 pr-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 ${paddingLeft}`}
+    >
+      <FileText size={14} className="shrink-0 text-slate-400" />
+      <span
+        className="h-2.5 w-2.5 rounded-full shrink-0"
+        style={{ background: p.color }}
+        aria-hidden
+      />
+      <Link
+        to={boardPath}
+        className="flex-1 truncate text-sm text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+      >
+        {p.name}
+      </Link>
+      <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{p.key}</span>
+
+      {/* Quick-nav buttons */}
+      <div className="ml-2 hidden items-center gap-0.5 group-hover:flex">
+        <Link
+          to={`/board/${p.uuid}`}
+          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          title="Board"
+        >
+          <Trello size={13} />
+        </Link>
+        <Link
+          to={`/list/${p.uuid}`}
+          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          title="List"
+        >
+          <List size={13} />
+        </Link>
+        <Link
+          to={`/gantt/${p.uuid}`}
+          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          title="Gantt"
+        >
+          <BarChart3 size={13} />
+        </Link>
+        <Link
+          to={`/calendar/${p.uuid}`}
+          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+          title="Calendar"
+        >
+          <Calendar size={13} />
+        </Link>
+        <button
+          onClick={() =>
+            fav ? removeFavorite(boardPath) : addFavorite(`${p.name} / Board`, boardPath)
+          }
+          className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
+          aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          <Star size={13} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ProjectCard (flat fallback)
+// ---------------------------------------------------------------------------
+
+function ProjectCard({
+  project: p,
+}: {
+  project: { uuid: string; key: string; name: string; color: string };
+}) {
   const { data: tasksData } = useQuery({
     queryKey: ['project-task-counts', p.uuid],
     queryFn: () => tasksApi.listForProject(p.uuid, { pageSize: 1 }),
@@ -109,11 +423,15 @@ function ProjectCard({ project: p }: { project: { uuid: string; key: string; nam
       <div className="flex items-start justify-between">
         <div>
           <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{p.key}</div>
-          <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white">{p.name}</div>
+          <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white">
+            {p.name}
+          </div>
         </div>
         <div className="flex items-center gap-1.5">
           <button
-            onClick={() => fav ? removeFavorite(boardPath) : addFavorite(`${p.name} / Board`, boardPath)}
+            onClick={() =>
+              fav ? removeFavorite(boardPath) : addFavorite(`${p.name} / Board`, boardPath)
+            }
             className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
             aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
           >
@@ -150,6 +468,10 @@ function ProjectCard({ project: p }: { project: { uuid: string; key: string; nam
   );
 }
 
+// ---------------------------------------------------------------------------
+// CreateWorkspaceDialog
+// ---------------------------------------------------------------------------
+
 function CreateWorkspaceDialog({
   open,
   onOpenChange,
@@ -184,7 +506,9 @@ function CreateWorkspaceDialog({
     <Dialog open={open} onOpenChange={onOpenChange} title="Create workspace">
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Workspace name</label>
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+            Workspace name
+          </label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="My team" autoFocus />
         </div>
         <div className="text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Owner</div>
@@ -200,7 +524,12 @@ function CreateWorkspaceDialog({
         </div>
         <div>
           <label className="mb-1 block text-xs text-slate-500">Email</label>
-          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
+          <Input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@company.com"
+          />
         </div>
         {(createWorkspace.isError || createUser.isError) && (
           <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">
@@ -222,7 +551,11 @@ function CreateWorkspaceDialog({
   );
 }
 
-function CreateProjectDialog({
+// ---------------------------------------------------------------------------
+// CreateSpaceDialog
+// ---------------------------------------------------------------------------
+
+function CreateSpaceDialog({
   workspaceUuid,
   open,
   onOpenChange,
@@ -232,15 +565,162 @@ function CreateProjectDialog({
   onOpenChange: (v: boolean) => void;
 }) {
   const [name, setName] = useState('');
+  const [color, setColor] = useState('#6366f1');
+  const createSpace = useCreateSpace();
+
+  const presetColors = [
+    '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f97316',
+    '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#64748b',
+  ];
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    await createSpace.mutateAsync({ workspaceUuid, name: name.trim(), color });
+    setName('');
+    setColor('#6366f1');
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Create space">
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+            Space name
+          </label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Engineering" autoFocus />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+            Color
+          </label>
+          <div className="flex gap-2">
+            {presetColors.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setColor(c)}
+                className={`h-7 w-7 rounded-full border-2 transition-transform hover:scale-110 ${
+                  color === c ? 'border-slate-900 dark:border-white scale-110' : 'border-transparent'
+                }`}
+                style={{ background: c }}
+                aria-label={c}
+              />
+            ))}
+          </div>
+        </div>
+        {createSpace.isError && (
+          <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-400">
+            {(createSpace.error as Error).message}
+          </div>
+        )}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={createSpace.isPending}>
+            {createSpace.isPending ? 'Creating...' : 'Create space'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// CreateFolderDialog
+// ---------------------------------------------------------------------------
+
+function CreateFolderDialog({
+  spaceUuid,
+  open,
+  onOpenChange,
+}: {
+  spaceUuid: string;
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const [name, setName] = useState('');
+  const createFolder = useCreateFolder();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    await createFolder.mutateAsync({ spaceUuid, name: name.trim() });
+    setName('');
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Create folder">
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+            Folder name
+          </label>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sprint 1" autoFocus />
+        </div>
+        {createFolder.isError && (
+          <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-400">
+            {(createFolder.error as Error).message}
+          </div>
+        )}
+        <div className="flex justify-end gap-2 pt-2">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={createFolder.isPending}>
+            {createFolder.isPending ? 'Creating...' : 'Create folder'}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// CreateProjectDialog (enhanced with space/folder selectors)
+// ---------------------------------------------------------------------------
+
+function CreateProjectDialog({
+  workspaceUuid,
+  spaceUuid: initialSpaceUuid,
+  folderUuid: initialFolderUuid,
+  spaces,
+  open,
+  onOpenChange,
+}: {
+  workspaceUuid: string;
+  spaceUuid?: string;
+  folderUuid?: string;
+  spaces: HierarchySpace[];
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const [name, setName] = useState('');
   const [key, setKey] = useState('');
+  const [selectedSpaceUuid, setSelectedSpaceUuid] = useState(initialSpaceUuid ?? '');
+  const [selectedFolderUuid, setSelectedFolderUuid] = useState(initialFolderUuid ?? '');
   const createProject = useCreateProject();
+
+  const selectedSpace = spaces.find((s) => s.uuid === selectedSpaceUuid);
+  const foldersForSpace = selectedSpace?.folders ?? [];
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !key.trim()) return;
-    await createProject.mutateAsync({ workspaceUuid, name: name.trim(), key: key.trim() });
+    await createProject.mutateAsync({
+      workspaceUuid,
+      name: name.trim(),
+      key: key.trim(),
+      spaceUuid: selectedSpaceUuid || undefined,
+      folderUuid: selectedFolderUuid || undefined,
+    });
     setName('');
     setKey('');
+    setSelectedSpaceUuid('');
+    setSelectedFolderUuid('');
     onOpenChange(false);
   }
 
@@ -248,21 +728,74 @@ function CreateProjectDialog({
     <Dialog open={open} onOpenChange={onOpenChange} title="Create project">
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Name</label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="My cool project" autoFocus />
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+            Name
+          </label>
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="My cool project"
+            autoFocus
+          />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Key</label>
+          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+            Key
+          </label>
           <Input
             value={key}
             onChange={(e) => setKey(e.target.value.toUpperCase())}
             placeholder="e.g. APP"
             maxLength={8}
           />
-          <p className="mt-1 text-xs text-slate-500">Used as task number prefix (e.g. {key || 'APP'}-42)</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Used as task number prefix (e.g. {key || 'APP'}-42)
+          </p>
         </div>
+
+        {spaces.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+                Space
+              </label>
+              <Select
+                value={selectedSpaceUuid}
+                onChange={(e) => {
+                  setSelectedSpaceUuid(e.target.value);
+                  setSelectedFolderUuid('');
+                }}
+              >
+                <option value="">No space</option>
+                {spaces.map((s) => (
+                  <option key={s.uuid} value={s.uuid}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+                Folder
+              </label>
+              <Select
+                value={selectedFolderUuid}
+                onChange={(e) => setSelectedFolderUuid(e.target.value)}
+                disabled={!selectedSpaceUuid || foldersForSpace.length === 0}
+              >
+                <option value="">No folder (standalone)</option>
+                {foldersForSpace.map((f) => (
+                  <option key={f.uuid} value={f.uuid}>
+                    {f.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        )}
+
         {createProject.isError && (
-          <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700">
+          <div className="rounded-md border border-red-200 bg-red-50 p-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-400">
             {(createProject.error as Error).message}
           </div>
         )}
@@ -271,7 +804,7 @@ function CreateProjectDialog({
             Cancel
           </Button>
           <Button type="submit" disabled={createProject.isPending}>
-            Create
+            {createProject.isPending ? 'Creating...' : 'Create project'}
           </Button>
         </div>
       </form>

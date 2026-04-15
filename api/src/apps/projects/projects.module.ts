@@ -9,9 +9,10 @@ import { ProjectsService } from './projects.service';
 import { ProjectListsService } from './project-lists.service';
 import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { UsersModule } from '../users/users.module';
+import { SpacesModule } from '../spaces/spaces.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Project, ProjectList, Board, BoardColumn]), WorkspacesModule, UsersModule],
+  imports: [TypeOrmModule.forFeature([Project, ProjectList, Board, BoardColumn]), WorkspacesModule, UsersModule, SpacesModule],
   controllers: [ProjectsController],
   providers: [ProjectsService, ProjectListsService],
   exports: [ProjectsService, ProjectListsService],

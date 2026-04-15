@@ -1,20 +1,39 @@
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Menu, Moon, Sun, X } from 'lucide-react';
+import { Contrast, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { Sidebar } from './sidebar';
 import { HealthBadge } from './health-badge';
 import { useTheme } from '@/core/hooks/use-theme';
 import { useHotkey } from '@/core/hooks/use-hotkeys';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { ShortcutsDialog } from '@/ui/components/shared/shortcuts-dialog';
 import { CommandPalette } from '@/ui/components/shared/command-palette';
 import { NotificationInbox } from '@/ui/components/shared/notification-inbox';
+import { Avatar } from '@/ui/components/shared/avatar';
+import { PageSpinner } from '@/ui/components/shared/spinner';
 
 export function AppShell() {
-  const { theme, toggle } = useTheme();
+  const { theme, toggle, highContrast, toggleHighContrast } = useTheme();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const flags = useFeatureFlags();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!showUserMenu) return;
+    function handleClick(e: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setShowUserMenu(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [showUserMenu]);
 
   // Cmd+K / Ctrl+K to open command palette
   useEffect(() => {
@@ -104,11 +123,59 @@ export function AppShell() {
             >
               {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
+            <button
+              onClick={toggleHighContrast}
+              className={`rounded-md p-2 hover:bg-slate-100 dark:hover:bg-slate-800 ${highContrast ? 'text-brand-500' : 'text-slate-500 dark:text-slate-400'}`}
+              title={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
+              aria-label={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
+              aria-pressed={highContrast}
+            >
+              <Contrast size={16} />
+            </button>
+            {flags.authEnabled && user && (
+              <div className="relative" ref={userMenuRef}>
+                <button
+                  onClick={() => setShowUserMenu((v) => !v)}
+                  className="rounded-full ring-2 ring-transparent hover:ring-brand-400 transition-shadow"
+                  aria-label="User menu"
+                >
+                  <Avatar
+                    name={`${user.firstName} ${user.lastName}`}
+                    src={user.avatarUrl}
+                    size="sm"
+                  />
+                </button>
+                {showUserMenu && (
+                  <div className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-50">
+                    <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700">
+                      <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                        {user.firstName} {user.lastName}
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        {user.email}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setShowUserMenu(false);
+                        logout();
+                      }}
+                      className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                    >
+                      <LogOut size={14} />
+                      Sign out
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
             <HealthBadge />
           </div>
         </header>
         <main id="main-content" className="flex-1 overflow-auto p-4 md:p-6" role="main" tabIndex={-1}>
-          <Outlet />
+          <Suspense fallback={<PageSpinner label="Loading..." />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

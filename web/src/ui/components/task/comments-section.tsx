@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { MessageSquare, Send, Trash2 } from 'lucide-react';
+import { useState, useRef, ReactNode } from 'react';
+import { MessageSquare, Send, Trash2, SmilePlus } from 'lucide-react';
 import { useComments, useAddComment, useRemoveComment } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
+import { useReactions } from '@/core/hooks/use-reactions';
 import { Avatar } from '../shared/avatar';
+import { MentionInput } from '../shared/mention-input';
 import { Button } from '@/ui/primitives/button';
-import { Textarea } from '@/ui/primitives/input';
+import clsx from 'clsx';
 
 interface Props {
   taskUuid: string;
@@ -22,17 +24,110 @@ function timeAgo(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString();
 }
 
+/** Parse comment text and render @mentions as styled spans. */
+function renderCommentContent(content: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  const regex = /@(\w+\s\w+)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(content)) !== null) {
+    // Text before the mention
+    if (match.index > lastIndex) {
+      parts.push(content.slice(lastIndex, match.index));
+    }
+    // The mention itself
+    parts.push(
+      <span key={match.index} className="font-semibold text-brand-600 dark:text-brand-400">
+        @{match[1]}
+      </span>,
+    );
+    lastIndex = regex.lastIndex;
+  }
+  // Remaining text
+  if (lastIndex < content.length) {
+    parts.push(content.slice(lastIndex));
+  }
+  return parts;
+}
+
+const REACTION_EMOJIS = ['\u{1F44D}', '\u{1F44E}', '\u{2764}\u{FE0F}', '\u{1F389}', '\u{1F604}', '\u{1F914}', '\u{1F440}', '\u{1F680}'];
+
+function CommentReactions({ commentUuid, currentUserName }: { commentUuid: string; currentUserName: string }) {
+  const { reactions, toggle, hasReacted } = useReactions(commentUuid);
+  const [showPicker, setShowPicker] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  const activeEmojis = Object.entries(reactions).filter(([, users]) => users.length > 0);
+
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      {activeEmojis.map(([emoji, users]) => (
+        <button
+          key={emoji}
+          type="button"
+          onClick={() => toggle(emoji, currentUserName)}
+          className={clsx(
+            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs transition-colors',
+            hasReacted(emoji, currentUserName)
+              ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-600 dark:bg-brand-900/30 dark:text-brand-300'
+              : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-400 dark:hover:border-slate-500',
+          )}
+          title={users.join(', ')}
+        >
+          <span>{emoji}</span>
+          <span>{users.length}</span>
+        </button>
+      ))}
+
+      {/* Add reaction button */}
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setShowPicker((v) => !v)}
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-200 text-slate-400 transition-colors hover:border-slate-400 hover:text-slate-600 dark:border-slate-600 dark:text-slate-500 dark:hover:border-slate-500 dark:hover:text-slate-400"
+          aria-label="Add reaction"
+        >
+          <SmilePlus size={12} />
+        </button>
+
+        {showPicker && (
+          <div
+            ref={pickerRef}
+            className="absolute bottom-full left-0 z-50 mb-1 flex gap-0.5 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-600 dark:bg-slate-800"
+          >
+            {REACTION_EMOJIS.map((emoji) => (
+              <button
+                key={emoji}
+                type="button"
+                onClick={() => {
+                  toggle(emoji, currentUserName);
+                  setShowPicker(false);
+                }}
+                className="rounded p-1 text-base transition-transform hover:scale-125 hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function CommentsSection({ taskUuid }: Props) {
   const { data: comments } = useComments(taskUuid);
   const addComment = useAddComment();
   const removeComment = useRemoveComment();
   const { data: usersData } = useUsers();
   const firstUser = (usersData?.items ?? [])[0];
+  const currentUserName = firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : 'You';
 
   const [draft, setDraft] = useState('');
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function handleSubmit(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!draft.trim()) return;
     await addComment.mutateAsync({
       taskUuid,
@@ -54,17 +149,12 @@ export function CommentsSection({ taskUuid }: Props) {
           {firstUser && (
             <Avatar name={`${firstUser.firstName} ${firstUser.lastName}`} size="md" className="mt-1 shrink-0" />
           )}
-          <Textarea
+          <MentionInput
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Write a comment..."
+            onChange={setDraft}
+            placeholder="Write a comment... (type @ to mention someone)"
             className="min-h-[72px] flex-1 text-sm"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                void handleSubmit(e);
-              }
-            }}
+            onSubmit={() => void handleSubmit()}
           />
         </div>
         <div className="flex justify-end">
@@ -101,8 +191,9 @@ export function CommentsSection({ taskUuid }: Props) {
                     </span>
                   </div>
                   <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">
-                    {comment.content}
+                    {renderCommentContent(comment.content)}
                   </p>
+                  <CommentReactions commentUuid={comment.uuid} currentUserName={currentUserName} />
                 </div>
                 <button
                   onClick={() => removeComment.mutate(comment.uuid)}

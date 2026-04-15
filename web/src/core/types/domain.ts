@@ -49,6 +49,11 @@ export enum DevStatus {
   Completed = 'COMPLETED',
 }
 
+export enum SquadRole {
+  Lead = 'LEAD',
+  Member = 'MEMBER',
+}
+
 // -----------------------------------------------------------------------------
 // Entity shapes (just enough to drive the UI — not every backend field)
 // -----------------------------------------------------------------------------
@@ -72,6 +77,26 @@ export interface Workspace {
   ownerId: number;
 }
 
+export interface Space {
+  id: number;
+  uuid: string;
+  workspaceId: number;
+  name: string;
+  description?: string | null;
+  color: string;
+  icon?: string | null;
+  position: number;
+}
+
+export interface Folder {
+  id: number;
+  uuid: string;
+  spaceId: number;
+  name: string;
+  description?: string | null;
+  position: number;
+}
+
 export interface Project {
   id: number;
   uuid: string;
@@ -80,6 +105,8 @@ export interface Project {
   color: string;
   workspaceId: number;
   defaultBoardId?: number | null;
+  spaceId?: number | null;
+  folderId?: number | null;
 }
 
 export interface BoardColumn {
@@ -242,4 +269,22 @@ export interface TimeEntry {
   endTime?: string | null;
   durationMinutes?: number | null;
   isManual: boolean;
+}
+
+export interface Squad {
+  id: number;
+  uuid: string;
+  name: string;
+  description?: string | null;
+  color: string;
+  workspaceId: number;
+}
+
+export interface SquadMember {
+  id: number;
+  uuid: string;
+  squadId: number;
+  userId: number;
+  role: SquadRole;
+  user: User;
 }

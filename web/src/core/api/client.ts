@@ -30,6 +30,12 @@ async function request<T>(
   }
 
   const headers: Record<string, string> = {};
+
+  const token = localStorage.getItem('fp_token');
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+
   let body: BodyInit | undefined;
   if (options.isForm && options.body instanceof FormData) {
     body = options.body;

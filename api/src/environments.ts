@@ -94,6 +94,19 @@ export class Environment {
 
   @IsBoolean()
   SWAGGER_ENABLED: boolean = true;
+
+  // --- Feature flags ---
+  @IsBoolean()
+  FEATURE_AUTH_ENABLED: boolean = false;
+
+  // --- Google OAuth ---
+  @IsString()
+  @IsOptional()
+  GOOGLE_CLIENT_ID: string = '';
+
+  @IsString()
+  @IsOptional()
+  AUTH_ALLOWED_DOMAIN: string = '';
 }
 
 let cachedEnv: Environment | null = null;
@@ -118,6 +131,10 @@ export function getEnv(): Environment {
     MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB ? Number(process.env.MAX_UPLOAD_MB) : undefined,
     SWAGGER_ENABLED:
       process.env.SWAGGER_ENABLED !== undefined ? toBool(process.env.SWAGGER_ENABLED) : undefined,
+    FEATURE_AUTH_ENABLED:
+      process.env.FEATURE_AUTH_ENABLED !== undefined ? toBool(process.env.FEATURE_AUTH_ENABLED) : undefined,
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
   };
 
   // Drop undefined so class defaults kick in

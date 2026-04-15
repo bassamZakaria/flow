@@ -33,6 +33,8 @@ interface Props {
   projectKey: string;
   onRowClick?: (task: Task) => void;
   groupBy?: string;
+  visibleColumns?: Set<string>;
+  density?: 'comfortable' | 'compact';
 }
 
 function getGroupKey(task: Task, field: string): string {
@@ -71,9 +73,20 @@ function buildGroups(tasks: Task[], field: string): [string, Task[]][] {
   return Array.from(groups.entries());
 }
 
-export function TaskTable({ tasks, projectKey, onRowClick, groupBy }: Props) {
+const ALL_COLUMNS = new Set(['type', 'status', 'priority', 'assignee', 'estimate', 'due']);
+
+const RENDER_BATCH = 50;
+
+export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColumns = ALL_COLUMNS, density = 'comfortable' }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const [focusedIndex, setFocusedIndex] = useState<number>(-1);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const [renderLimit, setRenderLimit] = useState(RENDER_BATCH);
+
+  const col = (name: string) => visibleColumns.has(name);
+  const cellPy = density === 'compact' ? 'py-1' : 'py-2';
+  const cellText = density === 'compact' ? 'text-xs' : 'text-sm';
 
   // Multi-select state
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -237,8 +250,34 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy }: Props) {
   const groups = groupBy ? buildGroups(tasks, groupBy) : null;
   const groupLabel = groupBy ? getGroupLabel(groupBy) : '';
 
+  // Visible column count for colSpan calculations
+  const visibleColCount = 4 /* checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
+
+  function handleTableKeyDown(e: React.KeyboardEvent) {
+    if (tasks.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setFocusedIndex((prev) => (prev + 1) % tasks.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setFocusedIndex((prev) => (prev <= 0 ? tasks.length - 1 : prev - 1));
+    } else if (e.key === 'Enter' && focusedIndex >= 0 && focusedIndex < tasks.length) {
+      e.preventDefault();
+      onRowClick?.(tasks[focusedIndex]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setFocusedIndex(-1);
+      tableRef.current?.blur();
+    }
+  }
+
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+    <div
+      ref={tableRef}
+      className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand"
+      tabIndex={0}
+      onKeyDown={handleTableKeyDown}
+    >
       {/* Bulk Action Toolbar */}
       {selected.size > 0 && (
         <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-brand-600 bg-brand-500 px-4 py-2 text-sm text-white">
@@ -338,7 +377,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy }: Props) {
       <table className="w-full text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
           <tr>
-            <th className="w-10 px-3 py-2">
+            <th className={`w-10 px-3 ${cellPy}`}>
               <input
                 type="checkbox"
                 checked={tasks.length > 0 && selected.size === tasks.length}
@@ -347,15 +386,15 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy }: Props) {
                 aria-label="Select all tasks"
               />
             </th>
-            <th className="w-10 px-3 py-2"></th>
-            <th className="w-24 px-3 py-2">Key</th>
-            <th className="px-3 py-2">Title</th>
-            <th className="w-24 px-3 py-2">Type</th>
-            <th className="w-28 px-3 py-2">Status</th>
-            <th className="w-28 px-3 py-2">Priority</th>
-            <th className="w-28 px-3 py-2">Assignee</th>
-            <th className="w-24 px-3 py-2">Est.</th>
-            <th className="w-28 px-3 py-2">Due</th>
+            <th className={`w-10 px-3 ${cellPy}`}></th>
+            <th className={`w-24 px-3 ${cellPy}`}>Key</th>
+            <th className={`px-3 ${cellPy}`}>Title</th>
+            {col('type') && <th className={`w-24 px-3 ${cellPy}`}>Type</th>}
+            {col('status') && <th className={`w-28 px-3 ${cellPy}`}>Status</th>}
+            {col('priority') && <th className={`w-28 px-3 ${cellPy}`}>Priority</th>}
+            {col('assignee') && <th className={`w-28 px-3 ${cellPy}`}>Assignee</th>}
+            {col('estimate') && <th className={`w-24 px-3 ${cellPy}`}>Est.</th>}
+            {col('due') && <th className={`w-28 px-3 ${cellPy}`}>Due</th>}
           </tr>
         </thead>
         <tbody>
@@ -375,10 +414,13 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy }: Props) {
                 selected={selected}
                 onToggleSelect={toggleSelect}
                 onContextMenu={handleContextMenu}
+                visibleColumns={visibleColumns}
+                density={density}
+                colCount={visibleColCount}
               />
             ))
           ) : (
-            tasks.map((task) => (
+            tasks.slice(0, renderLimit).map((task) => (
               <TaskRow
                 key={task.uuid}
                 task={task}
@@ -390,12 +432,27 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy }: Props) {
                 isSelected={selected.has(task.uuid)}
                 onToggleSelect={toggleSelect}
                 onContextMenu={handleContextMenu}
+                visibleColumns={visibleColumns}
+                density={density}
+                colCount={visibleColCount}
               />
             ))
           )}
+          {!groups && tasks.length > renderLimit && (
+            <tr>
+              <td colSpan={visibleColCount} className="px-6 py-3 text-center">
+                <button
+                  onClick={() => setRenderLimit((l) => l + RENDER_BATCH)}
+                  className="rounded-md bg-slate-100 px-4 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+                >
+                  Show {Math.min(RENDER_BATCH, tasks.length - renderLimit)} more tasks ({tasks.length - renderLimit} remaining)
+                </button>
+              </td>
+            </tr>
+          )}
           {tasks.length === 0 && (
             <tr>
-              <td colSpan={10} className="px-6 py-10 text-center text-sm text-slate-500">
+              <td colSpan={visibleColCount} className="px-6 py-10 text-center text-sm text-slate-500">
                 No tasks yet
               </td>
             </tr>
@@ -428,6 +485,9 @@ function GroupSection({
   selected,
   onToggleSelect,
   onContextMenu,
+  visibleColumns,
+  density,
+  colCount,
 }: {
   label: string;
   groupName: string;
@@ -441,6 +501,9 @@ function GroupSection({
   selected: Set<string>;
   onToggleSelect: (uuid: string, shiftKey: boolean) => void;
   onContextMenu: (e: React.MouseEvent, task: Task) => void;
+  visibleColumns: Set<string>;
+  density: 'comfortable' | 'compact';
+  colCount: number;
 }) {
   return (
     <>
@@ -448,7 +511,7 @@ function GroupSection({
         className="cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-900/60"
         onClick={onToggleGroup}
       >
-        <td colSpan={10} className="px-4 py-2">
+        <td colSpan={colCount} className="px-4 py-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
             {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
             {label}: {humanizeStatus(groupName)}
@@ -468,6 +531,9 @@ function GroupSection({
           isSelected={selected.has(task.uuid)}
           onToggleSelect={onToggleSelect}
           onContextMenu={onContextMenu}
+          visibleColumns={visibleColumns}
+          density={density}
+          colCount={colCount}
         />
       ))}
     </>
@@ -484,6 +550,9 @@ function TaskRow({
   isSelected,
   onToggleSelect,
   onContextMenu,
+  visibleColumns = ALL_COLUMNS,
+  density = 'comfortable',
+  colCount = 10,
 }: {
   task: Task;
   projectKey: string;
@@ -494,6 +563,9 @@ function TaskRow({
   isSelected?: boolean;
   onToggleSelect?: (uuid: string, shiftKey: boolean) => void;
   onContextMenu?: (e: React.MouseEvent, task: Task) => void;
+  visibleColumns?: Set<string>;
+  density?: 'comfortable' | 'compact';
+  colCount?: number;
 }) {
   const isEpic = task.type === 'EPIC';
   const { data: phases } = usePhasesForTask(expanded && !isEpic ? task.uuid : undefined);
@@ -501,6 +573,9 @@ function TaskRow({
   const updateTask = useUpdateTask();
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
+
+  const vc = (name: string) => visibleColumns.has(name);
+  const cp = density === 'compact' ? 'py-1' : 'py-2';
 
   // Inline editing state
   const [editingField, setEditingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
@@ -523,7 +598,7 @@ function TaskRow({
         onContextMenu={(e) => onContextMenu?.(e, task)}
       >
         {/* Checkbox column */}
-        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+        <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           <input
             type="checkbox"
             checked={!!isSelected}
@@ -536,7 +611,7 @@ function TaskRow({
             aria-label={`Select ${task.title}`}
           />
         </td>
-        <td className="px-3 py-2">
+        <td className={`px-3 ${cp}`}>
           <button
             onClick={(e) => {
               e.stopPropagation();
@@ -549,10 +624,10 @@ function TaskRow({
             {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </button>
         </td>
-        <td className="px-3 py-2 font-mono text-xs text-slate-500">
+        <td className={`px-3 ${cp} font-mono text-xs text-slate-500`}>
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
-        <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+        <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
           <span className="flex items-center gap-2">
             {task.title}
             {(task.subtaskCount ?? 0) > 0 && (
@@ -562,10 +637,11 @@ function TaskRow({
             )}
           </span>
         </td>
-        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">{task.type}</td>
+        {vc('type') && <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>{task.type}</td>}
 
         {/* Status — inline editable */}
-        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+        {vc('status') && (
+        <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           {editingField === 'status' ? (
             <select
               autoFocus
@@ -586,9 +662,11 @@ function TaskRow({
             </div>
           )}
         </td>
+        )}
 
         {/* Priority — inline editable */}
-        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+        {vc('priority') && (
+        <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           {editingField === 'priority' ? (
             <select
               autoFocus
@@ -610,9 +688,11 @@ function TaskRow({
             </div>
           )}
         </td>
+        )}
 
         {/* Assignee — inline editable */}
-        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+        {vc('assignee') && (
+        <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           {editingField === 'assignee' ? (
             <select
               autoFocus
@@ -640,11 +720,13 @@ function TaskRow({
             </div>
           )}
         </td>
+        )}
 
-        <td className="px-3 py-2 text-xs text-slate-600 dark:text-slate-400">{formatDuration(task.estimatedTotalMinutes)}</td>
+        {vc('estimate') && <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>{formatDuration(task.estimatedTotalMinutes)}</td>}
 
         {/* Due date — inline editable */}
-        <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+        {vc('due') && (
+        <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           {editingField === 'dueDate' ? (
             <input
               type="date"
@@ -661,12 +743,13 @@ function TaskRow({
             </div>
           )}
         </td>
+        )}
       </tr>
 
       {/* Expanded: Epic shows subtasks, regular tasks show phases */}
       {expanded && isEpic && (
         <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
-          <td colSpan={10} className="py-1">
+          <td colSpan={colCount} className="py-1">
             {(subtasks ?? []).length === 0 ? (
               <div className="px-10 py-4 text-xs text-slate-500 dark:text-slate-400">No subtasks yet.</div>
             ) : (
@@ -691,13 +774,18 @@ function TaskRow({
                       <td className={`px-3 py-1.5 text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'}`}>
                         {sub.title}
                       </td>
-                      <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{sub.type}</td>
+                      {vc('type') && <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{sub.type}</td>}
+                      {vc('status') && (
                       <td className="w-28 px-3 py-1.5">
                         <Badge tone={statusColor(sub.overallStatus)}>{humanizeStatus(sub.overallStatus)}</Badge>
                       </td>
+                      )}
+                      {vc('priority') && (
                       <td className="w-28 px-3 py-1.5">
                         <Badge tone={priorityColor(sub.priority)}>{humanizeStatus(sub.priority)}</Badge>
                       </td>
+                      )}
+                      {vc('assignee') && (
                       <td className="w-28 px-3 py-1.5">
                         {sub.assignee ? (
                           <div className="flex items-center gap-1.5">
@@ -705,11 +793,12 @@ function TaskRow({
                             <span className="text-xs text-slate-600 dark:text-slate-400">{sub.assignee.firstName}</span>
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-slate-400">---</span>
                         )}
                       </td>
-                      <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDuration(sub.estimatedTotalMinutes)}</td>
-                      <td className="w-28 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.dueDate)}</td>
+                      )}
+                      {vc('estimate') && <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDuration(sub.estimatedTotalMinutes)}</td>}
+                      {vc('due') && <td className="w-28 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.dueDate)}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -721,7 +810,7 @@ function TaskRow({
 
       {expanded && !isEpic && phases && (
         <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
-          <td colSpan={10} className="px-10 py-3">
+          <td colSpan={colCount} className="px-10 py-3">
             <div className="grid gap-4 md:grid-cols-2">
               {phases.map((phase: TaskPhase) => (
                 <div key={phase.uuid} className="rounded-md border border-slate-200 bg-white p-3 dark:border-slate-600 dark:bg-slate-800">

@@ -1,0 +1,68 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { Space } from '@/data-service/entities/space.entity';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { PaginationDto } from '@/common/dtos/pagination.dto';
+import { WorkspacesService } from '../workspaces/workspaces.service';
+import { CreateSpaceDto, UpdateSpaceDto } from './dtos/space.dto';
+
+@Injectable()
+export class SpacesService {
+  constructor(
+    @InjectRepository(Space) private readonly spaceRepo: Repository<Space>,
+    private readonly workspacesService: WorkspacesService,
+  ) {}
+
+  async create(dto: CreateSpaceDto): Promise<Space> {
+    const workspace = await this.workspacesService.findByUuid(dto.workspaceUuid);
+
+    const maxPos = await this.spaceRepo
+      .createQueryBuilder('s')
+      .select('MAX(s.position)', 'max')
+      .where('s.workspace_id = :id', { id: workspace.id })
+      .getRawOne<{ max: number | null }>();
+
+    return this.spaceRepo.save(
+      this.spaceRepo.create({
+        workspaceId: workspace.id,
+        name: dto.name,
+        description: dto.description ?? null,
+        color: dto.color ?? '#6366F1',
+        icon: dto.icon ?? null,
+        position: (maxPos?.max ?? -1) + 1,
+      }),
+    );
+  }
+
+  async listForWorkspace(
+    workspaceUuid: string,
+    dto: PaginationDto,
+  ): Promise<{ items: Space[]; meta: { page: number; pageSize: number; total: number } }> {
+    const workspace = await this.workspacesService.findByUuid(workspaceUuid);
+    const [items, total] = await this.spaceRepo.findAndCount({
+      where: { workspaceId: workspace.id },
+      order: { position: 'ASC' },
+      skip: dto.skip,
+      take: dto.take,
+    });
+    return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
+  }
+
+  async findByUuid(uuid: string): Promise<Space> {
+    const space = await this.spaceRepo.findOne({ where: { uuid } });
+    if (!space) ExceptionUtility.notFound('Space', uuid);
+    return space!;
+  }
+
+  async update(uuid: string, dto: UpdateSpaceDto): Promise<Space> {
+    const space = await this.findByUuid(uuid);
+    Object.assign(space, dto);
+    return this.spaceRepo.save(space);
+  }
+
+  async remove(uuid: string): Promise<void> {
+    const space = await this.findByUuid(uuid);
+    await this.spaceRepo.softRemove(space);
+  }
+}

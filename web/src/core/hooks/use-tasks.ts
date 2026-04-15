@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListTasksParams, tasksApi } from '@/core/api/endpoints/tasks.api';
 import { apiClient } from '@/core/api/client';
 import { useToast } from '@/ui/components/shared/toast';
+import { Task } from '@/core/types/domain';
+import { useUndoContext } from './use-undo-context';
 
 export function useTasksForProject(projectUuid: string | undefined, params?: ListTasksParams) {
   return useQuery({
@@ -36,13 +38,33 @@ export function useCreateTask() {
 
 export function useUpdateTask() {
   const qc = useQueryClient();
-  const { error } = useToast();
+  const { error, success } = useToast();
+  const undoCtx = useUndoContext();
   return useMutation({
-    mutationFn: ({ uuid, patch }: { uuid: string; patch: Parameters<typeof tasksApi.update>[1] }) =>
-      tasksApi.update(uuid, patch),
-    onSuccess: () => {
+    mutationFn: ({ uuid, patch }: {
+      uuid: string;
+      patch: Parameters<typeof tasksApi.update>[1];
+      previousValues?: Partial<Task>;
+    }) => tasksApi.update(uuid, patch),
+    onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: ['tasks'] });
       void qc.invalidateQueries({ queryKey: ['task'] });
+      if (vars.previousValues && undoCtx) {
+        const prev = vars.previousValues;
+        undoCtx.push({
+          label: 'Task updated',
+          undo: () => {
+            void tasksApi.update(vars.uuid, prev as Parameters<typeof tasksApi.update>[1]).then(() => {
+              void qc.invalidateQueries({ queryKey: ['tasks'] });
+              void qc.invalidateQueries({ queryKey: ['task'] });
+            });
+          },
+        });
+        success('Task updated', {
+          label: 'Undo',
+          onClick: () => undoCtx.undo(),
+        });
+      }
     },
     onError: (err) => error((err as Error).message),
   });

@@ -4,18 +4,24 @@ import clsx from 'clsx';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface Toast {
   id: number;
   type: ToastType;
   message: string;
+  action?: ToastAction;
 }
 
 interface ToastContextValue {
-  toast: (type: ToastType, message: string) => void;
-  success: (message: string) => void;
-  error: (message: string) => void;
-  warning: (message: string) => void;
-  info: (message: string) => void;
+  toast: (type: ToastType, message: string, action?: ToastAction) => void;
+  success: (message: string, action?: ToastAction) => void;
+  error: (message: string, action?: ToastAction) => void;
+  warning: (message: string, action?: ToastAction) => void;
+  info: (message: string, action?: ToastAction) => void;
 }
 
 const ToastContext = createContext<ToastContextValue>({
@@ -35,12 +41,12 @@ let nextId = 0;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const addToast = useCallback((type: ToastType, message: string) => {
+  const addToast = useCallback((type: ToastType, message: string, action?: ToastAction) => {
     const id = ++nextId;
-    setToasts((prev) => [...prev, { id, type, message }]);
+    setToasts((prev) => [...prev, { id, type, message, action }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+    }, action ? 6000 : 4000);
   }, []);
 
   const remove = useCallback((id: number) => {
@@ -49,10 +55,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const value: ToastContextValue = {
     toast: addToast,
-    success: (m) => addToast('success', m),
-    error: (m) => addToast('error', m),
-    warning: (m) => addToast('warning', m),
-    info: (m) => addToast('info', m),
+    success: (m, a) => addToast('success', m, a),
+    error: (m, a) => addToast('error', m, a),
+    warning: (m, a) => addToast('warning', m, a),
+    info: (m, a) => addToast('info', m, a),
   };
 
   return (
@@ -94,6 +100,14 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
     >
       <Icon size={18} className="shrink-0" />
       <span className="flex-1 text-sm font-medium">{toast.message}</span>
+      {toast.action && (
+        <button
+          onClick={() => { toast.action!.onClick(); onDismiss(); }}
+          className="shrink-0 rounded bg-white/20 px-2 py-0.5 text-xs font-semibold hover:bg-white/30 dark:bg-black/20 dark:hover:bg-black/30"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button onClick={onDismiss} className="shrink-0 rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/5" aria-label="Dismiss">
         <X size={14} />
       </button>

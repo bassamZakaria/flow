@@ -8,6 +8,8 @@ import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import { UsersService } from '../users/users.service';
+import { SpacesService } from '../spaces/spaces.service';
+import { FoldersService } from '../spaces/folders.service';
 import { CreateProjectDto } from './dtos/create-project.dto';
 import { UpdateProjectDto } from './dtos/update-project.dto';
 
@@ -25,11 +27,15 @@ export class ProjectsService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly workspacesService: WorkspacesService,
     private readonly usersService: UsersService,
+    private readonly spacesService: SpacesService,
+    private readonly foldersService: FoldersService,
   ) {}
 
   async create(dto: CreateProjectDto): Promise<Project> {
     const workspace = await this.workspacesService.findByUuid(dto.workspaceUuid);
     const createdBy = dto.createdByUuid ? await this.usersService.findByUuid(dto.createdByUuid) : null;
+    const space = dto.spaceUuid ? await this.spacesService.findByUuid(dto.spaceUuid) : null;
+    const folder = dto.folderUuid ? await this.foldersService.findByUuid(dto.folderUuid) : null;
 
     return this.dataSource.transaction(async (manager) => {
       const project = manager.create(Project, {
@@ -40,6 +46,8 @@ export class ProjectsService {
         color: dto.color ?? '#6366F1',
         status: dto.status ?? undefined,
         createdById: createdBy?.id ?? null,
+        spaceId: space?.id ?? null,
+        folderId: folder?.id ?? null,
         taskSequence: 0,
       });
       const savedProject = await manager.save(Project, project);

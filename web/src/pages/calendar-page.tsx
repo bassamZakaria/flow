@@ -17,6 +17,7 @@ import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useWorkspaces } from '@/core/hooks/use-workspaces';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
 import { FilterBar, useFilterState } from '@/ui/components/shared/filter-bar';
@@ -125,9 +126,10 @@ export function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(now.getMonth());
 
   const [filters, setFilters] = useFilterState();
+  const debouncedSearch = useDebounce(filters.q, 300);
   const { data: tasksData } = useTasksForProject(projectUuid, {
     pageSize: 200,
-    q: filters.q || undefined,
+    q: debouncedSearch || undefined,
     status: filters.status || undefined,
     priority: filters.priority || undefined,
     type: filters.type || undefined,

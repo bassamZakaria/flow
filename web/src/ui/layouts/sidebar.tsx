@@ -1,13 +1,17 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, Clock, Download, FolderOpen, LayoutDashboard, Star, Users, X } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronRight, Clock, Download, FolderOpen, Layers, LayoutDashboard, Star, Users, Users2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useHierarchy } from '@/core/hooks/use-spaces';
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/projects', label: 'Projects', icon: FolderOpen },
   { to: '/timesheets', label: 'Timesheets', icon: Clock },
+  { to: '/squads', label: 'Squads', icon: Users2 },
   { to: '/workload', label: 'Workload', icon: Users },
   { to: '/standup', label: 'Daily Standup', icon: CalendarClock },
   { to: '/import', label: 'Import ClickUp', icon: Download },
@@ -17,6 +21,9 @@ export function Sidebar() {
   const location = useLocation();
   const { items: favorites, removeFavorite } = useFavorites();
   const { items: recents } = useRecents();
+  const { data: wsData } = useWorkspaces();
+  const ws = wsData?.items?.[0];
+  const { data: hierarchyData } = useHierarchy(ws?.uuid);
 
   return (
     <aside className="flex h-full w-56 flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
@@ -50,6 +57,21 @@ export function Sidebar() {
             );
           })}
         </ul>
+
+        {/* Spaces */}
+        {hierarchyData && hierarchyData.spaces.length > 0 && (
+          <div className="mt-4">
+            <div className="mb-1 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <Layers size={12} aria-hidden="true" />
+              Spaces
+            </div>
+            <ul className="space-y-0.5" role="list">
+              {hierarchyData.spaces.map((space) => (
+                <SidebarSpaceItem key={space.uuid} space={space} currentPath={location.pathname} />
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* Favorites */}
         {favorites.length > 0 && (
@@ -126,5 +148,56 @@ export function Sidebar() {
         v0.1.0
       </div>
     </aside>
+  );
+}
+
+function SidebarSpaceItem({
+  space,
+  currentPath,
+}: {
+  space: { uuid: string; name: string; color: string; folders: { uuid: string; name: string; projects: { uuid: string; name: string; key: string }[] }[]; projects: { uuid: string; name: string; key: string }[] };
+  currentPath: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const allProjects = [
+    ...space.projects,
+    ...space.folders.flatMap((f) => f.projects),
+  ];
+
+  return (
+    <li>
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+      >
+        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <span className="h-2 w-2 rounded-full shrink-0" style={{ background: space.color }} aria-hidden />
+        <span className="truncate">{space.name}</span>
+        <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{allProjects.length}</span>
+      </button>
+      {expanded && allProjects.length > 0 && (
+        <ul className="ml-4 space-y-0.5" role="list">
+          {allProjects.map((p) => {
+            const href = `/board/${p.uuid}`;
+            const active = currentPath === href;
+            return (
+              <li key={p.uuid}>
+                <Link
+                  to={href}
+                  className={clsx(
+                    'flex items-center gap-2 truncate rounded-md px-3 py-1 text-xs transition-colors',
+                    active
+                      ? 'bg-brand-500/10 text-brand-400 font-medium'
+                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200',
+                  )}
+                >
+                  <span className="truncate">{p.name}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
   );
 }
