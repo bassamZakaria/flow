@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, ChevronDown, ChevronRight, Clock, Download, FolderOpen, Layers, LayoutDashboard, Star, Users, Users2, X } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronRight, Clock, Download, FolderOpen, Layers, LayoutDashboard, Star, Tag, Users, Users2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
@@ -14,6 +14,7 @@ const NAV = [
   { to: '/squads', label: 'Squads', icon: Users2 },
   { to: '/workload', label: 'Workload', icon: Users },
   { to: '/standup', label: 'Daily Standup', icon: CalendarClock },
+  { to: '/labels', label: 'Labels', icon: Tag },
   { to: '/import', label: 'Import ClickUp', icon: Download },
 ];
 
