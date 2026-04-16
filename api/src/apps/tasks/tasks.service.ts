@@ -18,6 +18,8 @@ import {
   TaskType,
 } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { ActivityService } from '../activity/activity.service';
+import { ActivityAction } from '@/common/enums/domain.enums';
 import { ProjectsService } from '../projects/projects.service';
 import { UsersService } from '../users/users.service';
 import { LabelsService } from '../labels/labels.service';
@@ -62,6 +64,7 @@ export class TasksService {
     private readonly usersService: UsersService,
     private readonly labelsService: LabelsService,
     private readonly lifecycle: TaskLifecycleService,
+    private readonly activityService: ActivityService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -385,6 +388,7 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
     const task = await this.findByUuid(uuid);
+    const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
     return this.dataSource.transaction(async (manager) => {
       if (dto.boardColumnUuid !== undefined) {
         const col = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
@@ -396,9 +400,18 @@ export class TasksService {
       if (dto.priority !== undefined) task.priority = dto.priority;
       if (dto.overallStatus !== undefined) task.overallStatus = dto.overallStatus;
       if (dto.doneStatus !== undefined) task.doneStatus = dto.doneStatus;
-      if (dto.dueDate !== undefined) task.dueDate = dto.dueDate;
-      if (dto.startDate !== undefined) task.startDate = dto.startDate;
-      if (dto.estimatedTotalMinutes !== undefined) task.estimatedTotalMinutes = dto.estimatedTotalMinutes;
+      if (dto.dueDate !== undefined) {
+        if (dto.dueDate !== task.dueDate) changes.push({ field: 'dueDate', oldValue: task.dueDate, newValue: dto.dueDate });
+        task.dueDate = dto.dueDate;
+      }
+      if (dto.startDate !== undefined) {
+        if (dto.startDate !== task.startDate) changes.push({ field: 'startDate', oldValue: task.startDate, newValue: dto.startDate });
+        task.startDate = dto.startDate;
+      }
+      if (dto.estimatedTotalMinutes !== undefined) {
+        if (dto.estimatedTotalMinutes !== task.estimatedTotalMinutes) changes.push({ field: 'estimatedTotalMinutes', oldValue: task.estimatedTotalMinutes, newValue: dto.estimatedTotalMinutes });
+        task.estimatedTotalMinutes = dto.estimatedTotalMinutes;
+      }
       if (dto.assigneeUuid !== undefined) {
         const assignee = await this.usersService.findByUuid(dto.assigneeUuid);
         task.assigneeId = assignee.id;
@@ -419,6 +432,18 @@ export class TasksService {
       }
 
       const saved = await manager.save(Task, task);
+
+      for (const change of changes) {
+        await this.activityService.log({
+          entityType: 'task',
+          entityId: saved.id,
+          action: ActivityAction.Updated,
+          projectId: saved.projectId,
+          oldValue: { [change.field]: change.oldValue },
+          newValue: { [change.field]: change.newValue },
+          metadata: { field: change.field },
+        });
+      }
 
       if (dto.labelUuids !== undefined) {
         await manager.delete(TaskLabel, { taskId: saved.id });

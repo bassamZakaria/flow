@@ -63,8 +63,11 @@ function describeAction(action: string, oldValue?: string | null, newValue?: str
     case 'FIELD_CHANGED': {
       const field = metadata?.field as string | undefined;
       if (field) {
-        if (oldValue && newValue) return `changed ${humanize(field)} from "${oldValue}" to "${newValue}"`;
-        if (newValue) return `set ${humanize(field)} to "${newValue}"`;
+        const oldParsed = parseFieldValue(oldValue, field);
+        const newParsed = parseFieldValue(newValue, field);
+        if (oldParsed && newParsed) return `changed ${humanize(field)} from "${oldParsed}" to "${newParsed}"`;
+        if (newParsed) return `set ${humanize(field)} to "${newParsed}"`;
+        if (oldParsed) return `removed ${humanize(field)} (was "${oldParsed}")`;
         return `updated ${humanize(field)}`;
       }
       return 'updated this task';
@@ -75,6 +78,24 @@ function describeAction(action: string, oldValue?: string | null, newValue?: str
       return oldValue ? `removed label "${oldValue}"` : 'removed a label';
     default:
       return humanize(action).toLowerCase();
+  }
+}
+
+function parseFieldValue(raw: string | null | undefined, field: string): string | null {
+  if (!raw) return null;
+  try {
+    const obj = JSON.parse(raw);
+    const val = typeof obj === 'object' && obj !== null ? obj[field] : obj;
+    if (val === null || val === undefined) return null;
+    if (field === 'estimatedTotalMinutes') {
+      const m = Number(val);
+      if (m === 0) return null;
+      const h = Math.floor(m / 60);
+      return h > 0 ? `${h}h ${m % 60}m` : `${m}m`;
+    }
+    return String(val);
+  } catch {
+    return raw;
   }
 }
 
