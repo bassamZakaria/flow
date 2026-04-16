@@ -174,7 +174,9 @@ export interface Task {
   estimatedTotalMinutes: number;
   position: number;
   dueDate?: string | null;
+  originalDueDate?: string | null;
   startDate?: string | null;
+  originalStartDate?: string | null;
   labels?: Label[];
   subtasks?: Task[];
   subtaskCount?: number;

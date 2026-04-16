@@ -79,7 +79,13 @@ export class Task extends BaseDeletableEntity {
   dueDate?: Date | null;
 
   @Column({ type: 'datetime', nullable: true })
+  originalDueDate?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
   startDate?: Date | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  originalStartDate?: Date | null;
 
   @Column({ type: 'int', default: 0 })
   estimatedTotalMinutes!: number;

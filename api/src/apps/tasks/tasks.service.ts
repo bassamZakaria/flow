@@ -402,10 +402,12 @@ export class TasksService {
       if (dto.doneStatus !== undefined) task.doneStatus = dto.doneStatus;
       if (dto.dueDate !== undefined) {
         if (dto.dueDate !== task.dueDate) changes.push({ field: 'dueDate', oldValue: task.dueDate, newValue: dto.dueDate });
+        if (!task.originalDueDate && dto.dueDate) task.originalDueDate = dto.dueDate;
         task.dueDate = dto.dueDate;
       }
       if (dto.startDate !== undefined) {
         if (dto.startDate !== task.startDate) changes.push({ field: 'startDate', oldValue: task.startDate, newValue: dto.startDate });
+        if (!task.originalStartDate && dto.startDate) task.originalStartDate = dto.startDate;
         task.startDate = dto.startDate;
       }
       if (dto.estimatedTotalMinutes !== undefined) {

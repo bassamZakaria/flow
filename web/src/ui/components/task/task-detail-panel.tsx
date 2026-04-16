@@ -217,6 +217,9 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
               onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } as Record<string, unknown> })}
               className="h-8 text-xs"
             />
+            {task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate && (
+              <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
+            )}
           </div>
           <div>
             <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
@@ -402,6 +405,20 @@ function PhaseCard({ phase }: { phase: TaskPhase }) {
           </ul>
         </div>
       )}
+    </div>
+  );
+}
+
+function SlippageIndicator({ original, current }: { original: string; current: string }) {
+  const origDate = new Date(original);
+  const currDate = new Date(current);
+  const diffDays = Math.round((currDate.getTime() - origDate.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays === 0) return null;
+  const slipped = diffDays > 0;
+  return (
+    <div className={`mt-1 text-xs ${slipped ? 'text-red-600' : 'text-green-600'}`}>
+      {slipped ? `Slipped ${diffDays}d` : `Moved up ${Math.abs(diffDays)}d`}
+      <span className="text-slate-400"> (orig: {formatDate(original)})</span>
     </div>
   );
 }
