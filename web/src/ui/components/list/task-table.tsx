@@ -6,6 +6,7 @@ import {
   formatDate,
   formatDuration,
   formatTaskNumber,
+  getTaskWarnings,
   humanizeStatus,
   priorityColor,
   statusColor,
@@ -714,6 +715,9 @@ function TaskRow({
                 <Layers size={12} /> {task.subtaskCount}
               </span>
             )}
+            {getTaskWarnings(task).map((w) => (
+              <Badge key={w.key} tone={w.color}>{w.label}</Badge>
+            ))}
           </span>
         </td>
         {vc('type') && <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>{task.type}</td>}

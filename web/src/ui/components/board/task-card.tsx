@@ -3,7 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
-import { displayStatus, formatDate, formatTaskNumber, humanizeStatus, priorityColor } from '@/core/utils/formatters';
+import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings, humanizeStatus, priorityColor } from '@/core/utils/formatters';
 import { ClipboardCopy, Copy, GripVertical, Layers, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
@@ -124,6 +124,13 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
             <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
           </div>
           <div className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">{task.title}</div>
+          {getTaskWarnings(task).length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {getTaskWarnings(task).map((w) => (
+                <Badge key={w.key} tone={w.color}>{w.label}</Badge>
+              ))}
+            </div>
+          )}
         </div>
         <button
           className="cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"

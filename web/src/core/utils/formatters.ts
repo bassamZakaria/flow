@@ -70,6 +70,36 @@ export function doneStatusColor(status: string): string {
   }
 }
 
+export interface TaskWarning {
+  key: string;
+  label: string;
+  color: string;
+}
+
+export function getTaskWarnings(task: {
+  overallStatus: string;
+  dueDate?: string | null;
+  estimatedTotalMinutes?: number;
+  assignee?: { uuid: string } | null;
+  assignees?: { uuid: string }[];
+}): TaskWarning[] {
+  const warnings: TaskWarning[] = [];
+  const isOpen = task.overallStatus === 'TODO' || task.overallStatus === 'ACTIVE';
+  if (!isOpen) return warnings;
+
+  if (task.dueDate && new Date(task.dueDate) < new Date()) {
+    warnings.push({ key: 'overdue', label: 'Overdue', color: 'bg-red-100 text-red-700' });
+  }
+  if (!task.estimatedTotalMinutes) {
+    warnings.push({ key: 'unestimated', label: 'No estimate', color: 'bg-amber-100 text-amber-700' });
+  }
+  const hasAssignee = task.assignee || (task.assignees && task.assignees.length > 0);
+  if (!hasAssignee) {
+    warnings.push({ key: 'unassigned', label: 'Unassigned', color: 'bg-slate-100 text-slate-600' });
+  }
+  return warnings;
+}
+
 export function displayStatus(task: { overallStatus: string; doneStatus?: string | null }): {
   label: string;
   color: string;
