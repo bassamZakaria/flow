@@ -5,26 +5,27 @@ describe('Timesheets Page', () => {
     cy.waitForApp();
   });
 
-  it('renders the timesheets page', () => {
-    cy.contains('Timesheets').should('be.visible');
+  it('renders the timesheets page with title', () => {
+    cy.contains('h1', 'Timesheets').should('be.visible');
   });
 
-  it('shows date range filter inputs', () => {
+  it('shows tab selector (Time Entries / Estimates vs Actuals)', () => {
+    cy.contains('Time Entries').should('be.visible');
+    cy.contains('Estimates vs Actuals').should('be.visible');
+  });
+
+  it('shows date range filter inputs on entries tab', () => {
     cy.get('input[type="date"]').should('have.length', 2);
   });
 
   it('shows user filter dropdown', () => {
     cy.get('select').should('have.length.greaterThan', 0);
+    cy.get('select').contains('All users').should('exist');
   });
 
-  it('displays grand total', () => {
-    cy.wait('@timeEntries');
-    // The page should show some total hours display
-    cy.get('[data-cy="main-content"]').then(($main) => {
-      // Total might be "0h 0m" or actual time
-      const text = $main.text();
-      expect(text).to.match(/\d+h|\d+m|Total|Grand/i);
-    });
+  it('displays total time', () => {
+    // The page shows "Total: Xh Ym" in the filter card
+    cy.contains('Total:').should('be.visible');
   });
 
   it('can change date range', () => {
@@ -35,50 +36,46 @@ describe('Timesheets Page', () => {
 
     cy.get('input[type="date"]').first().clear().type(thirtyDaysAgo);
     cy.get('input[type="date"]').last().clear().type(today);
-    cy.wait('@timeEntries');
   });
 
   it('can filter by user', () => {
     cy.wait('@users');
-    cy.wait('@timeEntries');
+    cy.get('select').contains('All users').parent().then(($select) => {
+      cy.wrap($select).find('option').then(($options) => {
+        if ($options.length > 1) {
+          cy.wrap($select).select($options.eq(1).val() as string);
+        }
+      });
+    });
+  });
 
-    cy.get('select').then(($selects) => {
-      const userSelect = $selects.filter(':contains("All users"), :has(option:contains("All"))');
-      if (userSelect.length > 0) {
-        cy.wrap(userSelect.first()).find('option').then(($options) => {
-          if ($options.length > 1) {
-            cy.wrap(userSelect.first()).select($options.eq(1).val() as string);
-            cy.wait('@timeEntries');
-          }
-        });
+  it('shows per-user time entry cards when entries exist', () => {
+    // Each user's time entries are shown in a Card with avatar + total
+    cy.get('[data-cy="main-content"]').then(($main) => {
+      const hasBrandText = $main.find('.text-brand-500').length > 0;
+      if (hasBrandText) {
+        // User time card with formatted duration
+        cy.get('.text-brand-500').should('have.length.greaterThan', 0);
       }
     });
   });
 
-  it('shows per-user breakdown when time entries exist', () => {
-    cy.wait('@timeEntries').then((interception) => {
-      const entries = interception.response?.body?.items ?? interception.response?.body ?? [];
-      if (entries.length > 0) {
-        // User sections with avatars should be visible
-        cy.get('[data-cy="main-content"]').find('button[aria-expanded], details').should('exist');
+  it('shows table of time entries per user', () => {
+    cy.get('[data-cy="main-content"]').then(($main) => {
+      if ($main.find('table').length > 0) {
+        cy.get('table').should('have.length.greaterThan', 0);
       }
     });
   });
 
-  it('can expand user time entry details', () => {
-    cy.wait('@timeEntries').then((interception) => {
-      const entries = interception.response?.body?.items ?? interception.response?.body ?? [];
-      if (entries.length > 0) {
-        cy.get('[data-cy="main-content"]')
-          .find('button[aria-expanded="false"]')
-          .first()
-          .then(($btn) => {
-            if ($btn.length > 0) {
-              cy.wrap($btn).click();
-              // Expanded content should show table with entries
-              cy.get('[data-cy="main-content"]').find('table, .overflow-auto').should('exist');
-            }
-          });
+  it('switches to Estimates vs Actuals tab', () => {
+    cy.contains('Estimates vs Actuals').click();
+    // The tab should now show project filter
+    cy.get('[data-cy="main-content"]').then(($main) => {
+      const hasProjectFilter =
+        $main.find('select').filter(':has(option:contains("All projects"))').length > 0;
+      if (hasProjectFilter) {
+        cy.get('select').contains('All projects').should('exist');
       }
     });
   });

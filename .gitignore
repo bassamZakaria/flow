@@ -36,6 +36,11 @@ uploads/
 coverage/
 .nyc_output/
 
+# Cypress
+web/cypress/videos/
+web/cypress/screenshots/
+web/cypress/downloads/
+
 # Misc
 .cache/
 tmp/

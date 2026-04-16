@@ -87,10 +87,12 @@ export const tasksApi = {
   removeRelationship: (uuid: string) =>
     apiClient.delete<void>(`/relationships/${uuid}`),
   // Dependencies
-  listDependencies: (taskUuid: string) =>
-    apiClient.get<TaskDependency[]>(`/tasks/${taskUuid}/dependencies`),
+  listDependencies: async (taskUuid: string) => {
+    const data = await apiClient.get<{ outgoing: TaskDependency[]; incoming: TaskDependency[] }>(`/tasks/${taskUuid}/dependencies`);
+    return [...data.outgoing, ...data.incoming];
+  },
   addDependency: (taskUuid: string, targetTaskUuid: string, type: string) =>
-    apiClient.post<TaskDependency>(`/tasks/${taskUuid}/dependencies`, { targetTaskUuid, type }),
+    apiClient.post<TaskDependency>(`/tasks/${taskUuid}/dependencies`, { successorUuid: targetTaskUuid, dependencyType: type }),
   removeDependency: (uuid: string) =>
     apiClient.delete<void>(`/dependencies/${uuid}`),
   // Comments

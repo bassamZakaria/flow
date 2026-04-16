@@ -21,6 +21,8 @@ import { PhasesModule } from '@/apps/phases/phases.module';
 import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
 import { ImportModule } from '@/apps/import/import.module';
+import { SpacesModule } from '@/apps/spaces/spaces.module';
+import { SquadsModule } from '@/apps/squads/squads.module';
 
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -40,6 +42,7 @@ export async function createTestApp(): Promise<INestApplication> {
       UsersModule,
       WorkspacesModule,
       ProjectsModule,
+      SpacesModule,
       BoardsModule,
       LabelsModule,
       TasksModule,
@@ -47,6 +50,7 @@ export async function createTestApp(): Promise<INestApplication> {
       TimeTrackingModule,
       ActivityModule,
       ImportModule,
+      SquadsModule,
     ],
     providers: [
       {

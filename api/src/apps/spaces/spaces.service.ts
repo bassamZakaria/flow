@@ -15,7 +15,7 @@ export class SpacesService {
   ) {}
 
   async create(dto: CreateSpaceDto): Promise<Space> {
-    const workspace = await this.workspacesService.findByUuid(dto.workspaceUuid);
+    const workspace = await this.workspacesService.findByUuid(dto.workspaceUuid as string);
 
     const maxPos = await this.spaceRepo
       .createQueryBuilder('s')

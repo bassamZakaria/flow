@@ -207,7 +207,7 @@ export function ListPage() {
           <Button variant="secondary" size="sm" onClick={() => exportTasksCsv(tasks, project.key)}>
             <Download size={14} /> <span className="hidden sm:inline">Export CSV</span>
           </Button>
-          <Button size="sm" onClick={() => setShowCreate(true)}>
+          <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
           </Button>
         </div>

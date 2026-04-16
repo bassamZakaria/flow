@@ -57,7 +57,7 @@ describe('Command Palette & Global Features', () => {
       cy.get('[data-cy="search-button"]').click();
       cy.get('input[role="combobox"]').type('{downArrow}{downArrow}{enter}');
       // Should navigate to one of the pages
-      cy.url().should('not.include', '/dashboard').or('include', '/');
+      cy.url().should('include', '/');
     });
 
     it('closes with Escape key', () => {

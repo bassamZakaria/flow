@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
 import { SortDirection } from '../enums/sort-direction.enum';
 
@@ -26,6 +26,7 @@ export class PaginationDto {
 
   @ApiPropertyOptional({ enum: SortDirection })
   @IsOptional()
+  @Transform(({ value }) => typeof value === 'string' ? value.toUpperCase() : value)
   @IsEnum(SortDirection)
   order?: SortDirection;
 

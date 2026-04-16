@@ -3,8 +3,8 @@ import { StringField, UUIDField } from '@/common/decorators/field.decorators';
 // ---------- Space DTOs ----------
 
 export class CreateSpaceDto {
-  @UUIDField()
-  workspaceUuid!: string;
+  @UUIDField({ optional: true })
+  workspaceUuid?: string;
 
   @StringField({ maxLength: 120 })
   name!: string;
