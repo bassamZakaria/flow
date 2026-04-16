@@ -1,0 +1,160 @@
+import { useState } from 'react';
+import { Plus, Shield, Trash2, Users } from 'lucide-react';
+import {
+  useWorkspaces,
+  useWorkspaceMembers,
+  useAddWorkspaceMember,
+  useUpdateWorkspaceMemberRole,
+  useRemoveWorkspaceMember,
+} from '@/core/hooks/use-workspaces';
+import { useUsers } from '@/core/hooks/use-users';
+import { WorkspaceMember } from '@/core/types/domain';
+import { Card } from '@/ui/primitives/card';
+import { Button } from '@/ui/primitives/button';
+import { Select } from '@/ui/primitives/input';
+import { Avatar } from '@/ui/components/shared/avatar';
+import { Badge } from '@/ui/components/shared/badge';
+import { Skeleton } from '@/ui/components/shared/skeleton';
+import { humanizeStatus } from '@/core/utils/formatters';
+
+const ROLE_COLORS: Record<string, string> = {
+  OWNER: 'bg-amber-100 text-amber-700',
+  ADMIN: 'bg-purple-100 text-purple-700',
+  MEMBER: 'bg-blue-100 text-blue-700',
+};
+
+export function MembersPage() {
+  const { data: wsData } = useWorkspaces();
+  const workspace = wsData?.items?.[0];
+
+  const { data: members, isLoading } = useWorkspaceMembers(workspace?.uuid);
+  const { data: usersData } = useUsers();
+  const users = usersData?.items ?? [];
+
+  const addMember = useAddWorkspaceMember();
+  const updateRole = useUpdateWorkspaceMemberRole();
+  const removeMember = useRemoveWorkspaceMember();
+
+  const [showAdd, setShowAdd] = useState(false);
+  const [selectedUser, setSelectedUser] = useState('');
+  const [selectedRole, setSelectedRole] = useState('MEMBER');
+
+  const memberUserIds = new Set((members ?? []).map((m) => m.userId));
+  const availableUsers = users.filter((u) => !memberUserIds.has(u.id));
+
+  function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedUser || !workspace) return;
+    addMember.mutate(
+      { workspaceUuid: workspace.uuid, userUuid: selectedUser, role: selectedRole },
+      { onSuccess: () => { setSelectedUser(''); setShowAdd(false); } },
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
+            <Users size={20} />
+          </div>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Workspace Members</h1>
+          <span className="text-sm text-slate-500 dark:text-slate-400">({(members ?? []).length})</span>
+        </div>
+        <Button size="sm" onClick={() => setShowAdd(true)}>
+          <Plus size={14} /> Add member
+        </Button>
+      </div>
+
+      {showAdd && (
+        <Card className="p-4">
+          <form onSubmit={handleAdd} className="flex items-end gap-3">
+            <div className="flex-1">
+              <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">User</label>
+              <Select value={selectedUser} onChange={(e) => setSelectedUser(e.target.value)}>
+                <option value="">Select user...</option>
+                {availableUsers.map((u) => (
+                  <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName} ({u.email})</option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Role</label>
+              <Select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)} className="w-32">
+                <option value="ADMIN">Admin</option>
+                <option value="MEMBER">Member</option>
+              </Select>
+            </div>
+            <Button size="sm" type="submit" disabled={addMember.isPending || !selectedUser}>Add</Button>
+            <Button size="sm" variant="ghost" type="button" onClick={() => setShowAdd(false)}>Cancel</Button>
+          </form>
+        </Card>
+      )}
+
+      {isLoading && (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-lg" />)}
+        </div>
+      )}
+
+      {!isLoading && (members ?? []).length === 0 && (
+        <Card className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          No members yet.
+        </Card>
+      )}
+
+      <div className="space-y-2">
+        {(members ?? []).map((member: WorkspaceMember) => (
+          <Card key={member.uuid} className="flex items-center gap-3 p-3">
+            <Avatar
+              name={`${member.user.firstName} ${member.user.lastName}`}
+              src={member.user.avatarUrl}
+              size="md"
+            />
+            <div className="flex-1">
+              <div className="text-sm font-medium text-slate-900 dark:text-white">
+                {member.user.firstName} {member.user.lastName}
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">{member.user.email}</div>
+            </div>
+            {member.role === 'OWNER' ? (
+              <Badge tone={ROLE_COLORS.OWNER}>
+                <Shield size={12} /> {humanizeStatus(member.role)}
+              </Badge>
+            ) : (
+              <Select
+                value={member.role}
+                onChange={(e) => {
+                  if (workspace) {
+                    updateRole.mutate({
+                      workspaceUuid: workspace.uuid,
+                      userUuid: member.user.uuid,
+                      role: e.target.value,
+                    });
+                  }
+                }}
+                className="h-7 w-28 text-xs"
+              >
+                <option value="ADMIN">Admin</option>
+                <option value="MEMBER">Member</option>
+              </Select>
+            )}
+            {member.role !== 'OWNER' && (
+              <button
+                onClick={() => {
+                  if (workspace) {
+                    removeMember.mutate({ workspaceUuid: workspace.uuid, userUuid: member.user.uuid });
+                  }
+                }}
+                className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                aria-label="Remove member"
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}

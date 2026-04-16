@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { workspacesApi } from '@/core/api/endpoints/workspaces.api';
+import { useToast } from '@/ui/components/shared/toast';
 
 export function useWorkspaces() {
   return useQuery({
@@ -15,5 +16,55 @@ export function useCreateWorkspace() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['workspaces'] });
     },
+  });
+}
+
+export function useWorkspaceMembers(workspaceUuid: string | undefined) {
+  return useQuery({
+    queryKey: ['workspace-members', workspaceUuid],
+    queryFn: () => workspacesApi.listMembers(workspaceUuid!),
+    enabled: !!workspaceUuid,
+  });
+}
+
+export function useAddWorkspaceMember() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ workspaceUuid, userUuid, role }: { workspaceUuid: string; userUuid: string; role?: string }) =>
+      workspacesApi.addMember(workspaceUuid, { userUuid, role }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['workspace-members'] });
+      success('Member added');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
+export function useUpdateWorkspaceMemberRole() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ workspaceUuid, userUuid, role }: { workspaceUuid: string; userUuid: string; role: string }) =>
+      workspacesApi.updateMemberRole(workspaceUuid, userUuid, { role }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['workspace-members'] });
+      success('Role updated');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
+export function useRemoveWorkspaceMember() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ workspaceUuid, userUuid }: { workspaceUuid: string; userUuid: string }) =>
+      workspacesApi.removeMember(workspaceUuid, userUuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['workspace-members'] });
+      success('Member removed');
+    },
+    onError: (err) => error((err as Error).message),
   });
 }

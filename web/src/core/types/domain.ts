@@ -77,6 +77,21 @@ export interface Workspace {
   ownerId: number;
 }
 
+export enum WorkspaceRole {
+  Owner = 'OWNER',
+  Admin = 'ADMIN',
+  Member = 'MEMBER',
+}
+
+export interface WorkspaceMember {
+  id: number;
+  uuid: string;
+  workspaceId: number;
+  userId: number;
+  user: User;
+  role: WorkspaceRole;
+}
+
 export interface Space {
   id: number;
   uuid: string;

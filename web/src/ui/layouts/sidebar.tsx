@@ -15,6 +15,7 @@ const NAV = [
   { to: '/workload', label: 'Workload', icon: Users },
   { to: '/standup', label: 'Daily Standup', icon: CalendarClock },
   { to: '/labels', label: 'Labels', icon: Tag },
+  { to: '/members', label: 'Members', icon: Users },
   { to: '/import', label: 'Import ClickUp', icon: Download },
 ];
 
