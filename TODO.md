@@ -1,6 +1,7 @@
 # FlowPilot — Upcoming Tasks
 
 ## Top Priority
+- [ ] **Time logging with category dropdown** — timer on task header with dropdown to select lifecycle step (Design/Dev phases) or category (Support, Documentation)
 - [ ] **Task status & lifecycle overhaul** — computed display status, surface doneStatus in UI, phase step badges on cards/rows
 - [ ] **Warning badges** — overdue, unestimated, unassigned auto-tags on tasks
 - [ ] **Authentication flow**

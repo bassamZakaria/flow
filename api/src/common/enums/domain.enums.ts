@@ -105,6 +105,12 @@ export enum ReviewRoundStatus {
   Approved = 'APPROVED',
 }
 
+// ------------------ Time tracking categories ------------------
+export enum TimeCategory {
+  Support = 'SUPPORT',
+  Documentation = 'DOCUMENTATION',
+}
+
 // ------------------ Dependencies ------------------
 export enum DependencyType {
   FinishToStart = 'FINISH_TO_START',

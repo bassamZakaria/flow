@@ -8,6 +8,9 @@ export class StartTimerDto {
   @UUIDField({ optional: true })
   phaseUuid?: string;
 
+  @StringField({ optional: true, maxLength: 50 })
+  category?: string;
+
   @UUIDField()
   userUuid!: string;
 
@@ -21,6 +24,9 @@ export class CreateManualEntryDto {
 
   @UUIDField({ optional: true })
   phaseUuid?: string;
+
+  @StringField({ optional: true, maxLength: 50 })
+  category?: string;
 
   @UUIDField()
   userUuid!: string;

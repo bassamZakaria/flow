@@ -54,7 +54,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity' | 'phases'>('comments');
-  const [timerPhaseUuid, setTimerPhaseUuid] = useState<string>('');
+  const [timerTarget, setTimerTarget] = useState<string>('');
 
   if (!task) return null;
 
@@ -112,29 +112,39 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
 
           <div className="ml-auto flex items-center gap-2">
             {isTimerForThisTask ? (
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => stopTimer.mutate(runningTimer!.uuid)}
-                disabled={stopTimer.isPending}
-              >
-                <Square size={12} /> Stop timer
-              </Button>
+              <>
+                <span className="flex items-center gap-1 text-xs text-blue-600">
+                  <Clock size={12} />
+                  Since {new Date(runningTimer!.startTime).toLocaleTimeString()}
+                </span>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => stopTimer.mutate(runningTimer!.uuid)}
+                  disabled={stopTimer.isPending}
+                >
+                  <Square size={12} /> Stop timer
+                </Button>
+              </>
             ) : (
               <>
-                {!isEpic && phases && phases.length > 0 && (
+                {!isEpic && (
                   <Select
-                    value={timerPhaseUuid}
-                    onChange={(e) => setTimerPhaseUuid(e.target.value)}
-                    className="h-7 w-36 text-xs"
-                    aria-label="Log time to phase"
+                    value={timerTarget}
+                    onChange={(e) => setTimerTarget(e.target.value)}
+                    className="h-7 w-44 text-xs"
+                    aria-label="Log time to"
                   >
-                    <option value="">Whole task</option>
-                    {phases.map((ph: TaskPhase) => (
-                      <option key={ph.uuid} value={ph.uuid}>
-                        {ph.phaseType} — {humanizeStatus(ph.status)}
-                      </option>
-                    ))}
+                    <option value="">Select lifecycle</option>
+                    {phases && phases.length > 0 && phases.map((ph: TaskPhase) =>
+                      ph.steps.map((step) => (
+                        <option key={step.uuid} value={`phase:${ph.uuid}:${step.stepKey}`}>
+                          {humanizeStatus(ph.phaseType)} — {humanizeStatus(step.stepKey)}
+                        </option>
+                      )),
+                    )}
+                    <option value="category:SUPPORT">Support</option>
+                    <option value="category:DOCUMENTATION">Documentation</option>
                   </Select>
                 )}
                 <Button
@@ -142,24 +152,21 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                   variant="secondary"
                   onClick={() => {
                     if (firstUser && task) {
+                      const isPhase = timerTarget.startsWith('phase:');
+                      const isCategory = timerTarget.startsWith('category:');
                       startTimer.mutate({
                         taskUuid: task.uuid,
                         userUuid: firstUser.uuid,
-                        ...(timerPhaseUuid ? { phaseUuid: timerPhaseUuid } : {}),
+                        ...(isPhase ? { phaseUuid: timerTarget.split(':')[1] } : {}),
+                        ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
                       });
                     }
                   }}
-                  disabled={startTimer.isPending || !firstUser}
+                  disabled={startTimer.isPending || !firstUser || !timerTarget}
                 >
                   <Play size={12} /> Start timer
                 </Button>
               </>
-            )}
-            {isTimerForThisTask && (
-              <span className="flex items-center gap-1 text-xs text-blue-600">
-                <Clock size={12} />
-                Since {new Date(runningTimer!.startTime).toLocaleTimeString()}
-              </span>
             )}
           </div>
         </div>

@@ -24,7 +24,7 @@ export interface EstimatesVsActualsResponse {
 }
 
 export const timeTrackingApi = {
-  start: (body: { taskUuid: string; userUuid: string; phaseUuid?: string; description?: string }) =>
+  start: (body: { taskUuid: string; userUuid: string; phaseUuid?: string; category?: string; description?: string }) =>
     apiClient.post<TimeEntry>('/time-entries/start', body),
   stop: (uuid: string) => apiClient.post<TimeEntry>(`/time-entries/${uuid}/stop`),
   running: (userUuid: string) =>

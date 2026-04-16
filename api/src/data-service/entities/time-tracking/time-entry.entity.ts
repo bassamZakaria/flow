@@ -29,6 +29,9 @@ export class TimeEntry extends BaseUuidEntity {
   @Column({ name: 'user_id', type: 'int' })
   userId!: number;
 
+  @Column({ type: 'varchar', length: 50, nullable: true })
+  category?: string | null;
+
   @Column({ type: 'varchar', length: 500, nullable: true })
   description?: string | null;
 

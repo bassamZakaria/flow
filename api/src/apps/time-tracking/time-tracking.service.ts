@@ -59,6 +59,7 @@ export class TimeTrackingService {
       const entry = manager.create(TimeEntry, {
         taskId: refs.task.id,
         taskPhaseId: refs.phaseId,
+        category: dto.category ?? null,
         userId: refs.user.id,
         description: dto.description ?? null,
         startTime: new Date(),
@@ -89,6 +90,7 @@ export class TimeTrackingService {
     const entry = this.entryRepo.create({
       taskId: refs.task.id,
       taskPhaseId: refs.phaseId,
+      category: dto.category ?? null,
       userId: refs.user.id,
       description: dto.description ?? null,
       startTime: new Date(dto.startTime),
@@ -128,7 +130,7 @@ export class TimeTrackingService {
     if (!user) ExceptionUtility.notFound('User', userUuid);
     return this.entryRepo.findOne({
       where: { userId: user!.id, endTime: IsNull() },
-      relations: { task: true },
+      relations: { task: true, taskPhase: true },
       order: { startTime: 'DESC' },
     });
   }

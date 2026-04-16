@@ -263,6 +263,8 @@ export interface TimeEntry {
   uuid: string;
   taskId: number;
   task?: Task;
+  taskPhaseId?: number | null;
+  category?: string | null;
   userId: number;
   description?: string | null;
   startTime: string;
