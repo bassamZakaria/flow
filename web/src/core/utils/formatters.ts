@@ -54,3 +54,34 @@ export function humanizeStatus(status: string): string {
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
 }
+
+export function doneStatusColor(status: string): string {
+  switch (status) {
+    case 'PENDING_DEPLOYMENT':
+      return 'bg-amber-100 text-amber-700';
+    case 'PENDING_DEMO':
+      return 'bg-purple-100 text-purple-700';
+    case 'PENDING_DOCUMENTATION':
+      return 'bg-indigo-100 text-indigo-700';
+    case 'COMPLETED':
+      return 'bg-green-100 text-green-700';
+    default:
+      return 'bg-slate-100 text-slate-700';
+  }
+}
+
+export function displayStatus(task: { overallStatus: string; doneStatus?: string | null }): {
+  label: string;
+  color: string;
+} {
+  if (task.overallStatus === 'DONE' && task.doneStatus) {
+    return {
+      label: humanizeStatus(task.doneStatus),
+      color: doneStatusColor(task.doneStatus),
+    };
+  }
+  return {
+    label: humanizeStatus(task.overallStatus),
+    color: statusColor(task.overallStatus),
+  };
+}

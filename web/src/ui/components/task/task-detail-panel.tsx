@@ -4,6 +4,7 @@ import { Task, TaskPhase, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { PhaseStepList } from './phase-step-list';
 import {
+  displayStatus,
   formatDate,
   formatDuration,
   formatTaskNumber,
@@ -107,7 +108,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
             <option value="URGENT">Urgent</option>
           </Select>
 
-          <Badge tone={statusColor(task.overallStatus)}>{humanizeStatus(task.overallStatus)}</Badge>
+          <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
           <Badge>{task.type}</Badge>
 
           <div className="ml-auto flex items-center gap-2">

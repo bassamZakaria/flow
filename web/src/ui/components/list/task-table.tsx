@@ -2,6 +2,7 @@ import { Task, TaskPhase, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import {
+  displayStatus,
   formatDate,
   formatDuration,
   formatTaskNumber,
@@ -723,20 +724,32 @@ function TaskRow({
           {editingField === 'status' ? (
             <select
               autoFocus
-              value={task.overallStatus}
-              onChange={(e) => handleInlineChange('overallStatus', e.target.value)}
+              value={task.overallStatus === 'DONE' && task.doneStatus ? `DONE:${task.doneStatus}` : task.overallStatus}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith('DONE:')) {
+                  handleInlineChange('overallStatus', 'DONE');
+                  updateTask.mutate({ uuid: task.uuid, patch: { doneStatus: val.split(':')[1] } as Parameters<typeof updateTask.mutate>[0]['patch'] });
+                  setEditingField(null);
+                } else {
+                  handleInlineChange('overallStatus', val);
+                }
+              }}
               onBlur={() => setEditingField(null)}
               onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
               className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="TODO">Todo</option>
               <option value="ACTIVE">Active</option>
-              <option value="DONE">Done</option>
+              <option value="DONE:PENDING_DEPLOYMENT">Done — Pending Deployment</option>
+              <option value="DONE:PENDING_DEMO">Done — Pending Demo</option>
+              <option value="DONE:PENDING_DOCUMENTATION">Done — Pending Documentation</option>
+              <option value="DONE:COMPLETED">Done — Completed</option>
               <option value="CANCELLED">Cancelled</option>
             </select>
           ) : (
             <div className="cursor-pointer" onClick={() => setEditingField('status')} title="Click to change status">
-              <Badge tone={statusColor(task.overallStatus)}>{humanizeStatus(task.overallStatus)}</Badge>
+              <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
             </div>
           )}
         </td>

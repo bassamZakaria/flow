@@ -145,6 +145,13 @@ export interface ProjectList {
   color: string;
 }
 
+export enum TaskDoneStatus {
+  PendingDeployment = 'PENDING_DEPLOYMENT',
+  PendingDemo = 'PENDING_DEMO',
+  PendingDocumentation = 'PENDING_DOCUMENTATION',
+  Completed = 'COMPLETED',
+}
+
 export interface Task {
   id: number;
   uuid: string;
@@ -159,6 +166,7 @@ export interface Task {
   description?: string | null;
   type: TaskType;
   overallStatus: TaskOverallStatus;
+  doneStatus?: TaskDoneStatus | null;
   priority: TaskPriority;
   assigneeId?: number | null;
   assignee?: User | null;
