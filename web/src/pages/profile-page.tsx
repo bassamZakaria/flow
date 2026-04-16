@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Camera, Contrast, Moon, Save, Sun, User } from 'lucide-react';
+import { Camera, Contrast, LogOut, Moon, Save, Sun, User } from 'lucide-react';
 import { usersApi } from '@/core/api/endpoints/users.api';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useTheme } from '@/core/hooks/use-theme';
@@ -11,7 +11,7 @@ import { Avatar } from '@/ui/components/shared/avatar';
 import { useToast } from '@/ui/components/shared/toast';
 
 export function ProfilePage() {
-  const { user: authUser } = useAuth();
+  const { user: authUser, logout } = useAuth();
   const { theme, toggle, highContrast, toggleHighContrast } = useTheme();
   const { success, error } = useToast();
   const qc = useQueryClient();
@@ -261,6 +261,22 @@ export function ProfilePage() {
           Press <kbd className="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-xs dark:border-slate-600 dark:bg-slate-700">?</kbd> anywhere to see all available shortcuts.
         </p>
       </Card>
+
+      {authUser && (
+        <Card className="border-red-200 p-6 dark:border-red-800/50">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Sign Out</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Signed in as {authUser.email}
+              </p>
+            </div>
+            <Button size="sm" variant="danger" onClick={logout}>
+              <LogOut size={14} /> Sign out
+            </Button>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
