@@ -86,6 +86,11 @@ export class TasksController {
     return this.tasksService.move(uuid, dto);
   }
 
+  @Post('tasks/:uuid/convert-to-epic')
+  convertToEpic(@Param('uuid') uuid: string) {
+    return this.tasksService.convertToEpic(uuid);
+  }
+
   @Post('tasks/bulk')
   bulk(@Body() dto: BulkUpdateTasksDto) {
     return this.tasksService.bulkUpdate(dto);

@@ -64,6 +64,8 @@ export const tasksApi = {
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),
   move: (uuid: string, body: { boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
     apiClient.post<Task>(`/tasks/${uuid}/move`, body),
+  convertToEpic: (uuid: string) =>
+    apiClient.post<Task>(`/tasks/${uuid}/convert-to-epic`),
   listSubtasks: (parentUuid: string) =>
     apiClient.get<Task[]>(`/tasks/${parentUuid}/subtasks`),
   // Checklists

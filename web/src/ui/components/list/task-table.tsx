@@ -13,7 +13,7 @@ import {
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePhasesForTask } from '@/core/hooks/use-phases';
-import { useBulkUpdateTasks, useCreateTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useBulkUpdateTasks, useConvertToEpic, useCreateTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { PhaseStepList } from '../task/phase-step-list';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
@@ -169,6 +169,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
   const bulkUpdate = useBulkUpdateTasks();
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
+  const convertToEpic = useConvertToEpic();
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
   const { success } = useToast();
@@ -276,10 +277,15 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
         label: 'Priority: None',
         onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { priority: 'NONE' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
       },
+      ...(task.type !== 'EPIC' ? [{
+        label: 'Convert to Epic',
+        divider: true,
+        onClick: () => convertToEpic.mutate(task.uuid),
+      }] : []),
       {
         label: 'Duplicate task',
         icon: <Copy size={14} />,
-        divider: true,
+        divider: task.type === 'EPIC',
         onClick: () => createTask.mutate({
           projectUuid: String(task.projectId),
           title: `${task.title} (copy)`,

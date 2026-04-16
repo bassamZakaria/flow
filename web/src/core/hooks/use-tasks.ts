@@ -246,3 +246,16 @@ export function useRemoveWatcher() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['watchers'] }); },
   });
 }
+
+export function useConvertToEpic() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: (uuid: string) => tasksApi.convertToEpic(uuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      success('Task converted to Epic');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}

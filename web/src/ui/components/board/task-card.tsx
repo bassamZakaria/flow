@@ -4,10 +4,10 @@ import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings, humanizeStatus, priorityColor } from '@/core/utils/formatters';
-import { ClipboardCopy, Copy, GripVertical, Layers, Trash2 } from 'lucide-react';
+import { ClipboardCopy, Copy, GripVertical, Layers, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
-import { useUpdateTask, useCreateTask } from '@/core/hooks/use-tasks';
+import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
 import { useToast } from '@/ui/components/shared/toast';
 
 interface Props {
@@ -25,6 +25,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
+  const convertToEpic = useConvertToEpic();
   const { success } = useToast();
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
@@ -79,10 +80,16 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         label: 'Priority: None',
         onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { priority: 'NONE' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
       },
+      ...(task.type !== 'EPIC' ? [{
+        label: 'Convert to Epic',
+        icon: <Zap size={14} />,
+        divider: true,
+        onClick: () => convertToEpic.mutate(task.uuid),
+      }] : []),
       {
         label: 'Duplicate task',
         icon: <Copy size={14} />,
-        divider: true,
+        divider: task.type === 'EPIC',
         onClick: () => createTask.mutate({
           projectUuid: String(task.projectId),
           title: `${task.title} (copy)`,

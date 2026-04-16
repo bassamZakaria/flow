@@ -13,6 +13,7 @@ import { ProjectList } from '@/data-service/entities/project/project-list.entity
 import { Label } from '@/data-service/entities/label/label.entity';
 import {
   DependencyType,
+  EpicStatus,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -37,6 +38,9 @@ import {
   UpdateCommentDto,
   UpdateTaskDto,
 } from './dtos/task.dto';
+import { TaskPhase } from '@/data-service/entities/task/task-phase.entity';
+import { PhaseStep } from '@/data-service/entities/task/phase-step.entity';
+import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
 import { TaskAssignee } from '@/data-service/entities/task/task-assignee.entity';
@@ -474,6 +478,30 @@ export class TasksService {
   async remove(uuid: string): Promise<void> {
     const task = await this.findByUuid(uuid);
     await this.taskRepo.softRemove(task);
+  }
+
+  // -----------------------------------------------------------------------
+  // Convert to Epic
+  // -----------------------------------------------------------------------
+  async convertToEpic(uuid: string): Promise<Task> {
+    const task = await this.findByUuid(uuid);
+    if (task.type === TaskType.Epic) ExceptionUtility.badRequest('Task is already an EPIC');
+
+    return this.dataSource.transaction(async (manager) => {
+      // Remove phases and their steps
+      const phases = await manager.find(TaskPhase, { where: { taskId: task.id } });
+      for (const phase of phases) {
+        await manager.delete(PhaseStep, { taskPhaseId: phase.id });
+        await manager.delete(ReviewRound, { taskPhaseId: phase.id });
+      }
+      if (phases.length) await manager.delete(TaskPhase, { taskId: task.id });
+
+      task.type = TaskType.Epic;
+      task.epicStatus = EpicStatus.Todo;
+      task.overallStatus = TaskOverallStatus.Todo;
+      task.doneStatus = null;
+      return manager.save(Task, task);
+    });
   }
 
   // -----------------------------------------------------------------------
