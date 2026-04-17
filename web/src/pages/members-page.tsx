@@ -11,7 +11,7 @@ import { useUsers } from '@/core/hooks/use-users';
 import { WorkspaceMember } from '@/core/types/domain';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
-import { Select } from '@/ui/primitives/input';
+import { Input, Select } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { Badge } from '@/ui/components/shared/badge';
 import { Skeleton } from '@/ui/components/shared/skeleton';
@@ -38,9 +38,16 @@ export function MembersPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [selectedUser, setSelectedUser] = useState('');
   const [selectedRole, setSelectedRole] = useState('MEMBER');
+  const [search, setSearch] = useState('');
 
   const memberUserIds = new Set((members ?? []).map((m) => m.userId));
   const availableUsers = users.filter((u) => !memberUserIds.has(u.id));
+  const filteredMembers = search
+    ? (members ?? []).filter((m) => {
+        const name = `${m.user.firstName} ${m.user.lastName} ${m.user.email}`.toLowerCase();
+        return name.includes(search.toLowerCase());
+      })
+    : (members ?? []);
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +72,15 @@ export function MembersPage() {
           <Plus size={14} /> Add member
         </Button>
       </div>
+
+      {(members ?? []).length > 5 && (
+        <Input
+          placeholder="Search members..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-xs"
+        />
+      )}
 
       {showAdd && (
         <Card className="p-4">
@@ -104,7 +120,7 @@ export function MembersPage() {
       )}
 
       <div className="space-y-2">
-        {(members ?? []).map((member: WorkspaceMember) => (
+        {filteredMembers.map((member: WorkspaceMember) => (
           <Card key={member.uuid} className="flex items-center gap-3 p-3">
             <Avatar
               name={`${member.user.firstName} ${member.user.lastName}`}

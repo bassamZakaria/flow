@@ -591,6 +591,10 @@ function GroupSection({
   density: 'comfortable' | 'compact';
   colCount: number;
 }) {
+  const [groupLimit, setGroupLimit] = useState(RENDER_BATCH);
+  const visible = tasks.slice(0, groupLimit);
+  const hasMore = tasks.length > groupLimit;
+
   return (
     <>
       <tr
@@ -605,7 +609,7 @@ function GroupSection({
           </div>
         </td>
       </tr>
-      {!collapsed && tasks.map((task) => (
+      {!collapsed && visible.map((task) => (
         <TaskRow
           key={task.uuid}
           task={task}
@@ -622,6 +626,18 @@ function GroupSection({
           colCount={colCount}
         />
       ))}
+      {!collapsed && hasMore && (
+        <tr>
+          <td colSpan={colCount} className="px-6 py-2 text-center">
+            <button
+              onClick={(e) => { e.stopPropagation(); setGroupLimit((l) => l + RENDER_BATCH); }}
+              className="rounded-md bg-slate-100 px-4 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+            >
+              Show {Math.min(RENDER_BATCH, tasks.length - groupLimit)} more ({tasks.length - groupLimit} remaining)
+            </button>
+          </td>
+        </tr>
+      )}
     </>
   );
 }

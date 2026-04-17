@@ -28,9 +28,14 @@ export function LabelsPage() {
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState(PRESET_COLORS[0]);
 
+  const [search, setSearch] = useState('');
   const [editingUuid, setEditingUuid] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editColor, setEditColor] = useState('');
+
+  const filteredLabels = search
+    ? labels.filter((l) => l.name.toLowerCase().includes(search.toLowerCase()))
+    : labels;
 
   function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -70,6 +75,15 @@ export function LabelsPage() {
           <Plus size={14} /> New label
         </Button>
       </div>
+
+      {labels.length > 5 && (
+        <Input
+          placeholder="Search labels..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="max-w-xs"
+        />
+      )}
 
       {showCreate && (
         <Card className="p-4">
@@ -116,7 +130,7 @@ export function LabelsPage() {
       )}
 
       <div className="space-y-2">
-        {labels.map((label) => (
+        {filteredLabels.map((label) => (
           <Card key={label.uuid} className="flex items-center gap-3 p-3">
             {editingUuid === label.uuid ? (
               <form onSubmit={handleUpdate} className="flex flex-1 items-end gap-3">

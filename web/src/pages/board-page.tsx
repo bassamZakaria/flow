@@ -30,7 +30,7 @@ export function BoardPage() {
 
   const [filters, setFilters] = useFilterState();
   const debouncedSearch = useDebounce(filters.q, 300);
-  const { data: tasksData } = useTasksForProject(projectUuid, {
+  const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(projectUuid, {
     boardUuid: defaultBoard?.uuid,
     pageSize: 100,
     q: debouncedSearch || undefined,
@@ -59,7 +59,7 @@ export function BoardPage() {
     if (project) addRecent(`${project.name} / Board`, pagePath);
   }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!project || !board) {
+  if (!project || !board || tasksLoading) {
     return <PageSpinner label="Loading board…" />;
   }
 
