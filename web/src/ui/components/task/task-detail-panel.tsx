@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, Eye, Hourglass, Layers, MessageSquare, Play, Plus, Square, X } from 'lucide-react';
+import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, ExternalLink, Eye, GitPullRequest, Hourglass, Layers, MessageSquare, Play, Plus, Square, Trash2, X } from 'lucide-react';
 import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, Task, TaskLifecycleStep, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/core/utils/formatters';
 import { useLifecycleSteps, useLifecycleTransition } from '@/core/hooks/use-lifecycle';
 import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
+import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
@@ -285,6 +286,9 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
         {/* Checklists */}
         <ChecklistSection taskUuid={task.uuid} />
 
+        {/* Pull Requests */}
+        <PullRequestsSection taskUuid={task.uuid} />
+
         {/* Linked Tasks */}
         <RelationshipsSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
 
@@ -425,6 +429,98 @@ function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; ta
           </div>
         );
       })}
+    </div>
+  );
+}
+
+function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
+  const { data: prs } = usePullRequests(taskUuid);
+  const addPr = useAddPullRequest();
+  const removePr = useRemovePullRequest();
+  const [showAdd, setShowAdd] = useState(false);
+  const [prUrl, setPrUrl] = useState('');
+
+  const prList = prs ?? [];
+
+  function handleAdd(e: React.FormEvent) {
+    e.preventDefault();
+    if (!prUrl.trim()) return;
+    addPr.mutate({ taskUuid, url: prUrl.trim() }, {
+      onSuccess: () => { setPrUrl(''); setShowAdd(false); },
+    });
+  }
+
+  const statusIcon = (status: string) => {
+    switch (status) {
+      case 'MERGED': return <CheckCircle2 size={14} className="text-purple-500" />;
+      case 'CLOSED': return <X size={14} className="text-red-500" />;
+      default: return <GitPullRequest size={14} className="text-green-500" />;
+    }
+  };
+
+  return (
+    <div>
+      <div className="mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+          <GitPullRequest size={12} />
+          Pull Requests
+          {prList.length > 0 && (
+            <span className="ml-1 font-normal">({prList.length})</span>
+          )}
+        </div>
+        <button
+          onClick={() => setShowAdd(!showAdd)}
+          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700"
+        >
+          <Plus size={14} />
+        </button>
+      </div>
+
+      {showAdd && (
+        <form onSubmit={handleAdd} className="mb-2 flex gap-2">
+          <input
+            value={prUrl}
+            onChange={(e) => setPrUrl(e.target.value)}
+            placeholder="https://github.com/org/repo/pull/123"
+            className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            autoFocus
+          />
+          <Button size="sm" type="submit" disabled={addPr.isPending || !prUrl.trim()}>Link</Button>
+        </form>
+      )}
+
+      {prList.length > 0 && (
+        <ul className="space-y-1">
+          {prList.map((pr) => (
+            <li key={pr.uuid} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-800">
+              {statusIcon(pr.status)}
+              <a
+                href={pr.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 truncate text-brand-600 hover:underline dark:text-brand-400"
+              >
+                {pr.title || `${pr.repo}#${pr.number}`}
+              </a>
+              <span className="shrink-0 text-xs text-slate-400">#{pr.number}</span>
+              {pr.author && <span className="shrink-0 text-xs text-slate-400">@{pr.author}</span>}
+              <Badge tone={
+                pr.status === 'MERGED' ? 'bg-purple-100 text-purple-700' :
+                pr.status === 'CLOSED' ? 'bg-red-100 text-red-700' :
+                'bg-green-100 text-green-700'
+              }>
+                {pr.status}
+              </Badge>
+              <button
+                onClick={() => removePr.mutate(pr.uuid)}
+                className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+              >
+                <Trash2 size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

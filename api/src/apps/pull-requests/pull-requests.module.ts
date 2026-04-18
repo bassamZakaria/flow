@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { TaskPullRequest } from '@/data-service/entities/task/task-pull-request.entity';
+import { Task } from '@/data-service/entities/task/task.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
+import { PullRequestsController } from './pull-requests.controller';
+import { PullRequestsService } from './pull-requests.service';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([TaskPullRequest, Task, Project])],
+  controllers: [PullRequestsController],
+  providers: [PullRequestsService],
+  exports: [PullRequestsService],
+})
+export class PullRequestsModule {}

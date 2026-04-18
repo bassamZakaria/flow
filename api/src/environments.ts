@@ -110,6 +110,11 @@ export class Environment {
   @IsString()
   @IsOptional()
   AUTH_ALLOWED_DOMAIN: string = '';
+
+  // --- GitHub webhook ---
+  @IsString()
+  @IsOptional()
+  GITHUB_WEBHOOK_SECRET: string = '';
 }
 
 let cachedEnv: Environment | null = null;
@@ -140,6 +145,7 @@ export function getEnv(): Environment {
       process.env.FEATURE_WATCHERS_ENABLED !== undefined ? toBool(process.env.FEATURE_WATCHERS_ENABLED) : undefined,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
+    GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
   };
 
   // Drop undefined so class defaults kick in

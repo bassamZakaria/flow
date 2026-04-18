@@ -236,6 +236,19 @@ export interface ReviewRound {
   completedAt?: string | null;
 }
 
+export interface TaskPullRequest {
+  id: number;
+  uuid: string;
+  taskId: number;
+  url: string;
+  title?: string | null;
+  number: number;
+  repo: string;
+  status: 'OPEN' | 'MERGED' | 'CLOSED';
+  author?: string | null;
+  mergedAt?: string | null;
+}
+
 export interface TaskRelationship {
   uuid: string;
   label: string | null;

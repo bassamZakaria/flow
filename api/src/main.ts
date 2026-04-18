@@ -11,6 +11,7 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule, {
     logger: env.NODE_ENV === 'production' ? ['log', 'warn', 'error'] : ['log', 'warn', 'error', 'debug', 'verbose'],
+    rawBody: true,
   });
 
   app.setGlobalPrefix(env.API_PREFIX.replace(/^\//, ''));
