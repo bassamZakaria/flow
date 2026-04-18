@@ -729,17 +729,17 @@ function TaskRow({
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
-          <span className="flex items-center gap-2">
-            {task.title}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="truncate">{task.title}</span>
             {(task.subtaskCount ?? 0) > 0 && (
-              <span className="inline-flex items-center gap-1 text-xs font-normal text-brand-500">
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-brand-500">
                 <Layers size={12} /> {task.subtaskCount}
               </span>
             )}
             {getTaskWarnings(task).map((w) => (
               <Badge key={w.key} tone={w.color}>{w.label}</Badge>
             ))}
-          </span>
+          </div>
         </td>
         {vc('type') && <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>{task.type}</td>}
 

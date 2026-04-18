@@ -112,64 +112,65 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
 
           <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
           <Badge>{task.type}</Badge>
+        </div>
 
-          <div className="ml-auto flex items-center gap-2">
-            {isTimerForThisTask ? (
-              <>
-                <span className="flex items-center gap-1 text-xs text-blue-600">
-                  <Clock size={12} />
-                  Since {new Date(runningTimer!.startTime).toLocaleTimeString()}
-                </span>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={() => stopTimer.mutate(runningTimer!.uuid)}
-                  disabled={stopTimer.isPending}
-                >
-                  <Square size={12} /> Stop timer
-                </Button>
-              </>
-            ) : (
-              <>
-                {!isEpic && (
-                  <Select
-                    value={timerTarget}
-                    onChange={(e) => setTimerTarget(e.target.value)}
-                    className="h-7 w-44 text-xs"
-                    aria-label="Log time to"
-                  >
-                    <option value="">Select lifecycle</option>
-                    {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((stepKey) => (
-                      <option key={stepKey} value={`step:${stepKey}`}>
-                        {humanizeStatus(stepKey)}
-                      </option>
-                    ))}
-                    <option value="category:SUPPORT">Support</option>
-                    <option value="category:DOCUMENTATION">Documentation</option>
-                  </Select>
-                )}
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    if (firstUser && task) {
-                      const isStep = timerTarget.startsWith('step:');
-                      const isCategory = timerTarget.startsWith('category:');
-                      startTimer.mutate({
-                        taskUuid: task.uuid,
-                        userUuid: firstUser.uuid,
-                        ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}),
-                        ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
-                      });
-                    }
-                  }}
-                  disabled={startTimer.isPending || !firstUser || !timerTarget}
-                >
-                  <Play size={12} /> Start timer
-                </Button>
-              </>
-            )}
-          </div>
+        {/* Timer row */}
+        <div className="flex items-center gap-2">
+          {isTimerForThisTask ? (
+            <>
+              <span className="flex items-center gap-1 text-xs text-blue-600 whitespace-nowrap">
+                <Clock size={12} />
+                Since {new Date(runningTimer!.startTime).toLocaleTimeString()}
+              </span>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() => stopTimer.mutate(runningTimer!.uuid)}
+                disabled={stopTimer.isPending}
+                className="whitespace-nowrap"
+              >
+                <Square size={12} /> Stop
+              </Button>
+            </>
+          ) : !isEpic ? (
+            <>
+              <Select
+                value={timerTarget}
+                onChange={(e) => setTimerTarget(e.target.value)}
+                className="h-7 min-w-0 flex-1 text-xs"
+                aria-label="Log time to"
+              >
+                <option value="">Select lifecycle</option>
+                {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((stepKey) => (
+                  <option key={stepKey} value={`step:${stepKey}`}>
+                    {humanizeStatus(stepKey)}
+                  </option>
+                ))}
+                <option value="category:SUPPORT">Support</option>
+                <option value="category:DOCUMENTATION">Documentation</option>
+              </Select>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  if (firstUser && task) {
+                    const isStep = timerTarget.startsWith('step:');
+                    const isCategory = timerTarget.startsWith('category:');
+                    startTimer.mutate({
+                      taskUuid: task.uuid,
+                      userUuid: firstUser.uuid,
+                      ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}),
+                      ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
+                    });
+                  }
+                }}
+                disabled={startTimer.isPending || !firstUser || !timerTarget}
+                className="shrink-0 whitespace-nowrap"
+              >
+                <Play size={12} /> Start
+              </Button>
+            </>
+          ) : null}
         </div>
 
         {/* Description — click to edit */}
@@ -366,7 +367,7 @@ function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; ta
         return (
           <div
             key={step.uuid}
-            className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
+            className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
               isActive
                 ? 'bg-brand-50 border border-brand-200 dark:bg-brand-900/20 dark:border-brand-800'
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800'

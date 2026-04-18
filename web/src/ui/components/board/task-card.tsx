@@ -125,8 +125,8 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1">
-          <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+            <span className="font-mono shrink-0">{formatTaskNumber(projectKey, task.taskNumber)}</span>
             <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
             <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
           </div>
