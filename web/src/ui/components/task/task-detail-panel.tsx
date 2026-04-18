@@ -349,7 +349,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
 
 function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; taskUuid: string }) {
   const transition = useLifecycleTransition();
-  const isPending = PENDING_STEPS as string[];
+  const pendingKeys = PENDING_STEPS as string[];
 
   return (
     <div className="space-y-1">
@@ -357,7 +357,7 @@ function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; ta
         const isActive = step.status === LifecycleStepStatus.Active;
         const isDone = step.status === LifecycleStepStatus.Done;
         const isSkipped = step.status === LifecycleStepStatus.Skipped;
-        const isPendingStep = isPending.includes(step.stepKey);
+        const isPendingStep = pendingKeys.includes(step.stepKey);
 
         return (
           <div
@@ -368,7 +368,7 @@ function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; ta
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800'
             } ${isSkipped ? 'opacity-40' : ''}`}
           >
-            <div className="w-5 text-center">
+            <div className="w-5 shrink-0 text-center">
               {isDone && <CheckCircle2 size={16} className="text-green-500" />}
               {isActive && <Circle size={16} className="text-brand-500 fill-brand-500" />}
               {isSkipped && <X size={16} className="text-slate-400" />}
@@ -379,23 +379,36 @@ function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; ta
               <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
                 {humanizeStatus(step.stepKey)}
               </span>
-              {step.timeSpentMinutes > 0 && (
-                <span className="ml-2 text-xs text-slate-400">{formatDuration(step.timeSpentMinutes)}</span>
-              )}
             </div>
+
+            {step.estimatedMinutes != null && step.estimatedMinutes > 0 && !isPendingStep && (
+              <span className="shrink-0 text-xs text-slate-400" title="Estimate">
+                <Hourglass size={10} className="mr-0.5 inline" />{formatDuration(step.estimatedMinutes)}
+              </span>
+            )}
+
+            {step.timeSpentMinutes > 0 && (
+              <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400" title="Time spent">
+                <Clock size={10} className="mr-0.5 inline" />{formatDuration(step.timeSpentMinutes)}
+              </span>
+            )}
 
             {step.assignee && !isPendingStep && (
               <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} src={step.assignee.avatarUrl} size="sm" />
             )}
 
-            {!isActive && !isSkipped && step.stepKey !== LifecycleStepKey.Done && (
+            {!isActive && step.stepKey !== LifecycleStepKey.Done && (
               <button
                 onClick={() => transition.mutate({ taskUuid, toStep: step.stepKey })}
                 disabled={transition.isPending}
-                className="rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/30"
+                className="shrink-0 rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/30"
               >
-                Go here
+                {isDone || isSkipped ? 'Reopen' : 'Go here'}
               </button>
+            )}
+
+            {isActive && step.stepKey !== LifecycleStepKey.Done && (
+              <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
             )}
 
             {step.stepKey === LifecycleStepKey.Done && !isDone && (

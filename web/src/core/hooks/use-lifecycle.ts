@@ -18,8 +18,9 @@ export function useLifecycleTransition() {
     mutationFn: ({ taskUuid, toStep }: { taskUuid: string; toStep: string }) =>
       lifecycleApi.transition(taskUuid, toStep),
     onSuccess: (_data, vars) => {
-      void qc.invalidateQueries({ queryKey: ['lifecycle'] });
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['lifecycle-log'] });
       success(`Moved to ${humanizeStatus(vars.toStep)}`);
     },
     onError: (err) => error((err as Error).message),
