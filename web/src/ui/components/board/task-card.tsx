@@ -4,7 +4,7 @@ import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings, humanizeStatus, priorityColor } from '@/core/utils/formatters';
-import { ClipboardCopy, Copy, GripVertical, Layers, Trash2, Zap } from 'lucide-react';
+import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Layers, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
@@ -119,64 +119,71 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
       ref={setNodeRef}
       style={style}
       data-cy="task-card"
-      className="group cursor-pointer rounded-md border border-slate-200 bg-white p-3 shadow-sm hover:border-brand-500 hover:shadow dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-400"
+      className={`group cursor-pointer overflow-hidden rounded-lg border bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-slate-800 ${
+        task.priority === 'URGENT' ? 'border-l-[3px] border-l-red-500 border-slate-200 dark:border-slate-700' :
+        task.priority === 'HIGH' ? 'border-l-[3px] border-l-orange-500 border-slate-200 dark:border-slate-700' :
+        task.priority === 'MEDIUM' ? 'border-l-[3px] border-l-yellow-500 border-slate-200 dark:border-slate-700' :
+        task.priority === 'LOW' ? 'border-l-[3px] border-l-blue-400 border-slate-200 dark:border-slate-700' :
+        'border-slate-200 dark:border-slate-700'
+      }`}
       onClick={onClick}
       onContextMenu={handleContextMenu}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <span className="font-mono shrink-0">{formatTaskNumber(projectKey, task.taskNumber)}</span>
-            <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
-            <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+      <div className="px-3 py-2.5">
+        {/* Title row */}
+        <div className="flex items-start justify-between gap-1.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-2">{task.title}</div>
           </div>
-          <div className="mt-1 text-sm font-medium text-slate-900 dark:text-slate-100">{task.title}</div>
-          {getTaskWarnings(task).length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-1">
-              {getTaskWarnings(task).map((w) => (
-                <Badge key={w.key} tone={w.color}>{w.label}</Badge>
-              ))}
-            </div>
-          )}
+          <button
+            className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+            {...attributes}
+            {...listeners}
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Drag handle"
+          >
+            <GripVertical size={14} />
+          </button>
         </div>
-        <button
-          className="cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
-          {...attributes}
-          {...listeners}
-          onClick={(e) => e.stopPropagation()}
-          aria-label="Drag handle"
-        >
-          <GripVertical size={16} />
-        </button>
-      </div>
 
-      <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <div className="flex items-center gap-2">
-          <span>{task.type}</span>
-          {task.dueDate && <span>Due {formatDate(task.dueDate)}</span>}
-          {(task.subtaskCount ?? 0) > 0 && (
-            <span className="flex items-center gap-1 text-brand-500">
-              <Layers size={12} /> {task.subtaskCount}
+        {/* Metadata row */}
+        <div className="mt-2 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className="shrink-0 font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
+          <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+          {getTaskWarnings(task).map((w) => (
+            <span key={w.key} className="shrink-0" title={w.label}>
+              <AlertTriangle size={12} className="text-amber-500" />
             </span>
-          )}
+          ))}
         </div>
-        {(task.assignees ?? (task.assignee ? [task.assignee] : [])).length > 0 && (
-          <div className="flex -space-x-1.5">
-            {(task.assignees ?? (task.assignee ? [task.assignee] : [])).slice(0, 3).map((u) => (
-              <Avatar
-                key={u.uuid}
-                name={`${u.firstName} ${u.lastName}`}
-                src={u.avatarUrl}
-                size="sm"
-              />
-            ))}
-            {(task.assignees ?? []).length > 3 && (
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[10px] font-medium text-slate-600 dark:bg-slate-600 dark:text-slate-300">
-                +{(task.assignees ?? []).length - 3}
+
+        {/* Footer row */}
+        <div className="mt-2 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+          <div className="flex items-center gap-2.5">
+            {task.dueDate && (
+              <span className="flex items-center gap-1 shrink-0" title="Due date">
+                <Calendar size={11} />{formatDate(task.dueDate)}
+              </span>
+            )}
+            {(task.subtaskCount ?? 0) > 0 && (
+              <span className="flex items-center gap-1 shrink-0 text-brand-500" title="Subtasks">
+                <Layers size={11} />{task.subtaskCount}
               </span>
             )}
           </div>
-        )}
+          {(task.assignees ?? (task.assignee ? [task.assignee] : [])).length > 0 && (
+            <div className="flex -space-x-1.5">
+              {(task.assignees ?? (task.assignee ? [task.assignee] : [])).slice(0, 3).map((u) => (
+                <Avatar key={u.uuid} name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+              ))}
+              {(task.assignees ?? []).length > 3 && (
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[9px] font-medium text-slate-600 dark:bg-slate-600 dark:text-slate-300">
+                  +{(task.assignees ?? []).length - 3}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
     {contextMenu && (

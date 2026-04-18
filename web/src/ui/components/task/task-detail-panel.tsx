@@ -96,81 +96,88 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           </h3>
         )}
 
-        {/* Controls row */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            value={task.priority}
-            onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value } as Record<string, unknown> })}
-            className="h-8 w-28 text-xs"
-          >
-            <option value="NONE">None</option>
-            <option value="LOW">Low</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="HIGH">High</option>
-            <option value="URGENT">Urgent</option>
-          </Select>
-
-          <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
-          <Badge>{task.type}</Badge>
-        </div>
-
-        {/* Timer row */}
-        <div className="flex items-center gap-2">
-          {isTimerForThisTask ? (
-            <>
-              <span className="flex items-center gap-1 text-xs text-blue-600 whitespace-nowrap">
-                <Clock size={12} />
-                Since {new Date(runningTimer!.startTime).toLocaleTimeString()}
-              </span>
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => stopTimer.mutate(runningTimer!.uuid)}
-                disabled={stopTimer.isPending}
-                className="whitespace-nowrap"
-              >
-                <Square size={12} /> Stop
-              </Button>
-            </>
-          ) : !isEpic ? (
-            <>
-              <Select
-                value={timerTarget}
-                onChange={(e) => setTimerTarget(e.target.value)}
-                className="h-7 min-w-0 flex-1 text-xs"
-                aria-label="Log time to"
-              >
-                <option value="">Select lifecycle</option>
-                {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((stepKey) => (
-                  <option key={stepKey} value={`step:${stepKey}`}>
-                    {humanizeStatus(stepKey)}
-                  </option>
-                ))}
-                <option value="category:SUPPORT">Support</option>
-                <option value="category:DOCUMENTATION">Documentation</option>
-              </Select>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  if (firstUser && task) {
-                    const isStep = timerTarget.startsWith('step:');
-                    const isCategory = timerTarget.startsWith('category:');
-                    startTimer.mutate({
-                      taskUuid: task.uuid,
-                      userUuid: firstUser.uuid,
-                      ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}),
-                      ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
-                    });
-                  }
-                }}
-                disabled={startTimer.isPending || !firstUser || !timerTarget}
-                className="shrink-0 whitespace-nowrap"
-              >
-                <Play size={12} /> Start
-              </Button>
-            </>
-          ) : null}
+        {/* Properties grid — ClickUp style */}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/50">
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Status</span>
+            <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Type</span>
+            <Badge>{task.type}</Badge>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Priority</span>
+            <Select
+              value={task.priority}
+              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value } as Record<string, unknown> })}
+              className="h-7 flex-1 text-xs"
+            >
+              <option value="NONE">None</option>
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+              <option value="URGENT">Urgent</option>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Timer</span>
+            {isTimerForThisTask ? (
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-blue-600 whitespace-nowrap">
+                  <Clock size={11} className="mr-0.5 inline" />
+                  {new Date(runningTimer!.startTime).toLocaleTimeString()}
+                </span>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => stopTimer.mutate(runningTimer!.uuid)}
+                  disabled={stopTimer.isPending}
+                  className="shrink-0 whitespace-nowrap text-xs"
+                >
+                  <Square size={10} /> Stop
+                </Button>
+              </div>
+            ) : !isEpic ? (
+              <div className="flex flex-1 items-center gap-1.5">
+                <Select
+                  value={timerTarget}
+                  onChange={(e) => setTimerTarget(e.target.value)}
+                  className="h-7 min-w-0 flex-1 text-xs"
+                  aria-label="Log time to"
+                >
+                  <option value="">Select...</option>
+                  {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((stepKey) => (
+                    <option key={stepKey} value={`step:${stepKey}`}>{humanizeStatus(stepKey)}</option>
+                  ))}
+                  <option value="category:SUPPORT">Support</option>
+                  <option value="category:DOCUMENTATION">Documentation</option>
+                </Select>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    if (firstUser && task) {
+                      const isStep = timerTarget.startsWith('step:');
+                      const isCategory = timerTarget.startsWith('category:');
+                      startTimer.mutate({
+                        taskUuid: task.uuid,
+                        userUuid: firstUser.uuid,
+                        ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}),
+                        ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
+                      });
+                    }
+                  }}
+                  disabled={startTimer.isPending || !firstUser || !timerTarget}
+                  className="shrink-0 whitespace-nowrap text-xs"
+                >
+                  <Play size={10} />
+                </Button>
+              </div>
+            ) : (
+              <span className="text-xs text-slate-400">—</span>
+            )}
+          </div>
         </div>
 
         {/* Description — click to edit */}
