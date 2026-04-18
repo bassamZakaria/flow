@@ -27,9 +27,9 @@ export function useCreateTask() {
   return useMutation({
     mutationFn: tasksApi.create,
     onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
-      void qc.invalidateQueries({ queryKey: ['subtasks'] });
-      void qc.invalidateQueries({ queryKey: ['project-task-counts'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['subtasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['project-task-counts'], refetchType: 'all' });
       success(`Task "${data.title}" created`);
     },
     onError: (err) => error((err as Error).message),
@@ -47,16 +47,16 @@ export function useUpdateTask() {
       previousValues?: Partial<Task>;
     }) => tasksApi.update(uuid, patch),
     onSuccess: (_, vars) => {
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
-      void qc.invalidateQueries({ queryKey: ['task'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
       if (vars.previousValues && undoCtx) {
         const prev = vars.previousValues;
         undoCtx.push({
           label: 'Task updated',
           undo: () => {
             void tasksApi.update(vars.uuid, prev as Parameters<typeof tasksApi.update>[1]).then(() => {
-              void qc.invalidateQueries({ queryKey: ['tasks'] });
-              void qc.invalidateQueries({ queryKey: ['task'] });
+              void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+              void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
             });
           },
         });
@@ -76,7 +76,7 @@ export function useMoveTask() {
     mutationFn: ({ uuid, ...body }: { uuid: string; boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
       tasksApi.move(uuid, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
     },
   });
 }
@@ -102,7 +102,7 @@ export function useAddChecklist() {
   return useMutation({
     mutationFn: ({ taskUuid, name }: { taskUuid: string; name: string }) =>
       tasksApi.addChecklist(taskUuid, name),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
   });
 }
 
@@ -111,7 +111,7 @@ export function useAddChecklistItem() {
   return useMutation({
     mutationFn: ({ checklistUuid, name }: { checklistUuid: string; name: string }) =>
       tasksApi.addChecklistItem(checklistUuid, name),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
   });
 }
 
@@ -120,7 +120,7 @@ export function useUpdateChecklistItem() {
   return useMutation({
     mutationFn: ({ uuid, ...body }: { uuid: string; name?: string; resolved?: boolean; assigneeUuid?: string | null }) =>
       tasksApi.updateChecklistItem(uuid, body),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
   });
 }
 
@@ -128,7 +128,7 @@ export function useRemoveChecklistItem() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeChecklistItem(uuid),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
   });
 }
 
@@ -145,7 +145,7 @@ export function useAddRelationship() {
   return useMutation({
     mutationFn: ({ taskUuid, targetTaskUuid, label }: { taskUuid: string; targetTaskUuid: string; label?: string }) =>
       tasksApi.addRelationship(taskUuid, targetTaskUuid, label),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['relationships'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['relationships'], refetchType: 'all' }); },
   });
 }
 
@@ -153,7 +153,7 @@ export function useRemoveRelationship() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeRelationship(uuid),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['relationships'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['relationships'], refetchType: 'all' }); },
   });
 }
 
@@ -170,7 +170,7 @@ export function useAddDependency() {
   return useMutation({
     mutationFn: ({ taskUuid, targetTaskUuid, type }: { taskUuid: string; targetTaskUuid: string; type: string }) =>
       tasksApi.addDependency(taskUuid, targetTaskUuid, type),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['dependencies'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['dependencies'], refetchType: 'all' }); },
   });
 }
 
@@ -178,7 +178,7 @@ export function useRemoveDependency() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeDependency(uuid),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['dependencies'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['dependencies'], refetchType: 'all' }); },
   });
 }
 
@@ -195,7 +195,7 @@ export function useAddComment() {
   return useMutation({
     mutationFn: ({ taskUuid, content, authorUuid }: { taskUuid: string; content: string; authorUuid?: string }) =>
       tasksApi.addComment(taskUuid, content, authorUuid),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['comments'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['comments'], refetchType: 'all' }); },
   });
 }
 
@@ -203,7 +203,7 @@ export function useRemoveComment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeComment(uuid),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['comments'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['comments'], refetchType: 'all' }); },
   });
 }
 
@@ -214,7 +214,7 @@ export function useBulkUpdateTasks() {
     mutationFn: ({ uuids, patch }: { uuids: string[]; patch: Record<string, unknown> }) =>
       apiClient.post<void>('/tasks/bulk', { uuids, ...patch }),
     onSuccess: (_, vars) => {
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       success(`${vars.uuids.length} tasks updated`);
     },
     onError: (err) => error((err as Error).message),
@@ -234,7 +234,7 @@ export function useAddWatcher() {
   return useMutation({
     mutationFn: ({ taskUuid, userUuid }: { taskUuid: string; userUuid: string }) =>
       tasksApi.addWatcher(taskUuid, userUuid),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['watchers'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['watchers'], refetchType: 'all' }); },
   });
 }
 
@@ -243,7 +243,7 @@ export function useRemoveWatcher() {
   return useMutation({
     mutationFn: ({ taskUuid, userUuid }: { taskUuid: string; userUuid: string }) =>
       tasksApi.removeWatcher(taskUuid, userUuid),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['watchers'] }); },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['watchers'], refetchType: 'all' }); },
   });
 }
 
@@ -253,7 +253,7 @@ export function useConvertToEpic() {
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.convertToEpic(uuid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       success('Task converted to Epic');
     },
     onError: (err) => error((err as Error).message),

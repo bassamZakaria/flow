@@ -22,7 +22,7 @@ export function useReorderColumns(boardUuid: string | undefined) {
   return useMutation({
     mutationFn: (ids: string[]) => boardsApi.reorderColumns(boardUuid!, ids),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['board', boardUuid] });
+      void qc.invalidateQueries({ queryKey: ['board', boardUuid], refetchType: 'all' });
     },
   });
 }

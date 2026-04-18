@@ -14,7 +14,7 @@ export function useCreateWorkspace() {
   return useMutation({
     mutationFn: workspacesApi.create,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['workspaces'] });
+      void qc.invalidateQueries({ queryKey: ['workspaces'], refetchType: 'all' });
     },
   });
 }
@@ -34,7 +34,7 @@ export function useAddWorkspaceMember() {
     mutationFn: ({ workspaceUuid, userUuid, role }: { workspaceUuid: string; userUuid: string; role?: string }) =>
       workspacesApi.addMember(workspaceUuid, { userUuid, role }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['workspace-members'] });
+      void qc.invalidateQueries({ queryKey: ['workspace-members'], refetchType: 'all' });
       success('Member added');
     },
     onError: (err) => error((err as Error).message),
@@ -48,7 +48,7 @@ export function useUpdateWorkspaceMemberRole() {
     mutationFn: ({ workspaceUuid, userUuid, role }: { workspaceUuid: string; userUuid: string; role: string }) =>
       workspacesApi.updateMemberRole(workspaceUuid, userUuid, { role }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['workspace-members'] });
+      void qc.invalidateQueries({ queryKey: ['workspace-members'], refetchType: 'all' });
       success('Role updated');
     },
     onError: (err) => error((err as Error).message),
@@ -62,7 +62,7 @@ export function useRemoveWorkspaceMember() {
     mutationFn: ({ workspaceUuid, userUuid }: { workspaceUuid: string; userUuid: string }) =>
       workspacesApi.removeMember(workspaceUuid, userUuid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['workspace-members'] });
+      void qc.invalidateQueries({ queryKey: ['workspace-members'], refetchType: 'all' });
       success('Member removed');
     },
     onError: (err) => error((err as Error).message),

@@ -18,9 +18,9 @@ import { Skeleton } from '@/ui/components/shared/skeleton';
 import { humanizeStatus } from '@/core/utils/formatters';
 
 const ROLE_COLORS: Record<string, string> = {
-  OWNER: 'bg-amber-100 text-amber-700',
-  ADMIN: 'bg-purple-100 text-purple-700',
-  MEMBER: 'bg-blue-100 text-blue-700',
+  OWNER: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+  ADMIN: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
+  MEMBER: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
 };
 
 export function MembersPage() {

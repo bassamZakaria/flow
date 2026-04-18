@@ -20,7 +20,7 @@ export function useLifecycleTransition() {
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
-      void qc.invalidateQueries({ queryKey: ['lifecycle-log'] });
+      void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
       success(`Moved to ${humanizeStatus(vars.toStep)}`);
     },
     onError: (err) => error((err as Error).message),

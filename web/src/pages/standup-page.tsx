@@ -186,7 +186,7 @@ export function StandupPage() {
                     </div>
                     <ul className="mt-1 space-y-0.5 text-sm">
                       {m.overdueTasks.map((t) => (
-                        <li key={t.uuid} className="text-slate-700 dark:text-slate-300">
+                        <li key={t.uuid} className="truncate text-slate-700 dark:text-slate-300">
                           🔴 <span className="font-mono text-xs text-slate-500">{t.projectKey}-{t.taskNumber}</span> {t.title}
                           <span className="ml-1 text-xs text-slate-400">Due {new Date(t.dueDate).toLocaleDateString()}</span>
                         </li>
@@ -200,7 +200,7 @@ export function StandupPage() {
                     <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">⚠️ At Risk — due today ({m.todayTasks.length}):</div>
                     <ul className="mt-1 space-y-0.5 text-sm">
                       {m.todayTasks.map((t) => (
-                        <li key={t.uuid} className="text-slate-700 dark:text-slate-300">
+                        <li key={t.uuid} className="truncate text-slate-700 dark:text-slate-300">
                           <span className="font-mono text-xs text-slate-500">{t.projectKey}-{t.taskNumber}</span> {t.title}
                         </li>
                       ))}
@@ -213,7 +213,7 @@ export function StandupPage() {
                     <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">📋 Missing Estimate / Due Date ({m.missingDataTasks.length}):</div>
                     <ul className="mt-1 space-y-0.5 text-sm text-slate-600 dark:text-slate-400">
                       {m.missingDataTasks.slice(0, 10).map((t) => (
-                        <li key={t.uuid}>{t.title} — <span className="text-xs text-amber-500">{t.missing.join(', ')}</span></li>
+                        <li key={t.uuid} className="truncate">{t.title} — <span className="text-xs text-amber-500">{t.missing.join(', ')}</span></li>
                       ))}
                       {m.missingDataTasks.length > 10 && <li className="text-xs text-slate-400">…and {m.missingDataTasks.length - 10} more</li>}
                     </ul>

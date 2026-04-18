@@ -423,7 +423,7 @@ function ProjectCard({
       <div className="flex items-start justify-between">
         <div>
           <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{p.key}</div>
-          <div className="mt-1 text-base font-semibold text-slate-900 dark:text-white">
+          <div className="mt-1 truncate text-base font-semibold text-slate-900 dark:text-white">
             {p.name}
           </div>
         </div>

@@ -17,7 +17,7 @@ export function useAddPullRequest() {
     mutationFn: ({ taskUuid, url }: { taskUuid: string; url: string }) =>
       pullRequestsApi.add(taskUuid, url),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['pull-requests'] });
+      void qc.invalidateQueries({ queryKey: ['pull-requests'], refetchType: 'all' });
       success('PR linked');
     },
     onError: (err) => error((err as Error).message),
@@ -30,7 +30,7 @@ export function useRemovePullRequest() {
   return useMutation({
     mutationFn: (uuid: string) => pullRequestsApi.remove(uuid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['pull-requests'] });
+      void qc.invalidateQueries({ queryKey: ['pull-requests'], refetchType: 'all' });
       success('PR unlinked');
     },
     onError: (err) => error((err as Error).message),

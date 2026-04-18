@@ -17,7 +17,7 @@ export function useCreateLabel() {
     mutationFn: ({ workspaceUuid, name, color }: { workspaceUuid: string; name: string; color: string }) =>
       labelsApi.create(workspaceUuid, { name, color }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['labels'] });
+      void qc.invalidateQueries({ queryKey: ['labels'], refetchType: 'all' });
       success('Label created');
     },
     onError: (err) => error((err as Error).message),
@@ -31,7 +31,7 @@ export function useUpdateLabel() {
     mutationFn: ({ uuid, ...body }: { uuid: string; name?: string; color?: string }) =>
       labelsApi.update(uuid, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['labels'] });
+      void qc.invalidateQueries({ queryKey: ['labels'], refetchType: 'all' });
       success('Label updated');
     },
     onError: (err) => error((err as Error).message),
@@ -44,7 +44,7 @@ export function useDeleteLabel() {
   return useMutation({
     mutationFn: (uuid: string) => labelsApi.remove(uuid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['labels'] });
+      void qc.invalidateQueries({ queryKey: ['labels'], refetchType: 'all' });
       success('Label deleted');
     },
     onError: (err) => error((err as Error).message),

@@ -17,7 +17,7 @@ export function useCreateView() {
     mutationFn: ({ projectUuid, ...body }: Parameters<typeof viewsApi.create>[1] & { projectUuid: string }) =>
       viewsApi.create(projectUuid, body),
     onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: ['views'] });
+      void qc.invalidateQueries({ queryKey: ['views'], refetchType: 'all' });
       success(`View "${data.name}" saved`);
     },
   });
@@ -29,7 +29,7 @@ export function useDeleteView() {
   return useMutation({
     mutationFn: (uuid: string) => viewsApi.remove(uuid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['views'] });
+      void qc.invalidateQueries({ queryKey: ['views'], refetchType: 'all' });
       success('View deleted');
     },
   });

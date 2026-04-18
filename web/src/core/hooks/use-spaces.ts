@@ -24,8 +24,8 @@ export function useCreateSpace() {
   return useMutation({
     mutationFn: spacesApi.create,
     onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: ['spaces'] });
-      void qc.invalidateQueries({ queryKey: ['hierarchy'] });
+      void qc.invalidateQueries({ queryKey: ['spaces'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['hierarchy'], refetchType: 'all' });
       success(`Space "${data.name}" created`);
     },
   });
@@ -38,7 +38,7 @@ export function useCreateFolder() {
     mutationFn: ({ spaceUuid, ...body }: { spaceUuid: string; name: string; description?: string }) =>
       spacesApi.createFolder(spaceUuid, body),
     onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: ['hierarchy'] });
+      void qc.invalidateQueries({ queryKey: ['hierarchy'], refetchType: 'all' });
       success(`Folder "${data.name}" created`);
     },
   });

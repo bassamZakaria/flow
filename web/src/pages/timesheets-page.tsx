@@ -99,7 +99,7 @@ export function TimesheetsPage() {
               : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
           }`}
         >
-          <Clock size={14} /> Time Entries
+          <Clock size={14} /> <span className="whitespace-nowrap">Time Entries</span>
         </button>
         <button
           onClick={() => setTab('estimates')}
@@ -109,7 +109,7 @@ export function TimesheetsPage() {
               : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
           }`}
         >
-          <BarChart3 size={14} /> Estimates vs Actuals
+          <BarChart3 size={14} /> <span className="whitespace-nowrap">Estimates vs Actuals</span>
         </button>
       </div>
 
@@ -174,7 +174,7 @@ export function TimesheetsPage() {
                   <tbody>
                     {row.entries.map((e) => (
                       <tr key={e.uuid} className="border-t border-slate-100 dark:border-slate-700">
-                        <td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300">
+                        <td className="py-1.5 pr-3 text-slate-700 dark:text-slate-300 max-w-[200px] truncate">
                           {e.task ? `${e.task.title}` : `Task #${e.taskId}`}
                         </td>
                         <td className="py-1.5 pr-3 text-slate-500 dark:text-slate-400">{e.description || '—'}</td>

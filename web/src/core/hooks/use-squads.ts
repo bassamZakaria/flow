@@ -23,7 +23,7 @@ export function useCreateSquad() {
   return useMutation({
     mutationFn: squadsApi.create,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['squads'] });
+      void qc.invalidateQueries({ queryKey: ['squads'], refetchType: 'all' });
     },
   });
 }
@@ -34,7 +34,7 @@ export function useUpdateSquad() {
     mutationFn: ({ uuid, ...body }: { uuid: string; name?: string; description?: string; color?: string }) =>
       squadsApi.update(uuid, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['squads'] });
+      void qc.invalidateQueries({ queryKey: ['squads'], refetchType: 'all' });
     },
   });
 }
@@ -44,7 +44,7 @@ export function useDeleteSquad() {
   return useMutation({
     mutationFn: squadsApi.remove,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['squads'] });
+      void qc.invalidateQueries({ queryKey: ['squads'], refetchType: 'all' });
     },
   });
 }
@@ -55,7 +55,7 @@ export function useAddSquadMember() {
     mutationFn: ({ squadUuid, userUuid, role }: { squadUuid: string; userUuid: string; role?: SquadRole }) =>
       squadsApi.addMember(squadUuid, { userUuid, role }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['squad-members'] });
+      void qc.invalidateQueries({ queryKey: ['squad-members'], refetchType: 'all' });
     },
   });
 }
@@ -66,7 +66,7 @@ export function useUpdateSquadMemberRole() {
     mutationFn: ({ squadUuid, userUuid, role }: { squadUuid: string; userUuid: string; role: SquadRole }) =>
       squadsApi.updateMemberRole(squadUuid, userUuid, { role }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['squad-members'] });
+      void qc.invalidateQueries({ queryKey: ['squad-members'], refetchType: 'all' });
     },
   });
 }
@@ -77,7 +77,7 @@ export function useRemoveSquadMember() {
     mutationFn: ({ squadUuid, userUuid }: { squadUuid: string; userUuid: string }) =>
       squadsApi.removeMember(squadUuid, userUuid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['squad-members'] });
+      void qc.invalidateQueries({ queryKey: ['squad-members'], refetchType: 'all' });
     },
   });
 }

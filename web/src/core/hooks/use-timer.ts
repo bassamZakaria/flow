@@ -17,8 +17,8 @@ export function useStartTimer() {
   return useMutation({
     mutationFn: timeTrackingApi.start,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['running-timer'] });
-      void qc.invalidateQueries({ queryKey: ['dashboard-running'] });
+      void qc.invalidateQueries({ queryKey: ['running-timer'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['dashboard-running'], refetchType: 'all' });
       success('Timer started');
     },
     onError: (err) => error((err as Error).message),
@@ -31,8 +31,8 @@ export function useStopTimer() {
   return useMutation({
     mutationFn: (uuid: string) => timeTrackingApi.stop(uuid),
     onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: ['running-timer'] });
-      void qc.invalidateQueries({ queryKey: ['dashboard-running'] });
+      void qc.invalidateQueries({ queryKey: ['running-timer'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['dashboard-running'], refetchType: 'all' });
       success(`Timer stopped — ${data.durationMinutes ?? 0} min logged`);
     },
     onError: (err) => error((err as Error).message),

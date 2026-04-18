@@ -22,7 +22,7 @@ export function useCreateProject() {
   return useMutation({
     mutationFn: projectsApi.create,
     onSuccess: (_, vars) => {
-      void qc.invalidateQueries({ queryKey: ['projects', vars.workspaceUuid] });
+      void qc.invalidateQueries({ queryKey: ['projects', vars.workspaceUuid], refetchType: 'all' });
     },
   });
 }
