@@ -412,10 +412,6 @@ export class TasksService {
         if (!task.originalStartDate && dto.startDate) task.originalStartDate = dto.startDate;
         task.startDate = dto.startDate;
       }
-      if (dto.estimatedTotalMinutes !== undefined) {
-        if (dto.estimatedTotalMinutes !== task.estimatedTotalMinutes) changes.push({ field: 'estimatedTotalMinutes', oldValue: task.estimatedTotalMinutes, newValue: dto.estimatedTotalMinutes });
-        task.estimatedTotalMinutes = dto.estimatedTotalMinutes;
-      }
       if (dto.assigneeUuid !== undefined) {
         const assignee = await this.usersService.findByUuid(dto.assigneeUuid);
         task.assigneeId = assignee.id;
@@ -538,7 +534,14 @@ export class TasksService {
     if (body.estimatedMinutes !== undefined) {
       step!.estimatedMinutes = body.estimatedMinutes;
     }
-    return repo.save(step!);
+    const saved = await repo.save(step!);
+
+    // Recompute task total estimate from all lifecycle steps
+    const allSteps = await repo.find({ where: { taskId: step!.taskId } });
+    const total = allSteps.reduce((sum, s) => sum + (s.estimatedMinutes ?? 0), 0);
+    await this.taskRepo.update(step!.taskId, { estimatedTotalMinutes: total });
+
+    return saved;
   }
 
   // -----------------------------------------------------------------------

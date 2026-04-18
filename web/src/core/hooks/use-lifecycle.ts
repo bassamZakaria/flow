@@ -42,7 +42,8 @@ export function useUpdateLifecycleStep() {
     mutationFn: ({ stepUuid, ...body }: { stepUuid: string; assigneeUuid?: string; estimatedMinutes?: number }) =>
       lifecycleApi.updateStep(stepUuid, body),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['lifecycle'] });
+      void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       success('Step updated');
     },
     onError: (err) => error((err as Error).message),

@@ -96,182 +96,49 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           </h3>
         )}
 
-        {/* Properties grid — ClickUp style */}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800/50">
-          <div className="flex items-center gap-2">
-            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Status</span>
-            <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Type</span>
-            <Badge>{task.type}</Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Priority</span>
-            <Select
-              value={task.priority}
-              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value } as Record<string, unknown> })}
-              className="h-7 flex-1 text-xs"
-            >
-              <option value="NONE">None</option>
-              <option value="LOW">Low</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="HIGH">High</option>
-              <option value="URGENT">Urgent</option>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-16 shrink-0 text-xs text-slate-500 dark:text-slate-400">Timer</span>
-            {isTimerForThisTask ? (
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-blue-600 whitespace-nowrap">
-                  <Clock size={11} className="mr-0.5 inline" />
-                  {new Date(runningTimer!.startTime).toLocaleTimeString()}
-                </span>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={() => stopTimer.mutate(runningTimer!.uuid)}
-                  disabled={stopTimer.isPending}
-                  className="shrink-0 whitespace-nowrap text-xs"
-                >
-                  <Square size={10} /> Stop
-                </Button>
-              </div>
-            ) : !isEpic ? (
-              <div className="flex flex-1 items-center gap-1.5">
-                <Select
-                  value={timerTarget}
-                  onChange={(e) => setTimerTarget(e.target.value)}
-                  className="h-7 min-w-0 flex-1 text-xs"
-                  aria-label="Log time to"
-                >
-                  <option value="">Select...</option>
-                  {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((stepKey) => (
-                    <option key={stepKey} value={`step:${stepKey}`}>{humanizeStatus(stepKey)}</option>
-                  ))}
-                  <option value="category:SUPPORT">Support</option>
-                  <option value="category:DOCUMENTATION">Documentation</option>
-                </Select>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => {
-                    if (firstUser && task) {
-                      const isStep = timerTarget.startsWith('step:');
-                      const isCategory = timerTarget.startsWith('category:');
-                      startTimer.mutate({
-                        taskUuid: task.uuid,
-                        userUuid: firstUser.uuid,
-                        ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}),
-                        ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
-                      });
-                    }
-                  }}
-                  disabled={startTimer.isPending || !firstUser || !timerTarget}
-                  className="shrink-0 whitespace-nowrap text-xs"
-                >
-                  <Play size={10} />
-                </Button>
-              </div>
-            ) : (
-              <span className="text-xs text-slate-400">—</span>
-            )}
-          </div>
-        </div>
-
-        {/* Description — click to edit */}
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Description</div>
-          {editingDesc ? (
-            <div className="mt-1">
-              <Textarea value={descDraft} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
-              <div className="mt-1 flex gap-2">
-                <Button size="sm" onClick={saveDesc}>Save</Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditingDesc(false)}>Cancel</Button>
-              </div>
+        {/* Properties — compact ClickUp-style rows */}
+        <div className="space-y-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+          {/* Row: Status + Type + Priority */}
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-500 dark:text-slate-400">Status</span>
+              <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
             </div>
-          ) : (
-            <div
-              className="mt-1 min-h-[40px] cursor-pointer rounded border border-transparent p-1 text-sm text-slate-700 hover:border-slate-200 hover:bg-slate-50 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/50"
-              onClick={() => { setDescDraft(task.description ?? ''); setEditingDesc(true); }}
-              title="Click to edit"
-            >
-              {task.description ? <Markdown content={task.description} /> : <span className="text-slate-400">Click to add description...</span>}
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-500 dark:text-slate-400">Type</span>
+              <Badge>{task.type}</Badge>
             </div>
-          )}
-        </div>
-
-        {/* Lifecycle */}
-        {!isEpic && lifecycleSteps && lifecycleSteps.length > 0 && (
-          <div>
-            <div className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Lifecycle</div>
-            <LifecycleStepList steps={lifecycleSteps} taskUuid={task.uuid} />
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-500 dark:text-slate-400">Priority</span>
+              <Select
+                value={task.priority}
+                onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value } as Record<string, unknown> })}
+                className="h-6 w-24 text-xs"
+              >
+                <option value="NONE">None</option>
+                <option value="LOW">Low</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HIGH">High</option>
+                <option value="URGENT">Urgent</option>
+              </Select>
+            </div>
           </div>
-        )}
-
-        {isEpic && task && (
-          <SubtaskSection task={task} projectKey={projectKey} projectUuid={projectUuid} />
-        )}
-
-        {/* Dates & Estimates */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-              <Calendar size={12} /> Start date
-            </label>
-            <Input
-              type="date"
-              value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''}
-              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } as Record<string, unknown> })}
-              className="h-8 text-xs"
-            />
-          </div>
-          <div>
-            <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-              <Calendar size={12} /> Due date
-            </label>
-            <Input
-              type="date"
-              value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''}
-              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } as Record<string, unknown> })}
-              className="h-8 text-xs"
-            />
-            {task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate && (
-              <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
-            )}
-          </div>
-          <div>
-            <label className="mb-1 flex items-center gap-1 text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-              <Hourglass size={12} /> Estimate (min)
-            </label>
-            <Input
-              type="number"
-              min={0}
-              value={task.estimatedTotalMinutes ?? 0}
-              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { estimatedTotalMinutes: parseInt(e.target.value, 10) || 0 } as Record<string, unknown> })}
-              className="h-8 text-xs"
-            />
-          </div>
-        </div>
-
-        {/* Assignees (multi) */}
-        <div>
-          <div className="mb-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Assignees</div>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Row: Assignees */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-slate-500 dark:text-slate-400 mr-1">Assignees</span>
             {(task.assignees ?? (task.assignee ? [task.assignee] : [])).map((u) => (
-              <span key={u.uuid} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs dark:border-slate-600 dark:bg-slate-700">
+              <span key={u.uuid} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-0.5 pl-0.5 pr-2 text-xs dark:border-slate-600 dark:bg-slate-700">
                 <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
-                <span className="text-slate-700 dark:text-slate-300">{u.firstName} {u.lastName}</span>
+                <span className="text-slate-700 dark:text-slate-300">{u.firstName}</span>
                 <button
                   onClick={() => {
                     const currentUuids = (task.assignees ?? []).map((a) => a.uuid);
                     updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: currentUuids.filter((id) => id !== u.uuid) } as Record<string, unknown> });
                   }}
-                  className="ml-0.5 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-600 dark:hover:text-red-400"
+                  className="ml-0.5 rounded-full p-0.5 text-slate-400 hover:text-red-500"
                   aria-label={`Remove ${u.firstName}`}
                 >
-                  <X size={12} />
+                  <X size={10} />
                 </button>
               </span>
             ))}
@@ -285,37 +152,134 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                 }
                 e.target.value = '';
               }}
-              className="h-7 w-32 text-xs"
+              className="h-6 w-24 text-xs"
               aria-label="Add assignee"
             >
-              <option value="">+ Add…</option>
-              {users
-                .filter((u) => !(task.assignees ?? []).some((a) => a.uuid === u.uuid))
-                .map((u) => (
-                  <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
-                ))}
+              <option value="">+ Add</option>
+              {users.filter((u) => !(task.assignees ?? []).some((a) => a.uuid === u.uuid)).map((u) => (
+                <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
+              ))}
             </Select>
           </div>
+          {/* Row: Dates + Estimate (read-only) */}
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex items-center gap-1.5">
+              <Calendar size={12} className="text-slate-400" />
+              <Input
+                type="date"
+                value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''}
+                onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } as Record<string, unknown> })}
+                className="h-6 w-32 text-xs"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Calendar size={12} className="text-slate-400" />
+              <Input
+                type="date"
+                value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''}
+                onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } as Record<string, unknown> })}
+                className="h-6 w-32 text-xs"
+              />
+              {task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate && (
+                <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+              <Hourglass size={12} />
+              <span>{formatDuration(task.estimatedTotalMinutes)}</span>
+            </div>
+          </div>
+          {/* Row: Timer */}
+          {!isEpic && (
+            <div className="flex items-center gap-1.5 text-xs">
+              <Clock size={12} className="text-slate-400" />
+              {isTimerForThisTask ? (
+                <>
+                  <span className="text-blue-600 whitespace-nowrap">
+                    Since {new Date(runningTimer!.startTime).toLocaleTimeString()}
+                  </span>
+                  <Button size="sm" variant="danger" onClick={() => stopTimer.mutate(runningTimer!.uuid)} disabled={stopTimer.isPending} className="shrink-0 whitespace-nowrap text-xs">
+                    <Square size={10} /> Stop
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Select value={timerTarget} onChange={(e) => setTimerTarget(e.target.value)} className="h-6 min-w-0 flex-1 text-xs" aria-label="Log time to">
+                    <option value="">Log time to...</option>
+                    {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((stepKey) => (
+                      <option key={stepKey} value={`step:${stepKey}`}>{humanizeStatus(stepKey)}</option>
+                    ))}
+                    <option value="category:SUPPORT">Support</option>
+                    <option value="category:DOCUMENTATION">Documentation</option>
+                  </Select>
+                  <Button
+                    size="sm" variant="secondary"
+                    onClick={() => {
+                      if (firstUser && task) {
+                        const isStep = timerTarget.startsWith('step:');
+                        const isCategory = timerTarget.startsWith('category:');
+                        startTimer.mutate({
+                          taskUuid: task.uuid, userUuid: firstUser.uuid,
+                          ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}),
+                          ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
+                        });
+                      }
+                    }}
+                    disabled={startTimer.isPending || !firstUser || !timerTarget}
+                    className="shrink-0 whitespace-nowrap text-xs"
+                  >
+                    <Play size={10} />
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Watchers */}
-        {flags.watchersEnabled && (
-          <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />
+        {/* Description */}
+        <div>
+          <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Description</div>
+          {editingDesc ? (
+            <div className="mt-1">
+              <Textarea value={descDraft} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
+              <div className="mt-1 flex gap-2">
+                <Button size="sm" onClick={saveDesc}>Save</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditingDesc(false)}>Cancel</Button>
+              </div>
+            </div>
+          ) : (
+            <div
+              className="mt-1 min-h-[32px] cursor-pointer rounded border border-transparent p-1 text-sm text-slate-700 hover:border-slate-200 hover:bg-slate-50 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/50"
+              onClick={() => { setDescDraft(task.description ?? ''); setEditingDesc(true); }}
+              title="Click to edit"
+            >
+              {task.description ? <Markdown content={task.description} /> : <span className="text-slate-400 text-xs">Add description...</span>}
+            </div>
+          )}
+        </div>
+
+        {/* Lifecycle — main focus */}
+        {!isEpic && lifecycleSteps && lifecycleSteps.length > 0 && (
+          <div>
+            <div className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Lifecycle</div>
+            <LifecycleStepList steps={lifecycleSteps} taskUuid={task.uuid} />
+          </div>
         )}
 
-        {/* Checklists (feature flag) */}
-        {flags.checklistsEnabled && <ChecklistSection taskUuid={task.uuid} />}
+        {isEpic && task && (
+          <SubtaskSection task={task} projectKey={projectKey} projectUuid={projectUuid} />
+        )}
 
-        {/* Pull Requests */}
+        {/* Secondary sections */}
         <PullRequestsSection taskUuid={task.uuid} />
-
-        {/* Linked Tasks */}
         <RelationshipsSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
-
-        {/* Dependencies */}
         <DependenciesSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
 
-        {/* Tabbed section: Comments / Activity / Phases */}
+        {/* Feature-flagged sections */}
+        {flags.watchersEnabled && <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />}
+        {flags.checklistsEnabled && <ChecklistSection taskUuid={task.uuid} />}
+
+        {/* Comments / Activity */}
         <div>
           <div className="flex border-b border-slate-200 dark:border-slate-700">
             {([

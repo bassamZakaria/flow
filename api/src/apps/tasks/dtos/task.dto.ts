@@ -85,9 +85,6 @@ export class UpdateTaskDto {
   @UUIDField({ optional: true, nullable: true })
   parentTaskUuid?: string | null;
 
-  @NumberField({ optional: true, int: true, min: 0 })
-  estimatedTotalMinutes?: number;
-
   @UUIDField({ each: true, optional: true })
   labelUuids?: string[];
 
