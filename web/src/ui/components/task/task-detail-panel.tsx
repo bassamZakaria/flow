@@ -12,7 +12,7 @@ import {
   priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
-import { useLifecycleSteps, useLifecycleTransition } from '@/core/hooks/use-lifecycle';
+import { useLifecycleSteps, useLifecycleTransition, useUpdateLifecycleStep } from '@/core/hooks/use-lifecycle';
 import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
 import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
 import { useUsers } from '@/core/hooks/use-users';
@@ -352,84 +352,126 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   );
 }
 
-function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; taskUuid: string }) {
+function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
+  step: TaskLifecycleStep;
+  taskUuid: string;
+  isPendingStep: boolean;
+}) {
   const transition = useLifecycleTransition();
+  const updateStep = useUpdateLifecycleStep();
+  const [editingEstimate, setEditingEstimate] = useState(false);
+  const [estimateDraft, setEstimateDraft] = useState('');
+
+  const isActive = step.status === LifecycleStepStatus.Active;
+  const isDone = step.status === LifecycleStepStatus.Done;
+  const isSkipped = step.status === LifecycleStepStatus.Skipped;
+
+  function saveEstimate() {
+    const mins = parseInt(estimateDraft, 10);
+    if (!isNaN(mins) && mins >= 0) {
+      updateStep.mutate({ stepUuid: step.uuid, estimatedMinutes: mins });
+    }
+    setEditingEstimate(false);
+  }
+
+  return (
+    <div
+      className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
+        isActive
+          ? 'bg-brand-50 border border-brand-200 dark:bg-brand-900/20 dark:border-brand-800'
+          : 'hover:bg-slate-50 dark:hover:bg-slate-800'
+      } ${isSkipped ? 'opacity-40' : ''}`}
+    >
+      <div className="w-5 shrink-0 text-center">
+        {isDone && <CheckCircle2 size={16} className="text-green-500" />}
+        {isActive && <Circle size={16} className="text-brand-500 fill-brand-500" />}
+        {isSkipped && <X size={16} className="text-slate-400" />}
+        {step.status === LifecycleStepStatus.Todo && <Circle size={16} className="text-slate-300 dark:text-slate-600" />}
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
+          {humanizeStatus(step.stepKey)}
+        </span>
+      </div>
+
+      {!isPendingStep && step.stepKey !== LifecycleStepKey.Done && (
+        editingEstimate ? (
+          <input
+            type="number"
+            min={0}
+            autoFocus
+            value={estimateDraft}
+            onChange={(e) => setEstimateDraft(e.target.value)}
+            onBlur={saveEstimate}
+            onKeyDown={(e) => { if (e.key === 'Enter') saveEstimate(); if (e.key === 'Escape') setEditingEstimate(false); }}
+            className="w-16 shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            placeholder="min"
+          />
+        ) : (
+          <button
+            onClick={() => { setEstimateDraft(String(step.estimatedMinutes ?? '')); setEditingEstimate(true); }}
+            className="shrink-0 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+            title="Click to set estimate (minutes)"
+          >
+            <Hourglass size={10} className="mr-0.5 inline" />
+            {step.estimatedMinutes ? formatDuration(step.estimatedMinutes) : 'Est.'}
+          </button>
+        )
+      )}
+
+      {step.timeSpentMinutes > 0 && (
+        <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400" title="Time spent">
+          <Clock size={10} className="mr-0.5 inline" />{formatDuration(step.timeSpentMinutes)}
+        </span>
+      )}
+
+      {step.assignee && !isPendingStep && (
+        <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} src={step.assignee.avatarUrl} size="sm" />
+      )}
+
+      {!isActive && step.stepKey !== LifecycleStepKey.Done && (
+        <button
+          onClick={() => transition.mutate({ taskUuid, toStep: step.stepKey })}
+          disabled={transition.isPending}
+          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/30"
+        >
+          {isDone || isSkipped ? 'Reopen' : 'Go here'}
+        </button>
+      )}
+
+      {isActive && step.stepKey !== LifecycleStepKey.Done && (
+        <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
+      )}
+
+      {step.stepKey === LifecycleStepKey.Done && !isDone && (
+        <Button
+          size="sm"
+          variant="primary"
+          onClick={() => transition.mutate({ taskUuid, toStep: LifecycleStepKey.Done })}
+          disabled={transition.isPending}
+          className="shrink-0 whitespace-nowrap text-xs"
+        >
+          Mark Done
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; taskUuid: string }) {
   const pendingKeys = PENDING_STEPS as string[];
 
   return (
     <div className="space-y-1">
-      {steps.map((step) => {
-        const isActive = step.status === LifecycleStepStatus.Active;
-        const isDone = step.status === LifecycleStepStatus.Done;
-        const isSkipped = step.status === LifecycleStepStatus.Skipped;
-        const isPendingStep = pendingKeys.includes(step.stepKey);
-
-        return (
-          <div
-            key={step.uuid}
-            className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-              isActive
-                ? 'bg-brand-50 border border-brand-200 dark:bg-brand-900/20 dark:border-brand-800'
-                : 'hover:bg-slate-50 dark:hover:bg-slate-800'
-            } ${isSkipped ? 'opacity-40' : ''}`}
-          >
-            <div className="w-5 shrink-0 text-center">
-              {isDone && <CheckCircle2 size={16} className="text-green-500" />}
-              {isActive && <Circle size={16} className="text-brand-500 fill-brand-500" />}
-              {isSkipped && <X size={16} className="text-slate-400" />}
-              {step.status === LifecycleStepStatus.Todo && <Circle size={16} className="text-slate-300 dark:text-slate-600" />}
-            </div>
-
-            <div className="flex-1 min-w-0">
-              <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
-                {humanizeStatus(step.stepKey)}
-              </span>
-            </div>
-
-            {step.estimatedMinutes != null && step.estimatedMinutes > 0 && !isPendingStep && (
-              <span className="shrink-0 text-xs text-slate-400" title="Estimate">
-                <Hourglass size={10} className="mr-0.5 inline" />{formatDuration(step.estimatedMinutes)}
-              </span>
-            )}
-
-            {step.timeSpentMinutes > 0 && (
-              <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400" title="Time spent">
-                <Clock size={10} className="mr-0.5 inline" />{formatDuration(step.timeSpentMinutes)}
-              </span>
-            )}
-
-            {step.assignee && !isPendingStep && (
-              <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} src={step.assignee.avatarUrl} size="sm" />
-            )}
-
-            {!isActive && step.stepKey !== LifecycleStepKey.Done && (
-              <button
-                onClick={() => transition.mutate({ taskUuid, toStep: step.stepKey })}
-                disabled={transition.isPending}
-                className="shrink-0 rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/30"
-              >
-                {isDone || isSkipped ? 'Reopen' : 'Go here'}
-              </button>
-            )}
-
-            {isActive && step.stepKey !== LifecycleStepKey.Done && (
-              <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
-            )}
-
-            {step.stepKey === LifecycleStepKey.Done && !isDone && (
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => transition.mutate({ taskUuid, toStep: LifecycleStepKey.Done })}
-                disabled={transition.isPending}
-                className="text-xs"
-              >
-                Mark Done
-              </Button>
-            )}
-          </div>
-        );
-      })}
+      {steps.map((step) => (
+        <LifecycleStepRow
+          key={step.uuid}
+          step={step}
+          taskUuid={taskUuid}
+          isPendingStep={pendingKeys.includes(step.stepKey)}
+        />
+      ))}
     </div>
   );
 }
