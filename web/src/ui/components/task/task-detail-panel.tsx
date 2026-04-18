@@ -17,6 +17,7 @@ import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useUpdateT
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { getNextStatuses, isPhaseComplete } from '@/core/utils/phase-transitions';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Select, Input, Textarea } from '@/ui/primitives/input';
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenChange }: Props) {
+  const flags = useFeatureFlags();
   const { data: phases } = usePhasesForTask(task?.uuid);
   const isEpic = task?.type === 'EPIC';
   const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
@@ -279,7 +281,9 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
         </div>
 
         {/* Watchers */}
-        <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />
+        {flags.watchersEnabled && (
+          <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />
+        )}
 
         {/* Checklists */}
         <ChecklistSection taskUuid={task.uuid} />

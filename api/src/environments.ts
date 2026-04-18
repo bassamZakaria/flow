@@ -99,6 +99,9 @@ export class Environment {
   @IsBoolean()
   FEATURE_AUTH_ENABLED: boolean = false;
 
+  @IsBoolean()
+  FEATURE_WATCHERS_ENABLED: boolean = true;
+
   // --- Google OAuth ---
   @IsString()
   @IsOptional()
@@ -133,6 +136,8 @@ export function getEnv(): Environment {
       process.env.SWAGGER_ENABLED !== undefined ? toBool(process.env.SWAGGER_ENABLED) : undefined,
     FEATURE_AUTH_ENABLED:
       process.env.FEATURE_AUTH_ENABLED !== undefined ? toBool(process.env.FEATURE_AUTH_ENABLED) : undefined,
+    FEATURE_WATCHERS_ENABLED:
+      process.env.FEATURE_WATCHERS_ENABLED !== undefined ? toBool(process.env.FEATURE_WATCHERS_ENABLED) : undefined,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
   };
