@@ -22,7 +22,6 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Select, Input, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '../shared/avatar';
-import { ChecklistSection } from './checklist-section';
 import { RelationshipsSection } from './relationships-section';
 import { DependenciesSection } from './dependencies-section';
 import { CommentsSection } from './comments-section';
@@ -56,7 +55,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   const [titleDraft, setTitleDraft] = useState('');
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
-  const [activeTab, setActiveTab] = useState<'comments' | 'activity' | 'lifecycle'>('comments');
+  const [activeTab, setActiveTab] = useState<'comments' | 'activity'>('comments');
   const [timerTarget, setTimerTarget] = useState<string>('');
 
   if (!task) return null;
@@ -195,6 +194,18 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           )}
         </div>
 
+        {/* Lifecycle */}
+        {!isEpic && lifecycleSteps && lifecycleSteps.length > 0 && (
+          <div>
+            <div className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Lifecycle</div>
+            <LifecycleStepList steps={lifecycleSteps} taskUuid={task.uuid} />
+          </div>
+        )}
+
+        {isEpic && task && (
+          <SubtaskSection task={task} projectKey={projectKey} projectUuid={projectUuid} />
+        )}
+
         {/* Dates & Estimates */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
@@ -284,9 +295,6 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />
         )}
 
-        {/* Checklists */}
-        <ChecklistSection taskUuid={task.uuid} />
-
         {/* Pull Requests */}
         <PullRequestsSection taskUuid={task.uuid} />
 
@@ -302,7 +310,6 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
             {([
               { key: 'comments' as const, label: 'Comments', icon: <MessageSquare size={14} /> },
               { key: 'activity' as const, label: 'Activity', icon: <Activity size={14} /> },
-              { key: 'lifecycle' as const, label: 'Lifecycle', icon: <Layers size={14} /> },
             ]).map((tab) => (
               <button
                 key={tab.key}
@@ -328,23 +335,6 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
               <ActivitySection taskId={task.id} />
             )}
 
-            {activeTab === 'lifecycle' && (
-              <>
-                {lifecycleSteps && lifecycleSteps.length > 0 && (
-                  <LifecycleStepList steps={lifecycleSteps} taskUuid={task.uuid} />
-                )}
-
-                {(!lifecycleSteps || lifecycleSteps.length === 0) && !isEpic && (
-                  <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-slate-600 dark:text-slate-400">
-                    No lifecycle for this task.
-                  </div>
-                )}
-
-                {isEpic && task && (
-                  <SubtaskSection task={task} projectKey={projectKey} projectUuid={projectUuid} />
-                )}
-              </>
-            )}
           </div>
         </div>
       </div>
