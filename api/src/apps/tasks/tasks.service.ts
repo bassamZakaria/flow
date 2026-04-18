@@ -13,14 +13,14 @@ import { ProjectList } from '@/data-service/entities/project/project-list.entity
 import { Label } from '@/data-service/entities/label/label.entity';
 import {
   DependencyType,
-  EpicStatus,
+  LifecycleStepKey,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
+  ActivityAction,
 } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '../activity/activity.service';
-import { ActivityAction } from '@/common/enums/domain.enums';
 import { ProjectsService } from '../projects/projects.service';
 import { UsersService } from '../users/users.service';
 import { LabelsService } from '../labels/labels.service';
@@ -38,9 +38,8 @@ import {
   UpdateCommentDto,
   UpdateTaskDto,
 } from './dtos/task.dto';
-import { TaskPhase } from '@/data-service/entities/task/task-phase.entity';
-import { PhaseStep } from '@/data-service/entities/task/phase-step.entity';
-import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
 import { TaskAssignee } from '@/data-service/entities/task/task-assignee.entity';
@@ -160,8 +159,8 @@ export class TasksService {
         );
       }
 
-      // Auto-create phases + steps (for TASK/BUG types)
-      await this.lifecycle.initializePhases(manager, saved);
+      // Auto-create lifecycle steps (for TASK/BUG types)
+      await this.lifecycle.initializeLifecycle(manager, saved);
 
       return saved;
     });
@@ -403,7 +402,6 @@ export class TasksService {
       if (dto.description !== undefined) task.description = dto.description;
       if (dto.priority !== undefined) task.priority = dto.priority;
       if (dto.overallStatus !== undefined) task.overallStatus = dto.overallStatus;
-      if (dto.doneStatus !== undefined) task.doneStatus = dto.doneStatus;
       if (dto.dueDate !== undefined) {
         if (dto.dueDate !== task.dueDate) changes.push({ field: 'dueDate', oldValue: task.dueDate, newValue: dto.dueDate });
         if (!task.originalDueDate && dto.dueDate) task.originalDueDate = dto.dueDate;
@@ -488,20 +486,59 @@ export class TasksService {
     if (task.type === TaskType.Epic) ExceptionUtility.badRequest('Task is already an EPIC');
 
     return this.dataSource.transaction(async (manager) => {
-      // Remove phases and their steps
-      const phases = await manager.find(TaskPhase, { where: { taskId: task.id } });
-      for (const phase of phases) {
-        await manager.delete(PhaseStep, { taskPhaseId: phase.id });
-        await manager.delete(ReviewRound, { taskPhaseId: phase.id });
-      }
-      if (phases.length) await manager.delete(TaskPhase, { taskId: task.id });
+      await manager.delete(TaskLifecycleStep, { taskId: task.id });
 
       task.type = TaskType.Epic;
-      task.epicStatus = EpicStatus.Todo;
+      task.lifecycleStatus = null;
       task.overallStatus = TaskOverallStatus.Todo;
-      task.doneStatus = null;
       return manager.save(Task, task);
     });
+  }
+
+  // -----------------------------------------------------------------------
+  // Lifecycle
+  // -----------------------------------------------------------------------
+  async getLifecycleSteps(taskUuid: string): Promise<TaskLifecycleStep[]> {
+    const task = await this.findByUuid(taskUuid);
+    return this.dataSource.getRepository(TaskLifecycleStep).find({
+      where: { taskId: task.id },
+      relations: { assignee: true },
+      order: { position: 'ASC' },
+    });
+  }
+
+  async transitionLifecycle(taskUuid: string, toStep: string): Promise<Task> {
+    const task = await this.findByUuid(taskUuid);
+    const stepKey = toStep as LifecycleStepKey;
+    if (!Object.values(LifecycleStepKey).includes(stepKey)) {
+      ExceptionUtility.badRequest(`Invalid lifecycle step: ${toStep}`);
+    }
+    return this.dataSource.transaction(async (manager) => {
+      return this.lifecycle.transitionTo(manager, task, stepKey);
+    });
+  }
+
+  async getLifecycleLog(taskUuid: string): Promise<TaskStatusLog[]> {
+    const task = await this.findByUuid(taskUuid);
+    return this.dataSource.getRepository(TaskStatusLog).find({
+      where: { taskId: task.id },
+      relations: { actor: true },
+      order: { changedAt: 'DESC' },
+    });
+  }
+
+  async updateLifecycleStep(stepUuid: string, body: { assigneeUuid?: string; estimatedMinutes?: number }): Promise<TaskLifecycleStep> {
+    const repo = this.dataSource.getRepository(TaskLifecycleStep);
+    const step = await repo.findOne({ where: { uuid: stepUuid } });
+    if (!step) ExceptionUtility.notFound('TaskLifecycleStep', stepUuid);
+    if (body.assigneeUuid !== undefined) {
+      const user = await this.usersService.findByUuid(body.assigneeUuid);
+      step!.assigneeId = user.id;
+    }
+    if (body.estimatedMinutes !== undefined) {
+      step!.estimatedMinutes = body.estimatedMinutes;
+    }
+    return repo.save(step!);
   }
 
   // -----------------------------------------------------------------------

@@ -1,7 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseUuidEntity } from '../base-uuid.entity';
 import { Task } from '../task/task.entity';
-import { TaskPhase } from '../task/task-phase.entity';
 import { User } from '../user/user.entity';
 
 @Entity('time_entry')
@@ -14,12 +13,8 @@ export class TimeEntry extends BaseUuidEntity {
   @Column({ name: 'task_id', type: 'int' })
   taskId!: number;
 
-  @ManyToOne(() => TaskPhase, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'task_phase_id' })
-  taskPhase?: TaskPhase | null;
-
-  @Column({ name: 'task_phase_id', type: 'int', nullable: true })
-  taskPhaseId?: number | null;
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  lifecycleStepKey?: string | null;
 
   @ManyToOne(() => User, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
@@ -39,7 +34,7 @@ export class TimeEntry extends BaseUuidEntity {
   startTime!: Date;
 
   @Column({ type: 'datetime', nullable: true })
-  endTime?: Date | null; // null = running
+  endTime?: Date | null;
 
   @Column({ type: 'int', nullable: true })
   durationMinutes?: number | null;

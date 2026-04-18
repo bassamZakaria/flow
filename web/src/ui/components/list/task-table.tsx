@@ -1,4 +1,4 @@
-import { Task, TaskPhase, User } from '@/core/types/domain';
+import { LifecycleStepStatus, Task, TaskLifecycleStep, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import {
@@ -12,10 +12,9 @@ import {
   statusColor,
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { usePhasesForTask } from '@/core/hooks/use-phases';
+import { useLifecycleSteps } from '@/core/hooks/use-lifecycle';
 import { useBulkUpdateTasks, useConvertToEpic, useCreateTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
-import { PhaseStepList } from '../task/phase-step-list';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
 import {
@@ -670,7 +669,7 @@ function TaskRow({
   colCount?: number;
 }) {
   const isEpic = task.type === 'EPIC';
-  const { data: phases } = usePhasesForTask(expanded && !isEpic ? task.uuid : undefined);
+  const { data: lifecycleSteps } = useLifecycleSteps(expanded && !isEpic ? task.uuid : undefined);
   const { data: subtasks } = useSubtasks(expanded && isEpic ? task.uuid : undefined);
   const updateTask = useUpdateTask();
   const { data: usersData } = useUsers();
@@ -750,27 +749,15 @@ function TaskRow({
           {editingField === 'status' ? (
             <select
               autoFocus
-              value={task.overallStatus === 'DONE' && task.doneStatus ? `DONE:${task.doneStatus}` : task.overallStatus}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val.startsWith('DONE:')) {
-                  handleInlineChange('overallStatus', 'DONE');
-                  updateTask.mutate({ uuid: task.uuid, patch: { doneStatus: val.split(':')[1] } as Parameters<typeof updateTask.mutate>[0]['patch'] });
-                  setEditingField(null);
-                } else {
-                  handleInlineChange('overallStatus', val);
-                }
-              }}
+              value={task.overallStatus}
+              onChange={(e) => handleInlineChange('overallStatus', e.target.value)}
               onBlur={() => setEditingField(null)}
               onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
               className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
             >
               <option value="TODO">Todo</option>
               <option value="ACTIVE">Active</option>
-              <option value="DONE:PENDING_DEPLOYMENT">Done — Pending Deployment</option>
-              <option value="DONE:PENDING_DEMO">Done — Pending Demo</option>
-              <option value="DONE:PENDING_DOCUMENTATION">Done — Pending Documentation</option>
-              <option value="DONE:COMPLETED">Done — Completed</option>
+              <option value="DONE">Done</option>
               <option value="CANCELLED">Cancelled</option>
             </select>
           ) : (
@@ -925,26 +912,24 @@ function TaskRow({
         </tr>
       )}
 
-      {expanded && !isEpic && phases && (
+      {expanded && !isEpic && lifecycleSteps && (
         <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
           <td colSpan={colCount} className="px-10 py-3">
-            <div className="grid gap-4 md:grid-cols-2">
-              {phases.map((phase: TaskPhase) => (
-                <div key={phase.uuid} className="rounded-md border border-slate-200 bg-white p-3 dark:border-slate-600 dark:bg-slate-800">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      {phase.phaseType}
-                    </span>
-                    <Badge>{humanizeStatus(phase.status)}</Badge>
-                  </div>
-                  <PhaseStepList steps={phase.steps} />
-                </div>
+            <div className="flex flex-wrap gap-1.5">
+              {lifecycleSteps.map((step: TaskLifecycleStep) => (
+                <Badge
+                  key={step.uuid}
+                  tone={
+                    step.status === LifecycleStepStatus.Active ? 'bg-brand-100 text-brand-700' :
+                    step.status === LifecycleStepStatus.Done ? 'bg-green-100 text-green-700' :
+                    step.status === LifecycleStepStatus.Skipped ? 'bg-slate-100 text-slate-400 line-through' :
+                    'bg-slate-100 text-slate-500'
+                  }
+                >
+                  {humanizeStatus(step.stepKey)}
+                  {step.timeSpentMinutes > 0 && ` (${formatDuration(step.timeSpentMinutes)})`}
+                </Badge>
               ))}
-              {phases.length === 0 && (
-                <div className="col-span-2 text-xs text-slate-500 dark:text-slate-400">
-                  No phases for this task.
-                </div>
-              )}
             </div>
           </td>
         </tr>

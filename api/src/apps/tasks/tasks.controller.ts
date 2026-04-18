@@ -91,6 +91,27 @@ export class TasksController {
     return this.tasksService.convertToEpic(uuid);
   }
 
+  // ---------- Lifecycle ----------
+  @Get('tasks/:uuid/lifecycle')
+  getLifecycle(@Param('uuid') uuid: string) {
+    return this.tasksService.getLifecycleSteps(uuid);
+  }
+
+  @Post('tasks/:uuid/lifecycle/transition')
+  transitionLifecycle(@Param('uuid') uuid: string, @Body() body: { toStep: string }) {
+    return this.tasksService.transitionLifecycle(uuid, body.toStep);
+  }
+
+  @Get('tasks/:uuid/lifecycle/log')
+  getLifecycleLog(@Param('uuid') uuid: string) {
+    return this.tasksService.getLifecycleLog(uuid);
+  }
+
+  @Patch('lifecycle-steps/:uuid')
+  updateLifecycleStep(@Param('uuid') uuid: string, @Body() body: { assigneeUuid?: string; estimatedMinutes?: number }) {
+    return this.tasksService.updateLifecycleStep(uuid, body);
+  }
+
   @Post('tasks/bulk')
   bulk(@Body() dto: BulkUpdateTasksDto) {
     return this.tasksService.bulkUpdate(dto);

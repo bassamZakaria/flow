@@ -1,11 +1,10 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { BaseDeletableEntity } from '../base-deletable.entity';
 import {
-  TaskDoneStatus,
+  LifecycleStepKey,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
-  EpicStatus,
 } from '@/common/enums/domain.enums';
 import { Project } from '../project/project.entity';
 import { BoardColumn } from '../board/board-column.entity';
@@ -45,12 +44,8 @@ export class Task extends BaseDeletableEntity {
   @Column({ type: 'varchar', length: 16, default: TaskOverallStatus.Todo })
   overallStatus!: TaskOverallStatus;
 
-  @Column({ type: 'varchar', length: 32, nullable: true })
-  doneStatus?: TaskDoneStatus | null;
-
-  // For Epic-type tasks only — simple TODO/IN_PROGRESS/COMPLETED container state.
-  @Column({ type: 'varchar', length: 16, nullable: true })
-  epicStatus?: EpicStatus | null;
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  lifecycleStatus?: LifecycleStepKey | null;
 
   @Column({ type: 'varchar', length: 16, default: TaskPriority.None })
   priority!: TaskPriority;

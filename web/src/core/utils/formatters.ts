@@ -55,18 +55,18 @@ export function humanizeStatus(status: string): string {
     .join(' ');
 }
 
-export function doneStatusColor(status: string): string {
-  switch (status) {
-    case 'PENDING_DEPLOYMENT':
-      return 'bg-amber-100 text-amber-700';
-    case 'PENDING_DEMO':
-      return 'bg-purple-100 text-purple-700';
-    case 'PENDING_DOCUMENTATION':
-      return 'bg-indigo-100 text-indigo-700';
-    case 'COMPLETED':
-      return 'bg-green-100 text-green-700';
-    default:
-      return 'bg-slate-100 text-slate-700';
+export function lifecycleStepColor(stepKey: string): string {
+  if (stepKey.startsWith('PENDING_')) return 'bg-amber-100 text-amber-700';
+  switch (stepKey) {
+    case 'RESEARCH': return 'bg-violet-100 text-violet-700';
+    case 'DESIGN': return 'bg-pink-100 text-pink-700';
+    case 'DESIGN_REVIEW': return 'bg-purple-100 text-purple-700';
+    case 'FIX_DESIGN_COMMENTS': return 'bg-orange-100 text-orange-700';
+    case 'DEVELOPMENT': return 'bg-blue-100 text-blue-700';
+    case 'PR_REVIEW': return 'bg-indigo-100 text-indigo-700';
+    case 'FIX_REVIEW_COMMENTS': return 'bg-orange-100 text-orange-700';
+    case 'DONE': return 'bg-green-100 text-green-700';
+    default: return 'bg-slate-100 text-slate-700';
   }
 }
 
@@ -100,14 +100,14 @@ export function getTaskWarnings(task: {
   return warnings;
 }
 
-export function displayStatus(task: { overallStatus: string; doneStatus?: string | null }): {
+export function displayStatus(task: { overallStatus: string; lifecycleStatus?: string | null }): {
   label: string;
   color: string;
 } {
-  if (task.overallStatus === 'DONE' && task.doneStatus) {
+  if (task.lifecycleStatus) {
     return {
-      label: humanizeStatus(task.doneStatus),
-      color: doneStatusColor(task.doneStatus),
+      label: humanizeStatus(task.lifecycleStatus),
+      color: lifecycleStepColor(task.lifecycleStatus),
     };
   }
   return {

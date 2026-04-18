@@ -1,22 +1,21 @@
 import { useState } from 'react';
 import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, Eye, Hourglass, Layers, MessageSquare, Play, Plus, Square, X } from 'lucide-react';
-import { Task, TaskPhase, User } from '@/core/types/domain';
+import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, Task, TaskLifecycleStep, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
-import { PhaseStepList } from './phase-step-list';
 import {
   displayStatus,
   formatDate,
   formatDuration,
   formatTaskNumber,
   humanizeStatus,
+  lifecycleStepColor,
   priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
-import { usePhasesForTask, useTransitionPhase } from '@/core/hooks/use-phases';
+import { useLifecycleSteps, useLifecycleTransition } from '@/core/hooks/use-lifecycle';
 import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
-import { getNextStatuses, isPhaseComplete } from '@/core/utils/phase-transitions';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
@@ -39,7 +38,7 @@ interface Props {
 
 export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenChange }: Props) {
   const flags = useFeatureFlags();
-  const { data: phases } = usePhasesForTask(task?.uuid);
+  const { data: lifecycleSteps } = useLifecycleSteps(task?.uuid);
   const isEpic = task?.type === 'EPIC';
   const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
   const updateTask = useUpdateTask();
@@ -56,7 +55,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   const [titleDraft, setTitleDraft] = useState('');
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
-  const [activeTab, setActiveTab] = useState<'comments' | 'activity' | 'phases'>('comments');
+  const [activeTab, setActiveTab] = useState<'comments' | 'activity' | 'lifecycle'>('comments');
   const [timerTarget, setTimerTarget] = useState<string>('');
 
   if (!task) return null;
@@ -139,13 +138,11 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                     aria-label="Log time to"
                   >
                     <option value="">Select lifecycle</option>
-                    {phases && phases.length > 0 && phases.map((ph: TaskPhase) =>
-                      ph.steps.map((step) => (
-                        <option key={step.uuid} value={`phase:${ph.uuid}:${step.stepKey}`}>
-                          {humanizeStatus(ph.phaseType)} — {humanizeStatus(step.stepKey)}
-                        </option>
-                      )),
-                    )}
+                    {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((stepKey) => (
+                      <option key={stepKey} value={`step:${stepKey}`}>
+                        {humanizeStatus(stepKey)}
+                      </option>
+                    ))}
                     <option value="category:SUPPORT">Support</option>
                     <option value="category:DOCUMENTATION">Documentation</option>
                   </Select>
@@ -155,12 +152,12 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                   variant="secondary"
                   onClick={() => {
                     if (firstUser && task) {
-                      const isPhase = timerTarget.startsWith('phase:');
+                      const isStep = timerTarget.startsWith('step:');
                       const isCategory = timerTarget.startsWith('category:');
                       startTimer.mutate({
                         taskUuid: task.uuid,
                         userUuid: firstUser.uuid,
-                        ...(isPhase ? { phaseUuid: timerTarget.split(':')[1] } : {}),
+                        ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}),
                         ...(isCategory ? { category: timerTarget.split(':')[1] } : {}),
                       });
                     }
@@ -300,7 +297,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
             {([
               { key: 'comments' as const, label: 'Comments', icon: <MessageSquare size={14} /> },
               { key: 'activity' as const, label: 'Activity', icon: <Activity size={14} /> },
-              { key: 'phases' as const, label: 'Phases', icon: <Layers size={14} /> },
+              { key: 'lifecycle' as const, label: 'Lifecycle', icon: <Layers size={14} /> },
             ]).map((tab) => (
               <button
                 key={tab.key}
@@ -326,23 +323,18 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
               <ActivitySection taskId={task.id} />
             )}
 
-            {activeTab === 'phases' && (
+            {activeTab === 'lifecycle' && (
               <>
-                {phases && phases.length > 0 && (
-                  <div className="grid gap-4 md:grid-cols-2">
-                    {phases.map((phase: TaskPhase) => (
-                      <PhaseCard key={phase.uuid} phase={phase} />
-                    ))}
-                  </div>
+                {lifecycleSteps && lifecycleSteps.length > 0 && (
+                  <LifecycleStepList steps={lifecycleSteps} taskUuid={task.uuid} />
                 )}
 
-                {phases && phases.length === 0 && !isEpic && (
+                {(!lifecycleSteps || lifecycleSteps.length === 0) && !isEpic && (
                   <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-slate-600 dark:text-slate-400">
-                    No phase lifecycle for this task.
+                    No lifecycle for this task.
                   </div>
                 )}
 
-                {/* Epic subtasks section */}
                 {isEpic && task && (
                   <SubtaskSection task={task} projectKey={projectKey} projectUuid={projectUuid} />
                 )}
@@ -355,60 +347,71 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   );
 }
 
-function PhaseCard({ phase }: { phase: TaskPhase }) {
-  const transition = useTransitionPhase();
-  const nextStatuses = getNextStatuses(phase.phaseType, phase.status);
-  const completed = isPhaseComplete(phase.status);
+function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; taskUuid: string }) {
+  const transition = useLifecycleTransition();
+  const isPending = PENDING_STEPS as string[];
 
   return (
-    <div className="rounded-md border border-slate-200 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-700/50">
-      <div className="mb-2 flex items-center justify-between">
-        <div className="text-sm font-semibold text-slate-900 dark:text-white">{phase.phaseType}</div>
-        <Badge tone={completed ? 'bg-green-100 text-green-700' : undefined}>
-          {humanizeStatus(phase.status)}
-        </Badge>
-      </div>
+    <div className="space-y-1">
+      {steps.map((step) => {
+        const isActive = step.status === LifecycleStepStatus.Active;
+        const isDone = step.status === LifecycleStepStatus.Done;
+        const isSkipped = step.status === LifecycleStepStatus.Skipped;
+        const isPendingStep = isPending.includes(step.stepKey);
 
-      <PhaseStepList steps={phase.steps} />
+        return (
+          <div
+            key={step.uuid}
+            className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
+              isActive
+                ? 'bg-brand-50 border border-brand-200 dark:bg-brand-900/20 dark:border-brand-800'
+                : 'hover:bg-slate-50 dark:hover:bg-slate-800'
+            } ${isSkipped ? 'opacity-40' : ''}`}
+          >
+            <div className="w-5 text-center">
+              {isDone && <CheckCircle2 size={16} className="text-green-500" />}
+              {isActive && <Circle size={16} className="text-brand-500 fill-brand-500" />}
+              {isSkipped && <X size={16} className="text-slate-400" />}
+              {step.status === LifecycleStepStatus.Todo && <Circle size={16} className="text-slate-300 dark:text-slate-600" />}
+            </div>
 
-      {nextStatuses.length > 0 && (
-        <div className="mt-3 border-t border-slate-200 pt-3 dark:border-slate-600">
-          <div className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">Advance to:</div>
-          <div className="flex flex-wrap gap-1.5">
-            {nextStatuses.map((status) => (
+            <div className="flex-1 min-w-0">
+              <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
+                {humanizeStatus(step.stepKey)}
+              </span>
+              {step.timeSpentMinutes > 0 && (
+                <span className="ml-2 text-xs text-slate-400">{formatDuration(step.timeSpentMinutes)}</span>
+              )}
+            </div>
+
+            {step.assignee && !isPendingStep && (
+              <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} src={step.assignee.avatarUrl} size="sm" />
+            )}
+
+            {!isActive && !isSkipped && step.stepKey !== LifecycleStepKey.Done && (
+              <button
+                onClick={() => transition.mutate({ taskUuid, toStep: step.stepKey })}
+                disabled={transition.isPending}
+                className="rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/30"
+              >
+                Go here
+              </button>
+            )}
+
+            {step.stepKey === LifecycleStepKey.Done && !isDone && (
               <Button
-                key={status}
                 size="sm"
-                variant={status.includes('COMPLETED') ? 'primary' : 'secondary'}
-                onClick={() => transition.mutate({ phaseUuid: phase.uuid, toStatus: status })}
+                variant="primary"
+                onClick={() => transition.mutate({ taskUuid, toStep: LifecycleStepKey.Done })}
                 disabled={transition.isPending}
                 className="text-xs"
               >
-                {humanizeStatus(status)} <ArrowRight size={12} />
+                Mark Done
               </Button>
-            ))}
+            )}
           </div>
-          {transition.isError && (
-            <div className="mt-1.5 text-xs text-red-600">
-              {(transition.error as Error).message}
-            </div>
-          )}
-        </div>
-      )}
-
-      {phase.reviewRounds && phase.reviewRounds.length > 0 && (
-        <div className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-600">
-          <div className="text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Review rounds</div>
-          <ul className="mt-1 space-y-1 text-xs text-slate-600 dark:text-slate-400">
-            {phase.reviewRounds.map((r) => (
-              <li key={r.uuid} className="flex items-center justify-between">
-                <span>Round {r.roundNumber}</span>
-                <Badge>{humanizeStatus(r.status)}</Badge>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        );
+      })}
     </div>
   );
 }

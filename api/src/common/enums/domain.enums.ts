@@ -43,60 +43,55 @@ export enum TaskPriority {
   None = 'NONE',
 }
 
-export enum TaskDoneStatus {
-  PendingDeployment = 'PENDING_DEPLOYMENT',
-  PendingDemo = 'PENDING_DEMO',
-  PendingDocumentation = 'PENDING_DOCUMENTATION',
-  Completed = 'COMPLETED',
-}
+// ------------------ Legacy (kept for old entity files, not used in new code) ------------------
+export enum PhaseType { Design = 'DESIGN', Development = 'DEVELOPMENT' }
+export enum DesignStatus { Idle = 'IDLE', Completed = 'COMPLETED' }
+export enum DevStatus { Idle = 'IDLE', Completed = 'COMPLETED' }
+export type AnyPhaseStatus = DesignStatus | DevStatus;
+export enum PhaseAssignmentRole { Assignee = 'ASSIGNEE', Reviewer = 'REVIEWER' }
+export enum TaskDoneStatus { Completed = 'COMPLETED' }
+export enum EpicStatus { Todo = 'TODO', InProgress = 'IN_PROGRESS', Completed = 'COMPLETED' }
 
-// Simple container lifecycle used for EPIC tasks
-export enum EpicStatus {
-  Todo = 'TODO',
-  InProgress = 'IN_PROGRESS',
-  Completed = 'COMPLETED',
-}
-
-// ------------------ Phase types ------------------
-export enum PhaseType {
-  Design = 'DESIGN',
-  Development = 'DEVELOPMENT',
-}
-
-// Design phase state machine (per §3 and §9)
-export enum DesignStatus {
-  Idle = 'IDLE',
-  ResearchAndIdeation = 'RESEARCH_AND_IDEATION',
+// ------------------ Lifecycle ------------------
+export enum LifecycleStepKey {
+  Research = 'RESEARCH',
   PendingDesign = 'PENDING_DESIGN',
   Design = 'DESIGN',
   PendingDesignReview = 'PENDING_DESIGN_REVIEW',
   DesignReview = 'DESIGN_REVIEW',
-  PendingDesignCommentFixes = 'PENDING_DESIGN_COMMENT_FIXES',
+  PendingFixDesignComments = 'PENDING_FIX_DESIGN_COMMENTS',
   FixDesignComments = 'FIX_DESIGN_COMMENTS',
-  Completed = 'COMPLETED',
-}
-
-// Development phase state machine
-export enum DevStatus {
-  Idle = 'IDLE',
   PendingDevelopment = 'PENDING_DEVELOPMENT',
   Development = 'DEVELOPMENT',
-  PendingPrReviewAndTest = 'PENDING_PR_REVIEW_AND_TEST',
-  PrReviewAndTest = 'PR_REVIEW_AND_TEST',
-  PendingPrCommentFixes = 'PENDING_PR_COMMENT_FIXES',
-  FixPrComments = 'FIX_PR_COMMENTS',
-  Completed = 'COMPLETED',
+  PendingPrReview = 'PENDING_PR_REVIEW',
+  PrReview = 'PR_REVIEW',
+  PendingFixReviewComments = 'PENDING_FIX_REVIEW_COMMENTS',
+  FixReviewComments = 'FIX_REVIEW_COMMENTS',
+  Done = 'DONE',
 }
 
-// Phase status as stored in DB: a union of DesignStatus + DevStatus.
-// We persist as string and validate per phase type at the service layer.
-export type AnyPhaseStatus = DesignStatus | DevStatus;
-
-// ------------------ Phase assignment / review ------------------
-export enum PhaseAssignmentRole {
-  Assignee = 'ASSIGNEE',
-  Reviewer = 'REVIEWER',
+export enum LifecycleStepStatus {
+  Todo = 'TODO',
+  Active = 'ACTIVE',
+  Done = 'DONE',
+  Skipped = 'SKIPPED',
 }
+
+export const LIFECYCLE_STEP_ORDER: LifecycleStepKey[] = Object.values(LifecycleStepKey);
+
+export const REVIEW_STEPS: LifecycleStepKey[] = [
+  LifecycleStepKey.DesignReview,
+  LifecycleStepKey.PrReview,
+];
+
+export const PENDING_STEPS: LifecycleStepKey[] = [
+  LifecycleStepKey.PendingDesign,
+  LifecycleStepKey.PendingDesignReview,
+  LifecycleStepKey.PendingFixDesignComments,
+  LifecycleStepKey.PendingDevelopment,
+  LifecycleStepKey.PendingPrReview,
+  LifecycleStepKey.PendingFixReviewComments,
+];
 
 export enum ReviewRoundStatus {
   Pending = 'PENDING',
@@ -127,8 +122,7 @@ export enum ActivityAction {
   Commented = 'COMMENTED',
   Assigned = 'ASSIGNED',
   StatusChanged = 'STATUS_CHANGED',
-  PhaseStarted = 'PHASE_STARTED',
-  PhaseCompleted = 'PHASE_COMPLETED',
+  LifecycleTransition = 'LIFECYCLE_TRANSITION',
   ReviewRequested = 'REVIEW_REQUESTED',
   ReviewCompleted = 'REVIEW_COMPLETED',
   ChangesRequested = 'CHANGES_REQUESTED',

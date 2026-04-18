@@ -21,33 +21,40 @@ export enum TaskOverallStatus {
   Cancelled = 'CANCELLED',
 }
 
-export enum PhaseType {
-  Design = 'DESIGN',
-  Development = 'DEVELOPMENT',
-}
-
-export enum DesignStatus {
-  Idle = 'IDLE',
-  ResearchAndIdeation = 'RESEARCH_AND_IDEATION',
+export enum LifecycleStepKey {
+  Research = 'RESEARCH',
   PendingDesign = 'PENDING_DESIGN',
   Design = 'DESIGN',
   PendingDesignReview = 'PENDING_DESIGN_REVIEW',
   DesignReview = 'DESIGN_REVIEW',
-  PendingDesignCommentFixes = 'PENDING_DESIGN_COMMENT_FIXES',
+  PendingFixDesignComments = 'PENDING_FIX_DESIGN_COMMENTS',
   FixDesignComments = 'FIX_DESIGN_COMMENTS',
-  Completed = 'COMPLETED',
-}
-
-export enum DevStatus {
-  Idle = 'IDLE',
   PendingDevelopment = 'PENDING_DEVELOPMENT',
   Development = 'DEVELOPMENT',
-  PendingPrReviewAndTest = 'PENDING_PR_REVIEW_AND_TEST',
-  PrReviewAndTest = 'PR_REVIEW_AND_TEST',
-  PendingPrCommentFixes = 'PENDING_PR_COMMENT_FIXES',
-  FixPrComments = 'FIX_PR_COMMENTS',
-  Completed = 'COMPLETED',
+  PendingPrReview = 'PENDING_PR_REVIEW',
+  PrReview = 'PR_REVIEW',
+  PendingFixReviewComments = 'PENDING_FIX_REVIEW_COMMENTS',
+  FixReviewComments = 'FIX_REVIEW_COMMENTS',
+  Done = 'DONE',
 }
+
+export enum LifecycleStepStatus {
+  Todo = 'TODO',
+  Active = 'ACTIVE',
+  Done = 'DONE',
+  Skipped = 'SKIPPED',
+}
+
+export const LIFECYCLE_STEP_ORDER: LifecycleStepKey[] = Object.values(LifecycleStepKey);
+
+export const PENDING_STEPS: LifecycleStepKey[] = [
+  LifecycleStepKey.PendingDesign,
+  LifecycleStepKey.PendingDesignReview,
+  LifecycleStepKey.PendingFixDesignComments,
+  LifecycleStepKey.PendingDevelopment,
+  LifecycleStepKey.PendingPrReview,
+  LifecycleStepKey.PendingFixReviewComments,
+];
 
 export enum SquadRole {
   Lead = 'LEAD',
@@ -160,11 +167,31 @@ export interface ProjectList {
   color: string;
 }
 
-export enum TaskDoneStatus {
-  PendingDeployment = 'PENDING_DEPLOYMENT',
-  PendingDemo = 'PENDING_DEMO',
-  PendingDocumentation = 'PENDING_DOCUMENTATION',
-  Completed = 'COMPLETED',
+export interface TaskLifecycleStep {
+  id: number;
+  uuid: string;
+  taskId: number;
+  stepKey: LifecycleStepKey;
+  status: LifecycleStepStatus;
+  position: number;
+  assigneeId?: number | null;
+  assignee?: User | null;
+  estimatedMinutes?: number | null;
+  timeSpentMinutes: number;
+  enteredAt?: string | null;
+  completedAt?: string | null;
+}
+
+export interface TaskStatusLog {
+  id: number;
+  uuid: string;
+  taskId: number;
+  fromStep?: LifecycleStepKey | null;
+  toStep: LifecycleStepKey;
+  durationMinutes?: number | null;
+  actorId?: number | null;
+  actor?: User | null;
+  changedAt: string;
 }
 
 export interface Task {
@@ -181,7 +208,7 @@ export interface Task {
   description?: string | null;
   type: TaskType;
   overallStatus: TaskOverallStatus;
-  doneStatus?: TaskDoneStatus | null;
+  lifecycleStatus?: LifecycleStepKey | null;
   priority: TaskPriority;
   assigneeId?: number | null;
   assignee?: User | null;
@@ -197,36 +224,10 @@ export interface Task {
   subtaskCount?: number;
 }
 
-export interface PhaseStep {
-  id: number;
-  uuid: string;
-  taskPhaseId: number;
-  stepKey: string;
-  assigneeId?: number | null;
-  assignee?: User | null;
-  estimatedMinutes?: number | null;
-  actualMinutes?: number | null;
-  position: number;
-  state: 'done' | 'active' | 'upcoming';
-}
-
-export interface TaskPhase {
-  id: number;
-  uuid: string;
-  taskId: number;
-  phaseType: PhaseType;
-  status: string;
-  estimatedTotalMinutes: number;
-  startedAt?: string | null;
-  completedAt?: string | null;
-  steps: PhaseStep[];
-  reviewRounds?: ReviewRound[];
-}
-
 export interface ReviewRound {
   id: number;
   uuid: string;
-  taskPhaseId: number;
+  taskLifecycleStepId: number;
   roundNumber: number;
   status: 'PENDING' | 'IN_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED';
   reviewerId?: number | null;
@@ -288,7 +289,7 @@ export interface TimeEntry {
   uuid: string;
   taskId: number;
   task?: Task;
-  taskPhaseId?: number | null;
+  lifecycleStepKey?: string | null;
   category?: string | null;
   userId: number;
   description?: string | null;

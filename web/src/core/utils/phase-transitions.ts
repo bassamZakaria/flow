@@ -1,33 +1,26 @@
-import { DesignStatus, DevStatus, PhaseType } from '@/core/types/domain';
+import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS } from '@/core/types/domain';
 
-const DESIGN_NEXT: Record<string, string[]> = {
-  [DesignStatus.Idle]: [DesignStatus.ResearchAndIdeation],
-  [DesignStatus.ResearchAndIdeation]: [DesignStatus.PendingDesign, DesignStatus.Design],
-  [DesignStatus.PendingDesign]: [DesignStatus.Design],
-  [DesignStatus.Design]: [DesignStatus.PendingDesignReview, DesignStatus.DesignReview],
-  [DesignStatus.PendingDesignReview]: [DesignStatus.DesignReview],
-  [DesignStatus.DesignReview]: [DesignStatus.Completed, DesignStatus.PendingDesignCommentFixes],
-  [DesignStatus.PendingDesignCommentFixes]: [DesignStatus.FixDesignComments],
-  [DesignStatus.FixDesignComments]: [DesignStatus.PendingDesignReview, DesignStatus.DesignReview],
-  [DesignStatus.Completed]: [],
-};
-
-const DEV_NEXT: Record<string, string[]> = {
-  [DevStatus.Idle]: [DevStatus.PendingDevelopment, DevStatus.Development],
-  [DevStatus.PendingDevelopment]: [DevStatus.Development],
-  [DevStatus.Development]: [DevStatus.PendingPrReviewAndTest, DevStatus.PrReviewAndTest],
-  [DevStatus.PendingPrReviewAndTest]: [DevStatus.PrReviewAndTest],
-  [DevStatus.PrReviewAndTest]: [DevStatus.Completed, DevStatus.PendingPrCommentFixes],
-  [DevStatus.PendingPrCommentFixes]: [DevStatus.FixPrComments],
-  [DevStatus.FixPrComments]: [DevStatus.PendingPrReviewAndTest, DevStatus.PrReviewAndTest],
-  [DevStatus.Completed]: [],
-};
-
-export function getNextStatuses(phaseType: string, currentStatus: string): string[] {
-  if (phaseType === PhaseType.Design) return DESIGN_NEXT[currentStatus] ?? [];
-  return DEV_NEXT[currentStatus] ?? [];
+export function getAllLifecycleSteps(): LifecycleStepKey[] {
+  return LIFECYCLE_STEP_ORDER;
 }
 
-export function isPhaseComplete(status: string): boolean {
-  return status === DesignStatus.Completed || status === DevStatus.Completed;
+export function getWorkSteps(): LifecycleStepKey[] {
+  return LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s));
+}
+
+export function isPendingStep(stepKey: LifecycleStepKey): boolean {
+  return PENDING_STEPS.includes(stepKey);
+}
+
+export function isLifecycleDone(lifecycleStatus?: LifecycleStepKey | null): boolean {
+  return lifecycleStatus === LifecycleStepKey.Done;
+}
+
+export function stepVisualState(status: LifecycleStepStatus): 'done' | 'active' | 'upcoming' | 'skipped' {
+  switch (status) {
+    case LifecycleStepStatus.Done: return 'done';
+    case LifecycleStepStatus.Active: return 'active';
+    case LifecycleStepStatus.Skipped: return 'skipped';
+    default: return 'upcoming';
+  }
 }

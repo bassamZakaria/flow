@@ -3,7 +3,6 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, IsNull, Repository } from 'typeorm';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { TaskPhase } from '@/data-service/entities/task/task-phase.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
@@ -21,23 +20,16 @@ export class TimeTrackingService {
   constructor(
     @InjectRepository(TimeEntry) private readonly entryRepo: Repository<TimeEntry>,
     @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
-    @InjectRepository(TaskPhase) private readonly phaseRepo: Repository<TaskPhase>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  private async resolveRefs(dto: { taskUuid: string; phaseUuid?: string; userUuid: string }) {
+  private async resolveRefs(dto: { taskUuid: string; userUuid: string }) {
     const task = await this.taskRepo.findOne({ where: { uuid: dto.taskUuid } });
     if (!task) ExceptionUtility.notFound('Task', dto.taskUuid);
     const user = await this.userRepo.findOne({ where: { uuid: dto.userUuid } });
     if (!user) ExceptionUtility.notFound('User', dto.userUuid);
-    let phaseId: number | null = null;
-    if (dto.phaseUuid) {
-      const phase = await this.phaseRepo.findOne({ where: { uuid: dto.phaseUuid } });
-      if (!phase) ExceptionUtility.notFound('TaskPhase', dto.phaseUuid);
-      phaseId = phase!.id;
-    }
-    return { task: task!, user: user!, phaseId };
+    return { task: task!, user: user! };
   }
 
   async startTimer(dto: StartTimerDto): Promise<TimeEntry> {
@@ -58,7 +50,7 @@ export class TimeTrackingService {
 
       const entry = manager.create(TimeEntry, {
         taskId: refs.task.id,
-        taskPhaseId: refs.phaseId,
+        lifecycleStepKey: dto.lifecycleStepKey ?? null,
         category: dto.category ?? null,
         userId: refs.user.id,
         description: dto.description ?? null,
@@ -89,7 +81,7 @@ export class TimeTrackingService {
     const refs = await this.resolveRefs(dto);
     const entry = this.entryRepo.create({
       taskId: refs.task.id,
-      taskPhaseId: refs.phaseId,
+      lifecycleStepKey: dto.lifecycleStepKey ?? null,
       category: dto.category ?? null,
       userId: refs.user.id,
       description: dto.description ?? null,
@@ -130,7 +122,7 @@ export class TimeTrackingService {
     if (!user) ExceptionUtility.notFound('User', userUuid);
     return this.entryRepo.findOne({
       where: { userId: user!.id, endTime: IsNull() },
-      relations: { task: true, taskPhase: true },
+      relations: { task: true },
       order: { startTime: 'DESC' },
     });
   }

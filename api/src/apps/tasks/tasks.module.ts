@@ -10,8 +10,8 @@ import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entit
 import { TaskAssignee } from '@/data-service/entities/task/task-assignee.entity';
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
-import { TaskPhase } from '@/data-service/entities/task/task-phase.entity';
-import { PhaseStep } from '@/data-service/entities/task/phase-step.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
@@ -33,8 +33,8 @@ import { LabelsModule } from '../labels/labels.module';
       TaskAssignee,
       TaskRelationship,
       TaskWatcher,
-      TaskPhase,
-      PhaseStep,
+      TaskLifecycleStep,
+      TaskStatusLog,
       ReviewRound,
     ]),
     ProjectsModule,

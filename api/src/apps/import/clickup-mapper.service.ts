@@ -382,7 +382,7 @@ export class ClickUpMapperService {
       }
     }
 
-    await this.lifecycle.initializePhases(manager, saved);
+    await this.lifecycle.initializeLifecycle(manager, saved);
 
     result.counts.tasks.created++;
     return saved.id;

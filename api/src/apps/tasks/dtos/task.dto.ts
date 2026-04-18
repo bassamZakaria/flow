@@ -8,7 +8,6 @@ import {
 } from '@/common/decorators/field.decorators';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import {
-  TaskDoneStatus,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -76,9 +75,6 @@ export class UpdateTaskDto {
 
   @EnumField(() => TaskOverallStatus, { optional: true })
   overallStatus?: TaskOverallStatus;
-
-  @EnumField(() => TaskDoneStatus, { optional: true })
-  doneStatus?: TaskDoneStatus;
 
   @UUIDField({ optional: true })
   assigneeUuid?: string;

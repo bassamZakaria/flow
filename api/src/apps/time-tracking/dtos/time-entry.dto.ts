@@ -5,8 +5,8 @@ export class StartTimerDto {
   @UUIDField()
   taskUuid!: string;
 
-  @UUIDField({ optional: true })
-  phaseUuid?: string;
+  @StringField({ optional: true, maxLength: 40 })
+  lifecycleStepKey?: string;
 
   @StringField({ optional: true, maxLength: 50 })
   category?: string;
@@ -22,8 +22,8 @@ export class CreateManualEntryDto {
   @UUIDField()
   taskUuid!: string;
 
-  @UUIDField({ optional: true })
-  phaseUuid?: string;
+  @StringField({ optional: true, maxLength: 40 })
+  lifecycleStepKey?: string;
 
   @StringField({ optional: true, maxLength: 50 })
   category?: string;

@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { TaskPhase } from '@/data-service/entities/task/task-phase.entity';
-import { PhaseStep } from '@/data-service/entities/task/phase-step.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskDependency } from '@/data-service/entities/task/task-dependency.entity';
 import { UserCapacity } from '@/data-service/entities/user/user-capacity.entity';
 import { SchedulingController } from './scheduling.controller';
@@ -11,7 +10,7 @@ import { ProjectsModule } from '../projects/projects.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Task, TaskPhase, PhaseStep, TaskDependency, UserCapacity]),
+    TypeOrmModule.forFeature([Task, TaskLifecycleStep, TaskDependency, UserCapacity]),
     ProjectsModule,
   ],
   controllers: [SchedulingController],

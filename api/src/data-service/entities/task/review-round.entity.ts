@@ -1,18 +1,18 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseUuidEntity } from '../base-uuid.entity';
 import { ReviewRoundStatus } from '@/common/enums/domain.enums';
-import { TaskPhase } from './task-phase.entity';
+import { TaskLifecycleStep } from './task-lifecycle-step.entity';
 import { User } from '../user/user.entity';
 
 @Entity('review_round')
 export class ReviewRound extends BaseUuidEntity {
-  @ManyToOne(() => TaskPhase, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'task_phase_id' })
-  taskPhase!: TaskPhase;
+  @ManyToOne(() => TaskLifecycleStep, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'task_lifecycle_step_id' })
+  lifecycleStep!: TaskLifecycleStep;
 
   @Index()
-  @Column({ name: 'task_phase_id', type: 'int' })
-  taskPhaseId!: number;
+  @Column({ name: 'task_lifecycle_step_id', type: 'int' })
+  taskLifecycleStepId!: number;
 
   @Column({ type: 'int' })
   roundNumber!: number;
