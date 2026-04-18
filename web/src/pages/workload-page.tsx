@@ -183,7 +183,7 @@ export function WorkloadPage() {
           <Select
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value as DateRange)}
-            className="w-44"
+            className="w-full sm:w-44"
           >
             <option value="week">This week (5 days)</option>
             <option value="month">This month (22 days)</option>

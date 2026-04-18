@@ -149,7 +149,7 @@ export function MembersPage() {
                     });
                   }
                 }}
-                className="h-7 w-28 text-xs"
+                className="h-7 w-full sm:w-28 text-xs"
               >
                 <option value="ADMIN">Admin</option>
                 <option value="MEMBER">Member</option>

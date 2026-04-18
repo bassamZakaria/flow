@@ -9,6 +9,7 @@ import { useWorkspaces } from '@/core/hooks/use-workspaces';
 import { Card } from '@/ui/primitives/card';
 import { Input, Select } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
+import { Skeleton } from '@/ui/components/shared/skeleton';
 import { formatDuration } from '@/core/utils/formatters';
 import { TimeEntry, User } from '@/core/types/domain';
 
@@ -118,15 +119,15 @@ export function TimesheetsPage() {
           <Card className="flex flex-wrap items-end gap-4 p-4">
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">From</label>
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40" />
+              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-40" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">To</label>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-40" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">User</label>
-              <Select value={selectedUser} onChange={(e) => setSelectedUser(e.target.value)} className="w-48">
+              <Select value={selectedUser} onChange={(e) => setSelectedUser(e.target.value)} className="w-full sm:w-48">
                 <option value="">All users</option>
                 {users.map((u) => (
                   <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
@@ -138,7 +139,11 @@ export function TimesheetsPage() {
             </div>
           </Card>
 
-          {isLoading && <div className="text-sm text-slate-500">Loading...</div>}
+          {isLoading && (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-lg" />)}
+            </div>
+          )}
 
           {byUser.map((row) => (
             <Card key={row.user?.uuid ?? 'unknown'} className="p-4">
@@ -205,15 +210,15 @@ export function TimesheetsPage() {
           <Card className="flex flex-wrap items-end gap-4 p-4">
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">From</label>
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40" />
+              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-40" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">To</label>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-40" />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Project</label>
-              <Select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)} className="w-48">
+              <Select value={selectedProject} onChange={(e) => setSelectedProject(e.target.value)} className="w-full sm:w-48">
                 <option value="">All projects</option>
                 {projects.map((p) => (
                   <option key={p.uuid} value={p.uuid}>{p.name}</option>
@@ -222,7 +227,11 @@ export function TimesheetsPage() {
             </div>
           </Card>
 
-          {evaLoading && <div className="text-sm text-slate-500">Loading...</div>}
+          {evaLoading && (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
+            </div>
+          )}
 
           {evaData && (
             <>

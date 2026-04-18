@@ -216,7 +216,7 @@ function SpaceNode({
           style={{ background: space.color }}
           aria-hidden
         />
-        <span className="font-semibold text-slate-900 dark:text-white">{space.name}</span>
+        <span className="truncate font-semibold text-slate-900 dark:text-white">{space.name}</span>
         <span className="ml-auto text-xs text-slate-400 dark:text-slate-500">
           {totalProjects} {totalProjects === 1 ? 'project' : 'projects'}
         </span>
@@ -295,7 +295,7 @@ function FolderNode({
         ) : (
           <FolderClosed size={14} className="text-amber-500" />
         )}
-        <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+        <span className="truncate text-sm font-medium text-slate-700 dark:text-slate-300">
           {folder.name}
         </span>
         <span className="ml-auto text-xs text-slate-400 dark:text-slate-500">
