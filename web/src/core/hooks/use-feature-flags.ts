@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { featureFlagsApi, FeatureFlags } from '@/core/api/endpoints/feature-flags.api';
 
-const DEFAULTS: FeatureFlags = { authEnabled: false, watchersEnabled: true };
+const DEFAULTS: FeatureFlags = { authEnabled: false, watchersEnabled: false, checklistsEnabled: false };
 
 export function useFeatureFlags() {
   const { data } = useQuery({

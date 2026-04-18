@@ -14,6 +14,7 @@ export class FeatureFlagsController {
       authEnabled: env.FEATURE_AUTH_ENABLED,
       googleClientId: env.FEATURE_AUTH_ENABLED ? env.GOOGLE_CLIENT_ID : undefined,
       watchersEnabled: env.FEATURE_WATCHERS_ENABLED,
+      checklistsEnabled: env.FEATURE_CHECKLISTS_ENABLED,
     };
   }
 }
