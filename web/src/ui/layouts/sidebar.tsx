@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Layers, LayoutDashboard, Star, Tag, Users, Users2, X } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Layers, LayoutDashboard, Plane, Star, Tag, Users, Users2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
@@ -19,6 +19,11 @@ const NAV = [
   { to: '/labels', label: 'Labels', icon: Tag },
   { to: '/members', label: 'Members', icon: Users },
   { to: '/import', label: 'Import ClickUp', icon: Download },
+];
+
+const HR_NAV = [
+  { to: '/hr/requests', label: 'My Time Off', icon: Plane },
+  { to: '/hr/calendar', label: 'Team Calendar', icon: CalendarDays },
 ];
 
 export function Sidebar() {
@@ -62,6 +67,37 @@ export function Sidebar() {
             );
           })}
         </ul>
+
+        {/* HR */}
+        <div className="mt-4">
+          <div className="mb-1 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <Plane size={12} aria-hidden="true" />
+            HR
+          </div>
+          <ul className="space-y-1" role="list">
+            {HR_NAV.map(({ to, label, icon: Icon }) => {
+              const active = location.pathname.startsWith(to);
+              return (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
+                    aria-current={active ? 'page' : undefined}
+                    className={clsx(
+                      'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
+                      active
+                        ? 'bg-brand-500/10 text-brand-400'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200',
+                    )}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
         {/* Spaces — full hierarchy: Space → Folder → Project */}
         {hierarchyData && hierarchyData.spaces.length > 0 && (

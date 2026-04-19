@@ -28,6 +28,8 @@ import { StandupModule } from '@/apps/standup/standup.module';
 import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
+import { HrModule } from '@/apps/hr/hr.module';
+import { IntegrationsModule } from '@/apps/integrations/integrations.module';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { SeederModule } from '@/database/seeder/seeder.module';
 import { getEnv } from '@/environments';
@@ -56,6 +58,8 @@ import { getEnv } from '@/environments';
     SavedViewsModule,
     SquadsModule,
     FeatureFlagsModule,
+    IntegrationsModule,
+    HrModule,
     SeederModule,
   ],
   providers: [

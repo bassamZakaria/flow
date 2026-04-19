@@ -112,6 +112,18 @@ export class Environment {
 
   @IsString()
   @IsOptional()
+  GOOGLE_CLIENT_SECRET: string = '';
+
+  @IsString()
+  @IsOptional()
+  GOOGLE_CALENDAR_REDIRECT_URI: string = '';
+
+  @IsString()
+  @IsOptional()
+  APP_URL: string = 'http://localhost:4000';
+
+  @IsString()
+  @IsOptional()
   AUTH_ALLOWED_DOMAIN: string = '';
 
   // --- GitHub webhook ---
@@ -149,6 +161,9 @@ export function getEnv(): Environment {
     FEATURE_CHECKLISTS_ENABLED:
       process.env.FEATURE_CHECKLISTS_ENABLED !== undefined ? toBool(process.env.FEATURE_CHECKLISTS_ENABLED) : undefined,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+    GOOGLE_CALENDAR_REDIRECT_URI: process.env.GOOGLE_CALENDAR_REDIRECT_URI,
+    APP_URL: process.env.APP_URL,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
   };
