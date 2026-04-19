@@ -12,6 +12,18 @@ import {
   TaskPriority,
   TaskType,
 } from '@/common/enums/domain.enums';
+import { IsIn, IsInt, IsOptional, Max, Min, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class TaskRecurrenceDto {
+  @IsIn(['DAILY', 'WEEKLY', 'MONTHLY'])
+  freq!: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  interval!: number;
+}
 
 export class CreateTaskDto {
   @UUIDField()
@@ -93,6 +105,11 @@ export class UpdateTaskDto {
 
   @DateField({ optional: true })
   startDate?: Date;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => TaskRecurrenceDto)
+  recurrence?: TaskRecurrenceDto | null;
 }
 
 export class MoveTaskDto {

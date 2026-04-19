@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, ExternalLink, Eye, GitPullRequest, Hourglass, Layers, MessageSquare, Play, Plus, Square, Trash2, X } from 'lucide-react';
-import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, Task, TaskLifecycleStep, User } from '@/core/types/domain';
+import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, ExternalLink, Eye, GitPullRequest, Hourglass, Layers, MessageSquare, Play, Plus, Repeat, Square, Trash2, X } from 'lucide-react';
+import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, Task, TaskLifecycleStep, TaskRecurrence, User, formatRecurrence, parseRecurrence } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import {
   displayStatus,
@@ -174,6 +174,20 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                 <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
               )}
             </div>
+          </div>
+
+          {/* Repeat */}
+          <div className="flex items-center gap-3">
+            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Repeat</span>
+            <RecurrenceSelect
+              value={parseRecurrence(task.recurrence)}
+              onChange={(next) =>
+                updateTask.mutate({
+                  uuid: task.uuid,
+                  patch: { recurrence: next } as Record<string, unknown>,
+                })
+              }
+            />
           </div>
 
           {/* Estimate */}
@@ -696,6 +710,54 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
           ))}
         </Select>
       </div>
+    </div>
+  );
+}
+
+// -----------------------------------------------------------------------
+// Recurrence selector
+// -----------------------------------------------------------------------
+
+function RecurrenceSelect({
+  value,
+  onChange,
+}: {
+  value: TaskRecurrence | null;
+  onChange: (next: TaskRecurrence | null) => void;
+}) {
+  const current = value ? `${value.freq}:${value.interval}` : '';
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <Repeat
+        size={12}
+        className={value ? 'text-brand-500' : 'text-slate-400'}
+        aria-hidden="true"
+      />
+      <Select
+        value={current}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (!v) onChange(null);
+          else {
+            const [freq, interval] = v.split(':');
+            onChange({
+              freq: freq as 'DAILY' | 'WEEKLY' | 'MONTHLY',
+              interval: parseInt(interval, 10),
+            });
+          }
+        }}
+        className="h-7 min-w-0 flex-1 text-xs"
+        aria-label="Task recurrence"
+      >
+        <option value="">Does not repeat</option>
+        <option value="DAILY:1">Daily</option>
+        <option value="WEEKLY:1">Weekly</option>
+        <option value="WEEKLY:2">Every 2 weeks</option>
+        <option value="MONTHLY:1">Monthly</option>
+      </Select>
+      {value && (
+        <span className="shrink-0 text-[10px] text-slate-400">{formatRecurrence(value)}</span>
+      )}
     </div>
   );
 }

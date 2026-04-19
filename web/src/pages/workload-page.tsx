@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, Users } from 'lucide-react';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useUsers } from '@/core/hooks/use-users';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
@@ -72,8 +72,7 @@ export function WorkloadPage() {
   const [dateRange, setDateRange] = useState<DateRange>('week');
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
 
-  const { data: workspacesData } = useWorkspaces();
-  const workspace = workspacesData?.items[0];
+  const { workspace } = useCurrentWorkspace();
   const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
   const projects = projectsData?.items ?? [];
   const { data: usersData } = useUsers();

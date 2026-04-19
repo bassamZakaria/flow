@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Plus, Shield, Trash2, Users } from 'lucide-react';
 import {
-  useWorkspaces,
   useWorkspaceMembers,
   useAddWorkspaceMember,
   useUpdateWorkspaceMemberRole,
   useRemoveWorkspaceMember,
 } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
 import { WorkspaceMember } from '@/core/types/domain';
 import { Card } from '@/ui/primitives/card';
@@ -24,8 +24,7 @@ const ROLE_COLORS: Record<string, string> = {
 };
 
 export function MembersPage() {
-  const { data: wsData } = useWorkspaces();
-  const workspace = wsData?.items?.[0];
+  const { workspace } = useCurrentWorkspace();
 
   const { data: members, isLoading } = useWorkspaceMembers(workspace?.uuid);
   const { data: usersData } = useUsers();

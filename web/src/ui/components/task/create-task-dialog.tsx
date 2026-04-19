@@ -4,7 +4,7 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select, Textarea } from '@/ui/primitives/input';
 import { useCreateTask } from '@/core/hooks/use-tasks';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
 import { apiClient } from '@/core/api/client';
 import { Label, ProjectList } from '@/core/types/domain';
@@ -26,8 +26,7 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
   const createTask = useCreateTask();
   const { data: usersData } = useUsers();
 
-  const { data: wsData } = useWorkspaces();
-  const ws = wsData?.items?.[0];
+  const { workspace: ws } = useCurrentWorkspace();
   const { data: labels } = useQuery({
     queryKey: ['labels', ws?.uuid],
     queryFn: () => apiClient.get<Label[]>(`/workspaces/${ws!.uuid}/labels`),

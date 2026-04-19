@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pencil, Plus, Tag, Trash2 } from 'lucide-react';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useLabels, useCreateLabel, useUpdateLabel, useDeleteLabel } from '@/core/hooks/use-labels';
 import { Label } from '@/core/types/domain';
 import { Card } from '@/ui/primitives/card';
@@ -14,8 +14,7 @@ const PRESET_COLORS = [
 ];
 
 export function LabelsPage() {
-  const { data: wsData } = useWorkspaces();
-  const workspace = wsData?.items?.[0];
+  const { workspace } = useCurrentWorkspace();
 
   const { data: labelsData, isLoading } = useLabels(workspace?.uuid);
   const labels = labelsData?.items ?? [];

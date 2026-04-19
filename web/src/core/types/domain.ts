@@ -222,6 +222,40 @@ export interface Task {
   labels?: Label[];
   subtasks?: Task[];
   subtaskCount?: number;
+  recurrence?: string | null;
+}
+
+export interface TaskRecurrence {
+  freq: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  interval: number;
+}
+
+export function parseRecurrence(raw: string | null | undefined): TaskRecurrence | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<TaskRecurrence>;
+    if (
+      parsed &&
+      (parsed.freq === 'DAILY' || parsed.freq === 'WEEKLY' || parsed.freq === 'MONTHLY') &&
+      typeof parsed.interval === 'number' &&
+      parsed.interval >= 1
+    ) {
+      return { freq: parsed.freq, interval: parsed.interval };
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+export function formatRecurrence(rec: TaskRecurrence | null): string {
+  if (!rec) return '';
+  const { freq, interval } = rec;
+  if (interval === 1) {
+    return freq === 'DAILY' ? 'Daily' : freq === 'WEEKLY' ? 'Weekly' : 'Monthly';
+  }
+  const unit = freq === 'DAILY' ? 'days' : freq === 'WEEKLY' ? 'weeks' : 'months';
+  return `Every ${interval} ${unit}`;
 }
 
 export interface ReviewRound {

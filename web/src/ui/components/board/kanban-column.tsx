@@ -39,10 +39,10 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
 
   return (
     <div ref={setSortableRef} style={style} data-cy="kanban-column" className="flex h-full w-72 shrink-0 flex-col">
-      <div className="flex items-center justify-between rounded-t-md border border-b-0 border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+      <div className="group flex items-center justify-between rounded-t-md border border-b-0 border-slate-200 bg-slate-50 px-3 py-2 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-800/60">
         <div className="flex items-center gap-2">
           <button
-            className="cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing dark:text-slate-500 dark:hover:text-slate-300"
+            className="cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-slate-500 active:cursor-grabbing dark:text-slate-500 dark:hover:text-slate-300"
             {...attributes}
             {...listeners}
             aria-label={`Drag column ${column.name}`}
