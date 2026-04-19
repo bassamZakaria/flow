@@ -38,3 +38,38 @@ export function useStopTimer() {
     onError: (err) => error((err as Error).message),
   });
 }
+
+export function useTimesheetWeekly(weekStart: string, userUuid?: string) {
+  return useQuery({
+    queryKey: ['timesheet-weekly', weekStart, userUuid],
+    queryFn: () => timeTrackingApi.timesheetWeekly({ weekStart, ...(userUuid ? { userUuid } : {}) }),
+  });
+}
+
+export function useDeleteTimeEntry() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: (uuid: string) => timeTrackingApi.deleteEntry(uuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['timesheet-weekly'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['timesheets'], refetchType: 'all' });
+      success('Time entry deleted');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
+export function useCreateManualEntry() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: timeTrackingApi.createManual,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['timesheet-weekly'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['timesheets'], refetchType: 'all' });
+      success('Time entry added');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}

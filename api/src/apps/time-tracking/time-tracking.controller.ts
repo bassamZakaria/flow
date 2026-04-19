@@ -8,6 +8,7 @@ import {
   ReportSummaryDto,
   RunningTimerQueryDto,
   StartTimerDto,
+  TimesheetWeeklyDto,
   UpdateTimeEntryDto,
 } from './dtos/time-entry.dto';
 
@@ -61,5 +62,10 @@ export class TimeTrackingController {
   @Get('reports/estimates-vs-actuals')
   estimatesVsActuals(@Query() dto: EstimatesVsActualsDto) {
     return this.timeTrackingService.estimatesVsActuals(dto);
+  }
+
+  @Get('reports/timesheet-weekly')
+  timesheetWeekly(@Query() dto: TimesheetWeeklyDto) {
+    return this.timeTrackingService.timesheetWeekly(dto);
   }
 }

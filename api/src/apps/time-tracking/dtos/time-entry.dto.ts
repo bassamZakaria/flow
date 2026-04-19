@@ -92,3 +92,11 @@ export class EstimatesVsActualsDto {
   @DateField({ optional: true })
   to?: Date;
 }
+
+export class TimesheetWeeklyDto {
+  @DateField()
+  weekStart!: Date;
+
+  @UUIDField({ optional: true })
+  userUuid?: string;
+}

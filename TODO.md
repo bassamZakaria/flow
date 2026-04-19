@@ -1,5 +1,9 @@
 # FlowPilot — Upcoming Tasks
 
+## TODO
+- [ ] **Mini HR system — Vacation requests + Calendar** — HR module to request vacations/time-off, update the internal calendar, and integrate with Google Calendar for syncing
+- [ ] **Timesheet app (ClickUp-style)** — Replicate ClickUp's timesheet feature with the same icons, layout, and placement
+
 ## Completed
 - [x] **Time logging with category dropdown** — timer on task header with dropdown to select lifecycle step or category (Support, Documentation)
 - [x] **Task status & lifecycle overhaul** — computed display status, surface doneStatus in UI, phase step badges

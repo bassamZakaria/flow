@@ -12,6 +12,7 @@ import {
   ListTimeEntriesDto,
   ReportSummaryDto,
   StartTimerDto,
+  TimesheetWeeklyDto,
   UpdateTimeEntryDto,
 } from './dtos/time-entry.dto';
 
@@ -250,5 +251,175 @@ export class TimeTrackingService {
       : null;
 
     return { items, totals };
+  }
+
+  async timesheetWeekly(dto: TimesheetWeeklyDto): Promise<{
+    weekStart: string;
+    weekEnd: string;
+    days: string[];
+    members: Array<{
+      userId: number;
+      userUuid: string;
+      firstName: string;
+      lastName: string;
+      email: string;
+      avatarUrl: string | null;
+      daily: Record<string, number>;
+      total: number;
+      entries: Array<{
+        uuid: string;
+        taskId: number;
+        taskTitle: string;
+        taskNumber: number;
+        projectKey: string;
+        description: string | null;
+        date: string;
+        durationMinutes: number;
+        isManual: boolean;
+        startTime: string;
+        endTime: string | null;
+      }>;
+    }>;
+    dailyTotals: Record<string, number>;
+    grandTotal: number;
+  }> {
+    const toLocalDate = (dt: Date) => {
+      const yy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      return `${yy}-${mm}-${dd}`;
+    };
+
+    // Parse weekStart as local date regardless of timezone
+    const inputDate = dto.weekStart instanceof Date ? dto.weekStart : new Date(dto.weekStart);
+    const weekStart = new Date(
+      inputDate.getFullYear(),
+      inputDate.getMonth(),
+      inputDate.getDate(),
+    );
+    if (isNaN(weekStart.getTime())) {
+      ExceptionUtility.badRequest('Invalid weekStart');
+    }
+    const day = weekStart.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    weekStart.setDate(weekStart.getDate() + diff);
+
+    const weekEnd = new Date(weekStart);
+    weekEnd.setDate(weekEnd.getDate() + 6);
+    weekEnd.setHours(23, 59, 59, 999);
+
+    const days: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(weekStart);
+      d.setDate(d.getDate() + i);
+      days.push(toLocalDate(d));
+    }
+
+    const qb = this.entryRepo.createQueryBuilder('e')
+      .leftJoinAndSelect('e.task', 't')
+      .leftJoinAndSelect('t.project', 'p')
+      .leftJoinAndSelect('e.user', 'u')
+      .where('e.start_time >= :start', { start: weekStart.toISOString() })
+      .andWhere('e.start_time <= :end', { end: weekEnd.toISOString() })
+      .andWhere('e.end_time IS NOT NULL')
+      .orderBy('e.start_time', 'ASC');
+
+    if (dto.userUuid) {
+      const user = await this.userRepo.findOne({ where: { uuid: dto.userUuid } });
+      if (user) qb.andWhere('e.user_id = :uid', { uid: user.id });
+    }
+
+    const entries = await qb.getMany();
+
+    const memberMap = new Map<number, {
+      userId: number;
+      userUuid: string;
+      firstName: string;
+      lastName: string;
+      email: string;
+      avatarUrl: string | null;
+      daily: Record<string, number>;
+      total: number;
+      entries: Array<{
+        uuid: string;
+        taskId: number;
+        taskTitle: string;
+        taskNumber: number;
+        projectKey: string;
+        description: string | null;
+        date: string;
+        durationMinutes: number;
+        isManual: boolean;
+        startTime: string;
+        endTime: string | null;
+      }>;
+    }>();
+
+    const dailyTotals: Record<string, number> = {};
+    for (const d of days) dailyTotals[d] = 0;
+    let grandTotal = 0;
+
+    const safeIso = (val: unknown): string | null => {
+      if (!val) return null;
+      const dt = val instanceof Date ? val : new Date(val as string);
+      return isNaN(dt.getTime()) ? null : dt.toISOString();
+    };
+
+    for (const e of entries) {
+      const dur = e.durationMinutes ?? 0;
+      const startDate = e.startTime instanceof Date ? e.startTime : new Date(e.startTime as any);
+      if (isNaN(startDate.getTime())) continue;
+      const dateKey = toLocalDate(startDate);
+
+      if (!memberMap.has(e.userId)) {
+        const daily: Record<string, number> = {};
+        for (const d of days) daily[d] = 0;
+        memberMap.set(e.userId, {
+          userId: e.userId,
+          userUuid: e.user?.uuid ?? '',
+          firstName: e.user?.firstName ?? '',
+          lastName: e.user?.lastName ?? '',
+          email: e.user?.email ?? '',
+          avatarUrl: (e.user as any)?.avatarUrl ?? null,
+          daily,
+          total: 0,
+          entries: [],
+        });
+      }
+
+      const member = memberMap.get(e.userId)!;
+      if (member.daily[dateKey] !== undefined) {
+        member.daily[dateKey] += dur;
+      }
+      member.total += dur;
+
+      member.entries.push({
+        uuid: e.uuid,
+        taskId: e.taskId,
+        taskTitle: e.task?.title ?? `Task #${e.taskId}`,
+        taskNumber: e.task?.taskNumber ?? 0,
+        projectKey: (e.task as any)?.project?.key ?? '',
+        description: e.description ?? null,
+        date: dateKey,
+        durationMinutes: dur,
+        isManual: e.isManual,
+        startTime: safeIso(e.startTime) ?? '',
+        endTime: safeIso(e.endTime),
+      });
+
+      if (dailyTotals[dateKey] !== undefined) {
+        dailyTotals[dateKey] += dur;
+      }
+      grandTotal += dur;
+    }
+
+    return {
+      weekStart: toLocalDate(weekStart),
+      weekEnd: toLocalDate(weekEnd),
+      days,
+      members: Array.from(memberMap.values()).sort((a, b) => b.total - a.total),
+      dailyTotals,
+      grandTotal,
+    };
   }
 }
