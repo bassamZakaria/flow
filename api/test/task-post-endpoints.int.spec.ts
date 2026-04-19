@@ -12,7 +12,8 @@ import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entit
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
 import { TaskDependency } from '@/data-service/entities/task/task-dependency.entity';
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
-import { TaskPhase } from '@/data-service/entities/task/task-phase.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { LIFECYCLE_STEP_ORDER } from '@/common/enums/domain.enums';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import {
   DependencyType,
@@ -112,26 +113,30 @@ describe('Task Creation', () => {
     expect(task.startDate).toBeTruthy();
   });
 
-  it('3. creates task of type BUG with 2 phases', async () => {
+  it('3. creates task of type BUG with full lifecycle steps', async () => {
     const task = await tasks.create({
       projectUuid: project.uuid,
       title: 'Bug task',
       type: TaskType.Bug,
     });
 
-    const phases = await ds.getRepository(TaskPhase).find({ where: { taskId: task.id } });
-    expect(phases).toHaveLength(2);
+    const steps = await ds
+      .getRepository(TaskLifecycleStep)
+      .find({ where: { taskId: task.id } });
+    expect(steps).toHaveLength(LIFECYCLE_STEP_ORDER.length);
   });
 
-  it('4. creates task of type EPIC with 0 phases', async () => {
+  it('4. creates task of type EPIC with 0 lifecycle steps', async () => {
     const task = await tasks.create({
       projectUuid: project.uuid,
       title: 'Epic task',
       type: TaskType.Epic,
     });
 
-    const phases = await ds.getRepository(TaskPhase).find({ where: { taskId: task.id } });
-    expect(phases).toHaveLength(0);
+    const steps = await ds
+      .getRepository(TaskLifecycleStep)
+      .find({ where: { taskId: task.id } });
+    expect(steps).toHaveLength(0);
   });
 
   it('5. task numbers are sequential per project (1, 2, 3...)', async () => {

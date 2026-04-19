@@ -23,6 +23,14 @@ import { ActivityModule } from '@/apps/activity/activity.module';
 import { ImportModule } from '@/apps/import/import.module';
 import { SpacesModule } from '@/apps/spaces/spaces.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
+import { AuthModule } from '@/apps/auth/auth.module';
+import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
+import { HrModule } from '@/apps/hr/hr.module';
+import { IntegrationsModule } from '@/apps/integrations/integrations.module';
+import { PullRequestsModule } from '@/apps/pull-requests/pull-requests.module';
+import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
+import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
+import { StandupModule } from '@/apps/standup/standup.module';
 
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({
@@ -51,6 +59,14 @@ export async function createTestApp(): Promise<INestApplication> {
       ActivityModule,
       ImportModule,
       SquadsModule,
+      AuthModule,
+      FeatureFlagsModule,
+      HrModule,
+      IntegrationsModule,
+      PullRequestsModule,
+      SavedViewsModule,
+      SchedulingModule,
+      StandupModule,
     ],
     providers: [
       {

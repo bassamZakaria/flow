@@ -1,0 +1,161 @@
+import { INestApplication } from '@nestjs/common';
+import { createTestApp } from './helpers/test-app';
+import { UsersService } from '@/apps/users/users.service';
+import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
+import { ProjectsService } from '@/apps/projects/projects.service';
+import { TasksService } from '@/apps/tasks/tasks.service';
+import { PullRequestsService, GitHubPrPayload } from '@/apps/pull-requests/pull-requests.service';
+import { PullRequestStatus } from '@/data-service/entities/task/task-pull-request.entity';
+
+let app: INestApplication;
+let users: UsersService;
+let workspaces: WorkspacesService;
+let projects: ProjectsService;
+let tasks: TasksService;
+let prs: PullRequestsService;
+
+let counter = 0;
+const ue = (p: string) => `${p}-${++counter}@test.local`;
+
+function makeLetterKey(prefix: string): string {
+  const base = prefix.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3);
+  const suffix = String.fromCharCode(65 + (counter % 26)) + String.fromCharCode(65 + ((counter / 26) | 0) % 26);
+  return (base + suffix).slice(0, 5);
+}
+
+async function seedTask(prefix: string) {
+  const user = await users.create({ email: ue(prefix), firstName: prefix, lastName: 'User' });
+  const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
+  const key = makeLetterKey(prefix);
+  const project = await projects.create({ workspaceUuid: ws.uuid, name: `${prefix} Project`, key });
+  const task = await tasks.create({ projectUuid: project.uuid, title: `${prefix} task` });
+  return { user, ws, project, task, key };
+}
+
+beforeAll(async () => {
+  app = await createTestApp();
+  users = app.get(UsersService);
+  workspaces = app.get(WorkspacesService);
+  projects = app.get(ProjectsService);
+  tasks = app.get(TasksService);
+  prs = app.get(PullRequestsService);
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+describe('PullRequests', () => {
+  describe('url parsing', () => {
+    it('parses a valid GitHub PR URL', () => {
+      expect(prs.parsePrUrl('https://github.com/acme/repo/pull/42')).toEqual({
+        repo: 'acme/repo',
+        number: 42,
+      });
+    });
+
+    it('returns null for a non-GitHub URL', () => {
+      expect(prs.parsePrUrl('https://example.com/pulls/1')).toBeNull();
+    });
+
+    it('extracts TASK keys from free text', () => {
+      const keys = prs.extractTaskKeys('Fixes ABC-12 and XY-7 (ignore abc-1 lowercase)');
+      expect(keys).toEqual([
+        { projectKey: 'ABC', taskNumber: 12 },
+        { projectKey: 'XY', taskNumber: 7 },
+      ]);
+    });
+  });
+
+  describe('addToTask', () => {
+    it('links a PR to a task', async () => {
+      const { task } = await seedTask('prA');
+      const pr = await prs.addToTask(task.uuid, 'https://github.com/acme/repo/pull/10');
+      expect(pr.number).toBe(10);
+      expect(pr.repo).toBe('acme/repo');
+      expect(pr.status).toBe(PullRequestStatus.Open);
+    });
+
+    it('is idempotent on the same PR url', async () => {
+      const { task } = await seedTask('prB');
+      const a = await prs.addToTask(task.uuid, 'https://github.com/acme/repo/pull/20');
+      const b = await prs.addToTask(task.uuid, 'https://github.com/acme/repo/pull/20');
+      expect(a.uuid).toBe(b.uuid);
+    });
+
+    it('rejects a malformed URL', async () => {
+      const { task } = await seedTask('prC');
+      await expect(prs.addToTask(task.uuid, 'not-a-url')).rejects.toThrow();
+    });
+
+    it('rejects when task does not exist', async () => {
+      await expect(
+        prs.addToTask('00000000-0000-0000-0000-000000000000', 'https://github.com/a/b/pull/1'),
+      ).rejects.toThrow();
+    });
+  });
+
+  describe('list / remove', () => {
+    it('lists PRs for a task', async () => {
+      const { task } = await seedTask('prD');
+      await prs.addToTask(task.uuid, 'https://github.com/acme/repo/pull/100');
+      await prs.addToTask(task.uuid, 'https://github.com/acme/repo/pull/101');
+      const list = await prs.listForTask(task.uuid);
+      expect(list).toHaveLength(2);
+    });
+
+    it('removes a PR by uuid', async () => {
+      const { task } = await seedTask('prE');
+      const pr = await prs.addToTask(task.uuid, 'https://github.com/acme/repo/pull/200');
+      await prs.removeFromTask(pr.uuid);
+      const list = await prs.listForTask(task.uuid);
+      expect(list).toHaveLength(0);
+    });
+  });
+
+  describe('handleGitHubWebhook', () => {
+    it('links a PR to a task referenced by task key in the title', async () => {
+      const { task, key } = await seedTask('prWH');
+      const payload: GitHubPrPayload = {
+        action: 'opened',
+        pull_request: {
+          number: 500,
+          title: `Feat: resolves ${key}-${task.taskNumber}`,
+          body: null,
+          html_url: 'https://github.com/acme/repo/pull/500',
+          state: 'open',
+          merged: false,
+          merged_at: null,
+          user: { login: 'bassam' },
+          base: { repo: { full_name: 'acme/repo' } },
+        },
+      };
+      const result = await prs.handleGitHubWebhook(payload);
+      expect(result.linked).toBe(1);
+
+      const list = await prs.listForTask(task.uuid);
+      expect(list).toHaveLength(1);
+      expect(list[0].number).toBe(500);
+      expect(list[0].author).toBe('bassam');
+    });
+
+    it('returns linked=0 when no task keys are in the PR text', async () => {
+      const payload: GitHubPrPayload = {
+        action: 'opened',
+        pull_request: {
+          number: 999,
+          title: 'misc cleanup',
+          body: 'nothing to see',
+          html_url: 'https://github.com/acme/repo/pull/999',
+          state: 'open',
+          merged: false,
+          merged_at: null,
+          user: null,
+          base: { repo: { full_name: 'acme/repo' } },
+        },
+      };
+      const result = await prs.handleGitHubWebhook(payload);
+      expect(result.linked).toBe(0);
+    });
+  });
+});

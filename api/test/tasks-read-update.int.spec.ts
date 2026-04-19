@@ -1,0 +1,236 @@
+import { INestApplication } from '@nestjs/common';
+import { createTestApp } from './helpers/test-app';
+import { UsersService } from '@/apps/users/users.service';
+import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
+import { ProjectsService } from '@/apps/projects/projects.service';
+import { TasksService } from '@/apps/tasks/tasks.service';
+import {
+  LifecycleStepKey,
+  TaskOverallStatus,
+  TaskPriority,
+  TaskType,
+} from '@/common/enums/domain.enums';
+
+let app: INestApplication;
+let users: UsersService;
+let workspaces: WorkspacesService;
+let projects: ProjectsService;
+let tasks: TasksService;
+
+let counter = 0;
+const ue = (p: string) => `${p}-${++counter}@test.local`;
+
+async function seedProject(prefix: string) {
+  const user = await users.create({ email: ue(prefix), firstName: prefix, lastName: 'User' });
+  const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
+  const key = prefix.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3);
+  const project = await projects.create({
+    workspaceUuid: ws.uuid,
+    name: `${prefix} Project`,
+    key: `${key}${counter % 100}`,
+  });
+  return { user, ws, project };
+}
+
+beforeAll(async () => {
+  app = await createTestApp();
+  users = app.get(UsersService);
+  workspaces = app.get(WorkspacesService);
+  projects = app.get(ProjectsService);
+  tasks = app.get(TasksService);
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+describe('Tasks — Read', () => {
+  it('findHydrated returns the created task', async () => {
+    const { project } = await seedProject('fh');
+    const created = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'Hydrated',
+    });
+    const found = await tasks.findHydrated(created.uuid);
+    expect(found.title).toBe('Hydrated');
+    expect(found.uuid).toBe(created.uuid);
+  });
+
+  it('findHydrated throws NotFound on unknown uuid', async () => {
+    await expect(
+      tasks.findHydrated('00000000-0000-0000-0000-000000000000'),
+    ).rejects.toThrow();
+  });
+
+  it('listForProject filters by priority', async () => {
+    const { project } = await seedProject('prio');
+    await tasks.create({ projectUuid: project.uuid, title: 'Low', priority: TaskPriority.Low });
+    await tasks.create({ projectUuid: project.uuid, title: 'High', priority: TaskPriority.High });
+
+    const result = await tasks.listForProject(project.uuid, {
+      priority: TaskPriority.High,
+      page: 1,
+      pageSize: 20,
+      skip: 0,
+      take: 20,
+    } as Parameters<TasksService['listForProject']>[1]);
+
+    expect(result.items.length).toBe(1);
+    expect(result.items[0].title).toBe('High');
+  });
+
+  it('listForProject filters by type', async () => {
+    const { project } = await seedProject('typ');
+    await tasks.create({ projectUuid: project.uuid, title: 'A task', type: TaskType.Task });
+    await tasks.create({ projectUuid: project.uuid, title: 'An epic', type: TaskType.Epic });
+
+    const result = await tasks.listForProject(project.uuid, {
+      type: TaskType.Epic,
+      page: 1,
+      pageSize: 20,
+      skip: 0,
+      take: 20,
+    } as Parameters<TasksService['listForProject']>[1]);
+
+    expect(result.items.every((t) => t.type === TaskType.Epic)).toBe(true);
+  });
+
+  it('globalSearch finds by title substring', async () => {
+    const { project } = await seedProject('gs');
+    await tasks.create({ projectUuid: project.uuid, title: 'Eagles nest flight' });
+    await tasks.create({ projectUuid: project.uuid, title: 'Unrelated' });
+    const results = await tasks.globalSearch('Eagles');
+    expect(results.tasks.some((r) => r.title?.includes('Eagles'))).toBe(true);
+  });
+
+  it('listSubtasks returns [] for task with no subtasks', async () => {
+    const { project } = await seedProject('sub');
+    const parent = await tasks.create({ projectUuid: project.uuid, title: 'Parent' });
+    expect(await tasks.listSubtasks(parent.uuid)).toEqual([]);
+  });
+});
+
+describe('Tasks — Update', () => {
+  it('updates title and priority', async () => {
+    const { project } = await seedProject('up');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'Before' });
+    const updated = await tasks.update(task.uuid, {
+      title: 'After',
+      priority: TaskPriority.Urgent,
+    });
+    expect(updated.title).toBe('After');
+    expect(updated.priority).toBe(TaskPriority.Urgent);
+  });
+
+  it('updates description', async () => {
+    const { project } = await seedProject('desc');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'desc task' });
+    const updated = await tasks.update(task.uuid, { description: 'Body text' });
+    expect(updated.description).toBe('Body text');
+  });
+
+  it('rejects update for unknown uuid', async () => {
+    await expect(
+      tasks.update('00000000-0000-0000-0000-000000000000', { title: 'x' }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('Tasks — Delete', () => {
+  it('removes a task', async () => {
+    const { project } = await seedProject('del');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'to delete' });
+    await tasks.remove(task.uuid);
+    await expect(tasks.findHydrated(task.uuid)).rejects.toThrow();
+  });
+});
+
+describe('Tasks — Lifecycle', () => {
+  it('returns lifecycle steps for a TASK', async () => {
+    const { project } = await seedProject('lc');
+    const task = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'lc task',
+      type: TaskType.Task,
+    });
+    const steps = await tasks.getLifecycleSteps(task.uuid);
+    expect(steps.length).toBeGreaterThan(0);
+    expect(steps[0].stepKey).toBeDefined();
+  });
+
+  it('transitions to a new lifecycle step', async () => {
+    const { project } = await seedProject('tr');
+    const task = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'tr task',
+      type: TaskType.Task,
+    });
+    await tasks.transitionLifecycle(task.uuid, LifecycleStepKey.Development);
+    const steps = await tasks.getLifecycleSteps(task.uuid);
+    const active = steps.find((s) => s.status === 'ACTIVE');
+    expect(active?.stepKey).toBe(LifecycleStepKey.Development);
+  });
+
+  it('getLifecycleLog returns array (may be empty until transitions happen)', async () => {
+    const { project } = await seedProject('llog');
+    const task = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'llog task',
+      type: TaskType.Task,
+    });
+    const log = await tasks.getLifecycleLog(task.uuid);
+    expect(Array.isArray(log)).toBe(true);
+  });
+});
+
+describe('Tasks — Comments GET/PATCH/DELETE', () => {
+  it('lists comments after adding one', async () => {
+    const { user, project } = await seedProject('cmt');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'c task' });
+    await tasks.addComment(task.uuid, { authorUuid: user.uuid, content: 'Hello world' });
+    const list = await tasks.listComments(task.uuid);
+    expect(list.length).toBeGreaterThan(0);
+    expect(list[0].content).toBe('Hello world');
+  });
+
+  it('updates and deletes a comment', async () => {
+    const { user, project } = await seedProject('cmt2');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'c2 task' });
+    const c = await tasks.addComment(task.uuid, { authorUuid: user.uuid, content: 'orig' });
+    const updated = await tasks.updateComment(c.uuid, { content: 'edited' });
+    expect(updated.content).toBe('edited');
+    await tasks.removeComment(c.uuid);
+    const listAfter = await tasks.listComments(task.uuid);
+    expect(listAfter.find((x) => x.uuid === c.uuid)).toBeUndefined();
+  });
+});
+
+describe('Tasks — Checklists/Relationships/Dependencies list endpoints', () => {
+  it('listChecklists returns empty for brand new task', async () => {
+    const { project } = await seedProject('chk');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'chk task' });
+    const result = await tasks.listChecklists(task.uuid);
+    expect(result).toEqual([]);
+  });
+
+  it('listRelationships returns empty for brand new task', async () => {
+    const { project } = await seedProject('rel');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'rel task' });
+    const result = await tasks.listRelationships(task.uuid);
+    expect(result).toEqual([]);
+  });
+
+  it('listDependencies returns empty for brand new task', async () => {
+    const { project } = await seedProject('dep');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'dep task' });
+    const result = await tasks.listDependencies(task.uuid);
+    expect(result).toEqual({ outgoing: [], incoming: [] });
+  });
+
+  it('listWatchers returns empty for brand new task', async () => {
+    const { project } = await seedProject('wch');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'wch task' });
+    const result = await tasks.listWatchers(task.uuid);
+    expect(result).toEqual([]);
+  });
+});

@@ -5,9 +5,10 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { GoogleCalendarService } from './google-calendar.service';
 import { GoogleCalendarController } from './google-calendar.controller';
 import { UsersModule } from '../users/users.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserGoogleIntegration, User]), UsersModule],
+  imports: [TypeOrmModule.forFeature([UserGoogleIntegration, User]), UsersModule, AuthModule],
   controllers: [GoogleCalendarController],
   providers: [GoogleCalendarService],
   exports: [GoogleCalendarService],
