@@ -114,14 +114,15 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           </h3>
         )}
 
-        {/* ── Properties ── */}
-        <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-          <span className="text-xs text-slate-500 dark:text-slate-400 py-1">Priority</span>
-          <div className="py-0.5">
+        {/* ── Properties (2-column grid like ClickUp) ── */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          {/* Priority */}
+          <div className="flex items-center gap-3">
+            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Priority</span>
             <Select
               value={task.priority}
               onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value } as Record<string, unknown> })}
-              className="h-7 w-full sm:w-28 text-xs"
+              className="h-7 min-w-0 flex-1 text-xs"
             >
               <option value="NONE">None</option>
               <option value="LOW">Low</option>
@@ -131,46 +132,65 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
             </Select>
           </div>
 
-          <span className="text-xs text-slate-500 dark:text-slate-400 py-1">Assignees</span>
-          <div className="flex flex-wrap items-center gap-1.5 py-0.5">
-            {(task.assignees ?? (task.assignee ? [task.assignee] : [])).map((u) => (
-              <span key={u.uuid} className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white py-0.5 pl-0.5 pr-2 text-xs dark:border-slate-600 dark:bg-slate-700">
-                <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
-                <span className="text-slate-700 dark:text-slate-300">{u.firstName}</span>
-                <button onClick={() => { const ids = (task.assignees ?? []).map((a) => a.uuid); updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: ids.filter((id) => id !== u.uuid) } as Record<string, unknown> }); }} className="rounded-full p-0.5 text-slate-400 hover:text-red-500" aria-label={`Remove ${u.firstName}`}>
-                  <X size={10} />
-                </button>
-              </span>
-            ))}
-            <Select value="" onChange={(e) => { if (!e.target.value) return; const ids = (task.assignees ?? []).map((a) => a.uuid); if (!ids.includes(e.target.value)) updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: [...ids, e.target.value] } as Record<string, unknown> }); e.target.value = ''; }} className="h-6 w-24 text-xs" aria-label="Add assignee">
-              <option value="">+ Add</option>
-              {users.filter((u) => !(task.assignees ?? []).some((a) => a.uuid === u.uuid)).map((u) => (
-                <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
-              ))}
-            </Select>
+          {/* Assignees */}
+          <div className="flex items-center gap-3">
+            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Assignees</span>
+            <div className="flex items-center min-w-0">
+              <div className="flex items-center -space-x-1.5">
+                {(task.assignees ?? (task.assignee ? [task.assignee] : [])).map((u) => (
+                  <div key={u.uuid} className="group relative">
+                    <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" className="ring-2 ring-white dark:ring-slate-800 cursor-pointer" />
+                    <button
+                      onClick={() => { const ids = (task.assignees ?? []).map((a) => a.uuid); updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: ids.filter((id) => id !== u.uuid) } as Record<string, unknown> }); }}
+                      className="absolute -right-0.5 -top-0.5 hidden rounded-full bg-red-500 p-0.5 text-white group-hover:flex"
+                      aria-label={`Remove ${u.firstName}`}
+                    >
+                      <X size={8} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <Select value="" onChange={(e) => { if (!e.target.value) return; const ids = (task.assignees ?? []).map((a) => a.uuid); if (!ids.includes(e.target.value)) updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: [...ids, e.target.value] } as Record<string, unknown> }); e.target.value = ''; }} className="ml-1.5 h-6 w-6 shrink-0 cursor-pointer rounded-full border border-dashed border-slate-300 bg-transparent p-0 text-center text-slate-400 hover:border-brand-500 hover:text-brand-500 dark:border-slate-600 dark:hover:border-brand-400 dark:hover:text-brand-400 [&>option]:text-left [&>option]:text-slate-900" aria-label="Add assignee" title="Add assignee">
+                <option value="">+</option>
+                {users.filter((u) => !(task.assignees ?? []).some((a) => a.uuid === u.uuid)).map((u) => (
+                  <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
+                ))}
+              </Select>
+            </div>
           </div>
 
-          <span className="text-xs text-slate-500 dark:text-slate-400 py-1">Dates</span>
-          <div className="flex flex-wrap items-center gap-2 py-0.5 text-xs">
-            <Input type="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } as Record<string, unknown> })} className="h-7 w-full sm:w-36 text-xs" />
-            <span className="text-slate-400">to</span>
-            <Input type="date" value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } as Record<string, unknown> })} className="h-7 w-full sm:w-36 text-xs" />
-            {task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate && (
-              <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
-            )}
+          {/* Start date */}
+          <div className="flex items-center gap-3">
+            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Start date</span>
+            <Input type="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } as Record<string, unknown> })} className="h-7 min-w-0 flex-1 text-xs" />
           </div>
 
-          <span className="text-xs text-slate-500 dark:text-slate-400 py-1">Estimate</span>
-          <div className="flex items-center gap-2 py-1 text-xs text-slate-700 dark:text-slate-300">
-            <Hourglass size={12} className="text-slate-400" />
-            {formatDuration(task.estimatedTotalMinutes)}
-            <span className="text-slate-400">(from lifecycle steps)</span>
+          {/* Due date */}
+          <div className="flex items-center gap-3">
+            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Due date</span>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <Input type="date" value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } as Record<string, unknown> })} className="h-7 min-w-0 flex-1 text-xs" />
+              {task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate && (
+                <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
+              )}
+            </div>
           </div>
 
+          {/* Estimate */}
+          <div className="flex items-center gap-3">
+            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Estimate</span>
+            <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+              <Hourglass size={12} className="text-slate-400" />
+              {formatDuration(task.estimatedTotalMinutes)}
+              <span className="text-slate-400">(lifecycle)</span>
+            </div>
+          </div>
+
+          {/* Timer */}
           {!isEpic && (
-            <>
-              <span className="text-xs text-slate-500 dark:text-slate-400 py-1">Timer</span>
-              <div className="flex items-center gap-1.5 py-0.5">
+            <div className="flex items-center gap-3">
+              <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Timer</span>
+              <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 {isTimerForThisTask ? (
                   <>
                     <Clock size={12} className="text-blue-500" />
@@ -191,7 +211,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                   </>
                 )}
               </div>
-            </>
+            </div>
           )}
         </div>
 

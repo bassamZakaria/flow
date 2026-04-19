@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, ChevronDown, ChevronRight, Clock, Download, FolderOpen, Layers, LayoutDashboard, Star, Tag, Users, Users2, X } from 'lucide-react';
+import { CalendarClock, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Layers, LayoutDashboard, Star, Tag, Users, Users2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useWorkspaces } from '@/core/hooks/use-workspaces';
 import { useHierarchy } from '@/core/hooks/use-spaces';
+import type { HierarchySpace } from '@/core/api/endpoints/spaces.api';
+import type { Project, Folder } from '@/core/types/domain';
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -61,9 +63,9 @@ export function Sidebar() {
           })}
         </ul>
 
-        {/* Spaces */}
+        {/* Spaces — full hierarchy: Space → Folder → Project */}
         {hierarchyData && hierarchyData.spaces.length > 0 && (
-          <div className="mt-4">
+          <div data-cy="sidebar-spaces" className="mt-4">
             <div className="mb-1 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               <Layers size={12} aria-hidden="true" />
               Spaces
@@ -158,49 +160,129 @@ function SidebarSpaceItem({
   space,
   currentPath,
 }: {
-  space: { uuid: string; name: string; color: string; folders: { uuid: string; name: string; projects: { uuid: string; name: string; key: string }[] }[]; projects: { uuid: string; name: string; key: string }[] };
+  space: HierarchySpace;
   currentPath: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const allProjects = [
-    ...space.projects,
-    ...space.folders.flatMap((f) => f.projects),
-  ];
+  const totalProjects =
+    space.projects.length +
+    space.folders.reduce((sum, f) => sum + f.projects.length, 0);
 
   return (
-    <li>
+    <li data-cy={`sidebar-space-${space.uuid}`}>
       <button
+        data-cy={`sidebar-space-toggle-${space.uuid}`}
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        aria-label={`${expanded ? 'Collapse' : 'Expand'} space ${space.name}`}
       >
-        {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        {expanded ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronRight size={12} aria-hidden="true" />}
         <span className="h-2 w-2 rounded-full shrink-0" style={{ background: space.color }} aria-hidden />
         <span className="truncate">{space.name}</span>
-        <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{allProjects.length}</span>
+        <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{totalProjects}</span>
       </button>
-      {expanded && allProjects.length > 0 && (
-        <ul className="ml-4 space-y-0.5" role="list">
-          {allProjects.map((p) => {
-            const href = `/board/${p.uuid}`;
-            const active = currentPath === href;
-            return (
-              <li key={p.uuid}>
-                <Link
-                  to={href}
-                  className={clsx(
-                    'flex items-center gap-2 truncate rounded-md px-3 py-1 text-xs transition-colors',
-                    active
-                      ? 'bg-brand-500/10 text-brand-400 font-medium'
-                      : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200',
-                  )}
-                >
-                  <span className="truncate">{p.name}</span>
-                </Link>
-              </li>
-            );
-          })}
+      {expanded && (
+        <ul className="ml-3 space-y-0.5" role="list">
+          {/* Folders */}
+          {space.folders.map((folder) => (
+            <SidebarFolderItem
+              key={folder.uuid}
+              folder={folder}
+              currentPath={currentPath}
+            />
+          ))}
+          {/* Folderless projects */}
+          {space.projects.map((project) => (
+            <SidebarProjectItem
+              key={project.uuid}
+              project={project}
+              currentPath={currentPath}
+              indent={1}
+            />
+          ))}
+          {totalProjects === 0 && (
+            <li className="px-3 py-1 text-[10px] text-slate-400 dark:text-slate-500">No projects</li>
+          )}
         </ul>
       )}
+    </li>
+  );
+}
+
+function SidebarFolderItem({
+  folder,
+  currentPath,
+}: {
+  folder: Folder & { projects: Project[] };
+  currentPath: string;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <li data-cy={`sidebar-folder-${folder.uuid}`}>
+      <button
+        data-cy={`sidebar-folder-toggle-${folder.uuid}`}
+        onClick={() => setExpanded(!expanded)}
+        className="flex w-full items-center gap-2 rounded-md px-3 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        aria-label={`${expanded ? 'Collapse' : 'Expand'} folder ${folder.name}`}
+      >
+        {expanded ? <ChevronDown size={10} aria-hidden="true" /> : <ChevronRight size={10} aria-hidden="true" />}
+        {expanded ? (
+          <FolderOpen size={12} className="shrink-0 text-amber-500" aria-hidden="true" />
+        ) : (
+          <FolderClosed size={12} className="shrink-0 text-amber-500" aria-hidden="true" />
+        )}
+        <span className="truncate">{folder.name}</span>
+        <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{folder.projects.length}</span>
+      </button>
+      {expanded && (
+        <ul className="ml-3 space-y-0.5" role="list">
+          {folder.projects.map((project) => (
+            <SidebarProjectItem
+              key={project.uuid}
+              project={project}
+              currentPath={currentPath}
+              indent={2}
+            />
+          ))}
+          {folder.projects.length === 0 && (
+            <li className="px-3 py-1 text-[10px] text-slate-400 dark:text-slate-500">Empty folder</li>
+          )}
+        </ul>
+      )}
+    </li>
+  );
+}
+
+function SidebarProjectItem({
+  project,
+  currentPath,
+  indent,
+}: {
+  project: Project;
+  currentPath: string;
+  indent: number;
+}) {
+  const href = `/board/${project.uuid}`;
+  const active = currentPath === href || currentPath === `/list/${project.uuid}` || currentPath === `/gantt/${project.uuid}` || currentPath === `/calendar/${project.uuid}`;
+
+  return (
+    <li data-cy={`sidebar-project-${project.uuid}`}>
+      <Link
+        to={href}
+        data-cy={`sidebar-project-link-${project.uuid}`}
+        className={clsx(
+          'flex items-center gap-2 truncate rounded-md py-1 text-xs transition-colors',
+          indent === 1 ? 'px-3' : 'px-3 ml-2',
+          active
+            ? 'bg-brand-500/10 text-brand-400 font-medium'
+            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200',
+        )}
+        aria-label={`Open project ${project.name}`}
+      >
+        <FileText size={12} className="shrink-0" aria-hidden="true" />
+        <span className="truncate">{project.name}</span>
+      </Link>
     </li>
   );
 }
