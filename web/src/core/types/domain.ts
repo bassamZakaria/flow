@@ -329,3 +329,55 @@ export interface SquadMember {
   role: SquadRole;
   user: User;
 }
+
+// -----------------------------------------------------------------------------
+// HR
+// -----------------------------------------------------------------------------
+
+export enum VacationType {
+  Vacation = 'VACATION',
+  Sick = 'SICK',
+  Personal = 'PERSONAL',
+  Unpaid = 'UNPAID',
+}
+
+export enum VacationStatus {
+  Pending = 'PENDING',
+  Approved = 'APPROVED',
+  Rejected = 'REJECTED',
+  Cancelled = 'CANCELLED',
+}
+
+export enum GoogleSyncStatus {
+  None = 'NONE',
+  Pending = 'PENDING',
+  Synced = 'SYNCED',
+  Failed = 'FAILED',
+}
+
+export interface VacationRequest {
+  id: number;
+  uuid: string;
+  requesterId: number;
+  requester?: User;
+  type: VacationType;
+  status: VacationStatus;
+  startDate: string;
+  endDate: string;
+  reason?: string | null;
+  decidedById?: number | null;
+  decidedBy?: User | null;
+  decidedAt?: string | null;
+  decisionNote?: string | null;
+  googleSyncStatus: GoogleSyncStatus;
+  googleEventId?: string | null;
+  googleSyncError?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface GoogleCalendarStatus {
+  connected: boolean;
+  accountEmail?: string | null;
+  scope?: string | null;
+}

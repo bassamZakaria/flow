@@ -21,6 +21,8 @@ const SquadsPage = lazy(() => import('@/pages/squads-page').then(m => ({ default
 const ProfilePage = lazy(() => import('@/pages/profile-page').then(m => ({ default: m.ProfilePage })));
 const LabelsPage = lazy(() => import('@/pages/labels-page').then(m => ({ default: m.LabelsPage })));
 const MembersPage = lazy(() => import('@/pages/members-page').then(m => ({ default: m.MembersPage })));
+const HrRequestsPage = lazy(() => import('@/pages/hr-requests-page').then(m => ({ default: m.HrRequestsPage })));
+const HrCalendarPage = lazy(() => import('@/pages/hr-calendar-page').then(m => ({ default: m.HrCalendarPage })));
 
 function NotFoundPage() {
   return (
@@ -68,6 +70,8 @@ export function App() {
         <Route path="/members" element={<ErrorBoundary><MembersPage /></ErrorBoundary>} />
         <Route path="/import" element={<ErrorBoundary><ImportPage /></ErrorBoundary>} />
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
+        <Route path="/hr/requests" element={<ErrorBoundary><HrRequestsPage /></ErrorBoundary>} />
+        <Route path="/hr/calendar" element={<ErrorBoundary><HrCalendarPage /></ErrorBoundary>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

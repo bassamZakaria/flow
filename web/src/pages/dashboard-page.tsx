@@ -24,11 +24,14 @@ import { OverdueTasks } from '@/ui/components/dashboard/overdue-tasks';
 import { RecentActivity } from '@/ui/components/dashboard/recent-activity';
 import { MyTasks } from '@/ui/components/dashboard/my-tasks';
 import { TimeSummary } from '@/ui/components/dashboard/time-summary';
+import { MyUpcomingTimeOff, TeamOutToday } from '@/ui/components/dashboard/time-off-widgets';
+import { useAuth } from '@/core/hooks/use-auth';
 
 // ---------------------------------------------------------------------------
 // Dashboard page
 // ---------------------------------------------------------------------------
 export function DashboardPage() {
+  const { user: authUser } = useAuth();
   const { data: workspacesData } = useWorkspaces();
   const workspace = workspacesData?.items[0];
   const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
@@ -99,6 +102,10 @@ export function DashboardPage() {
             <OverdueTasks tasks={allTasks} projects={projects} />
             <MyTasks tasks={allTasks} projects={projects} currentUserId={currentUser?.id} />
             <RecentActivity />
+
+            {/* Row 3 — HR */}
+            <MyUpcomingTimeOff userUuid={authUser?.uuid} />
+            <TeamOutToday />
           </div>
 
           {/* ================================================================
