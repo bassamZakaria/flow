@@ -136,7 +136,10 @@ export class TaskLifecycleService {
       }),
     );
 
-    // Update task
+    // Update task — phase and step
+    const newPhase = STEP_TO_PHASE[toStepKey];
+    await this.rotatePhaseAttempt(manager, task, newPhase);
+    task.currentPhase = newPhase;
     task.lifecycleStatus = toStepKey;
     task.overallStatus = toStepKey === LifecycleStepKey.Done
       ? TaskOverallStatus.Done
@@ -168,6 +171,59 @@ export class TaskLifecycleService {
       task.overallStatus = TaskOverallStatus.Todo;
     }
     return manager.save(Task, task);
+  }
+
+  private async rotatePhaseAttempt(
+    manager: EntityManager,
+    task: Task,
+    newPhase: PhaseType,
+  ): Promise<void> {
+    if (task.currentPhase === newPhase) return;
+
+    const now = new Date();
+
+    const openAttempts = await manager
+      .createQueryBuilder(PhaseAttempt, 'pa')
+      .where('pa.taskId = :taskId', { taskId: task.id })
+      .andWhere('pa.phaseType = :phaseType', { phaseType: task.currentPhase })
+      .andWhere('pa.completedAt IS NULL')
+      .orderBy('pa.id', 'DESC')
+      .getMany();
+
+    if (openAttempts.length > 0) {
+      const open = openAttempts[0];
+      open.completedAt = now;
+      const sum = await manager
+        .createQueryBuilder(TaskLifecycleStep, 'st')
+        .select('COALESCE(SUM(st.timeSpentMinutes), 0)', 'total')
+        .where('st.taskId = :taskId', { taskId: task.id })
+        .andWhere('st.phaseType = :phaseType', { phaseType: task.currentPhase })
+        .andWhere('st.attemptNumber = :attemptNumber', { attemptNumber: open.attemptNumber })
+        .getRawOne<{ total: string }>();
+      open.totalTimeMinutes = parseInt(sum?.total ?? '0', 10);
+      await manager.save(PhaseAttempt, open);
+    }
+
+    const expectedAttemptNumber =
+      newPhase === PhaseType.Development ? task.currentDevAttempt : 1;
+
+    const existing = await manager.findOne(PhaseAttempt, {
+      where: { taskId: task.id, phaseType: newPhase, attemptNumber: expectedAttemptNumber },
+    });
+    if (existing) {
+      existing.completedAt = null;
+      await manager.save(PhaseAttempt, existing);
+    } else {
+      await manager.save(
+        PhaseAttempt,
+        manager.create(PhaseAttempt, {
+          taskId: task.id,
+          phaseType: newPhase,
+          attemptNumber: expectedAttemptNumber,
+          startedAt: now,
+        }),
+      );
+    }
   }
 
   private async openReviewRound(manager: EntityManager, step: TaskLifecycleStep) {

@@ -110,4 +110,56 @@ describe('TaskLifecycleService', () => {
       expect(attempts.length).toBe(0);
     });
   });
+
+  describe('transitionTo — phase boundary', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+    });
+
+    it('transitioning across a phase boundary closes the prior PhaseAttempt and opens a new one', async () => {
+      await service.transitionTo(manager, task, LifecycleStepKey.Research);
+      await service.transitionTo(manager, task, LifecycleStepKey.Development);
+
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentPhase).toBe(PhaseType.Development);
+
+      const attempts = await manager.find(PhaseAttempt, {
+        where: { taskId: task.id },
+        order: { id: 'ASC' },
+      });
+      expect(attempts.length).toBe(2);
+
+      expect(attempts[0].phaseType).toBe(PhaseType.Design);
+      expect(attempts[0].completedAt).not.toBeNull();
+      expect(attempts[0].attemptNumber).toBe(1);
+
+      expect(attempts[1].phaseType).toBe(PhaseType.Development);
+      expect(attempts[1].completedAt).toBeNull();
+      expect(attempts[1].attemptNumber).toBe(1);
+    });
+
+    it('transitioning within the same phase does NOT open a new PhaseAttempt', async () => {
+      await service.transitionTo(manager, task, LifecycleStepKey.Research);
+      await service.transitionTo(manager, task, LifecycleStepKey.Design);
+
+      const attempts = await manager.find(PhaseAttempt, { where: { taskId: task.id } });
+      expect(attempts.length).toBe(1);
+      expect(attempts[0].phaseType).toBe(PhaseType.Design);
+      expect(attempts[0].completedAt).toBeNull();
+    });
+
+    it('manual backward transition across phase boundary does NOT increment attempt counter', async () => {
+      await service.transitionTo(manager, task, LifecycleStepKey.Development);
+      await service.transitionTo(manager, task, LifecycleStepKey.Design);
+
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentDevAttempt).toBe(1);
+
+      const designAttempts = await manager.find(PhaseAttempt, {
+        where: { taskId: task.id, phaseType: PhaseType.Design },
+      });
+      expect(designAttempts.length).toBe(1);
+      expect(designAttempts[0].completedAt).toBeNull();
+    });
+  });
 });
