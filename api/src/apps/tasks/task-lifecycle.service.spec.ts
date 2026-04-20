@@ -162,4 +162,56 @@ describe('TaskLifecycleService', () => {
       expect(designAttempts[0].completedAt).toBeNull();
     });
   });
+
+  describe('demo bounce (DEMO -> PENDING_DEVELOPMENT)', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+      await service.transitionTo(manager, task, LifecycleStepKey.Demo);
+    });
+
+    it('bouncing from DEMO to PENDING_DEVELOPMENT increments task.currentDevAttempt', async () => {
+      await service.bounceFromDemo(manager, task, 'Logo placement is off');
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentDevAttempt).toBe(2);
+      expect(refreshed.currentPhase).toBe(PhaseType.Development);
+      expect(refreshed.lifecycleStatus).toBe(LifecycleStepKey.PendingDevelopment);
+    });
+
+    it('inserts new Development step rows with attemptNumber=2', async () => {
+      await service.bounceFromDemo(manager, task, null);
+      const devStepsAttempt2 = await manager.find(TaskLifecycleStep, {
+        where: { taskId: task.id, phaseType: PhaseType.Development, attemptNumber: 2 },
+      });
+      expect(devStepsAttempt2.length).toBe(6);
+      expect(devStepsAttempt2.every((s) => s.status === LifecycleStepStatus.Todo
+        || (s.stepKey === LifecycleStepKey.PendingDevelopment && s.status === LifecycleStepStatus.Active))).toBe(true);
+    });
+
+    it('preserves old Development step rows with attemptNumber=1', async () => {
+      await service.bounceFromDemo(manager, task, null);
+      const devStepsAttempt1 = await manager.find(TaskLifecycleStep, {
+        where: { taskId: task.id, phaseType: PhaseType.Development, attemptNumber: 1 },
+      });
+      expect(devStepsAttempt1.length).toBe(6);
+    });
+
+    it('resets Demo phase steps (2 rows) to TODO', async () => {
+      await service.bounceFromDemo(manager, task, null);
+      const demoSteps = await manager.find(TaskLifecycleStep, {
+        where: { taskId: task.id, phaseType: PhaseType.Demo },
+      });
+      expect(demoSteps.length).toBe(2);
+      expect(demoSteps.every((s) => s.status === LifecycleStepStatus.Todo)).toBe(true);
+    });
+
+    it('opens new Development PhaseAttempt with bouncedFromStep=DEMO and bouncedReason=feedback', async () => {
+      await service.bounceFromDemo(manager, task, 'Color palette wrong');
+      const newAttempt = await manager.findOneOrFail(PhaseAttempt, {
+        where: { taskId: task.id, phaseType: PhaseType.Development, attemptNumber: 2 },
+      });
+      expect(newAttempt.bouncedFromStep).toBe(LifecycleStepKey.Demo);
+      expect(newAttempt.bouncedReason).toBe('Color palette wrong');
+      expect(newAttempt.completedAt).toBeNull();
+    });
+  });
 });

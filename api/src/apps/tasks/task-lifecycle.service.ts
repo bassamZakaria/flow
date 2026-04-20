@@ -15,7 +15,7 @@ import {
   TaskOverallStatus,
   TaskType,
 } from '@/common/enums/domain.enums';
-import { STEP_TO_PHASE } from '@/common/utils/step-to-phase';
+import { DEVELOPMENT_PHASE_STEPS, DEMO_PHASE_STEPS, STEP_TO_PHASE } from '@/common/utils/step-to-phase';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 @Injectable()
@@ -144,6 +144,122 @@ export class TaskLifecycleService {
     task.overallStatus = toStepKey === LifecycleStepKey.Done
       ? TaskOverallStatus.Done
       : TaskOverallStatus.Active;
+    return manager.save(Task, task);
+  }
+
+  async bounceFromDemo(
+    manager: EntityManager,
+    task: Task,
+    feedback: string | null,
+    actorId?: number | null,
+  ): Promise<Task> {
+    const now = new Date();
+    const newAttemptNumber = task.currentDevAttempt + 1;
+
+    // 1. Find and close the active DEMO step (if any)
+    const demoStep = await manager.findOne(TaskLifecycleStep, {
+      where: {
+        taskId: task.id,
+        stepKey: LifecycleStepKey.Demo,
+        attemptNumber: 1,
+      },
+    });
+    if (!demoStep) {
+      ExceptionUtility.badRequest('Cannot bounce — task has no Demo step');
+    }
+    if (demoStep!.status === LifecycleStepStatus.Active && demoStep!.enteredAt) {
+      const duration = Math.max(
+        1,
+        Math.round((now.getTime() - new Date(demoStep!.enteredAt).getTime()) / 60000),
+      );
+      demoStep!.timeSpentMinutes += duration;
+    }
+    demoStep!.status = LifecycleStepStatus.Done;
+    demoStep!.completedAt = now;
+    await manager.save(TaskLifecycleStep, demoStep!);
+
+    // 2. Close the open Demo PhaseAttempt
+    const openDemoAttempt = await manager
+      .createQueryBuilder(PhaseAttempt, 'pa')
+      .where('pa.taskId = :taskId', { taskId: task.id })
+      .andWhere('pa.phaseType = :phaseType', { phaseType: PhaseType.Demo })
+      .andWhere('pa.completedAt IS NULL')
+      .getOne();
+    if (openDemoAttempt) {
+      openDemoAttempt.completedAt = now;
+      const sum = await manager
+        .createQueryBuilder(TaskLifecycleStep, 'st')
+        .select('COALESCE(SUM(st.timeSpentMinutes), 0)', 'total')
+        .where('st.taskId = :taskId', { taskId: task.id })
+        .andWhere('st.phaseType = :phaseType', { phaseType: PhaseType.Demo })
+        .getRawOne<{ total: string }>();
+      openDemoAttempt.totalTimeMinutes = parseInt(sum?.total ?? '0', 10);
+      await manager.save(PhaseAttempt, openDemoAttempt);
+    }
+
+    // 3. Reset Demo phase steps to TODO
+    await manager
+      .createQueryBuilder()
+      .update(TaskLifecycleStep)
+      .set({ status: LifecycleStepStatus.Todo, enteredAt: null, completedAt: null, timeSpentMinutes: 0 })
+      .where('taskId = :taskId', { taskId: task.id })
+      .andWhere('phaseType = :phaseType', { phaseType: PhaseType.Demo })
+      .execute();
+
+    // 4. Insert fresh Development step rows with attemptNumber = N+1
+    const lastPosition = await manager
+      .createQueryBuilder(TaskLifecycleStep, 'st')
+      .select('MAX(st.position)', 'max')
+      .where('st.taskId = :taskId', { taskId: task.id })
+      .getRawOne<{ max: number | null }>();
+    let nextPos = (lastPosition?.max ?? 0) + 1;
+
+    const newDevSteps = DEVELOPMENT_PHASE_STEPS.map((stepKey) =>
+      manager.create(TaskLifecycleStep, {
+        taskId: task.id,
+        stepKey,
+        phaseType: PhaseType.Development,
+        attemptNumber: newAttemptNumber,
+        status: stepKey === LifecycleStepKey.PendingDevelopment
+          ? LifecycleStepStatus.Active
+          : LifecycleStepStatus.Todo,
+        position: nextPos++,
+        enteredAt: stepKey === LifecycleStepKey.PendingDevelopment ? now : null,
+      }),
+    );
+    await manager.save(TaskLifecycleStep, newDevSteps);
+
+    // 5. Open new Development PhaseAttempt
+    await manager.save(
+      PhaseAttempt,
+      manager.create(PhaseAttempt, {
+        taskId: task.id,
+        phaseType: PhaseType.Development,
+        attemptNumber: newAttemptNumber,
+        startedAt: now,
+        bouncedFromStep: LifecycleStepKey.Demo,
+        bouncedReason: feedback ?? null,
+      }),
+    );
+
+    // 6. Log the transition
+    await manager.save(
+      TaskStatusLog,
+      manager.create(TaskStatusLog, {
+        taskId: task.id,
+        fromStep: LifecycleStepKey.Demo,
+        toStep: LifecycleStepKey.PendingDevelopment,
+        durationMinutes: null,
+        actorId: actorId ?? null,
+        changedAt: now,
+      }),
+    );
+
+    // 7. Update task
+    task.currentDevAttempt = newAttemptNumber;
+    task.currentPhase = PhaseType.Development;
+    task.lifecycleStatus = LifecycleStepKey.PendingDevelopment;
+    task.overallStatus = TaskOverallStatus.Active;
     return manager.save(Task, task);
   }
 
