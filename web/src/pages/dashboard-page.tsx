@@ -9,7 +9,7 @@ import {
   LucideIcon,
   PlayCircle,
 } from 'lucide-react';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { apiClient } from '@/core/api/client';
@@ -32,8 +32,7 @@ import { useAuth } from '@/core/hooks/use-auth';
 // ---------------------------------------------------------------------------
 export function DashboardPage() {
   const { user: authUser } = useAuth();
-  const { data: workspacesData } = useWorkspaces();
-  const workspace = workspacesData?.items[0];
+  const { workspace } = useCurrentWorkspace();
   const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
   const projects = projectsData?.items ?? [];
 

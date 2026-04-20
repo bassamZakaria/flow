@@ -401,7 +401,11 @@ export class TasksService {
       if (dto.title !== undefined) task.title = dto.title;
       if (dto.description !== undefined) task.description = dto.description;
       if (dto.priority !== undefined) task.priority = dto.priority;
+      const prevStatus = task.overallStatus;
       if (dto.overallStatus !== undefined) task.overallStatus = dto.overallStatus;
+      if (dto.recurrence !== undefined) {
+        task.recurrence = dto.recurrence ? JSON.stringify(dto.recurrence) : null;
+      }
       if (dto.dueDate !== undefined) {
         if (dto.dueDate !== task.dueDate) changes.push({ field: 'dueDate', oldValue: task.dueDate, newValue: dto.dueDate });
         if (!task.originalDueDate && dto.dueDate) task.originalDueDate = dto.dueDate;
@@ -465,7 +469,112 @@ export class TasksService {
           );
         }
       }
+
+      // Recurrence: if task transitioned to DONE and has a recurrence rule, spawn next occurrence.
+      if (
+        prevStatus !== TaskOverallStatus.Done &&
+        saved.overallStatus === TaskOverallStatus.Done &&
+        saved.recurrence
+      ) {
+        await this.spawnRecurrence(manager, saved);
+      }
+
       return saved;
+    });
+  }
+
+  private async spawnRecurrence(
+    manager: DataSource['manager'],
+    source: Task,
+  ): Promise<void> {
+    let rule: { freq: 'DAILY' | 'WEEKLY' | 'MONTHLY'; interval: number };
+    try {
+      rule = JSON.parse(source.recurrence!);
+    } catch {
+      return;
+    }
+    const interval = Math.max(1, Math.floor(rule.interval || 1));
+    const base = source.dueDate ? new Date(source.dueDate) : new Date();
+    const next = new Date(base);
+    if (rule.freq === 'DAILY') next.setDate(next.getDate() + interval);
+    else if (rule.freq === 'WEEKLY') next.setDate(next.getDate() + 7 * interval);
+    else if (rule.freq === 'MONTHLY') next.setMonth(next.getMonth() + interval);
+
+    const project = await manager.findOne(Project, { where: { id: source.projectId } });
+    if (!project) return;
+    const taskNumber = await this.reserveNextTaskNumber(manager, project);
+
+    // Append to the first board column (TODO-like). If the source had a column, reuse its board's first column.
+    let columnId: number | null = source.boardColumnId ?? null;
+    if (columnId) {
+      const col = await manager.findOne(BoardColumn, { where: { id: columnId } });
+      if (col) {
+        const firstCol = await manager.findOne(BoardColumn, {
+          where: { boardId: col.boardId },
+          order: { position: 'ASC' },
+        });
+        columnId = firstCol?.id ?? columnId;
+      }
+    }
+
+    let position = 1000;
+    if (columnId) {
+      const max = await manager
+        .createQueryBuilder(Task, 't')
+        .select('MAX(t.position)', 'max')
+        .where('t.board_column_id = :id', { id: columnId })
+        .getRawOne<{ max: number | null }>();
+      position = (max?.max ?? 0) + 1000;
+    }
+
+    const clone = manager.create(Task, {
+      projectId: source.projectId,
+      boardColumnId: columnId,
+      projectListId: source.projectListId ?? null,
+      taskNumber,
+      title: source.title,
+      description: source.description ?? null,
+      type: source.type,
+      priority: source.priority,
+      assigneeId: source.assigneeId ?? null,
+      creatorId: source.creatorId ?? null,
+      dueDate: next,
+      startDate: null,
+      position,
+      parentTaskId: source.parentTaskId ?? null,
+      overallStatus: TaskOverallStatus.Todo,
+      recurrence: source.recurrence, // carry the rule forward
+    });
+    const spawned = await manager.save(Task, clone);
+
+    // Copy labels
+    const labels = await manager.find(TaskLabel, { where: { taskId: source.id } });
+    if (labels.length) {
+      await manager.save(
+        TaskLabel,
+        labels.map((l) => manager.create(TaskLabel, { taskId: spawned.id, labelId: l.labelId })),
+      );
+    }
+    // Copy multi-assignees
+    const extraAssignees = await manager.find(TaskAssignee, { where: { taskId: source.id } });
+    if (extraAssignees.length) {
+      await manager.save(
+        TaskAssignee,
+        extraAssignees.map((a) =>
+          manager.create(TaskAssignee, { taskId: spawned.id, userId: a.userId }),
+        ),
+      );
+    }
+
+    await this.lifecycle.initializeLifecycle(manager, spawned);
+
+    await this.activityService.log({
+      entityType: 'task',
+      entityId: spawned.id,
+      action: ActivityAction.Created,
+      projectId: spawned.projectId,
+      newValue: { recurrenceSpawn: true, fromTaskUuid: source.uuid },
+      metadata: { recurrence: rule, sourceTaskId: source.id },
     });
   }
 

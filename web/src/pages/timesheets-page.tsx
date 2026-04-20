@@ -20,7 +20,7 @@ import {
 } from '@/core/api/endpoints/time-tracking.api';
 import { useUsers } from '@/core/hooks/use-users';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useTimesheetWeekly, useDeleteTimeEntry } from '@/core/hooks/use-timer';
 import { useAuth } from '@/core/hooks/use-auth';
 import { Card } from '@/ui/primitives/card';
@@ -77,8 +77,7 @@ export function TimesheetsPage() {
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
 
-  const { data: wsData } = useWorkspaces();
-  const ws = wsData?.items?.[0];
+  const { workspace: ws } = useCurrentWorkspace();
   const { data: projectsData } = useProjectsForWorkspace(ws?.uuid);
   const projects = projectsData?.items ?? [];
 

@@ -4,7 +4,7 @@ import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings, humanizeStatus, priorityColor } from '@/core/utils/formatters';
-import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Layers, Trash2, Zap } from 'lucide-react';
+import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Layers, Repeat, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
@@ -129,11 +129,11 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
       onClick={onClick}
       onContextMenu={handleContextMenu}
     >
-      <div className="px-3 py-2.5">
+      <div className="px-3 py-2">
         {/* Title row */}
         <div className="flex items-start justify-between gap-1.5">
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-slate-900 dark:text-slate-100 line-clamp-2">{task.title}</div>
+            <div className="text-[13px] font-medium leading-snug text-slate-900 dark:text-slate-100 line-clamp-2">{task.title}</div>
           </div>
           <button
             className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
@@ -147,7 +147,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         </div>
 
         {/* Metadata row */}
-        <div className="mt-2 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
           <span className="shrink-0 font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
           <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
           {getTaskWarnings(task).map((w) => (
@@ -158,7 +158,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         </div>
 
         {/* Footer row */}
-        <div className="mt-2 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
           <div className="flex items-center gap-2.5">
             {task.dueDate && (
               <span className="flex items-center gap-1 shrink-0" title="Due date">
@@ -168,6 +168,11 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
             {(task.subtaskCount ?? 0) > 0 && (
               <span className="flex items-center gap-1 shrink-0 text-brand-500" title="Subtasks">
                 <Layers size={11} />{task.subtaskCount}
+              </span>
+            )}
+            {task.recurrence && (
+              <span className="flex items-center gap-0.5 shrink-0 text-brand-500" title="Recurring task">
+                <Repeat size={11} />
               </span>
             )}
           </div>

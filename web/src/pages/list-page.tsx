@@ -16,7 +16,7 @@ import { Pagination } from '@/ui/components/shared/pagination';
 import { Button } from '@/ui/primitives/button';
 import { Task, Label } from '@/core/types/domain';
 import { apiClient } from '@/core/api/client';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { SkeletonTable } from '@/ui/components/shared/skeleton';
 
@@ -47,8 +47,7 @@ function exportTasksCsv(tasks: Task[], projectKey: string) {
 export function ListPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
-  const { data: wsData } = useWorkspaces();
-  const ws = wsData?.items?.[0];
+  const { workspace: ws } = useCurrentWorkspace();
 
   const [page, setPage] = useState(1);
   const [filters, setFiltersRaw] = useFilterState();

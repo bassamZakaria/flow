@@ -14,7 +14,7 @@ import {
 import { useProject } from '@/core/hooks/use-projects';
 import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useDebounce } from '@/core/hooks/use-debounce';
@@ -119,8 +119,7 @@ const MAX_VISIBLE_TASKS_MOBILE = 2;
 export function CalendarPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
-  const { data: wsData } = useWorkspaces();
-  const ws = wsData?.items?.[0];
+  const { workspace: ws } = useCurrentWorkspace();
 
   const now = new Date();
   const [currentYear, setCurrentYear] = useState(now.getFullYear());

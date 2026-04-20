@@ -4,10 +4,11 @@ import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useHierarchy } from '@/core/hooks/use-spaces';
 import type { HierarchySpace } from '@/core/api/endpoints/spaces.api';
 import type { Project, Folder } from '@/core/types/domain';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -30,21 +31,17 @@ export function Sidebar() {
   const location = useLocation();
   const { items: favorites, removeFavorite } = useFavorites();
   const { items: recents } = useRecents();
-  const { data: wsData } = useWorkspaces();
-  const ws = wsData?.items?.[0];
+  const { workspace: ws } = useCurrentWorkspace();
   const { data: hierarchyData } = useHierarchy(ws?.uuid);
 
   return (
     <aside data-cy="sidebar" className="flex h-full w-56 flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
-      <div className="flex h-14 items-center gap-2 border-b border-slate-200 px-4 dark:border-slate-700">
-        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-brand text-sm font-bold text-white">
-          F
-        </div>
-        <span className="text-lg font-semibold text-slate-900 dark:text-white">FlowPilot</span>
+      <div className="flex h-14 items-center border-b border-slate-200 px-2 dark:border-slate-700">
+        <WorkspaceSwitcher />
       </div>
 
-      <nav data-cy="main-nav" className="flex-1 overflow-y-auto p-3" aria-label="Main navigation">
-        <ul className="space-y-1" role="list">
+      <nav data-cy="main-nav" className="flex-1 overflow-y-auto px-2 py-2" aria-label="Main navigation">
+        <ul className="space-y-0.5" role="list">
           {NAV.map(({ to, label, icon: Icon }) => {
             const active = location.pathname.startsWith(to);
             return (
@@ -54,13 +51,13 @@ export function Sidebar() {
                   data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                   aria-current={active ? 'page' : undefined}
                   className={clsx(
-                    'flex items-center gap-3 rounded-md px-3 py-3 sm:py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
+                    'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
                     active
                       ? 'bg-brand-500/10 text-brand-400'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200',
                   )}
                 >
-                  <Icon size={18} aria-hidden="true" />
+                  <Icon size={15} aria-hidden="true" />
                   {label}
                 </Link>
               </li>
@@ -70,11 +67,11 @@ export function Sidebar() {
 
         {/* HR */}
         <div className="mt-4">
-          <div className="mb-1 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            <Plane size={12} aria-hidden="true" />
+          <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <Plane size={11} aria-hidden="true" />
             HR
           </div>
-          <ul className="space-y-1" role="list">
+          <ul className="space-y-0.5" role="list">
             {HR_NAV.map(({ to, label, icon: Icon }) => {
               const active = location.pathname.startsWith(to);
               return (
@@ -84,13 +81,13 @@ export function Sidebar() {
                     data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                     aria-current={active ? 'page' : undefined}
                     className={clsx(
-                      'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
+                      'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
                       active
                         ? 'bg-brand-500/10 text-brand-400'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200',
                     )}
                   >
-                    <Icon size={16} aria-hidden="true" />
+                    <Icon size={15} aria-hidden="true" />
                     {label}
                   </Link>
                 </li>
@@ -102,7 +99,7 @@ export function Sidebar() {
         {/* Spaces — full hierarchy: Space → Folder → Project */}
         {hierarchyData && hierarchyData.spaces.length > 0 && (
           <div data-cy="sidebar-spaces" className="mt-4">
-            <div className="mb-1 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               <Layers size={12} aria-hidden="true" />
               Spaces
             </div>
@@ -117,7 +114,7 @@ export function Sidebar() {
         {/* Favorites */}
         {favorites.length > 0 && (
           <div className="mt-4">
-            <div className="mb-1 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               <Star size={12} aria-hidden="true" />
               Favorites
             </div>
@@ -157,7 +154,7 @@ export function Sidebar() {
         {/* Recents */}
         {recents.length > 0 && (
           <div className="mt-4">
-            <div className="mb-1 flex items-center gap-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               <Clock size={12} aria-hidden="true" />
               Recent
             </div>

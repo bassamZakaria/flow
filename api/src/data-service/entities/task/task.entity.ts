@@ -108,4 +108,10 @@ export class Task extends BaseDeletableEntity {
 
   @Column({ type: 'varchar', length: 32, nullable: true })
   externalSource?: string | null;
+
+  // Recurrence rule — serialized JSON. When set and task transitions to DONE,
+  // a clone is spawned with the next scheduled due date.
+  //   { freq: 'DAILY' | 'WEEKLY' | 'MONTHLY', interval: number }
+  @Column({ type: 'text', nullable: true })
+  recurrence?: string | null;
 }

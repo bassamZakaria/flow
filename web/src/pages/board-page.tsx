@@ -5,7 +5,7 @@ import { BarChart3, Calendar, List, Plus, Star } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useBoardsForProject, useBoard } from '@/core/hooks/use-boards';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useDebounce } from '@/core/hooks/use-debounce';
@@ -22,8 +22,7 @@ import { PageSpinner } from '@/ui/components/shared/spinner';
 export function BoardPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
-  const { data: wsData } = useWorkspaces();
-  const ws = wsData?.items?.[0];
+  const { workspace: ws } = useCurrentWorkspace();
   const { data: boards } = useBoardsForProject(projectUuid);
   const defaultBoard = boards?.find((b) => b.isDefault) ?? boards?.[0];
   const { data: board } = useBoard(defaultBoard?.uuid);

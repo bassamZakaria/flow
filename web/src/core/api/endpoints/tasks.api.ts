@@ -59,8 +59,16 @@ export const tasksApi = {
     parentTaskUuid?: string;
     labelUuids?: string[];
   }) => apiClient.post<Task>('/tasks', body),
-  update: (uuid: string, body: Partial<Task> & { labelUuids?: string[]; assigneeUuid?: string; projectListUuid?: string; parentTaskUuid?: string | null }) =>
-    apiClient.patch<Task>(`/tasks/${uuid}`, body),
+  update: (
+    uuid: string,
+    body: Omit<Partial<Task>, 'recurrence'> & {
+      labelUuids?: string[];
+      assigneeUuid?: string;
+      projectListUuid?: string;
+      parentTaskUuid?: string | null;
+      recurrence?: { freq: 'DAILY' | 'WEEKLY' | 'MONTHLY'; interval: number } | null;
+    },
+  ) => apiClient.patch<Task>(`/tasks/${uuid}`, body),
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),
   move: (uuid: string, body: { boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
     apiClient.post<Task>(`/tasks/${uuid}/move`, body),

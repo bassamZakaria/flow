@@ -14,7 +14,7 @@ import {
   UserPlus,
   Users2,
 } from 'lucide-react';
-import { useWorkspaces } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
 import {
   useSquads,
@@ -495,8 +495,7 @@ function SquadCard({
 // ---------------------------------------------------------------------------
 
 export function SquadsPage() {
-  const { data: wsData } = useWorkspaces();
-  const workspace = wsData?.items?.[0];
+  const { workspace } = useCurrentWorkspace();
 
   const { data: squadsData, isLoading } = useSquads(workspace?.uuid);
   const squads = squadsData?.items ?? [];
