@@ -204,7 +204,7 @@ export class TasksService {
     if (dto.type) qb.andWhere('t.type = :type', { type: dto.type });
     if (dto.priority) qb.andWhere('t.priority = :priority', { priority: dto.priority });
     if (dto.phase) {
-      qb.andWhere('t.currentPhase = :phase', { phase: dto.phase });
+      qb.andWhere('t.current_phase = :phase', { phase: dto.phase });
     }
     if (dto.labelUuid) {
       qb.andWhere(
