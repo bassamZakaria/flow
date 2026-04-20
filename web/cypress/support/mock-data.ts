@@ -118,6 +118,8 @@ export const TASK_1 = {
   labels: [LABEL_1],
   subtasks: [],
   subtaskCount: 0,
+  currentPhase: 'DESIGN',
+  currentDevAttempt: 1,
 };
 
 export const TASK_2 = {
@@ -145,14 +147,64 @@ export const TASK_2 = {
   labels: [],
   subtasks: [],
   subtaskCount: 0,
+  currentPhase: 'DESIGN',
+  currentDevAttempt: 1,
 };
 
-export const LIFECYCLE_STEPS = [
-  { id: 1, uuid: 'step-1', taskId: 1, stepKey: 'RESEARCH', status: 'DONE', position: 0, assigneeId: null, assignee: null, estimatedMinutes: 30, timeSpentMinutes: 25, enteredAt: '2026-04-18', completedAt: '2026-04-18' },
-  { id: 2, uuid: 'step-2', taskId: 1, stepKey: 'DEVELOPMENT', status: 'ACTIVE', position: 1, assigneeId: 1, assignee: USER_1, estimatedMinutes: 60, timeSpentMinutes: 10, enteredAt: '2026-04-19', completedAt: null },
-  { id: 3, uuid: 'step-3', taskId: 1, stepKey: 'PR_REVIEW', status: 'TODO', position: 2, assigneeId: null, assignee: null, estimatedMinutes: null, timeSpentMinutes: 0, enteredAt: null, completedAt: null },
-  { id: 4, uuid: 'step-4', taskId: 1, stepKey: 'DONE', status: 'TODO', position: 3, assigneeId: null, assignee: null, estimatedMinutes: null, timeSpentMinutes: 0, enteredAt: null, completedAt: null },
-];
+export const GROUPED_LIFECYCLE = {
+  currentPhase: 'DEVELOPMENT',
+  currentDevAttempt: 2,
+  phases: [
+    {
+      phaseType: 'DESIGN',
+      currentAttempt: 1,
+      status: 'COMPLETED',
+      totalTimeMinutes: 270,
+      steps: [
+        { id: 1, uuid: 'step-r', taskId: 1, stepKey: 'RESEARCH', phaseType: 'DESIGN', attemptNumber: 1, status: 'DONE', position: 0, timeSpentMinutes: 30, estimatedMinutes: 30, enteredAt: '2026-04-15T09:00:00Z', completedAt: '2026-04-15T09:30:00Z', assigneeId: null, assignee: null },
+        { id: 2, uuid: 'step-pd', taskId: 1, stepKey: 'PENDING_DESIGN', phaseType: 'DESIGN', attemptNumber: 1, status: 'DONE', position: 1, timeSpentMinutes: 0, estimatedMinutes: null, enteredAt: null, completedAt: null, assigneeId: null, assignee: null },
+        { id: 3, uuid: 'step-d', taskId: 1, stepKey: 'DESIGN', phaseType: 'DESIGN', attemptNumber: 1, status: 'DONE', position: 2, timeSpentMinutes: 240, estimatedMinutes: 180, enteredAt: '2026-04-16T09:00:00Z', completedAt: '2026-04-16T13:00:00Z', assigneeId: null, assignee: null },
+      ],
+    },
+    {
+      phaseType: 'DEVELOPMENT',
+      currentAttempt: 2,
+      status: 'ACTIVE',
+      totalTimeMinutes: 45,
+      steps: [
+        { id: 10, uuid: 'step-pdv2', taskId: 1, stepKey: 'PENDING_DEVELOPMENT', phaseType: 'DEVELOPMENT', attemptNumber: 2, status: 'ACTIVE', position: 14, timeSpentMinutes: 45, estimatedMinutes: null, enteredAt: '2026-04-19T09:00:00Z', completedAt: null, assigneeId: null, assignee: null },
+        { id: 11, uuid: 'step-dv2', taskId: 1, stepKey: 'DEVELOPMENT', phaseType: 'DEVELOPMENT', attemptNumber: 2, status: 'TODO', position: 15, timeSpentMinutes: 0, estimatedMinutes: null, enteredAt: null, completedAt: null, assigneeId: null, assignee: null },
+      ],
+      previousAttempts: [
+        {
+          attemptNumber: 1,
+          startedAt: '2026-04-17T09:00:00Z',
+          completedAt: '2026-04-18T17:00:00Z',
+          totalTimeMinutes: 320,
+          bouncedFromStep: 'DEMO',
+          bouncedReason: 'Logo placement is off',
+          steps: [
+            { id: 4, uuid: 'step-pdv1', taskId: 1, stepKey: 'PENDING_DEVELOPMENT', phaseType: 'DEVELOPMENT', attemptNumber: 1, status: 'DONE', position: 7, timeSpentMinutes: 0, estimatedMinutes: null, enteredAt: null, completedAt: null, assigneeId: null, assignee: null },
+            { id: 5, uuid: 'step-dv1', taskId: 1, stepKey: 'DEVELOPMENT', phaseType: 'DEVELOPMENT', attemptNumber: 1, status: 'DONE', position: 8, timeSpentMinutes: 320, estimatedMinutes: 240, enteredAt: '2026-04-17T09:00:00Z', completedAt: '2026-04-18T17:00:00Z', assigneeId: null, assignee: null },
+          ],
+        },
+      ],
+    },
+    {
+      phaseType: 'DEMO',
+      currentAttempt: 1,
+      status: 'PENDING',
+      totalTimeMinutes: 0,
+      steps: [
+        { id: 6, uuid: 'step-pdemo', taskId: 1, stepKey: 'PENDING_DEMO', phaseType: 'DEMO', attemptNumber: 1, status: 'TODO', position: 13, timeSpentMinutes: 0, estimatedMinutes: null, enteredAt: null, completedAt: null, assigneeId: null, assignee: null },
+        { id: 7, uuid: 'step-demo', taskId: 1, stepKey: 'DEMO', phaseType: 'DEMO', attemptNumber: 1, status: 'TODO', position: 14, timeSpentMinutes: 0, estimatedMinutes: null, enteredAt: null, completedAt: null, assigneeId: null, assignee: null },
+      ],
+    },
+  ],
+};
+
+/** @deprecated — kept for older tests that haven't migrated to GROUPED_LIFECYCLE */
+export const LIFECYCLE_STEPS = GROUPED_LIFECYCLE.phases.flatMap((p) => p.steps);
 
 export const COMMENT_1 = {
   id: 1,
@@ -328,8 +380,9 @@ export function stubAllApis() {
   cy.intercept('GET', '/api/v1/tasks/*/subtasks', { body: [] }).as('subtasks');
 
   // Lifecycle
-  cy.intercept('GET', '/api/v1/tasks/*/lifecycle', { body: LIFECYCLE_STEPS }).as('lifecycle');
-  cy.intercept('POST', '/api/v1/tasks/*/lifecycle/transition', { body: LIFECYCLE_STEPS[1] }).as('transitionPhase');
+  cy.intercept('GET', '/api/v1/tasks/*/lifecycle', { body: GROUPED_LIFECYCLE }).as('lifecycle');
+  cy.intercept('POST', '/api/v1/tasks/*/lifecycle/transition', { body: GROUPED_LIFECYCLE }).as('transitionLifecycle');
+  cy.intercept('POST', '/api/v1/tasks/*/lifecycle/bounce-from-demo', { body: GROUPED_LIFECYCLE }).as('bounceFromDemo');
   cy.intercept('PATCH', '/api/v1/lifecycle-steps/*', { body: LIFECYCLE_STEPS[1] }).as('updateStep');
 
   // Comments
