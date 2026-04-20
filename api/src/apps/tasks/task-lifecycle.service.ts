@@ -4,15 +4,18 @@ import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
+import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
 import {
   LifecycleStepKey,
   LifecycleStepStatus,
   LIFECYCLE_STEP_ORDER,
+  PhaseType,
   REVIEW_STEPS,
   ReviewRoundStatus,
   TaskOverallStatus,
   TaskType,
 } from '@/common/enums/domain.enums';
+import { STEP_TO_PHASE } from '@/common/utils/step-to-phase';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 @Injectable()
@@ -20,15 +23,37 @@ export class TaskLifecycleService {
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
     if (task.type === TaskType.Epic) return [];
 
+    const now = new Date();
+
     const steps = LIFECYCLE_STEP_ORDER.map((stepKey, idx) =>
       manager.create(TaskLifecycleStep, {
         taskId: task.id,
         stepKey,
+        phaseType: STEP_TO_PHASE[stepKey],
+        attemptNumber: 1,
         status: LifecycleStepStatus.Todo,
         position: idx,
       }),
     );
-    return manager.save(TaskLifecycleStep, steps);
+    const saved = await manager.save(TaskLifecycleStep, steps);
+
+    // Open initial Design phase attempt
+    await manager.save(
+      PhaseAttempt,
+      manager.create(PhaseAttempt, {
+        taskId: task.id,
+        phaseType: PhaseType.Design,
+        attemptNumber: 1,
+        startedAt: now,
+      }),
+    );
+
+    // Update task
+    task.currentPhase = PhaseType.Design;
+    task.currentDevAttempt = 1;
+    await manager.save(Task, task);
+
+    return saved;
   }
 
   async transitionTo(

@@ -1,0 +1,113 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource, EntityManager } from 'typeorm';
+import { TaskLifecycleService } from './task-lifecycle.service';
+import { Task } from '@/data-service/entities/task/task.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
+import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
+import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { User } from '@/data-service/entities/user/user.entity';
+import { Space } from '@/data-service/entities/space.entity';
+import { Folder } from '@/data-service/entities/folder.entity';
+import { Board } from '@/data-service/entities/board/board.entity';
+import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
+import {
+  LifecycleStepKey,
+  LifecycleStepStatus,
+  PhaseType,
+  TaskOverallStatus,
+  TaskPriority,
+  TaskType,
+} from '@/common/enums/domain.enums';
+
+describe('TaskLifecycleService', () => {
+  let service: TaskLifecycleService;
+  let dataSource: DataSource;
+  let manager: EntityManager;
+  let task: Task;
+
+  beforeAll(async () => {
+    dataSource = new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      synchronize: true,
+      entities: [Workspace, Space, Folder, Project, Board, BoardColumn, User, Task, TaskLifecycleStep, TaskStatusLog, ReviewRound, PhaseAttempt],
+    });
+    await dataSource.initialize();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [TaskLifecycleService],
+    }).compile();
+    service = module.get(TaskLifecycleService);
+  });
+
+  afterAll(async () => {
+    await dataSource.destroy();
+  });
+
+  beforeEach(async () => {
+    await dataSource.synchronize(true); // wipe between tests
+
+    manager = dataSource.manager;
+
+    // Minimal scaffolding
+    const user = await manager.save(User, manager.create(User, {
+      uuid: 'u-1', email: 'test@test.com', firstName: 'Test', lastName: 'User',
+    }));
+    const ws = await manager.save(Workspace, manager.create(Workspace, {
+      uuid: 'ws-1', name: 'WS', slug: 'ws', color: '#000', ownerId: user.id,
+    }));
+    const project = await manager.save(Project, manager.create(Project, {
+      uuid: 'p-1', name: 'P', key: 'P', color: '#000', workspaceId: ws.id,
+    }));
+    task = await manager.save(Task, manager.create(Task, {
+      uuid: 't-1',
+      projectId: project.id,
+      taskNumber: 1,
+      title: 'Test',
+      type: TaskType.Task,
+      overallStatus: TaskOverallStatus.Todo,
+      priority: TaskPriority.None,
+    }));
+  });
+
+  describe('initializeLifecycle', () => {
+    it('creates 16 steps for a TASK with phaseType denormalized and attemptNumber=1', async () => {
+      await service.initializeLifecycle(manager, task);
+
+      const steps = await manager.find(TaskLifecycleStep, { where: { taskId: task.id } });
+      expect(steps.length).toBe(16);
+      expect(steps.every((s) => s.attemptNumber === 1)).toBe(true);
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.Research)?.phaseType).toBe(PhaseType.Design);
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.Development)?.phaseType).toBe(PhaseType.Development);
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.Demo)?.phaseType).toBe(PhaseType.Demo);
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.Done)?.phaseType).toBe(PhaseType.Done);
+    });
+
+    it('opens a Design PhaseAttempt(attemptNumber=1) and sets task.currentPhase=DESIGN', async () => {
+      await service.initializeLifecycle(manager, task);
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentPhase).toBe(PhaseType.Design);
+      expect(refreshed.currentDevAttempt).toBe(1);
+
+      const attempts = await manager.find(PhaseAttempt, { where: { taskId: task.id } });
+      expect(attempts.length).toBe(1);
+      expect(attempts[0].phaseType).toBe(PhaseType.Design);
+      expect(attempts[0].attemptNumber).toBe(1);
+      expect(attempts[0].completedAt).toBeNull();
+    });
+
+    it('returns empty array for EPIC tasks', async () => {
+      const epic = await manager.save(Task, manager.create(Task, {
+        uuid: 'e-1', projectId: task.projectId, taskNumber: 2, title: 'Epic',
+        type: TaskType.Epic, overallStatus: TaskOverallStatus.Todo, priority: TaskPriority.None,
+      }));
+      const steps = await service.initializeLifecycle(manager, epic);
+      expect(steps).toEqual([]);
+      const attempts = await manager.find(PhaseAttempt, { where: { taskId: epic.id } });
+      expect(attempts.length).toBe(0);
+    });
+  });
+});
