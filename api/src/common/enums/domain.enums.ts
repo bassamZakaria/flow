@@ -43,14 +43,24 @@ export enum TaskPriority {
   None = 'NONE',
 }
 
-// ------------------ Legacy (kept for old entity files, not used in new code) ------------------
-export enum PhaseType { Design = 'DESIGN', Development = 'DEVELOPMENT' }
-export enum DesignStatus { Idle = 'IDLE', Completed = 'COMPLETED' }
-export enum DevStatus { Idle = 'IDLE', Completed = 'COMPLETED' }
-export type AnyPhaseStatus = DesignStatus | DevStatus;
-export enum PhaseAssignmentRole { Assignee = 'ASSIGNEE', Reviewer = 'REVIEWER' }
-export enum TaskDoneStatus { Completed = 'COMPLETED' }
-export enum EpicStatus { Todo = 'TODO', InProgress = 'IN_PROGRESS', Completed = 'COMPLETED' }
+// ------------------ Phases (lifecycle grouping) ------------------
+export enum PhaseType {
+  Design = 'DESIGN',
+  Development = 'DEVELOPMENT',
+  Demo = 'DEMO',
+  Done = 'DONE',
+}
+
+// Status of a phase relative to its current attempt
+export enum PhaseStatus {
+  Pending = 'PENDING',
+  Active = 'ACTIVE',
+  Completed = 'COMPLETED',
+}
+
+// ------------------ Removed enums ------------------
+// DesignStatus, DevStatus, AnyPhaseStatus, PhaseAssignmentRole,
+// TaskDoneStatus, EpicStatus were unused and have been removed.
 
 // ------------------ Lifecycle ------------------
 export enum LifecycleStepKey {
@@ -67,6 +77,8 @@ export enum LifecycleStepKey {
   PrReview = 'PR_REVIEW',
   PendingFixReviewComments = 'PENDING_FIX_REVIEW_COMMENTS',
   FixReviewComments = 'FIX_REVIEW_COMMENTS',
+  PendingDemo = 'PENDING_DEMO',
+  Demo = 'DEMO',
   Done = 'DONE',
 }
 
@@ -91,6 +103,7 @@ export const PENDING_STEPS: LifecycleStepKey[] = [
   LifecycleStepKey.PendingDevelopment,
   LifecycleStepKey.PendingPrReview,
   LifecycleStepKey.PendingFixReviewComments,
+  LifecycleStepKey.PendingDemo,
 ];
 
 export enum ReviewRoundStatus {
