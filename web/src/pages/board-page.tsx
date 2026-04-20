@@ -36,6 +36,7 @@ export function BoardPage() {
     status: filters.status || undefined,
     priority: filters.priority || undefined,
     type: filters.type || undefined,
+    phase: filters.phase || undefined,
     labelUuid: filters.label || undefined,
   });
   const tasks = tasksData?.items ?? [];

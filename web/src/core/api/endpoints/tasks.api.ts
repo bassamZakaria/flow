@@ -9,7 +9,7 @@ export interface ListTasksParams {
   status?: string;
   type?: string;
   priority?: string;
-  phase?: PhaseType;
+  phase?: PhaseType | string;
   labelUuid?: string;
   assigneeUuid?: string;
   parentTaskUuid?: string;
