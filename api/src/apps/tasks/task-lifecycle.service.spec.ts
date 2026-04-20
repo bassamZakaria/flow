@@ -163,6 +163,26 @@ describe('TaskLifecycleService', () => {
     });
   });
 
+  describe('transitionTo from DEMO to PENDING_DEVELOPMENT', () => {
+    it('auto-runs the bounce flow (no feedback)', async () => {
+      await service.initializeLifecycle(manager, task);
+      await service.transitionTo(manager, task, LifecycleStepKey.Demo);
+
+      await service.transitionTo(manager, task, LifecycleStepKey.PendingDevelopment);
+
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentDevAttempt).toBe(2);
+
+      const devAttempts = await manager.find(PhaseAttempt, {
+        where: { taskId: task.id, phaseType: PhaseType.Development },
+        order: { attemptNumber: 'ASC' },
+      });
+      expect(devAttempts.length).toBe(2);
+      expect(devAttempts[1].bouncedFromStep).toBe(LifecycleStepKey.Demo);
+      expect(devAttempts[1].bouncedReason).toBeNull();
+    });
+  });
+
   describe('demo bounce (DEMO -> PENDING_DEVELOPMENT)', () => {
     beforeEach(async () => {
       await service.initializeLifecycle(manager, task);

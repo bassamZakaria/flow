@@ -76,6 +76,11 @@ export class TaskLifecycleService {
 
     if (fromStepKey === toStepKey) return task;
 
+    // Special case: DEMO -> PENDING_DEVELOPMENT is a "demo bounce"
+    if (fromStepKey === LifecycleStepKey.Demo && toStepKey === LifecycleStepKey.PendingDevelopment) {
+      return this.bounceFromDemo(manager, task, null, actorId);
+    }
+
     const now = new Date();
 
     // Close the currently active step
@@ -229,7 +234,24 @@ export class TaskLifecycleService {
     );
     await manager.save(TaskLifecycleStep, newDevSteps);
 
-    // 5. Open new Development PhaseAttempt
+    // 5. Ensure Development PhaseAttempt 1 exists (may be missing if dev was skipped)
+    const devAttempt1 = await manager.findOne(PhaseAttempt, {
+      where: { taskId: task.id, phaseType: PhaseType.Development, attemptNumber: 1 },
+    });
+    if (!devAttempt1) {
+      await manager.save(
+        PhaseAttempt,
+        manager.create(PhaseAttempt, {
+          taskId: task.id,
+          phaseType: PhaseType.Development,
+          attemptNumber: 1,
+          startedAt: now,
+          completedAt: now,
+        }),
+      );
+    }
+
+    // Open new Development PhaseAttempt
     await manager.save(
       PhaseAttempt,
       manager.create(PhaseAttempt, {
