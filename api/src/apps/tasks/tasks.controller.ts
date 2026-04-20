@@ -16,6 +16,7 @@ import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
 import {
   AddWatcherDto,
+  BounceFromDemoDto,
   BulkUpdateTasksDto,
   CreateChecklistDto,
   CreateChecklistItemDto,
@@ -100,6 +101,11 @@ export class TasksController {
   @Post('tasks/:uuid/lifecycle/transition')
   transitionLifecycle(@Param('uuid') uuid: string, @Body() body: { toStep: string }) {
     return this.tasksService.transitionLifecycle(uuid, body.toStep);
+  }
+
+  @Post('tasks/:uuid/lifecycle/bounce-from-demo')
+  bounceFromDemo(@Param('uuid') uuid: string, @Body() body: BounceFromDemoDto) {
+    return this.tasksService.bounceFromDemo(uuid, body.feedback ?? null);
   }
 
   @Get('tasks/:uuid/lifecycle/log')

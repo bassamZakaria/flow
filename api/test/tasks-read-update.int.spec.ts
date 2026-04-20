@@ -153,9 +153,9 @@ describe('Tasks — Lifecycle', () => {
       title: 'lc task',
       type: TaskType.Task,
     });
-    const steps = await tasks.getLifecycleSteps(task.uuid);
-    expect(steps.length).toBeGreaterThan(0);
-    expect(steps[0].stepKey).toBeDefined();
+    const result = await tasks.getLifecycleSteps(task.uuid);
+    expect(result.phases.length).toBeGreaterThan(0);
+    expect(result.phases[0].steps[0].stepKey).toBeDefined();
   });
 
   it('transitions to a new lifecycle step', async () => {
@@ -166,8 +166,9 @@ describe('Tasks — Lifecycle', () => {
       type: TaskType.Task,
     });
     await tasks.transitionLifecycle(task.uuid, LifecycleStepKey.Development);
-    const steps = await tasks.getLifecycleSteps(task.uuid);
-    const active = steps.find((s) => s.status === 'ACTIVE');
+    const result = await tasks.getLifecycleSteps(task.uuid);
+    const allSteps = result.phases.flatMap((p) => p.steps);
+    const active = allSteps.find((s) => s.status === 'ACTIVE');
     expect(active?.stepKey).toBe(LifecycleStepKey.Development);
   });
 
