@@ -234,4 +234,43 @@ describe('TaskLifecycleService', () => {
       expect(newAttempt.completedAt).toBeNull();
     });
   });
+
+  describe('getGroupedLifecycle', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+    });
+
+    it('returns 3 phases (DESIGN, DEVELOPMENT, DEMO) with currentPhase + currentDevAttempt', async () => {
+      const result = await service.getGroupedLifecycle(manager, task.id);
+      expect(result.currentPhase).toBe(PhaseType.Design);
+      expect(result.currentDevAttempt).toBe(1);
+      expect(result.phases.length).toBe(3);
+      expect(result.phases.map((p) => p.phaseType)).toEqual([
+        PhaseType.Design, PhaseType.Development, PhaseType.Demo,
+      ]);
+    });
+
+    it('the active phase has status=ACTIVE, others=PENDING when no progress', async () => {
+      await service.transitionTo(manager, task, LifecycleStepKey.Design);
+      const result = await service.getGroupedLifecycle(manager, task.id);
+      const design = result.phases.find((p) => p.phaseType === PhaseType.Design)!;
+      const dev = result.phases.find((p) => p.phaseType === PhaseType.Development)!;
+      expect(design.status).toBe('ACTIVE');
+      expect(dev.status).toBe('PENDING');
+    });
+
+    it('after demo bounce, Development phase shows currentAttempt=2 and previousAttempts has attempt #1', async () => {
+      await service.transitionTo(manager, task, LifecycleStepKey.Demo);
+      await service.bounceFromDemo(manager, task, 'Try again');
+
+      const result = await service.getGroupedLifecycle(manager, task.id);
+      const dev = result.phases.find((p) => p.phaseType === PhaseType.Development)!;
+      expect(dev.currentAttempt).toBe(2);
+      expect(dev.steps.every((s) => s.attemptNumber === 2)).toBe(true);
+      expect(dev.previousAttempts?.length).toBe(1);
+      expect(dev.previousAttempts![0].attemptNumber).toBe(1);
+      expect(dev.previousAttempts![0].bouncedFromStep).toBe(LifecycleStepKey.Demo);
+      expect(dev.previousAttempts![0].bouncedReason).toBe('Try again');
+    });
+  });
 });

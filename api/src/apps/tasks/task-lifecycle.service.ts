@@ -18,6 +18,31 @@ import {
 import { DEVELOPMENT_PHASE_STEPS, DEMO_PHASE_STEPS, STEP_TO_PHASE } from '@/common/utils/step-to-phase';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
+export interface GroupedPhase {
+  phaseType: PhaseType;
+  currentAttempt: number;
+  status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
+  totalTimeMinutes: number;
+  steps: TaskLifecycleStep[];
+  previousAttempts?: PreviousAttempt[];
+}
+
+export interface PreviousAttempt {
+  attemptNumber: number;
+  startedAt: Date;
+  completedAt: Date | null;
+  totalTimeMinutes: number;
+  bouncedFromStep: LifecycleStepKey | null;
+  bouncedReason: string | null;
+  steps: TaskLifecycleStep[];
+}
+
+export interface GroupedLifecycle {
+  currentPhase: PhaseType;
+  currentDevAttempt: number;
+  phases: GroupedPhase[];
+}
+
 @Injectable()
 export class TaskLifecycleService {
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
@@ -283,6 +308,88 @@ export class TaskLifecycleService {
     task.lifecycleStatus = LifecycleStepKey.PendingDevelopment;
     task.overallStatus = TaskOverallStatus.Active;
     return manager.save(Task, task);
+  }
+
+  async getGroupedLifecycle(manager: EntityManager, taskId: number): Promise<GroupedLifecycle> {
+    const task = await manager.findOneOrFail(Task, { where: { id: taskId } });
+    const allSteps = await manager.find(TaskLifecycleStep, {
+      where: { taskId },
+      relations: { assignee: true },
+      order: { position: 'ASC' },
+    });
+    const allAttempts = await manager.find(PhaseAttempt, {
+      where: { taskId },
+      order: { attemptNumber: 'ASC' },
+    });
+
+    const phaseOrder: PhaseType[] = [PhaseType.Design, PhaseType.Development, PhaseType.Demo];
+    const phases: GroupedPhase[] = phaseOrder.map((phaseType) => {
+      const currentAttempt =
+        phaseType === PhaseType.Development ? task.currentDevAttempt : 1;
+
+      const currentSteps = allSteps.filter(
+        (s) => s.phaseType === phaseType && s.attemptNumber === currentAttempt,
+      );
+
+      const isCurrent = task.currentPhase === phaseType;
+      const allDoneOrSkipped = currentSteps.length > 0 &&
+        currentSteps.every(
+          (s) => s.status === LifecycleStepStatus.Done || s.status === LifecycleStepStatus.Skipped,
+        );
+      const anyStarted = currentSteps.some(
+        (s) => s.status !== LifecycleStepStatus.Todo,
+      );
+      let status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
+      if (isCurrent) {
+        status = 'ACTIVE';
+      } else if (allDoneOrSkipped) {
+        status = 'COMPLETED';
+      } else if (!anyStarted) {
+        status = 'PENDING';
+      } else {
+        status = 'COMPLETED';
+      }
+
+      const currentAttemptRow = allAttempts.find(
+        (a) => a.phaseType === phaseType && a.attemptNumber === currentAttempt,
+      );
+      const totalTimeMinutes = currentAttemptRow?.totalTimeMinutes ??
+        currentSteps.reduce((sum, s) => sum + s.timeSpentMinutes, 0);
+
+      const previousAttempts: PreviousAttempt[] = allAttempts
+        .filter((a) => a.phaseType === phaseType && a.attemptNumber < currentAttempt)
+        .map((a) => {
+          const nextAttempt = allAttempts.find(
+            (n) => n.phaseType === phaseType && n.attemptNumber === a.attemptNumber + 1,
+          );
+          return {
+            attemptNumber: a.attemptNumber,
+            startedAt: a.startedAt,
+            completedAt: a.completedAt ?? null,
+            totalTimeMinutes: a.totalTimeMinutes,
+            bouncedFromStep: nextAttempt?.bouncedFromStep ?? null,
+            bouncedReason: nextAttempt?.bouncedReason ?? null,
+            steps: allSteps.filter(
+              (s) => s.phaseType === phaseType && s.attemptNumber === a.attemptNumber,
+            ),
+          };
+        });
+
+      return {
+        phaseType,
+        currentAttempt,
+        status,
+        totalTimeMinutes,
+        steps: currentSteps,
+        ...(previousAttempts.length > 0 ? { previousAttempts } : {}),
+      };
+    });
+
+    return {
+      currentPhase: task.currentPhase,
+      currentDevAttempt: task.currentDevAttempt,
+      phases,
+    };
   }
 
   async recomputeOverallStatus(manager: EntityManager, task: Task): Promise<Task> {
