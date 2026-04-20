@@ -1,6 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Task } from '@/core/types/domain';
+import { PhaseType, Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings, humanizeStatus, priorityColor } from '@/core/utils/formatters';
@@ -9,6 +9,13 @@ import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
 import { useToast } from '@/ui/components/shared/toast';
+
+const PHASE_CHIP_TONE: Record<PhaseType, string> = {
+  [PhaseType.Design]: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
+  [PhaseType.Development]: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+  [PhaseType.Demo]: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+  [PhaseType.Done]: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+};
 
 interface Props {
   task: Task;
@@ -149,6 +156,13 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         {/* Metadata row */}
         <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
           <span className="shrink-0 font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
+          {task.currentPhase && (
+              <Badge tone={PHASE_CHIP_TONE[task.currentPhase]} className="shrink-0 text-[10px]">
+                {task.currentPhase === PhaseType.Development && task.currentDevAttempt > 1
+                  ? `Dev #${task.currentDevAttempt}`
+                  : task.currentPhase.charAt(0) + task.currentPhase.slice(1).toLowerCase()}
+              </Badge>
+            )}
           <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
           {getTaskWarnings(task).map((w) => (
             <span key={w.key} className="shrink-0" title={w.label}>
