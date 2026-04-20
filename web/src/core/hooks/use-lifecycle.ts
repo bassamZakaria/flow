@@ -27,6 +27,22 @@ export function useLifecycleTransition() {
   });
 }
 
+export function useBounceFromDemo() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ taskUuid, feedback }: { taskUuid: string; feedback: string | null }) =>
+      lifecycleApi.bounceFromDemo(taskUuid, feedback),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
+      success('Sent back to Development');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
 export function useLifecycleLog(taskUuid: string | undefined) {
   return useQuery({
     queryKey: ['lifecycle-log', taskUuid],
