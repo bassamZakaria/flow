@@ -97,13 +97,43 @@ export class Environment {
 
   // --- Feature flags ---
   @IsBoolean()
-  FEATURE_AUTH_ENABLED: boolean = false;
+  FEATURE_AUTH_ENABLED: boolean = true;
 
   @IsBoolean()
-  FEATURE_WATCHERS_ENABLED: boolean = false;
+  FEATURE_WATCHERS_ENABLED: boolean = true;
 
   @IsBoolean()
-  FEATURE_CHECKLISTS_ENABLED: boolean = false;
+  FEATURE_CHECKLISTS_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_ATTACHMENTS_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_REVIEW_ROUNDS_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_GANTT_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_SCHEDULER_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_WORKLOAD_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_STANDUP_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_TIMESHEETS_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_SQUADS_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_HR_ENABLED: boolean = true;
+
+  @IsBoolean()
+  FEATURE_IMPORT_ENABLED: boolean = true;
 
   // --- Google OAuth ---
   @IsString()
@@ -160,6 +190,26 @@ export function getEnv(): Environment {
       process.env.FEATURE_WATCHERS_ENABLED !== undefined ? toBool(process.env.FEATURE_WATCHERS_ENABLED) : undefined,
     FEATURE_CHECKLISTS_ENABLED:
       process.env.FEATURE_CHECKLISTS_ENABLED !== undefined ? toBool(process.env.FEATURE_CHECKLISTS_ENABLED) : undefined,
+    FEATURE_ATTACHMENTS_ENABLED:
+      process.env.FEATURE_ATTACHMENTS_ENABLED !== undefined ? toBool(process.env.FEATURE_ATTACHMENTS_ENABLED) : undefined,
+    FEATURE_REVIEW_ROUNDS_ENABLED:
+      process.env.FEATURE_REVIEW_ROUNDS_ENABLED !== undefined ? toBool(process.env.FEATURE_REVIEW_ROUNDS_ENABLED) : undefined,
+    FEATURE_GANTT_ENABLED:
+      process.env.FEATURE_GANTT_ENABLED !== undefined ? toBool(process.env.FEATURE_GANTT_ENABLED) : undefined,
+    FEATURE_SCHEDULER_ENABLED:
+      process.env.FEATURE_SCHEDULER_ENABLED !== undefined ? toBool(process.env.FEATURE_SCHEDULER_ENABLED) : undefined,
+    FEATURE_WORKLOAD_ENABLED:
+      process.env.FEATURE_WORKLOAD_ENABLED !== undefined ? toBool(process.env.FEATURE_WORKLOAD_ENABLED) : undefined,
+    FEATURE_STANDUP_ENABLED:
+      process.env.FEATURE_STANDUP_ENABLED !== undefined ? toBool(process.env.FEATURE_STANDUP_ENABLED) : undefined,
+    FEATURE_TIMESHEETS_ENABLED:
+      process.env.FEATURE_TIMESHEETS_ENABLED !== undefined ? toBool(process.env.FEATURE_TIMESHEETS_ENABLED) : undefined,
+    FEATURE_SQUADS_ENABLED:
+      process.env.FEATURE_SQUADS_ENABLED !== undefined ? toBool(process.env.FEATURE_SQUADS_ENABLED) : undefined,
+    FEATURE_HR_ENABLED:
+      process.env.FEATURE_HR_ENABLED !== undefined ? toBool(process.env.FEATURE_HR_ENABLED) : undefined,
+    FEATURE_IMPORT_ENABLED:
+      process.env.FEATURE_IMPORT_ENABLED !== undefined ? toBool(process.env.FEATURE_IMPORT_ENABLED) : undefined,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     GOOGLE_CALENDAR_REDIRECT_URI: process.env.GOOGLE_CALENDAR_REDIRECT_URI,

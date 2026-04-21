@@ -39,6 +39,8 @@ flowpilot/
 - **Package manager:** npm workspaces
 - **Deploy target:** Railway
 
+Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [api/.env.example](./api/.env.example) for the full catalogue. Defaults: all on.
+
 ## Scripts
 
 | Script | Purpose |
