@@ -18,6 +18,8 @@ export function useUploadAttachment() {
       attachmentsApi.upload(taskUuid, file, uploaderUuid),
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: ['attachments', vars.taskUuid], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       success(`Uploaded ${vars.file.name}`);
     },
     onError: (err) => error((err as Error).message),
@@ -31,6 +33,8 @@ export function useDeleteAttachment() {
     mutationFn: ({ uuid }: { uuid: string; taskUuid: string }) => attachmentsApi.remove(uuid),
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: ['attachments', vars.taskUuid], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       success('Attachment deleted');
     },
     onError: (err) => error((err as Error).message),

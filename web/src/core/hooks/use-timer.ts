@@ -11,14 +11,25 @@ export function useRunningTimer(userUuid: string | undefined) {
   });
 }
 
+function invalidateTimerRelatedCaches(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: ['running-timer'], refetchType: 'all' });
+  void qc.invalidateQueries({ queryKey: ['dashboard-running'], refetchType: 'all' });
+  // Timer changes affect actual minutes rollups on the task + lifecycle step.
+  void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+  void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+  void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
+  void qc.invalidateQueries({ queryKey: ['time-entries'], refetchType: 'all' });
+  void qc.invalidateQueries({ queryKey: ['timesheet-weekly'], refetchType: 'all' });
+  void qc.invalidateQueries({ queryKey: ['timesheets'], refetchType: 'all' });
+}
+
 export function useStartTimer() {
   const qc = useQueryClient();
   const { success, error } = useToast();
   return useMutation({
     mutationFn: timeTrackingApi.start,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['running-timer'], refetchType: 'all' });
-      void qc.invalidateQueries({ queryKey: ['dashboard-running'], refetchType: 'all' });
+      invalidateTimerRelatedCaches(qc);
       success('Timer started');
     },
     onError: (err) => error((err as Error).message),
@@ -31,8 +42,7 @@ export function useStopTimer() {
   return useMutation({
     mutationFn: (uuid: string) => timeTrackingApi.stop(uuid),
     onSuccess: (data) => {
-      void qc.invalidateQueries({ queryKey: ['running-timer'], refetchType: 'all' });
-      void qc.invalidateQueries({ queryKey: ['dashboard-running'], refetchType: 'all' });
+      invalidateTimerRelatedCaches(qc);
       success(`Timer stopped — ${data.durationMinutes ?? 0} min logged`);
     },
     onError: (err) => error((err as Error).message),
@@ -52,8 +62,7 @@ export function useDeleteTimeEntry() {
   return useMutation({
     mutationFn: (uuid: string) => timeTrackingApi.deleteEntry(uuid),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['timesheet-weekly'], refetchType: 'all' });
-      void qc.invalidateQueries({ queryKey: ['timesheets'], refetchType: 'all' });
+      invalidateTimerRelatedCaches(qc);
       success('Time entry deleted');
     },
     onError: (err) => error((err as Error).message),
@@ -66,8 +75,7 @@ export function useCreateManualEntry() {
   return useMutation({
     mutationFn: timeTrackingApi.createManual,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['timesheet-weekly'], refetchType: 'all' });
-      void qc.invalidateQueries({ queryKey: ['timesheets'], refetchType: 'all' });
+      invalidateTimerRelatedCaches(qc);
       success('Time entry added');
     },
     onError: (err) => error((err as Error).message),

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lifecycleApi } from '@/core/api/endpoints/lifecycle.api';
 import { useToast } from '@/ui/components/shared/toast';
 import { humanizeStatus } from '@/core/utils/formatters';
+import type { GroupedLifecycle, TaskLifecycleStep } from '@/core/types/domain';
 
 export function useLifecycleSteps(taskUuid: string | undefined) {
   return useQuery({
@@ -22,6 +23,8 @@ export function useLifecycleTransition() {
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['review-rounds'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['activity'], refetchType: 'all' });
       success(`Moved to ${humanizeStatus(vars.toStep)}`);
     },
     onError: (err) => error((err as Error).message),
@@ -39,6 +42,8 @@ export function useBounceFromDemo() {
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['review-rounds'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['activity'], refetchType: 'all' });
       success('Sent back to Development');
     },
     onError: (err) => error((err as Error).message),
@@ -59,12 +64,43 @@ export function useUpdateLifecycleStep() {
   return useMutation({
     mutationFn: ({ stepUuid, ...body }: { stepUuid: string; assigneeUuid?: string; estimatedMinutes?: number }) =>
       lifecycleApi.updateStep(stepUuid, body),
+    // Optimistic: patch the step inside every cached ['lifecycle', taskUuid]
+    // so the panel reflects the new estimate/assignee before the server responds.
+    onMutate: async ({ stepUuid, estimatedMinutes }) => {
+      await qc.cancelQueries({ queryKey: ['lifecycle'] });
+      const snapshots = qc.getQueriesData<GroupedLifecycle>({ queryKey: ['lifecycle'] });
+      snapshots.forEach(([key, value]) => {
+        if (!value) return;
+        const patched: GroupedLifecycle = {
+          ...value,
+          phases: value.phases.map((phase) => ({
+            ...phase,
+            steps: phase.steps.map((s: TaskLifecycleStep) =>
+              s.uuid === stepUuid && estimatedMinutes !== undefined
+                ? { ...s, estimatedMinutes }
+                : s,
+            ),
+          })),
+        };
+        qc.setQueryData(key, patched);
+      });
+      return { snapshots };
+    },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['activity'], refetchType: 'all' });
       success('Step updated');
     },
-    onError: (err) => error((err as Error).message),
+    onError: (err, _vars, ctx) => {
+      if (ctx?.snapshots) {
+        ctx.snapshots.forEach(([key, value]) => qc.setQueryData(key, value));
+      }
+      error((err as Error).message);
+    },
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
+    },
   });
 }
