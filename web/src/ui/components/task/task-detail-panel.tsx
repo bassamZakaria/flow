@@ -24,6 +24,7 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Select, Input, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '../shared/avatar';
+import { AttachmentsSection } from './attachments-section';
 import { ChecklistSection } from './checklist-section';
 import { RelationshipsSection } from './relationships-section';
 import { DependenciesSection } from './dependencies-section';
@@ -367,6 +368,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           <DependenciesSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
           {flags.watchersEnabled && <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />}
           {flags.checklistsEnabled && <ChecklistSection taskUuid={task.uuid} />}
+          {flags.attachmentsEnabled && <AttachmentsSection taskUuid={task.uuid} />}
         </div>
 
         {/* ── Comments / Activity ── */}

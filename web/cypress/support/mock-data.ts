@@ -229,6 +229,20 @@ export const CHECKLIST = {
   ],
 };
 
+export const ATTACHMENT_1 = {
+  id: 1,
+  uuid: 'att-1',
+  taskId: 1,
+  uploadedById: 1,
+  uploadedBy: USER_1,
+  fileName: 'spec.pdf',
+  fileUrl: '/uploads/att-1.pdf',
+  fileSize: 204800,
+  mimeType: 'application/pdf',
+  createdAt: new Date(Date.now() - 3600000).toISOString(),
+  updatedAt: new Date(Date.now() - 3600000).toISOString(),
+};
+
 export const PR_1 = {
   id: 1,
   uuid: 'pr-1',
@@ -427,6 +441,11 @@ export function stubAllApis() {
   cy.intercept('GET', '/api/v1/tasks/*/watchers', { body: [USER_2] }).as('watchers');
   cy.intercept('POST', '/api/v1/tasks/*/watchers', { body: USER_1 }).as('addWatcher');
   cy.intercept('DELETE', '/api/v1/tasks/*/watchers/*', { statusCode: 204, body: '' }).as('removeWatcher');
+
+  // Attachments
+  cy.intercept('GET', '/api/v1/tasks/*/attachments', { body: [ATTACHMENT_1] }).as('attachments');
+  cy.intercept('POST', '/api/v1/tasks/*/attachments', { body: ATTACHMENT_1 }).as('uploadAttachment');
+  cy.intercept('DELETE', '/api/v1/attachments/*', { statusCode: 204, body: '' }).as('deleteAttachment');
 
   // Pull Requests
   cy.intercept('GET', '/api/v1/tasks/*/pull-requests', { body: [PR_1] }).as('pullRequests');
