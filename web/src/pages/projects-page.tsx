@@ -700,7 +700,8 @@ function CreateProjectDialog({
 }) {
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
-  const [selectedSpaceUuid, setSelectedSpaceUuid] = useState(initialSpaceUuid ?? '');
+  const initialSpace = initialSpaceUuid ?? (spaces.length === 1 ? spaces[0].uuid : '');
+  const [selectedSpaceUuid, setSelectedSpaceUuid] = useState(initialSpace);
   const [selectedFolderUuid, setSelectedFolderUuid] = useState(initialFolderUuid ?? '');
   const createProject = useCreateProject();
 
@@ -709,12 +710,12 @@ function CreateProjectDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !key.trim()) return;
+    if (!name.trim() || !key.trim() || !selectedSpaceUuid) return;
     await createProject.mutateAsync({
       workspaceUuid,
+      spaceUuid: selectedSpaceUuid,
       name: name.trim(),
       key: key.trim(),
-      spaceUuid: selectedSpaceUuid || undefined,
       folderUuid: selectedFolderUuid || undefined,
     });
     setName('');
@@ -753,7 +754,11 @@ function CreateProjectDialog({
           </p>
         </div>
 
-        {spaces.length > 0 && (
+        {spaces.length === 0 ? (
+          <p className="text-sm text-red-600 dark:text-red-400">
+            No spaces yet. Create a space before creating a project.
+          </p>
+        ) : (
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
@@ -766,7 +771,7 @@ function CreateProjectDialog({
                   setSelectedFolderUuid('');
                 }}
               >
-                <option value="">No space</option>
+                <option value="">Select a space…</option>
                 {spaces.map((s) => (
                   <option key={s.uuid} value={s.uuid}>
                     {s.name}
@@ -803,7 +808,10 @@ function CreateProjectDialog({
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit" disabled={createProject.isPending}>
+          <Button
+            type="submit"
+            disabled={!name.trim() || !key.trim() || !selectedSpaceUuid || createProject.isPending}
+          >
             {createProject.isPending ? 'Creating...' : 'Create project'}
           </Button>
         </div>
