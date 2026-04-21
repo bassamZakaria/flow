@@ -15,7 +15,7 @@ import {
   statusColor,
 } from '@/core/utils/formatters';
 import { useLifecycleSteps, useLifecycleTransition, useUpdateLifecycleStep } from '@/core/hooks/use-lifecycle';
-import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
+import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useTask, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
 import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
@@ -43,8 +43,14 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenChange }: Props) {
+export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open, onOpenChange }: Props) {
   const flags = useFeatureFlags();
+  // Subscribe to the live single-task cache so mutations reflect in the panel
+  // without a hard refresh. The parent passes in a snapshot (taskProp) from
+  // its list query — we use that as the initial paint and prefer the live
+  // query value once it lands.
+  const { data: liveTask } = useTask(taskProp?.uuid);
+  const task: Task | null = liveTask ?? taskProp;
   const { data: lifecycle } = useLifecycleSteps(task?.uuid);
   const isEpic = task?.type === 'EPIC';
   const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
