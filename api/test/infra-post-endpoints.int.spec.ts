@@ -202,10 +202,15 @@ describe('Infrastructure POST endpoints (integration)', () => {
         lastName: 'Owner',
       });
       const ws = await workspaces.create({ name: 'Proj Workspace', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const defaultSpace = wsSpaces.items[0];
       const project = await projects.create({
         workspaceUuid: ws.uuid,
         name: 'Alpha',
         key: 'ALP',
+        spaceUuid: defaultSpace.uuid,
       });
 
       expect(project.uuid).toBeDefined();
@@ -234,14 +239,59 @@ describe('Infrastructure POST endpoints (integration)', () => {
         lastName: 'Status',
       });
       const ws = await workspaces.create({ name: 'PS Workspace', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const defaultSpace = wsSpaces.items[0];
       const project = await projects.create({
         workspaceUuid: ws.uuid,
         name: 'Beta',
         key: 'BET',
+        spaceUuid: defaultSpace.uuid,
       });
 
       expect(project.status).toBe(ProjectStatus.Active);
       expect(project.taskSequence).toBe(0);
+    });
+
+    it('rejects project creation when spaceUuid is missing', async () => {
+      const owner = await users.create({
+        email: 'proj-nospace@infra.test',
+        firstName: 'Proj',
+        lastName: 'NoSpace',
+      });
+      const ws = await workspaces.create({
+        name: 'NoSpace Workspace',
+        ownerUuid: owner.uuid,
+      });
+
+      await expect(
+        projects.create({ workspaceUuid: ws.uuid, name: 'Gamma', key: 'GAM' } as unknown as never),
+      ).rejects.toBeDefined();
+    });
+
+    it('rejects project creation when spaceUuid belongs to another workspace', async () => {
+      const owner = await users.create({
+        email: 'proj-crossws@infra.test',
+        firstName: 'Proj',
+        lastName: 'CrossWs',
+      });
+      const wsA = await workspaces.create({ name: 'WS A', ownerUuid: owner.uuid });
+      const wsB = await workspaces.create({ name: 'WS B', ownerUuid: owner.uuid });
+
+      const wsBSpaces = await spaces.listForWorkspace(wsB.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const foreignSpace = wsBSpaces.items[0];
+
+      await expect(
+        projects.create({
+          workspaceUuid: wsA.uuid,
+          name: 'CrossWs',
+          key: 'XWS',
+          spaceUuid: foreignSpace.uuid,
+        }),
+      ).rejects.toThrow(/workspace/i);
     });
   });
 
@@ -256,8 +306,13 @@ describe('Infrastructure POST endpoints (integration)', () => {
         lastName: 'Owner',
       });
       const ws = await workspaces.create({ name: 'List Workspace', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const defaultSpace = wsSpaces.items[0];
       const project = await projects.create({
         workspaceUuid: ws.uuid,
+        spaceUuid: defaultSpace.uuid,
         name: 'ListProj',
         key: 'LST',
       });
@@ -284,8 +339,13 @@ describe('Infrastructure POST endpoints (integration)', () => {
         lastName: 'Owner',
       });
       const ws = await workspaces.create({ name: 'Board Workspace', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const defaultSpace = wsSpaces.items[0];
       const project = await projects.create({
         workspaceUuid: ws.uuid,
+        spaceUuid: defaultSpace.uuid,
         name: 'BoardProj',
         key: 'BRD',
       });
@@ -320,8 +380,13 @@ describe('Infrastructure POST endpoints (integration)', () => {
         lastName: 'Owner',
       });
       const ws = await workspaces.create({ name: 'Reorder Workspace', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const defaultSpace = wsSpaces.items[0];
       const project = await projects.create({
         workspaceUuid: ws.uuid,
+        spaceUuid: defaultSpace.uuid,
         name: 'ReorderProj',
         key: 'ROR',
       });
@@ -393,7 +458,7 @@ describe('Infrastructure POST endpoints (integration)', () => {
 
       expect(space.uuid).toBeDefined();
       expect(space.name).toBe('Engineering');
-      expect(space.position).toBe(0);
+      expect(space.position).toBe(1);
     });
   });
 
@@ -486,8 +551,13 @@ describe('Infrastructure POST endpoints (integration)', () => {
       });
       userUuid = owner.uuid;
       const ws = await workspaces.create({ name: 'TT Workspace', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const defaultSpace = wsSpaces.items[0];
       const project = await projects.create({
         workspaceUuid: ws.uuid,
+        spaceUuid: defaultSpace.uuid,
         name: 'TT Project',
         key: 'TTP',
       });

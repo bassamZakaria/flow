@@ -23,8 +23,8 @@ export class CreateProjectDto {
   @UUIDField({ optional: true })
   createdByUuid?: string;
 
-  @UUIDField({ optional: true })
-  spaceUuid?: string;
+  @UUIDField()
+  spaceUuid!: string;
 
   @UUIDField({ optional: true })
   folderUuid?: string;

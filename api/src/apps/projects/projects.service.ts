@@ -34,8 +34,14 @@ export class ProjectsService {
   async create(dto: CreateProjectDto): Promise<Project> {
     const workspace = await this.workspacesService.findByUuid(dto.workspaceUuid);
     const createdBy = dto.createdByUuid ? await this.usersService.findByUuid(dto.createdByUuid) : null;
-    const space = dto.spaceUuid ? await this.spacesService.findByUuid(dto.spaceUuid) : null;
+    const space = await this.spacesService.findByUuid(dto.spaceUuid);
+    if (space.workspaceId !== workspace.id) {
+      ExceptionUtility.badRequest('Space does not belong to the target workspace');
+    }
     const folder = dto.folderUuid ? await this.foldersService.findByUuid(dto.folderUuid) : null;
+    if (folder && folder.spaceId !== space.id) {
+      ExceptionUtility.badRequest('Folder does not belong to the target space');
+    }
 
     return this.dataSource.transaction(async (manager) => {
       const project = manager.create(Project, {
@@ -46,13 +52,12 @@ export class ProjectsService {
         color: dto.color ?? '#6366F1',
         status: dto.status ?? undefined,
         createdById: createdBy?.id ?? null,
-        spaceId: space?.id ?? null,
+        spaceId: space.id,
         folderId: folder?.id ?? null,
         taskSequence: 0,
       });
       const savedProject = await manager.save(Project, project);
 
-      // Auto-create default board with 4 columns
       const board = manager.create(Board, {
         projectId: savedProject.id,
         name: 'Kanban',
@@ -92,9 +97,18 @@ export class ProjectsService {
 
   async update(uuid: string, dto: UpdateProjectDto): Promise<Project> {
     const project = await this.findByUuid(uuid);
+    let newSpaceId = project.spaceId;
+    if (dto.spaceUuid) {
+      const space = await this.spacesService.findByUuid(dto.spaceUuid);
+      if (space.workspaceId !== project.workspaceId) {
+        ExceptionUtility.badRequest("Space does not belong to the project's workspace");
+      }
+      newSpaceId = space.id;
+    }
     Object.assign(project, {
       ...dto,
       key: dto.key ? dto.key.toUpperCase() : project.key,
+      spaceId: newSpaceId,
     });
     return this.projectRepo.save(project);
   }
