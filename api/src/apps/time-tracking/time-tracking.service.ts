@@ -35,8 +35,12 @@ export class TimeTrackingService {
 
   async startTimer(dto: StartTimerDto): Promise<TimeEntry> {
     const refs = await this.resolveRefs(dto);
+    // PR6: Stop + insert in one transaction so two concurrent startTimer calls cannot
+    // both observe "no running timer" and each insert a new row. With Postgres we'd
+    // also add a partial unique index on (user_id) WHERE end_time IS NULL for
+    // defence-in-depth — the transaction alone is enough on SQLite (per-connection
+    // serialised writes) but Postgres needs the index under real concurrency.
     return this.dataSource.transaction(async (manager) => {
-      // Stop any other running timer for this user
       const open = await manager.find(TimeEntry, {
         where: { userId: refs.user.id, endTime: IsNull() },
       });
@@ -64,15 +68,20 @@ export class TimeTrackingService {
   }
 
   async stopTimer(uuid: string): Promise<TimeEntry> {
-    const entry = await this.entryRepo.findOne({ where: { uuid } });
-    if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
-    if (entry!.endTime) ExceptionUtility.conflict('Timer is already stopped');
-    entry!.endTime = new Date();
-    entry!.durationMinutes = Math.max(
-      1,
-      Math.round((entry!.endTime.getTime() - new Date(entry!.startTime).getTime()) / 60000),
-    );
-    return this.entryRepo.save(entry!);
+    // PR5: wrap the concurrency guard + write in one transaction so two
+    // concurrent stopTimer calls can't both observe endTime === null and
+    // each set it.
+    return this.dataSource.transaction(async (manager) => {
+      const entry = await manager.findOne(TimeEntry, { where: { uuid } });
+      if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
+      if (entry!.endTime) ExceptionUtility.conflict('Timer is already stopped');
+      entry!.endTime = new Date();
+      entry!.durationMinutes = Math.max(
+        1,
+        Math.round((entry!.endTime.getTime() - new Date(entry!.startTime).getTime()) / 60000),
+      );
+      return manager.save(TimeEntry, entry!);
+    });
   }
 
   async createManual(dto: CreateManualEntryDto): Promise<TimeEntry> {
@@ -98,18 +107,22 @@ export class TimeTrackingService {
   }
 
   async update(uuid: string, dto: UpdateTimeEntryDto): Promise<TimeEntry> {
-    const entry = await this.entryRepo.findOne({ where: { uuid } });
-    if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
-    if (dto.description !== undefined) entry!.description = dto.description;
-    if (dto.startTime) entry!.startTime = new Date(dto.startTime);
-    if (dto.endTime) entry!.endTime = new Date(dto.endTime);
-    if (entry!.endTime && entry!.startTime) {
-      entry!.durationMinutes = Math.max(
-        1,
-        Math.round((entry!.endTime.getTime() - new Date(entry!.startTime).getTime()) / 60000),
-      );
-    }
-    return this.entryRepo.save(entry!);
+    // PR5: startTime/endTime/duration must be saved as one atomic unit so a failure
+    // mid-write can never leave the row with inconsistent start/end/duration.
+    return this.dataSource.transaction(async (manager) => {
+      const entry = await manager.findOne(TimeEntry, { where: { uuid } });
+      if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
+      if (dto.description !== undefined) entry!.description = dto.description;
+      if (dto.startTime) entry!.startTime = new Date(dto.startTime);
+      if (dto.endTime) entry!.endTime = new Date(dto.endTime);
+      if (entry!.endTime && entry!.startTime) {
+        entry!.durationMinutes = Math.max(
+          1,
+          Math.round((entry!.endTime.getTime() - new Date(entry!.startTime).getTime()) / 60000),
+        );
+      }
+      return manager.save(TimeEntry, entry!);
+    });
   }
 
   async remove(uuid: string): Promise<void> {
