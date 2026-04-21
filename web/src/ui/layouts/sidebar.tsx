@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Layers, LayoutDashboard, Plane, Star, Tag, Users, Users2, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -120,11 +120,14 @@ export function Sidebar() {
         {/* Spaces — full hierarchy: Space → Folder → Project */}
         {hierarchyData && hierarchyData.spaces.length > 0 && (
           <div data-cy="sidebar-spaces" className="mt-4">
-            <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <h3
+              id="sidebar-heading-spaces"
+              className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+            >
               <Layers size={12} aria-hidden="true" />
               Spaces
-            </div>
-            <ul className="space-y-0.5" role="list">
+            </h3>
+            <ul className="space-y-0.5" role="list" aria-labelledby="sidebar-heading-spaces">
               {hierarchyData.spaces.map((space) => (
                 <SidebarSpaceItem key={space.uuid} space={space} currentPath={location.pathname} />
               ))}
@@ -135,11 +138,14 @@ export function Sidebar() {
         {/* Favorites */}
         {favorites.length > 0 && (
           <div className="mt-4">
-            <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <h3
+              id="sidebar-heading-favorites"
+              className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+            >
               <Star size={12} aria-hidden="true" />
               Favorites
-            </div>
-            <ul className="space-y-0.5" role="list">
+            </h3>
+            <KeyNavList ariaLabelledBy="sidebar-heading-favorites" data-cy="sidebar-favorites">
               {favorites.map((fav) => {
                 const active = location.pathname === fav.path;
                 return (
@@ -147,8 +153,10 @@ export function Sidebar() {
                     <div className="flex items-center">
                       <Link
                         to={fav.path}
+                        data-cy="sidebar-favorite-link"
+                        data-keynav-item
                         className={clsx(
-                          'flex flex-1 items-center gap-2 truncate rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                          'flex flex-1 items-center gap-2 truncate rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
                           active
                             ? 'bg-brand-500/10 text-brand-400'
                             : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200',
@@ -159,8 +167,10 @@ export function Sidebar() {
                       </Link>
                       <button
                         onClick={() => removeFavorite(fav.path)}
-                        className="mr-1 hidden rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-500 group-hover:block dark:hover:bg-slate-700 dark:hover:text-red-400"
+                        data-cy="sidebar-favorite-remove"
+                        className="mr-1 rounded p-0.5 text-slate-400 opacity-60 transition hover:bg-slate-200 hover:text-red-500 hover:opacity-100 dark:hover:bg-slate-700 dark:hover:text-red-400"
                         aria-label={`Remove ${fav.label} from favorites`}
+                        title={`Remove ${fav.label} from favorites`}
                       >
                         <X size={12} />
                       </button>
@@ -168,26 +178,30 @@ export function Sidebar() {
                   </li>
                 );
               })}
-            </ul>
+            </KeyNavList>
           </div>
         )}
 
         {/* Recents */}
         {recents.length > 0 && (
           <div className="mt-4">
-            <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            <h3
+              id="sidebar-heading-recents"
+              className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+            >
               <Clock size={12} aria-hidden="true" />
               Recent
-            </div>
-            <ul className="space-y-0.5" role="list">
+            </h3>
+            <KeyNavList ariaLabelledBy="sidebar-heading-recents" data-cy="sidebar-recents">
               {recents.map((item) => {
                 const active = location.pathname === item.path;
                 return (
                   <li key={item.path}>
                     <Link
                       to={item.path}
+                      data-keynav-item
                       className={clsx(
-                        'flex items-center gap-2 truncate rounded-md px-3 py-1.5 text-xs font-medium transition-colors',
+                        'flex items-center gap-2 truncate rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
                         active
                           ? 'bg-brand-500/10 text-brand-400'
                           : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200',
@@ -198,7 +212,7 @@ export function Sidebar() {
                   </li>
                 );
               })}
-            </ul>
+            </KeyNavList>
           </div>
         )}
       </nav>
@@ -207,6 +221,60 @@ export function Sidebar() {
         v0.1.0
       </div>
     </aside>
+  );
+}
+
+/**
+ * Accessible list wrapper with keyboard arrow-key navigation between focusable items.
+ * Items must carry the `data-keynav-item` attribute.
+ */
+function KeyNavList({
+  children,
+  ariaLabelledBy,
+  'data-cy': dataCy,
+}: {
+  children: ReactNode;
+  ariaLabelledBy?: string;
+  'data-cy'?: string;
+}) {
+  const listRef = useRef<HTMLUListElement>(null);
+
+  function handleKeyDown(e: KeyboardEvent<HTMLUListElement>) {
+    if (!listRef.current) return;
+    const items = Array.from(
+      listRef.current.querySelectorAll<HTMLElement>('[data-keynav-item]'),
+    );
+    if (items.length === 0) return;
+    const activeIndex = items.indexOf(document.activeElement as HTMLElement);
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const next = activeIndex < 0 ? 0 : Math.min(activeIndex + 1, items.length - 1);
+      items[next]?.focus();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = activeIndex < 0 ? items.length - 1 : Math.max(activeIndex - 1, 0);
+      items[next]?.focus();
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      items[0]?.focus();
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1]?.focus();
+    }
+  }
+
+  return (
+    <ul
+      ref={listRef}
+      className="space-y-0.5"
+      role="list"
+      aria-labelledby={ariaLabelledBy}
+      onKeyDown={handleKeyDown}
+      data-cy={dataCy}
+    >
+      {children}
+    </ul>
   );
 }
 
