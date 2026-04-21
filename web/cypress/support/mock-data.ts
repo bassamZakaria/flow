@@ -348,7 +348,23 @@ export const ACTIVITY_ENTRY = {
  */
 export function stubAllApis() {
   // Feature flags
-  cy.intercept('GET', '/api/v1/feature-flags', { body: { watchersEnabled: true, checklistsEnabled: true, authEnabled: false } }).as('featureFlags');
+  cy.intercept('GET', '/api/v1/feature-flags', {
+    body: {
+      authEnabled: false,
+      watchersEnabled: true,
+      checklistsEnabled: true,
+      attachmentsEnabled: true,
+      reviewRoundsEnabled: true,
+      ganttEnabled: true,
+      schedulerEnabled: true,
+      workloadEnabled: true,
+      standupEnabled: true,
+      timesheetsEnabled: true,
+      squadsEnabled: true,
+      hrEnabled: true,
+      importEnabled: true,
+    },
+  }).as('featureFlags');
 
   // Workspace
   cy.intercept('GET', '/api/v1/workspaces', { body: { items: [WORKSPACE] } }).as('workspaces');
