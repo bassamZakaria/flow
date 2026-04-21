@@ -6,10 +6,12 @@ import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
+import { ActivityAction } from '@/common/enums/domain.enums';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import { UsersService } from '../users/users.service';
 import { SpacesService } from '../spaces/spaces.service';
 import { FoldersService } from '../spaces/folders.service';
+import { ActivityService } from '../activity/activity.service';
 import { CreateProjectDto } from './dtos/create-project.dto';
 import { UpdateProjectDto } from './dtos/update-project.dto';
 
@@ -29,6 +31,7 @@ export class ProjectsService {
     private readonly usersService: UsersService,
     private readonly spacesService: SpacesService,
     private readonly foldersService: FoldersService,
+    private readonly activityService: ActivityService,
   ) {}
 
   async create(dto: CreateProjectDto): Promise<Project> {
@@ -97,6 +100,15 @@ export class ProjectsService {
 
   async update(uuid: string, dto: UpdateProjectDto): Promise<Project> {
     const project = await this.findByUuid(uuid);
+    const before = {
+      name: project.name,
+      description: project.description ?? null,
+      key: project.key,
+      color: project.color,
+      status: project.status,
+      spaceId: project.spaceId,
+      folderId: project.folderId ?? null,
+    };
     let newSpaceId = project.spaceId;
     if (dto.spaceUuid) {
       const space = await this.spacesService.findByUuid(dto.spaceUuid);
@@ -110,12 +122,47 @@ export class ProjectsService {
       key: dto.key ? dto.key.toUpperCase() : project.key,
       spaceId: newSpaceId,
     });
-    return this.projectRepo.save(project);
+    const saved = await this.projectRepo.save(project);
+    const after = {
+      name: saved.name,
+      description: saved.description ?? null,
+      key: saved.key,
+      color: saved.color,
+      status: saved.status,
+      spaceId: saved.spaceId,
+      folderId: saved.folderId ?? null,
+    };
+    // PR8: diff-log changed fields only.
+    const changed: Record<string, { old: unknown; new: unknown }> = {};
+    for (const k of Object.keys(before) as Array<keyof typeof before>) {
+      if (before[k] !== after[k]) changed[k] = { old: before[k], new: after[k] };
+    }
+    if (Object.keys(changed).length > 0) {
+      await this.activityService.log({
+        entityType: 'project',
+        entityId: saved.id,
+        action: ActivityAction.Updated,
+        projectId: saved.id,
+        workspaceId: saved.workspaceId,
+        oldValue: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.old])),
+        newValue: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.new])),
+        metadata: { fields: Object.keys(changed) },
+      });
+    }
+    return saved;
   }
 
   async remove(uuid: string): Promise<void> {
     const project = await this.findByUuid(uuid);
     await this.projectRepo.softRemove(project);
+    await this.activityService.log({
+      entityType: 'project',
+      entityId: project.id,
+      action: ActivityAction.Deleted,
+      projectId: project.id,
+      workspaceId: project.workspaceId,
+      oldValue: { name: project.name, key: project.key },
+    });
   }
 
   /**

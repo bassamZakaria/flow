@@ -5,13 +5,14 @@ import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { Space } from '@/data-service/entities/space.entity';
 import { User } from '@/data-service/entities/user/user.entity';
-import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { ActivityAction, WorkspaceRole } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { CreateWorkspaceDto } from './dtos/create-workspace.dto';
 import { UpdateWorkspaceDto } from './dtos/update-workspace.dto';
 import { AddMemberDto, UpdateMemberRoleDto } from './dtos/add-member.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { UsersService } from '../users/users.service';
+import { ActivityService } from '../activity/activity.service';
 
 function slugify(input: string): string {
   return input
@@ -29,6 +30,7 @@ export class WorkspacesService {
     @InjectRepository(Space) private readonly spaceRepo: Repository<Space>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly usersService: UsersService,
+    private readonly activityService: ActivityService,
   ) {}
 
   async create(dto: CreateWorkspaceDto): Promise<Workspace> {
@@ -111,13 +113,50 @@ export class WorkspacesService {
 
   async update(uuid: string, dto: UpdateWorkspaceDto): Promise<Workspace> {
     const ws = await this.findByUuid(uuid);
+    const before = {
+      name: ws.name,
+      description: ws.description ?? null,
+      slug: ws.slug,
+      color: ws.color,
+      icon: ws.icon ?? null,
+    };
     Object.assign(ws, dto);
-    return this.workspaceRepo.save(ws);
+    const saved = await this.workspaceRepo.save(ws);
+    const after = {
+      name: saved.name,
+      description: saved.description ?? null,
+      slug: saved.slug,
+      color: saved.color,
+      icon: saved.icon ?? null,
+    };
+    const changed: Record<string, { old: unknown; new: unknown }> = {};
+    for (const k of Object.keys(before) as Array<keyof typeof before>) {
+      if (before[k] !== after[k]) changed[k] = { old: before[k], new: after[k] };
+    }
+    if (Object.keys(changed).length > 0) {
+      await this.activityService.log({
+        entityType: 'workspace',
+        entityId: saved.id,
+        action: ActivityAction.Updated,
+        workspaceId: saved.id,
+        oldValue: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.old])),
+        newValue: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.new])),
+        metadata: { fields: Object.keys(changed) },
+      });
+    }
+    return saved;
   }
 
   async remove(uuid: string): Promise<void> {
     const ws = await this.findByUuid(uuid);
     await this.workspaceRepo.softRemove(ws);
+    await this.activityService.log({
+      entityType: 'workspace',
+      entityId: ws.id,
+      action: ActivityAction.Deleted,
+      workspaceId: ws.id,
+      oldValue: { name: ws.name, slug: ws.slug },
+    });
   }
 
   // ---------- Members ----------

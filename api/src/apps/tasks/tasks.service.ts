@@ -605,6 +605,14 @@ export class TasksService {
   async remove(uuid: string): Promise<void> {
     const task = await this.findByUuid(uuid);
     await this.taskRepo.softRemove(task);
+    // PR8: record soft-deletes in the activity log.
+    await this.activityService.log({
+      entityType: 'task',
+      entityId: task.id,
+      action: ActivityAction.Deleted,
+      projectId: task.projectId,
+      oldValue: { uuid: task.uuid, title: task.title, type: task.type },
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -613,8 +621,9 @@ export class TasksService {
   async convertToEpic(uuid: string): Promise<Task> {
     const task = await this.findByUuid(uuid);
     if (task.type === TaskType.Epic) ExceptionUtility.badRequest('Task is already an EPIC');
+    const prevType = task.type;
 
-    return this.dataSource.transaction(async (manager) => {
+    const saved = await this.dataSource.transaction(async (manager) => {
       await manager.delete(TaskLifecycleStep, { taskId: task.id });
 
       task.type = TaskType.Epic;
@@ -622,6 +631,19 @@ export class TasksService {
       task.overallStatus = TaskOverallStatus.Todo;
       return manager.save(Task, task);
     });
+
+    // PR8: record the conversion — the lifecycle steps are wiped and the type flips.
+    await this.activityService.log({
+      entityType: 'task',
+      entityId: saved.id,
+      action: ActivityAction.Updated,
+      projectId: saved.projectId,
+      oldValue: { type: prevType },
+      newValue: { type: saved.type },
+      metadata: { convertedToEpic: true },
+    });
+
+    return saved;
   }
 
   // -----------------------------------------------------------------------
@@ -796,26 +818,68 @@ export class TasksService {
   async addComment(taskUuid: string, dto: CreateCommentDto): Promise<TaskComment> {
     const task = await this.findByUuid(taskUuid);
     const author = dto.authorUuid ? await this.usersService.findByUuid(dto.authorUuid) : null;
-    return this.commentRepo.save(
-      this.commentRepo.create({
-        taskId: task.id,
-        authorId: author?.id ?? null,
-        content: dto.content,
-      }),
-    );
+    // PR5+PR8: persist the comment and the activity row inside a single tx so a
+    // crashed log call can't leave a comment with no matching audit entry.
+    return this.dataSource.transaction(async (manager) => {
+      const saved = await manager.save(
+        TaskComment,
+        manager.create(TaskComment, {
+          taskId: task.id,
+          authorId: author?.id ?? null,
+          content: dto.content,
+        }),
+      );
+      await this.activityService.log({
+        entityType: 'task_comment',
+        entityId: saved.id,
+        action: ActivityAction.Commented,
+        actorId: author?.id ?? null,
+        projectId: task.projectId,
+        newValue: { taskUuid, content: saved.content },
+        metadata: { taskId: task.id },
+      });
+      return saved;
+    });
   }
 
   async updateComment(uuid: string, dto: UpdateCommentDto): Promise<TaskComment> {
-    const comment = await this.commentRepo.findOne({ where: { uuid } });
-    if (!comment) ExceptionUtility.notFound('Comment', uuid);
-    comment!.content = dto.content;
-    return this.commentRepo.save(comment!);
+    return this.dataSource.transaction(async (manager) => {
+      const comment = await manager.findOne(TaskComment, { where: { uuid } });
+      if (!comment) ExceptionUtility.notFound('Comment', uuid);
+      const oldContent = comment!.content;
+      comment!.content = dto.content;
+      const saved = await manager.save(TaskComment, comment!);
+      const task = await manager.findOne(Task, { where: { id: saved.taskId } });
+      await this.activityService.log({
+        entityType: 'task_comment',
+        entityId: saved.id,
+        action: ActivityAction.Updated,
+        actorId: saved.authorId ?? null,
+        projectId: task?.projectId ?? null,
+        oldValue: { content: oldContent },
+        newValue: { content: saved.content },
+        metadata: { taskId: saved.taskId, field: 'content' },
+      });
+      return saved;
+    });
   }
 
   async removeComment(uuid: string): Promise<void> {
-    const comment = await this.commentRepo.findOne({ where: { uuid } });
-    if (!comment) ExceptionUtility.notFound('Comment', uuid);
-    await this.commentRepo.softRemove(comment!);
+    await this.dataSource.transaction(async (manager) => {
+      const comment = await manager.findOne(TaskComment, { where: { uuid } });
+      if (!comment) ExceptionUtility.notFound('Comment', uuid);
+      await manager.softRemove(TaskComment, comment!);
+      const task = await manager.findOne(Task, { where: { id: comment!.taskId } });
+      await this.activityService.log({
+        entityType: 'task_comment',
+        entityId: comment!.id,
+        action: ActivityAction.Deleted,
+        actorId: comment!.authorId ?? null,
+        projectId: task?.projectId ?? null,
+        oldValue: { content: comment!.content },
+        metadata: { taskId: comment!.taskId },
+      });
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -848,6 +912,15 @@ export class TasksService {
     const att = await this.attachmentRepo.findOne({ where: { uuid } });
     if (!att) ExceptionUtility.notFound('Attachment', uuid);
     await this.attachmentRepo.remove(att!);
+    const task = await this.taskRepo.findOne({ where: { id: att!.taskId } });
+    await this.activityService.log({
+      entityType: 'task_attachment',
+      entityId: att!.id,
+      action: ActivityAction.Deleted,
+      projectId: task?.projectId ?? null,
+      oldValue: { fileName: att!.fileName, fileUrl: att!.fileUrl },
+      metadata: { taskId: att!.taskId },
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -886,6 +959,18 @@ export class TasksService {
     const dep = await this.dependencyRepo.findOne({ where: { uuid } });
     if (!dep) ExceptionUtility.notFound('Dependency', uuid);
     await this.dependencyRepo.remove(dep!);
+    const task = await this.taskRepo.findOne({ where: { id: dep!.successorTaskId } });
+    await this.activityService.log({
+      entityType: 'task_dependency',
+      entityId: dep!.id,
+      action: ActivityAction.Deleted,
+      projectId: task?.projectId ?? null,
+      oldValue: {
+        predecessorTaskId: dep!.predecessorTaskId,
+        successorTaskId: dep!.successorTaskId,
+        dependencyType: dep!.dependencyType,
+      },
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -929,6 +1014,15 @@ export class TasksService {
     const cl = await this.checklistRepo.findOne({ where: { uuid } });
     if (!cl) ExceptionUtility.notFound('Checklist', uuid);
     await this.checklistRepo.remove(cl!);
+    const task = await this.taskRepo.findOne({ where: { id: cl!.taskId } });
+    await this.activityService.log({
+      entityType: 'task_checklist',
+      entityId: cl!.id,
+      action: ActivityAction.Deleted,
+      projectId: task?.projectId ?? null,
+      oldValue: { name: cl!.name },
+      metadata: { taskId: cl!.taskId },
+    });
   }
 
   async addChecklistItem(checklistUuid: string, dto: CreateChecklistItemDto): Promise<ChecklistItem> {
@@ -970,6 +1064,16 @@ export class TasksService {
     const item = await this.checklistItemRepo.findOne({ where: { uuid } });
     if (!item) ExceptionUtility.notFound('ChecklistItem', uuid);
     await this.checklistItemRepo.remove(item!);
+    const cl = await this.checklistRepo.findOne({ where: { id: item!.checklistId } });
+    const task = cl ? await this.taskRepo.findOne({ where: { id: cl.taskId } }) : null;
+    await this.activityService.log({
+      entityType: 'checklist_item',
+      entityId: item!.id,
+      action: ActivityAction.Deleted,
+      projectId: task?.projectId ?? null,
+      oldValue: { name: item!.name, resolved: item!.resolved },
+      metadata: { checklistId: item!.checklistId, taskId: task?.id ?? null },
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -1019,6 +1123,18 @@ export class TasksService {
     const rel = await this.relationshipRepo.findOne({ where: { uuid } });
     if (!rel) ExceptionUtility.notFound('Relationship', uuid);
     await this.relationshipRepo.remove(rel!);
+    const task = await this.taskRepo.findOne({ where: { id: rel!.sourceTaskId } });
+    await this.activityService.log({
+      entityType: 'task_relationship',
+      entityId: rel!.id,
+      action: ActivityAction.Deleted,
+      projectId: task?.projectId ?? null,
+      oldValue: {
+        sourceTaskId: rel!.sourceTaskId,
+        targetTaskId: rel!.targetTaskId,
+        label: rel!.label,
+      },
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -1064,6 +1180,14 @@ export class TasksService {
     });
     if (watcher) {
       await this.watcherRepo.softRemove(watcher);
+      await this.activityService.log({
+        entityType: 'task_watcher',
+        entityId: watcher.id,
+        action: ActivityAction.Deleted,
+        projectId: task.projectId,
+        oldValue: { userId: user.id },
+        metadata: { taskId: task.id, userUuid },
+      });
     }
   }
 }
