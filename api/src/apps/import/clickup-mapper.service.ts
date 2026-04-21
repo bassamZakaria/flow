@@ -4,7 +4,6 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { Space } from '@/data-service/entities/space.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
-import { Space } from '@/data-service/entities/space.entity';
 import { Label } from '@/data-service/entities/label/label.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLabel } from '@/data-service/entities/task/task-label.entity';
