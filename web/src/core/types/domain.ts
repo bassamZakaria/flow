@@ -127,7 +127,7 @@ export interface Project {
   color: string;
   workspaceId: number;
   defaultBoardId?: number | null;
-  spaceId?: number | null;
+  spaceId: number;
   folderId?: number | null;
 }
 
