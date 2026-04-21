@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, ExternalLink, Eye, GitPullRequest, Hourglass, Layers, MessageSquare, Play, Plus, Repeat, Square, Trash2, X } from 'lucide-react';
-import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskRecurrence, User, formatRecurrence, parseRecurrence } from '@/core/types/domain';
+import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, TaskRecurrence, User, formatRecurrence, parseRecurrence } from '@/core/types/domain';
+import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
 import { Badge } from '../shared/badge';
 import {
   displayStatus,
@@ -62,6 +64,34 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   const [timerTarget, setTimerTarget] = useState<string>('');
   const [showBounceDialog, setShowBounceDialog] = useState(false);
 
+  const originalDescription = task?.description ?? '';
+  const hasUnsavedDescription = editingDesc && descDraft !== originalDescription;
+  const location = useLocation();
+  const pathRef = useRef(location.pathname);
+
+  useEffect(() => {
+    if (!hasUnsavedDescription) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [hasUnsavedDescription]);
+
+  useEffect(() => {
+    if (location.pathname === pathRef.current) return;
+    if (hasUnsavedDescription) {
+      const leave = window.confirm('You have unsaved changes to the description. Leave anyway?');
+      if (!leave) {
+        window.history.pushState(null, '', pathRef.current);
+        return;
+      }
+      setEditingDesc(false);
+    }
+    pathRef.current = location.pathname;
+  }, [location.pathname, hasUnsavedDescription]);
+
   if (!task) return null;
 
   function saveTitle() {
@@ -71,8 +101,13 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
     setEditingTitle(false);
   }
 
+  function cancelTitle() {
+    setTitleDraft(task!.title);
+    setEditingTitle(false);
+  }
+
   function saveDesc() {
-    updateTask.mutate({ uuid: task!.uuid, patch: { description: descDraft } as Record<string, unknown> });
+    updateTask.mutate({ uuid: task!.uuid, patch: { description: descDraft } });
     setEditingDesc(false);
   }
 
@@ -107,16 +142,44 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
 
         {/* ── Title ── */}
         {editingTitle ? (
-          <Input
-            value={titleDraft}
-            onChange={(e) => setTitleDraft(e.target.value)}
-            onBlur={saveTitle}
-            onKeyDown={(e) => e.key === 'Enter' && saveTitle()}
-            autoFocus
-            className="text-lg font-semibold"
-          />
+          <div className="flex items-center gap-2">
+            <Input
+              data-cy="task-title-input"
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={(e) => {
+                const next = e.relatedTarget as HTMLElement | null;
+                if (next?.dataset?.cy === 'task-title-cancel' || next?.dataset?.cy === 'task-title-save') return;
+                saveTitle();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') saveTitle();
+                if (e.key === 'Escape') cancelTitle();
+              }}
+              autoFocus
+              className="text-lg font-semibold"
+            />
+            <Button
+              data-cy="task-title-save"
+              size="sm"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={saveTitle}
+            >
+              Save
+            </Button>
+            <Button
+              data-cy="task-title-cancel"
+              size="sm"
+              variant="ghost"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={cancelTitle}
+            >
+              Cancel
+            </Button>
+          </div>
         ) : (
           <h3
+            data-cy="task-title"
             className="cursor-pointer text-lg font-semibold text-slate-900 hover:text-brand dark:text-white dark:hover:text-brand-400"
             onClick={() => { setTitleDraft(task.title); setEditingTitle(true); }}
           >
@@ -131,7 +194,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
             <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Priority</span>
             <Select
               value={task.priority}
-              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value } as Record<string, unknown> })}
+              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value as TaskPriority } })}
               className="h-7 min-w-0 flex-1 text-xs"
             >
               <option value="NONE">None</option>
@@ -151,7 +214,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                   <div key={u.uuid} className="group relative">
                     <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" className="ring-2 ring-white dark:ring-slate-800 cursor-pointer" />
                     <button
-                      onClick={() => { const ids = (task.assignees ?? []).map((a) => a.uuid); updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: ids.filter((id) => id !== u.uuid) } as Record<string, unknown> }); }}
+                      onClick={() => { const ids = (task.assignees ?? []).map((a) => a.uuid); updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: ids.filter((id) => id !== u.uuid) } }); }}
                       className="absolute -right-0.5 -top-0.5 hidden rounded-full bg-red-500 p-0.5 text-white group-hover:flex"
                       aria-label={`Remove ${u.firstName}`}
                     >
@@ -160,7 +223,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                   </div>
                 ))}
               </div>
-              <Select value="" onChange={(e) => { if (!e.target.value) return; const ids = (task.assignees ?? []).map((a) => a.uuid); if (!ids.includes(e.target.value)) updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: [...ids, e.target.value] } as Record<string, unknown> }); e.target.value = ''; }} className="ml-1.5 h-6 w-6 shrink-0 cursor-pointer rounded-full border border-dashed border-slate-300 bg-transparent p-0 text-center text-slate-400 hover:border-brand-500 hover:text-brand-500 dark:border-slate-600 dark:hover:border-brand-400 dark:hover:text-brand-400 [&>option]:text-left [&>option]:text-slate-900" aria-label="Add assignee" title="Add assignee">
+              <Select value="" onChange={(e) => { if (!e.target.value) return; const ids = (task.assignees ?? []).map((a) => a.uuid); if (!ids.includes(e.target.value)) updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: [...ids, e.target.value] } }); e.target.value = ''; }} className="ml-1.5 h-6 w-6 shrink-0 cursor-pointer rounded-full border border-dashed border-slate-300 bg-transparent p-0 text-center text-slate-400 hover:border-brand-500 hover:text-brand-500 dark:border-slate-600 dark:hover:border-brand-400 dark:hover:text-brand-400 [&>option]:text-left [&>option]:text-slate-900" aria-label="Add assignee" title="Add assignee">
                 <option value="">+</option>
                 {users.filter((u) => !(task.assignees ?? []).some((a) => a.uuid === u.uuid)).map((u) => (
                   <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
@@ -172,14 +235,14 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           {/* Start date */}
           <div className="flex items-center gap-3">
             <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Start date</span>
-            <Input type="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } as Record<string, unknown> })} className="h-7 min-w-0 flex-1 text-xs" />
+            <Input type="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } })} className="h-7 min-w-0 flex-1 text-xs" />
           </div>
 
           {/* Due date */}
           <div className="flex items-center gap-3">
             <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Due date</span>
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Input type="date" value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } as Record<string, unknown> })} className="h-7 min-w-0 flex-1 text-xs" />
+              <Input type="date" value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } })} className="h-7 min-w-0 flex-1 text-xs" />
               {task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate && (
                 <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
               )}
@@ -194,7 +257,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
               onChange={(next) =>
                 updateTask.mutate({
                   uuid: task.uuid,
-                  patch: { recurrence: next } as Record<string, unknown>,
+                  patch: { recurrence: next },
                 })
               }
             />
@@ -244,14 +307,15 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Description</div>
           {editingDesc ? (
             <div className="mt-1">
-              <Textarea value={descDraft} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
+              <Textarea data-cy="task-description-input" value={descDraft} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
               <div className="mt-1 flex gap-2">
-                <Button size="sm" onClick={saveDesc}>Save</Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditingDesc(false)}>Cancel</Button>
+                <Button data-cy="task-description-save" size="sm" onClick={saveDesc}>Save</Button>
+                <Button data-cy="task-description-cancel" size="sm" variant="ghost" onClick={() => setEditingDesc(false)}>Cancel</Button>
               </div>
             </div>
           ) : (
             <div
+              data-cy="task-description-view"
               className="mt-1 min-h-[28px] cursor-pointer rounded border border-transparent p-1 text-sm text-slate-700 hover:border-slate-200 hover:bg-slate-50 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700/50"
               onClick={() => { setDescDraft(task.description ?? ''); setEditingDesc(true); }}
             >
@@ -388,7 +452,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
 
       {!isPendingStep && step.stepKey !== LifecycleStepKey.Done && (
         editingEstimate ? (
-          <input
+          <Input
             data-cy="lifecycle-step-estimate-input"
             type="number"
             min={0}
@@ -397,7 +461,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
             onChange={(e) => setEstimateDraft(e.target.value)}
             onBlur={saveEstimate}
             onKeyDown={(e) => { if (e.key === 'Enter') saveEstimate(); if (e.key === 'Escape') setEditingEstimate(false); }}
-            className="w-16 shrink-0 rounded border border-slate-300 px-1.5 py-0.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            className="h-7 w-16 shrink-0 px-1.5 py-0.5 text-xs"
             placeholder="min"
           />
         ) : (
@@ -497,11 +561,12 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
 
       {showAdd && (
         <form onSubmit={handleAdd} className="mb-2 flex gap-2">
-          <input
+          <Input
+            data-cy="pr-url-input"
             value={prUrl}
             onChange={(e) => setPrUrl(e.target.value)}
             placeholder="https://github.com/org/repo/pull/123"
-            className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+            className="h-8 flex-1 text-xs"
             autoFocus
           />
           <Button size="sm" type="submit" disabled={addPr.isPending || !prUrl.trim()}>Link</Button>
