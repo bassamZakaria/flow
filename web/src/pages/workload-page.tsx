@@ -6,7 +6,7 @@ import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useUsers } from '@/core/hooks/use-users';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { Card } from '@/ui/primitives/card';
-import { Select } from '@/ui/primitives/input';
+import { Input, Select } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { Badge } from '@/ui/components/shared/badge';
 import { formatDuration, humanizeStatus, statusColor } from '@/core/utils/formatters';
@@ -41,6 +41,32 @@ function getCapacityMinutes(range: DateRange, customDays?: number): number {
   return days * HOURS_PER_DAY * 60;
 }
 
+function countBusinessDays(fromStr: string, toStr: string): number {
+  if (!fromStr || !toStr) return 0;
+  const from = new Date(fromStr + 'T00:00:00');
+  const to = new Date(toStr + 'T00:00:00');
+  if (isNaN(from.getTime()) || isNaN(to.getTime())) return 0;
+  if (from > to) return 0;
+  let count = 0;
+  const cursor = new Date(from);
+  while (cursor <= to) {
+    const dow = cursor.getDay();
+    if (dow !== 0 && dow !== 6) count++;
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return count;
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function isoOffsetDays(baseStr: string, delta: number): string {
+  const d = new Date(baseStr + 'T00:00:00');
+  d.setDate(d.getDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+
 function getWorkloadStatus(utilization: number): 'under' | 'optimal' | 'over' {
   if (utilization > 100) return 'over';
   if (utilization >= 80) return 'optimal';
@@ -70,7 +96,12 @@ function barColor(utilization: number): string {
 
 export function WorkloadPage() {
   const [dateRange, setDateRange] = useState<DateRange>('week');
+  const [customFrom, setCustomFrom] = useState<string>(() => isoOffsetDays(todayIsoDate(), -4));
+  const [customTo, setCustomTo] = useState<string>(todayIsoDate);
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
+
+  const customDays = dateRange === 'custom' ? countBusinessDays(customFrom, customTo) : undefined;
+  const customRangeInvalid = dateRange === 'custom' && (!customFrom || !customTo || customFrom > customTo);
 
   const { workspace } = useCurrentWorkspace();
   const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
@@ -102,7 +133,7 @@ export function WorkloadPage() {
   const workloads = useMemo<UserWorkload[]>(() => {
     if (!allTasksData || users.length === 0) return [];
 
-    const capacityMinutes = getCapacityMinutes(dateRange);
+    const capacityMinutes = getCapacityMinutes(dateRange, customDays);
 
     // Group tasks by user
     const userTaskMap = new Map<string, Task[]>();
@@ -155,9 +186,9 @@ export function WorkloadPage() {
 
     // Sort by utilization descending
     return result.sort((a, b) => b.utilization - a.utilization);
-  }, [allTasksData, users, dateRange]);
+  }, [allTasksData, users, dateRange, customDays]);
 
-  const capacityHours = getCapacityMinutes(dateRange) / 60;
+  const capacityHours = getCapacityMinutes(dateRange, customDays) / 60;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -175,20 +206,62 @@ export function WorkloadPage() {
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-            Date range
-          </label>
-          <Select
-            value={dateRange}
-            onChange={(e) => setDateRange(e.target.value as DateRange)}
-            className="w-full sm:w-44"
-          >
-            <option value="week">This week (5 days)</option>
-            <option value="month">This month (22 days)</option>
-          </Select>
+        <div className="flex flex-wrap items-end gap-2">
+          <div>
+            <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              Date range
+            </label>
+            <Select
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value as DateRange)}
+              className="w-full sm:w-44"
+              data-cy="workload-range-select"
+            >
+              <option value="week">This week (5 days)</option>
+              <option value="month">This month (22 days)</option>
+              <option value="custom">Custom range</option>
+            </Select>
+          </div>
+
+          {dateRange === 'custom' && (
+            <>
+              <div>
+                <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                  From
+                </label>
+                <Input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  className="w-full sm:w-40"
+                  data-cy="workload-custom-from"
+                  aria-label="Custom range start date"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                  To
+                </label>
+                <Input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  className="w-full sm:w-40"
+                  data-cy="workload-custom-to"
+                  aria-label="Custom range end date"
+                  min={customFrom || undefined}
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
+
+      {customRangeInvalid && (
+        <div className="text-sm text-red-600 dark:text-red-400" role="alert">
+          Please pick a valid date range (From must be on or before To).
+        </div>
+      )}
 
       {/* Loading state */}
       {isLoading && (
