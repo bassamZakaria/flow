@@ -4,6 +4,22 @@ import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { importApi, ImportResult } from '@/core/api/endpoints/import.api';
 
+const MAX_UPLOAD_MB = 25;
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+const ALLOWED_EXTENSIONS = ['.json', '.csv'];
+
+function validateFile(file: File): string | null {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return `File exceeds ${MAX_UPLOAD_MB} MB limit`;
+  }
+  const name = file.name.toLowerCase();
+  const ok = ALLOWED_EXTENSIONS.some((ext) => name.endsWith(ext));
+  if (!ok) {
+    return 'Only JSON or CSV files are supported';
+  }
+  return null;
+}
+
 export function ImportPage() {
   const [result, setResult] = useState<ImportResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -11,7 +27,17 @@ export function ImportPage() {
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    // Reset the input so re-selecting the same file after a validation error re-triggers change.
+    e.target.value = '';
     if (!file) return;
+
+    const validationError = validateFile(file);
+    if (validationError) {
+      setError(validationError);
+      setResult(null);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -40,7 +66,9 @@ export function ImportPage() {
               <Upload size={22} />
             </div>
             <div className="text-sm font-medium text-slate-900 dark:text-white">Select a file</div>
-            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">JSON or CSV</div>
+            <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              JSON or CSV, up to {MAX_UPLOAD_MB} MB
+            </div>
             <label className="mt-3 inline-block">
               <input
                 type="file"
@@ -57,11 +85,24 @@ export function ImportPage() {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{error}</div>
+          <div
+            className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300"
+            data-cy="import-error"
+          >
+            {error}
+          </div>
         )}
 
         {result && (
           <div className="mt-6">
+            {result.errors.length > 0 && (
+              <div
+                className="mb-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700 dark:border-red-700 dark:bg-red-900/30 dark:text-red-300"
+                data-cy="import-partial-failure"
+              >
+                Completed with {result.errors.length} error{result.errors.length === 1 ? '' : 's'} — see details below
+              </div>
+            )}
             <div className="mb-2 text-sm font-semibold text-slate-900 dark:text-white">Import result</div>
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase text-slate-500 dark:text-slate-400">
