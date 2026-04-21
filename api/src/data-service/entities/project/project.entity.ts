@@ -16,13 +16,13 @@ export class Project extends BaseDeletableEntity {
   @Column({ name: 'workspace_id', type: 'int' })
   workspaceId!: number;
 
-  @ManyToOne(() => Space, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => Space, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'space_id' })
-  space?: Space | null;
+  space!: Space;
 
   @Index()
-  @Column({ name: 'space_id', type: 'int', nullable: true })
-  spaceId?: number | null;
+  @Column({ name: 'space_id', type: 'int' })
+  spaceId!: number;
 
   @ManyToOne(() => Folder, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'folder_id' })
