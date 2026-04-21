@@ -51,12 +51,23 @@ export function DashboardPage() {
   });
   const allTasks: Task[] = allTasksArrays ?? [];
 
-  // Fetch first user (since no auth yet)
+  // Prefer the authenticated user; fall back to the first user so dev (auth off) still renders.
   const { data: usersData } = useQuery({
     queryKey: ['dashboard-users'],
     queryFn: () => apiClient.get<{ items: User[]; meta: unknown }>('/users', { pageSize: 1 }),
+    enabled: !authUser,
   });
-  const currentUser = usersData?.items?.[0];
+  const currentUser: User | undefined = authUser
+    ? ({
+        id: 0,
+        uuid: authUser.uuid,
+        email: authUser.email,
+        firstName: authUser.firstName,
+        lastName: authUser.lastName,
+        avatarUrl: authUser.avatarUrl ?? null,
+        isActive: true,
+      } as User)
+    : usersData?.items?.[0];
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
