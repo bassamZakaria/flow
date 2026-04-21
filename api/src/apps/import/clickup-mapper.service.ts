@@ -3,6 +3,7 @@ import { EntityManager } from 'typeorm';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { Space } from '@/data-service/entities/space.entity';
 import { Label } from '@/data-service/entities/label/label.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLabel } from '@/data-service/entities/task/task-label.entity';
@@ -206,6 +207,15 @@ export class ClickUpMapperService {
       externalId: w.id,
     });
     const saved = await manager.save(Workspace, created);
+    await manager.save(
+      Space,
+      manager.create(Space, {
+        workspaceId: saved.id,
+        name: 'General',
+        color: '#6366F1',
+        position: 0,
+      }),
+    );
     result.counts.workspaces.created++;
     return saved.id;
   }
@@ -233,9 +243,18 @@ export class ClickUpMapperService {
       throw new Error(`Project "${p.name}" references unknown workspace ${p.workspaceId}`);
     }
 
+    const defaultSpace = await manager.findOne(Space, {
+      where: { workspaceId },
+      order: { position: 'ASC' },
+    });
+    if (!defaultSpace) {
+      throw new Error(`Workspace ${p.workspaceId} has no space to host imported projects`);
+    }
+
     const key = (p.key ?? p.name.substring(0, 4)).toUpperCase().replace(/[^A-Z0-9]/g, '');
     const created = manager.create(Project, {
       workspaceId,
+      spaceId: defaultSpace.id,
       name: p.name,
       description: p.description ?? null,
       key: key || 'PROJ',
