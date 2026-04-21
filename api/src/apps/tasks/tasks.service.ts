@@ -166,12 +166,33 @@ export class TasksService {
     });
   }
 
-  /** Atomically reserve next task number for a project. */
+  /**
+   * Atomically reserve next task number for a project.
+   *
+   * Postgres path uses `UPDATE ... RETURNING task_sequence` which is atomic even under
+   * concurrent writers. SQLite does not support RETURNING on pre-3.35, and TypeORM's
+   * default sqlite driver serialises writes per-connection anyway, so we fall back to
+   * a two-statement UPDATE + SELECT inside the surrounding transaction. In both cases
+   * the caller is expected to pass an `EntityManager` from `dataSource.transaction(...)`.
+   */
   private async reserveNextTaskNumber(
     manager: DataSource['manager'] | Record<string, unknown>,
     project: Project,
   ): Promise<number> {
-    const m = manager as { query: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const m = manager as { query: (sql: string, params?: unknown[]) => Promise<unknown> } & {
+      connection?: { options?: { type?: string } };
+    };
+    const driverType = m.connection?.options?.type;
+
+    if (driverType === 'postgres') {
+      const rows = (await m.query(
+        'UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $1 RETURNING task_sequence',
+        [project.id],
+      )) as Array<{ task_sequence: number }>;
+      return rows[0]?.task_sequence ?? 1;
+    }
+
+    // SQLite / fallback: write + read inside the caller's transaction.
     await m.query('UPDATE project SET task_sequence = task_sequence + 1 WHERE id = ?', [project.id]);
     const row = (await m.query('SELECT task_sequence AS n FROM project WHERE id = ?', [
       project.id,
@@ -643,54 +664,112 @@ export class TasksService {
   }
 
   async updateLifecycleStep(stepUuid: string, body: { assigneeUuid?: string; estimatedMinutes?: number }): Promise<TaskLifecycleStep> {
-    const repo = this.dataSource.getRepository(TaskLifecycleStep);
-    const step = await repo.findOne({ where: { uuid: stepUuid } });
-    if (!step) ExceptionUtility.notFound('TaskLifecycleStep', stepUuid);
-    if (body.assigneeUuid !== undefined) {
-      const user = await this.usersService.findByUuid(body.assigneeUuid);
-      step!.assigneeId = user.id;
-    }
-    if (body.estimatedMinutes !== undefined) {
-      step!.estimatedMinutes = body.estimatedMinutes;
-    }
-    const saved = await repo.save(step!);
+    return this.dataSource.transaction(async (manager) => {
+      const step = await manager.findOne(TaskLifecycleStep, { where: { uuid: stepUuid } });
+      if (!step) ExceptionUtility.notFound('TaskLifecycleStep', stepUuid);
 
-    // Recompute task total estimate from all lifecycle steps
-    const allSteps = await repo.find({ where: { taskId: step!.taskId } });
+      const oldAssigneeId = step!.assigneeId ?? null;
+      const oldEstimate = step!.estimatedMinutes ?? 0;
+
+      if (body.assigneeUuid !== undefined) {
+        const user = await this.usersService.findByUuid(body.assigneeUuid);
+        step!.assigneeId = user.id;
+      }
+      if (body.estimatedMinutes !== undefined) {
+        step!.estimatedMinutes = body.estimatedMinutes;
+      }
+      const saved = await manager.save(TaskLifecycleStep, step!);
+
+      // Recompute task total estimate from all lifecycle steps (see PR7).
+      await this.recomputeTaskEstimate(manager, step!.taskId);
+
+      // PR8: log changes when fields actually change.
+      const taskRow = await manager.findOne(Task, { where: { id: step!.taskId } });
+      if (body.estimatedMinutes !== undefined && body.estimatedMinutes !== oldEstimate) {
+        await this.activityService.log({
+          entityType: 'task_lifecycle_step',
+          entityId: saved.id,
+          action: ActivityAction.Updated,
+          projectId: taskRow?.projectId ?? null,
+          oldValue: { estimatedMinutes: oldEstimate },
+          newValue: { estimatedMinutes: saved.estimatedMinutes },
+          metadata: { field: 'estimatedMinutes', stepKey: saved.stepKey, taskId: step!.taskId },
+        });
+      }
+      if (body.assigneeUuid !== undefined && saved.assigneeId !== oldAssigneeId) {
+        await this.activityService.log({
+          entityType: 'task_lifecycle_step',
+          entityId: saved.id,
+          action: ActivityAction.Assigned,
+          projectId: taskRow?.projectId ?? null,
+          oldValue: { assigneeId: oldAssigneeId },
+          newValue: { assigneeId: saved.assigneeId },
+          metadata: { field: 'assigneeId', stepKey: saved.stepKey, taskId: step!.taskId },
+        });
+      }
+
+      return saved;
+    });
+  }
+
+  /** Sum lifecycle step estimates and persist to task. Must run inside a transaction manager. */
+  private async recomputeTaskEstimate(manager: DataSource['manager'], taskId: number): Promise<void> {
+    const allSteps = await manager.find(TaskLifecycleStep, { where: { taskId } });
     const total = allSteps.reduce((sum, s) => sum + (s.estimatedMinutes ?? 0), 0);
-    await this.taskRepo.update(step!.taskId, { estimatedTotalMinutes: total });
-
-    return saved;
+    await manager.update(Task, taskId, { estimatedTotalMinutes: total });
   }
 
   // -----------------------------------------------------------------------
   // Move (fractional position)
   // -----------------------------------------------------------------------
   async move(uuid: string, dto: MoveTaskDto): Promise<Task> {
-    const task = await this.findByUuid(uuid);
-    const column = await this.dataSource
-      .getRepository(BoardColumn)
-      .findOne({ where: { uuid: dto.boardColumnUuid } });
-    if (!column) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
+    return this.dataSource.transaction(async (manager) => {
+      const task = await manager.findOne(Task, { where: { uuid } });
+      if (!task) ExceptionUtility.notFound('Task', uuid);
+      const column = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
+      if (!column) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
 
-    const beforeTask = dto.beforeUuid ? await this.findByUuid(dto.beforeUuid) : null;
-    const afterTask = dto.afterUuid ? await this.findByUuid(dto.afterUuid) : null;
+      const beforeTask = dto.beforeUuid
+        ? await manager.findOne(Task, { where: { uuid: dto.beforeUuid } })
+        : null;
+      const afterTask = dto.afterUuid
+        ? await manager.findOne(Task, { where: { uuid: dto.afterUuid } })
+        : null;
 
-    let newPos: number;
-    if (!beforeTask && !afterTask) {
-      const max = await this.taskRepo
-        .createQueryBuilder('t')
-        .select('MAX(t.position)', 'max')
-        .where('t.board_column_id = :id', { id: column!.id })
-        .getRawOne<{ max: number | null }>();
-      newPos = (max?.max ?? 0) + 1000;
-    } else {
-      newPos = computeNewPosition(beforeTask?.position, afterTask?.position);
-    }
+      const prevColumnId = task!.boardColumnId ?? null;
+      const prevPosition = task!.position;
 
-    task.boardColumnId = column!.id;
-    task.position = newPos;
-    return this.taskRepo.save(task);
+      let newPos: number;
+      if (!beforeTask && !afterTask) {
+        const max = await manager
+          .createQueryBuilder(Task, 't')
+          .select('MAX(t.position)', 'max')
+          .where('t.board_column_id = :id', { id: column!.id })
+          .getRawOne<{ max: number | null }>();
+        newPos = (max?.max ?? 0) + 1000;
+      } else {
+        newPos = computeNewPosition(beforeTask?.position, afterTask?.position);
+      }
+
+      task!.boardColumnId = column!.id;
+      task!.position = newPos;
+      const saved = await manager.save(Task, task!);
+
+      // PR8: log moves (board column change and/or position change).
+      if (prevColumnId !== saved.boardColumnId || prevPosition !== saved.position) {
+        await this.activityService.log({
+          entityType: 'task',
+          entityId: saved.id,
+          action: ActivityAction.Moved,
+          projectId: saved.projectId,
+          oldValue: { boardColumnId: prevColumnId, position: prevPosition },
+          newValue: { boardColumnId: saved.boardColumnId, position: saved.position },
+          metadata: { fromColumnId: prevColumnId, toColumnId: saved.boardColumnId },
+        });
+      }
+
+      return saved;
+    });
   }
 
   async bulkUpdate(dto: BulkUpdateTasksDto): Promise<number> {

@@ -33,52 +33,63 @@ export class WorkspacesService {
 
   async create(dto: CreateWorkspaceDto): Promise<Workspace> {
     const owner = await this.usersService.findByUuid(dto.ownerUuid);
-    const slug = dto.slug ?? (await this.uniqueSlug(slugify(dto.name)));
+    const base = slugify(dto.name) || 'workspace';
 
-    return this.dataSource.transaction(async (manager) => {
-      const ws = await manager.save(
-        Workspace,
-        manager.create(Workspace, {
-          name: dto.name,
-          description: dto.description ?? null,
-          slug,
-          color: dto.color ?? '#6366F1',
-          icon: dto.icon ?? null,
-          ownerId: owner.id,
-        }),
-      );
+    // PR6: rely on the DB unique constraint, retry-on-conflict up to a few attempts.
+    // The old check-then-insert was racy under contention — two concurrent creates
+    // could both see slug=free and both insert.
+    const maxAttempts = 5;
+    let lastErr: unknown = null;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const slug = dto.slug
+        ? dto.slug
+        : attempt === 0
+          ? base
+          : `${base}-${attempt + 1}`;
+      try {
+        return await this.dataSource.transaction(async (manager) => {
+          const ws = await manager.save(
+            Workspace,
+            manager.create(Workspace, {
+              name: dto.name,
+              description: dto.description ?? null,
+              slug,
+              color: dto.color ?? '#6366F1',
+              icon: dto.icon ?? null,
+              ownerId: owner.id,
+            }),
+          );
 
-      await manager.save(
-        WorkspaceMember,
-        manager.create(WorkspaceMember, {
-          workspaceId: ws.id,
-          userId: owner.id,
-          role: WorkspaceRole.Owner,
-        }),
-      );
+          await manager.save(
+            WorkspaceMember,
+            manager.create(WorkspaceMember, {
+              workspaceId: ws.id,
+              userId: owner.id,
+              role: WorkspaceRole.Owner,
+            }),
+          );
 
-      await manager.save(
-        Space,
-        manager.create(Space, {
-          workspaceId: ws.id,
-          name: 'General',
-          color: '#6366F1',
-          position: 0,
-        }),
-      );
+          await manager.save(
+            Space,
+            manager.create(Space, {
+              workspaceId: ws.id,
+              name: 'General',
+              color: '#6366F1',
+              position: 0,
+            }),
+          );
 
-      return ws;
-    });
-  }
-
-  private async uniqueSlug(base: string): Promise<string> {
-    let candidate = base || 'workspace';
-    let i = 1;
-    while (await this.workspaceRepo.findOne({ where: { slug: candidate } })) {
-      i++;
-      candidate = `${base}-${i}`;
+          return ws;
+        });
+      } catch (err) {
+        lastErr = err;
+        const msg = (err as Error)?.message ?? '';
+        const isUnique = /unique|UNIQUE|duplicate/i.test(msg);
+        if (!isUnique || dto.slug) throw err; // explicit slug: do not retry
+        // else: try the next suffix
+      }
     }
-    return candidate;
+    throw lastErr ?? new Error('Failed to reserve a unique workspace slug');
   }
 
   async findAll(

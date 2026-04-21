@@ -307,7 +307,48 @@ export class TaskLifecycleService {
     task.currentPhase = PhaseType.Development;
     task.lifecycleStatus = LifecycleStepKey.PendingDevelopment;
     task.overallStatus = TaskOverallStatus.Active;
-    return manager.save(Task, task);
+    const saved = await manager.save(Task, task);
+
+    // PR7: recompute task total estimate now that fresh Dev attempt steps carry estimates.
+    await this.recomputeTaskEstimate(manager, saved.id);
+
+    return saved;
+  }
+
+  /**
+   * PR7: Recompute task.estimatedTotalMinutes from the sum of every lifecycle step's
+   * estimate. Call after any insert/update/delete of lifecycle step rows that might
+   * change the total (step delete, bounce re-spawn, step create).
+   */
+  async recomputeTaskEstimate(manager: EntityManager, taskId: number): Promise<void> {
+    const rows = await manager.find(TaskLifecycleStep, { where: { taskId } });
+    const total = rows.reduce((sum, r) => sum + (r.estimatedMinutes ?? 0), 0);
+    await manager.update(Task, taskId, { estimatedTotalMinutes: total });
+  }
+
+  /**
+   * PR7: Recompute the sum of step time across the current attempt for a given phase
+   * and write it to that PhaseAttempt row. Call whenever an attempt closes.
+   */
+  async recomputeAttemptTotals(
+    manager: EntityManager,
+    taskId: number,
+    phaseType: PhaseType,
+    attemptNumber: number,
+  ): Promise<void> {
+    const attempt = await manager.findOne(PhaseAttempt, {
+      where: { taskId, phaseType, attemptNumber },
+    });
+    if (!attempt) return;
+    const sum = await manager
+      .createQueryBuilder(TaskLifecycleStep, 'st')
+      .select('COALESCE(SUM(st.timeSpentMinutes), 0)', 'total')
+      .where('st.taskId = :taskId', { taskId })
+      .andWhere('st.phaseType = :phaseType', { phaseType })
+      .andWhere('st.attemptNumber = :attemptNumber', { attemptNumber })
+      .getRawOne<{ total: string }>();
+    attempt.totalTimeMinutes = parseInt(sum?.total ?? '0', 10);
+    await manager.save(PhaseAttempt, attempt);
   }
 
   async getGroupedLifecycle(manager: EntityManager, taskId: number): Promise<GroupedLifecycle> {
