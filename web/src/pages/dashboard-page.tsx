@@ -36,10 +36,12 @@ export function DashboardPage() {
   const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
   const projects = projectsData?.items ?? [];
 
-  // Fetch all tasks across all projects
+  // Fetch all tasks across all projects.
+  // Query key starts with 'tasks' so existing `invalidateQueries({ queryKey: ['tasks'] })`
+  // calls in useCreateTask / useUpdateTask / useMoveTask refresh this view automatically.
   const projectUuids = projects.map((p) => p.uuid);
   const { data: allTasksArrays } = useQuery({
-    queryKey: ['dashboard-all-tasks', projectUuids],
+    queryKey: ['tasks', 'dashboard-all', projectUuids],
     queryFn: async () => {
       if (projectUuids.length === 0) return [];
       const results = await Promise.all(

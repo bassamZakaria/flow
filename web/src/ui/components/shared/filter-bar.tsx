@@ -30,7 +30,17 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
 
-  const hasFilters = value.q !== '' || value.status !== '' || value.priority !== '' || value.type !== '' || value.phase !== '' || value.assignee !== '' || value.label !== '' || value.sort !== '' || value.order !== 'ASC' || value.groupBy !== '';
+  const activeFilterCount =
+    (value.q !== '' ? 1 : 0) +
+    (value.status !== '' ? 1 : 0) +
+    (value.priority !== '' ? 1 : 0) +
+    (value.type !== '' ? 1 : 0) +
+    (value.phase !== '' ? 1 : 0) +
+    (value.assignee !== '' ? 1 : 0) +
+    (value.label !== '' ? 1 : 0) +
+    (value.groupBy !== '' ? 1 : 0);
+  const sortActive = value.sort !== '' || value.order !== 'ASC';
+  const hasFilters = activeFilterCount > 0 || sortActive;
 
   // Saved views state
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -98,7 +108,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
           </button>
 
           {viewsOpen && (
-            <div className="absolute left-0 top-full z-50 mt-1 w-64 rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+            <div className="absolute left-0 top-full z-50 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
               <div className="max-h-60 overflow-y-auto p-1">
                 {(!views || views.length === 0) && !saving && (
                   <div className="px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
@@ -243,8 +253,15 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
 
       <button
         onClick={() => onChange({ ...value, order: value.order === 'ASC' ? 'DESC' : 'ASC' })}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
-        title={`Sort ${value.order === 'ASC' ? 'ascending' : 'descending'}`}
+        data-cy="filter-sort-order"
+        data-active={sortActive}
+        aria-pressed={sortActive}
+        className={
+          sortActive
+            ? 'inline-flex h-8 w-8 items-center justify-center rounded-md border border-brand-400 bg-brand-500/10 text-brand-600 dark:border-brand-500 dark:text-brand-400'
+            : 'inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'
+        }
+        title={`Sort ${value.order === 'ASC' ? 'ascending' : 'descending'}${sortActive ? ' (active)' : ''}`}
       >
         {value.order === 'ASC' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
       </button>
@@ -258,12 +275,24 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
       </Select>
 
       {hasFilters && (
-        <button
-          onClick={() => onChange(EMPTY)}
-          className="flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
-        >
-          <X size={12} /> Clear
-        </button>
+        <div className="flex items-center gap-1.5">
+          {activeFilterCount > 0 && (
+            <span
+              data-cy="filter-active-count"
+              className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-[11px] font-semibold text-brand-600 dark:bg-brand-400/10 dark:text-brand-400"
+              aria-label={`${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}`}
+            >
+              {activeFilterCount}
+            </span>
+          )}
+          <button
+            onClick={() => onChange(EMPTY)}
+            data-cy="filter-clear"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
+          >
+            <X size={12} /> Clear
+          </button>
+        </div>
       )}
     </div>
   );
