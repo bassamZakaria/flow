@@ -20,6 +20,7 @@ export function useLifecycleTransition() {
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
       success(`Moved to ${humanizeStatus(vars.toStep)}`);
     },
@@ -36,6 +37,7 @@ export function useBounceFromDemo() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
       success('Sent back to Development');
     },
@@ -60,6 +62,7 @@ export function useUpdateLifecycleStep() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
       success('Step updated');
     },
     onError: (err) => error((err as Error).message),

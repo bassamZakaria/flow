@@ -77,6 +77,7 @@ export function useMoveTask() {
       tasksApi.move(uuid, body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
     },
   });
 }
