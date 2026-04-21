@@ -389,6 +389,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
       {!isPendingStep && step.stepKey !== LifecycleStepKey.Done && (
         editingEstimate ? (
           <input
+            data-cy="lifecycle-step-estimate-input"
             type="number"
             min={0}
             autoFocus
@@ -401,6 +402,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
           />
         ) : (
           <button
+            data-cy="lifecycle-step-estimate-button"
             onClick={() => { setEstimateDraft(String(step.estimatedMinutes ?? '')); setEditingEstimate(true); }}
             className="shrink-0 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
             title="Click to set estimate (minutes)"
