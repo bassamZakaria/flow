@@ -58,9 +58,29 @@ export enum PhaseStatus {
   Completed = 'COMPLETED',
 }
 
-// ------------------ Removed enums ------------------
-// DesignStatus, DevStatus, AnyPhaseStatus, PhaseAssignmentRole,
-// TaskDoneStatus, EpicStatus were unused and have been removed.
+// ------------------ Phase-specific statuses ------------------
+export enum DesignStatus {
+  Idle = 'IDLE',
+  Design = 'DESIGN',
+  DesignReview = 'DESIGN_REVIEW',
+  FixDesignComments = 'FIX_DESIGN_COMMENTS',
+  Done = 'DONE',
+}
+
+export enum DevStatus {
+  Idle = 'IDLE',
+  Development = 'DEVELOPMENT',
+  PrReview = 'PR_REVIEW',
+  FixDevComments = 'FIX_DEV_COMMENTS',
+  Done = 'DONE',
+}
+
+export type AnyPhaseStatus = DesignStatus | DevStatus | PhaseStatus;
+
+export enum PhaseAssignmentRole {
+  Assignee = 'ASSIGNEE',
+  Reviewer = 'REVIEWER',
+}
 
 // ------------------ Lifecycle ------------------
 export enum LifecycleStepKey {
