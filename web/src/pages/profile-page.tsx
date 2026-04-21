@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Camera, CalendarDays, Contrast, LogOut, Moon, Save, Sun, User } from 'lucide-react';
+import { CalendarDays, Contrast, LogOut, Moon, Save, Sun, User } from 'lucide-react';
 import {
   useConnectGoogleCalendar,
   useDisconnectGoogleCalendar,
@@ -35,7 +35,10 @@ export function ProfilePage() {
   const [email, setEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
 
-  // Preferences stored in localStorage
+  // Preferences stored in localStorage only. The `user` entity does not currently expose
+  // columns for theme/density/date-format/notifications, so these do not sync across
+  // tabs or devices. See ux-punch-list.md MEDIUM #37 — revisit once the backend adds
+  // a `user_preference` shape.
   const [density, setDensity] = useState(() => localStorage.getItem('fp-density') ?? 'comfortable');
   const [dateFormat, setDateFormat] = useState(() => localStorage.getItem('fp-date-format') ?? 'relative');
   const [notifications, setNotifications] = useState(() => localStorage.getItem('fp-notifications') !== 'false');
@@ -98,17 +101,14 @@ export function ProfilePage() {
         <div className="flex flex-col gap-6 sm:flex-row">
           {/* Avatar */}
           <div className="flex flex-col items-center gap-2">
-            <div className="relative">
-              <Avatar
-                name={`${firstName} ${lastName}`}
-                src={avatarUrl || undefined}
-                size="lg"
-              />
-              <div className="absolute -bottom-1 -right-1 rounded-full bg-white p-1 shadow dark:bg-slate-800">
-                <Camera size={12} className="text-slate-400" />
-              </div>
-            </div>
-            <span className="text-xs text-slate-500 dark:text-slate-400">Avatar</span>
+            <Avatar
+              name={`${firstName} ${lastName}`}
+              src={avatarUrl || undefined}
+              size="lg"
+            />
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              Paste an image URL below
+            </span>
           </div>
 
           {/* Form fields */}
