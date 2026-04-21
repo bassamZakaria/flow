@@ -7,6 +7,7 @@ import { SchedulingService } from '@/apps/scheduling/scheduling.service';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
+import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import { ActivityAction } from '@/common/enums/domain.enums';
 import request from 'supertest';
@@ -19,6 +20,7 @@ let scheduling: SchedulingService;
 let users: UsersService;
 let workspaces: WorkspacesService;
 let projects: ProjectsService;
+let spaces: SpacesService;
 let tasks: TasksService;
 
 let counter = 0;
@@ -27,8 +29,11 @@ const ue = (p: string) => `${p}-${++counter}@test.local`;
 async function seedWorkspaceProject(prefix: string) {
   const user = await users.create({ email: ue(prefix), firstName: prefix, lastName: 'User' });
   const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
+  const wsSpaces = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+  const defaultSpace = wsSpaces.items[0];
   const project = await projects.create({
     workspaceUuid: ws.uuid,
+    spaceUuid: defaultSpace.uuid,
     name: `${prefix} Project`,
     key: prefix.replace(/[^A-Z]/gi, '').toUpperCase().slice(0, 3) + (counter % 100),
   });
@@ -44,6 +49,7 @@ beforeAll(async () => {
   users = app.get(UsersService);
   workspaces = app.get(WorkspacesService);
   projects = app.get(ProjectsService);
+  spaces = app.get(SpacesService);
   tasks = app.get(TasksService);
 });
 

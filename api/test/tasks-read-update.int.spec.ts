@@ -3,6 +3,7 @@ import { createTestApp } from './helpers/test-app';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
+import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import {
   LifecycleStepKey,
@@ -15,6 +16,7 @@ let app: INestApplication;
 let users: UsersService;
 let workspaces: WorkspacesService;
 let projects: ProjectsService;
+let spaces: SpacesService;
 let tasks: TasksService;
 
 let counter = 0;
@@ -23,9 +25,12 @@ const ue = (p: string) => `${p}-${++counter}@test.local`;
 async function seedProject(prefix: string) {
   const user = await users.create({ email: ue(prefix), firstName: prefix, lastName: 'User' });
   const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
+  const wsSpaces = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+  const defaultSpace = wsSpaces.items[0];
   const key = prefix.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3);
   const project = await projects.create({
     workspaceUuid: ws.uuid,
+    spaceUuid: defaultSpace.uuid,
     name: `${prefix} Project`,
     key: `${key}${counter % 100}`,
   });
@@ -37,6 +42,7 @@ beforeAll(async () => {
   users = app.get(UsersService);
   workspaces = app.get(WorkspacesService);
   projects = app.get(ProjectsService);
+  spaces = app.get(SpacesService);
   tasks = app.get(TasksService);
 });
 

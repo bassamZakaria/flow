@@ -3,6 +3,7 @@ import { createTestApp } from './helpers/test-app';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
+import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import { DataSource } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
@@ -29,6 +30,7 @@ let app: INestApplication;
 let users: UsersService;
 let workspaces: WorkspacesService;
 let projects: ProjectsService;
+let spaces: SpacesService;
 let tasks: TasksService;
 let ds: DataSource;
 
@@ -44,8 +46,11 @@ async function seedProjectWithUser(prefix: string) {
     lastName: 'User',
   });
   const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
+  const wsSpaces = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+  const defaultSpace = wsSpaces.items[0];
   const project = await projects.create({
     workspaceUuid: ws.uuid,
+    spaceUuid: defaultSpace.uuid,
     name: `${prefix} Project`,
     key: prefix.toUpperCase().slice(0, 3) + counter,
   });
@@ -57,6 +62,7 @@ beforeAll(async () => {
   users = app.get(UsersService);
   workspaces = app.get(WorkspacesService);
   projects = app.get(ProjectsService);
+  spaces = app.get(SpacesService);
   tasks = app.get(TasksService);
   ds = app.get(DataSource);
 });

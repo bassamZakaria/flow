@@ -3,6 +3,7 @@ import { createTestApp } from './helpers/test-app';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
+import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import { PullRequestsService, GitHubPrPayload } from '@/apps/pull-requests/pull-requests.service';
 import { PullRequestStatus } from '@/data-service/entities/task/task-pull-request.entity';
@@ -11,6 +12,7 @@ let app: INestApplication;
 let users: UsersService;
 let workspaces: WorkspacesService;
 let projects: ProjectsService;
+let spaces: SpacesService;
 let tasks: TasksService;
 let prs: PullRequestsService;
 
@@ -26,8 +28,10 @@ function makeLetterKey(prefix: string): string {
 async function seedTask(prefix: string) {
   const user = await users.create({ email: ue(prefix), firstName: prefix, lastName: 'User' });
   const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
+  const wsSpaces = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+  const defaultSpace = wsSpaces.items[0];
   const key = makeLetterKey(prefix);
-  const project = await projects.create({ workspaceUuid: ws.uuid, name: `${prefix} Project`, key });
+  const project = await projects.create({ workspaceUuid: ws.uuid, spaceUuid: defaultSpace.uuid, name: `${prefix} Project`, key });
   const task = await tasks.create({ projectUuid: project.uuid, title: `${prefix} task` });
   return { user, ws, project, task, key };
 }
@@ -37,6 +41,7 @@ beforeAll(async () => {
   users = app.get(UsersService);
   workspaces = app.get(WorkspacesService);
   projects = app.get(ProjectsService);
+  spaces = app.get(SpacesService);
   tasks = app.get(TasksService);
   prs = app.get(PullRequestsService);
 });
