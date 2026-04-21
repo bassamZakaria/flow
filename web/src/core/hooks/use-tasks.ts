@@ -72,6 +72,7 @@ export function useUpdateTask() {
 
 export function useMoveTask() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ uuid, ...body }: { uuid: string; boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
       tasksApi.move(uuid, body),
@@ -79,6 +80,7 @@ export function useMoveTask() {
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
     },
+    onError: (err) => error((err as Error).message),
   });
 }
 
@@ -100,36 +102,44 @@ export function useChecklists(taskUuid: string | undefined) {
 
 export function useAddChecklist() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ taskUuid, name }: { taskUuid: string; name: string }) =>
       tasksApi.addChecklist(taskUuid, name),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useAddChecklistItem() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ checklistUuid, name }: { checklistUuid: string; name: string }) =>
       tasksApi.addChecklistItem(checklistUuid, name),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useUpdateChecklistItem() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ uuid, ...body }: { uuid: string; name?: string; resolved?: boolean; assigneeUuid?: string | null }) =>
       tasksApi.updateChecklistItem(uuid, body),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useRemoveChecklistItem() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeChecklistItem(uuid),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['checklists'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
@@ -143,18 +153,22 @@ export function useRelationships(taskUuid: string | undefined) {
 
 export function useAddRelationship() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ taskUuid, targetTaskUuid, label }: { taskUuid: string; targetTaskUuid: string; label?: string }) =>
       tasksApi.addRelationship(taskUuid, targetTaskUuid, label),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['relationships'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useRemoveRelationship() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeRelationship(uuid),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['relationships'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
@@ -168,18 +182,22 @@ export function useDependencies(taskUuid: string | undefined) {
 
 export function useAddDependency() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ taskUuid, targetTaskUuid, type }: { taskUuid: string; targetTaskUuid: string; type: string }) =>
       tasksApi.addDependency(taskUuid, targetTaskUuid, type),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['dependencies'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useRemoveDependency() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeDependency(uuid),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['dependencies'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
@@ -193,18 +211,22 @@ export function useComments(taskUuid: string | undefined) {
 
 export function useAddComment() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ taskUuid, content, authorUuid }: { taskUuid: string; content: string; authorUuid?: string }) =>
       tasksApi.addComment(taskUuid, content, authorUuid),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['comments'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useRemoveComment() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: (uuid: string) => tasksApi.removeComment(uuid),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['comments'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
@@ -232,19 +254,23 @@ export function useWatchers(taskUuid: string | undefined) {
 
 export function useAddWatcher() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ taskUuid, userUuid }: { taskUuid: string; userUuid: string }) =>
       tasksApi.addWatcher(taskUuid, userUuid),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['watchers'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
 export function useRemoveWatcher() {
   const qc = useQueryClient();
+  const { error } = useToast();
   return useMutation({
     mutationFn: ({ taskUuid, userUuid }: { taskUuid: string; userUuid: string }) =>
       tasksApi.removeWatcher(taskUuid, userUuid),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['watchers'], refetchType: 'all' }); },
+    onError: (err) => error((err as Error).message),
   });
 }
 
