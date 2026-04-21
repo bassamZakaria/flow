@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
+import { Space } from '@/data-service/entities/space.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
@@ -25,6 +26,8 @@ export class WorkspacesService {
   constructor(
     @InjectRepository(Workspace) private readonly workspaceRepo: Repository<Workspace>,
     @InjectRepository(WorkspaceMember) private readonly memberRepo: Repository<WorkspaceMember>,
+    @InjectRepository(Space) private readonly spaceRepo: Repository<Space>,
+    @InjectDataSource() private readonly dataSource: DataSource,
     private readonly usersService: UsersService,
   ) {}
 
@@ -32,26 +35,40 @@ export class WorkspacesService {
     const owner = await this.usersService.findByUuid(dto.ownerUuid);
     const slug = dto.slug ?? (await this.uniqueSlug(slugify(dto.name)));
 
-    const ws = this.workspaceRepo.create({
-      name: dto.name,
-      description: dto.description ?? null,
-      slug,
-      color: dto.color ?? '#6366F1',
-      icon: dto.icon ?? null,
-      ownerId: owner.id,
+    return this.dataSource.transaction(async (manager) => {
+      const ws = await manager.save(
+        Workspace,
+        manager.create(Workspace, {
+          name: dto.name,
+          description: dto.description ?? null,
+          slug,
+          color: dto.color ?? '#6366F1',
+          icon: dto.icon ?? null,
+          ownerId: owner.id,
+        }),
+      );
+
+      await manager.save(
+        WorkspaceMember,
+        manager.create(WorkspaceMember, {
+          workspaceId: ws.id,
+          userId: owner.id,
+          role: WorkspaceRole.Owner,
+        }),
+      );
+
+      await manager.save(
+        Space,
+        manager.create(Space, {
+          workspaceId: ws.id,
+          name: 'General',
+          color: '#6366F1',
+          position: 0,
+        }),
+      );
+
+      return ws;
     });
-    const saved = await this.workspaceRepo.save(ws);
-
-    // Owner is automatically a member with OWNER role
-    await this.memberRepo.save(
-      this.memberRepo.create({
-        workspaceId: saved.id,
-        userId: owner.id,
-        role: WorkspaceRole.Owner,
-      }),
-    );
-
-    return saved;
   }
 
   private async uniqueSlug(base: string): Promise<string> {

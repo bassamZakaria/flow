@@ -118,6 +118,27 @@ describe('Infrastructure POST endpoints (integration)', () => {
 
       expect(ws.slug).toBe('custom-slug');
     });
+
+    it('auto-creates a default "General" space on workspace creation', async () => {
+      const owner = await users.create({
+        email: 'ws-default-space@infra.test',
+        firstName: 'WS',
+        lastName: 'Default',
+      });
+      const ws = await workspaces.create({
+        name: 'Default Space WS',
+        ownerUuid: owner.uuid,
+      });
+
+      const result = await spaces.listForWorkspace(ws.uuid, {
+        page: 1,
+        pageSize: 10,
+        skip: 0,
+        take: 10,
+      });
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0].name).toBe('General');
+    });
   });
 
   // ---------------------------------------------------------------------------
