@@ -47,3 +47,6 @@ tmp/
 
 # Claude harness auto-updates this file mid-session
 .claude/settings.json
+
+# Superpowers isolated worktrees
+.worktrees/
