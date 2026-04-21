@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Space } from '@/data-service/entities/space.entity';
+import { Folder } from '@/data-service/entities/folder.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { WorkspacesService } from '../workspaces/workspaces.service';
@@ -11,6 +13,8 @@ import { CreateSpaceDto, UpdateSpaceDto } from './dtos/space.dto';
 export class SpacesService {
   constructor(
     @InjectRepository(Space) private readonly spaceRepo: Repository<Space>,
+    @InjectRepository(Folder) private readonly folderRepo: Repository<Folder>,
+    @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
     private readonly workspacesService: WorkspacesService,
   ) {}
 
@@ -63,6 +67,13 @@ export class SpacesService {
 
   async remove(uuid: string): Promise<void> {
     const space = await this.findByUuid(uuid);
+    const [projectCount, folderCount] = await Promise.all([
+      this.projectRepo.count({ where: { spaceId: space.id } }),
+      this.folderRepo.count({ where: { spaceId: space.id } }),
+    ]);
+    if (projectCount > 0 || folderCount > 0) {
+      ExceptionUtility.conflict('Space has projects or folders — move or delete them first');
+    }
     await this.spaceRepo.softRemove(space);
   }
 }

@@ -463,6 +463,63 @@ describe('Infrastructure POST endpoints (integration)', () => {
   });
 
   // ---------------------------------------------------------------------------
+  // Space deletion guard
+  // ---------------------------------------------------------------------------
+  describe('Space deletion guard', () => {
+    it('blocks deletion when a space has projects', async () => {
+      const owner = await users.create({
+        email: 'space-delete-proj@infra.test',
+        firstName: 'Space',
+        lastName: 'DelProj',
+      });
+      const ws = await workspaces.create({ name: 'SDP WS', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const space = wsSpaces.items[0];
+      await projects.create({
+        workspaceUuid: ws.uuid,
+        spaceUuid: space.uuid,
+        name: 'Blocker',
+        key: 'BLK',
+      });
+
+      await expect(spaces.remove(space.uuid)).rejects.toThrow(/projects or folders/i);
+    });
+
+    it('blocks deletion when a space has folders', async () => {
+      const owner = await users.create({
+        email: 'space-delete-folder@infra.test',
+        firstName: 'Space',
+        lastName: 'DelFolder',
+      });
+      const ws = await workspaces.create({ name: 'SDF WS', ownerUuid: owner.uuid });
+      const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+        page: 1, pageSize: 10, skip: 0, take: 10,
+      });
+      const space = wsSpaces.items[0];
+      await folders.create(space.uuid, { name: 'A folder' });
+
+      await expect(spaces.remove(space.uuid)).rejects.toThrow(/projects or folders/i);
+    });
+
+    it('allows deletion when the space is empty', async () => {
+      const owner = await users.create({
+        email: 'space-delete-empty@infra.test',
+        firstName: 'Space',
+        lastName: 'DelEmpty',
+      });
+      const ws = await workspaces.create({ name: 'SDE WS', ownerUuid: owner.uuid });
+      const created = await spaces.create({
+        workspaceUuid: ws.uuid,
+        name: 'Empty',
+      });
+
+      await expect(spaces.remove(created.uuid)).resolves.toBeUndefined();
+    });
+  });
+
+  // ---------------------------------------------------------------------------
   // Folders
   // ---------------------------------------------------------------------------
   describe('Folders', () => {
