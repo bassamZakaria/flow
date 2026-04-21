@@ -6,6 +6,7 @@ import { apiClient } from '@/core/api/client';
 import { useProject } from '@/core/hooks/use-projects';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
@@ -56,6 +57,7 @@ export function GanttPage() {
 
   const { addRecent } = useRecents();
   const { isFavorite, addFavorite, removeFavorite } = useFavorites();
+  const flags = useFeatureFlags();
   const pagePath = `/gantt/${projectUuid}`;
   const fav = isFavorite(pagePath);
 
@@ -117,9 +119,11 @@ export function GanttPage() {
           <Link to={`/calendar/${project.uuid}`}>
             <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           </Link>
-          <Button onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
-            <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
-          </Button>
+          {flags.schedulerEnabled && (
+            <Button onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
+              <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+            </Button>
+          )}
         </div>
       </div>
 

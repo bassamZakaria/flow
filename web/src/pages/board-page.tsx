@@ -8,6 +8,7 @@ import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { KanbanBoard } from '@/ui/components/board/kanban-board';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
@@ -26,6 +27,7 @@ export function BoardPage() {
   const { data: boards } = useBoardsForProject(projectUuid);
   const defaultBoard = boards?.find((b) => b.isDefault) ?? boards?.[0];
   const { data: board } = useBoard(defaultBoard?.uuid);
+  const flags = useFeatureFlags();
 
   const [filters, setFilters] = useFilterState();
   const debouncedSearch = useDebounce(filters.q, 300);
@@ -84,9 +86,11 @@ export function BoardPage() {
           <Link to={`/list/${project.uuid}`}>
             <Button variant="secondary" size="sm"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
           </Link>
-          <Link to={`/gantt/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
-          </Link>
+          {flags.ganttEnabled && (
+            <Link to={`/gantt/${project.uuid}`}>
+              <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
+            </Link>
+          )}
           <Link to={`/calendar/${project.uuid}`}>
             <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           </Link>

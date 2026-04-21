@@ -6,6 +6,7 @@ import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskTable } from '@/ui/components/list/task-table';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
@@ -48,6 +49,7 @@ export function ListPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
   const { workspace: ws } = useCurrentWorkspace();
+  const flags = useFeatureFlags();
 
   const [page, setPage] = useState(1);
   const [filters, setFiltersRaw] = useFilterState();
@@ -167,9 +169,11 @@ export function ListPage() {
           <Link to={`/board/${project.uuid}`}>
             <Button variant="secondary" size="sm"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
           </Link>
-          <Link to={`/gantt/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
-          </Link>
+          {flags.ganttEnabled && (
+            <Link to={`/gantt/${project.uuid}`}>
+              <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
+            </Link>
+          )}
           <Link to={`/calendar/${project.uuid}`}>
             <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           </Link>
