@@ -447,6 +447,9 @@ export function stubAllApis() {
   cy.intercept('POST', '/api/v1/tasks/*/attachments', { body: ATTACHMENT_1 }).as('uploadAttachment');
   cy.intercept('DELETE', '/api/v1/attachments/*', { statusCode: 204, body: '' }).as('deleteAttachment');
 
+  // Review rounds
+  cy.intercept('GET', '/api/v1/tasks/*/review-rounds', { body: [] }).as('reviewRounds');
+
   // Pull Requests
   cy.intercept('GET', '/api/v1/tasks/*/pull-requests', { body: [PR_1] }).as('pullRequests');
   cy.intercept('POST', '/api/v1/tasks/*/pull-requests', { body: PR_1 }).as('addPullRequest');

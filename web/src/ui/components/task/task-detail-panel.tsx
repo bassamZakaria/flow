@@ -26,6 +26,7 @@ import { Select, Input, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '../shared/avatar';
 import { AttachmentsSection } from './attachments-section';
 import { ChecklistSection } from './checklist-section';
+import { ReviewRoundsSection } from './review-rounds-section';
 import { RelationshipsSection } from './relationships-section';
 import { DependenciesSection } from './dependencies-section';
 import { CommentsSection } from './comments-section';
@@ -369,6 +370,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           {flags.watchersEnabled && <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />}
           {flags.checklistsEnabled && <ChecklistSection taskUuid={task.uuid} />}
           {flags.attachmentsEnabled && <AttachmentsSection taskUuid={task.uuid} />}
+          {!isEpic && flags.reviewRoundsEnabled && <ReviewRoundsSection taskUuid={task.uuid} />}
         </div>
 
         {/* ── Comments / Activity ── */}

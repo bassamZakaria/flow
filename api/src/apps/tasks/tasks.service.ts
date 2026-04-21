@@ -40,6 +40,7 @@ import {
 } from './dtos/task.dto';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
+import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
 import { TaskAssignee } from '@/data-service/entities/task/task-assignee.entity';
@@ -675,6 +676,18 @@ export class TasksService {
     return this.dataSource.transaction(async (manager) => {
       await this.lifecycle.bounceFromDemo(manager, task, feedback);
       return this.lifecycle.getGroupedLifecycle(manager, task.id);
+    });
+  }
+
+  async listReviewRounds(taskUuid: string): Promise<ReviewRound[]> {
+    const task = await this.findByUuid(taskUuid);
+    const stepRepo = this.dataSource.getRepository(TaskLifecycleStep);
+    const stepIds = (await stepRepo.find({ where: { taskId: task.id }, select: ['id'] })).map((s) => s.id);
+    if (stepIds.length === 0) return [];
+    return this.dataSource.getRepository(ReviewRound).find({
+      where: { taskLifecycleStepId: In(stepIds) },
+      relations: { reviewer: true, lifecycleStep: true },
+      order: { startedAt: 'DESC', roundNumber: 'DESC' },
     });
   }
 

@@ -113,6 +113,11 @@ export class TasksController {
     return this.tasksService.getLifecycleLog(uuid);
   }
 
+  @Get('tasks/:uuid/review-rounds')
+  listReviewRounds(@Param('uuid') uuid: string) {
+    return this.tasksService.listReviewRounds(uuid);
+  }
+
   @Patch('lifecycle-steps/:uuid')
   updateLifecycleStep(@Param('uuid') uuid: string, @Body() body: { assigneeUuid?: string; estimatedMinutes?: number }) {
     return this.tasksService.updateLifecycleStep(uuid, body);
