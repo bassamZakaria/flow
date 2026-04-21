@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
@@ -13,6 +14,8 @@ import {
 } from 'lucide-react';
 import { activityApi, ActivityEntry } from '@/core/api/endpoints/activity.api';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { Avatar } from './avatar';
 
 const LAST_READ_KEY = 'fp-notifications-last-read';
@@ -113,19 +116,41 @@ export function NotificationInbox() {
   const close = useCallback(() => setOpen(false), []);
   const panelRef = useClickOutside<HTMLDivElement>(close, open);
 
-  const { data } = useQuery({
+  const { data, refetch, isFetching } = useQuery({
     queryKey: ['notifications'],
     queryFn: () => activityApi.list({ pageSize: 20 }),
-    refetchInterval: 30_000,
+    refetchInterval: 10_000,
   });
+
+  // Resolve projectUuid from cached projects when the backend doesn't send it.
+  const { workspace } = useCurrentWorkspace();
+  const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
+  const projectIdToUuid = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const p of projectsData?.items ?? []) map.set(p.id, p.uuid);
+    return map;
+  }, [projectsData]);
 
   const items: ActivityEntry[] = data?.items ?? [];
   const unreadCount = items.filter((i) => new Date(i.createdAt).getTime() > lastRead).length;
 
   function markAllRead() {
+    if (unreadCount === 0) return;
     const now = Date.now();
     localStorage.setItem(LAST_READ_KEY, String(now));
     setLastRead(now);
+  }
+
+  function resolveLink(entry: ActivityEntry): string | null {
+    if (entry.entityType !== 'TASK') return null;
+    const projectUuid =
+      entry.projectUuid ??
+      (entry.projectId != null ? projectIdToUuid.get(entry.projectId) : undefined);
+    if (!projectUuid) return null;
+    const taskUuid = entry.entityUuid;
+    return taskUuid
+      ? `/list/${projectUuid}?taskUuid=${taskUuid}`
+      : `/list/${projectUuid}`;
   }
 
   return (
@@ -148,16 +173,29 @@ export function NotificationInbox() {
       {open && (
         <div className="fixed inset-x-4 top-14 z-50 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-[380px] rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-700">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Notifications</h3>
-            {unreadCount > 0 && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => refetch()}
+                disabled={isFetching}
+                aria-label="Refresh notifications"
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-700 dark:hover:text-slate-300"
+                title="Refresh"
+                data-cy="notifications-refresh"
+              >
+                <Activity size={14} className={isFetching ? 'animate-pulse' : undefined} />
+              </button>
               <button
                 onClick={markAllRead}
-                className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+                disabled={unreadCount === 0}
+                aria-disabled={unreadCount === 0}
+                data-cy="notifications-mark-all-read"
+                className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:text-slate-400 dark:text-brand-400 dark:hover:text-brand-300 dark:disabled:text-slate-500"
               >
                 Mark all read
               </button>
-            )}
+            </div>
           </div>
 
           {/* List */}
@@ -174,12 +212,10 @@ export function NotificationInbox() {
               const actorName = entry.actor
                 ? `${entry.actor.firstName} ${entry.actor.lastName}`
                 : 'System';
+              const href = resolveLink(entry);
 
-              return (
-                <div
-                  key={entry.uuid}
-                  className="flex gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50"
-                >
+              const rowContent = (
+                <>
                   {/* Unread dot */}
                   <div className="flex w-2 shrink-0 items-start pt-2">
                     {isUnread && (
@@ -207,6 +243,30 @@ export function NotificationInbox() {
                       {timeAgo(entry.createdAt)}
                     </span>
                   </div>
+                </>
+              );
+
+              if (href) {
+                return (
+                  <Link
+                    key={entry.uuid}
+                    to={href}
+                    onClick={() => setOpen(false)}
+                    data-cy="notification-row"
+                    data-notification-link="true"
+                    className="flex gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none dark:border-slate-800 dark:hover:bg-slate-800/50 dark:focus:bg-slate-800"
+                  >
+                    {rowContent}
+                  </Link>
+                );
+              }
+              return (
+                <div
+                  key={entry.uuid}
+                  data-cy="notification-row"
+                  className="flex cursor-default gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-slate-800"
+                >
+                  {rowContent}
                 </div>
               );
             })}

@@ -5,11 +5,15 @@ export interface ActivityEntry {
   uuid: string;
   entityType: string;
   entityId: number;
+  /** Optional — present when backend serializes UUID alongside numeric id. */
+  entityUuid?: string | null;
   action: string;
   actorId: number | null;
   actor?: { uuid: string; firstName: string; lastName: string } | null;
   workspaceId: number | null;
   projectId: number | null;
+  /** Optional — present when backend serializes UUID alongside numeric id. */
+  projectUuid?: string | null;
   oldValue?: string | null;
   newValue?: string | null;
   metadata?: Record<string, unknown> | null;
