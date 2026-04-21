@@ -1,6 +1,6 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Calendar, List, Play, Star, Trello } from 'lucide-react';
+import { Calendar, List, Play, Star, Trello, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/core/api/client';
 import { useProject } from '@/core/hooks/use-projects';
@@ -44,6 +44,7 @@ export function GanttPage() {
     enabled: !!projectUuid,
   });
 
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const runScheduling = useMutation({
     mutationFn: () =>
       apiClient.post<{ scheduled: number; projectFinish: string | null }>(
@@ -51,9 +52,17 @@ export function GanttPage() {
         {},
       ),
     onSuccess: () => {
+      setBannerDismissed(false);
       void qc.invalidateQueries({ queryKey: ['gantt', projectUuid] });
     },
   });
+
+  // Auto-dismiss the scheduler success banner after 10 s
+  useEffect(() => {
+    if (!runScheduling.data || bannerDismissed) return;
+    const timer = window.setTimeout(() => setBannerDismissed(true), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [runScheduling.data, bannerDismissed]);
 
   const { addRecent } = useRecents();
   const { isFavorite, addFavorite, removeFavorite } = useFavorites();
@@ -127,12 +136,26 @@ export function GanttPage() {
         </div>
       </div>
 
-      {runScheduling.data && (
-        <div className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-          Scheduled {runScheduling.data.scheduled} steps · project finishes{' '}
-          {runScheduling.data.projectFinish
-            ? new Date(runScheduling.data.projectFinish).toLocaleString()
-            : 'n/a'}
+      {runScheduling.data && !bannerDismissed && (
+        <div
+          data-cy="gantt-scheduler-banner"
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:border-green-800/50 dark:bg-green-900/20 dark:text-green-300"
+        >
+          <span className="flex-1">
+            Scheduled {runScheduling.data.scheduled} steps · project finishes{' '}
+            {runScheduling.data.projectFinish
+              ? new Date(runScheduling.data.projectFinish).toLocaleString()
+              : 'n/a'}
+          </span>
+          <button
+            onClick={() => setBannerDismissed(true)}
+            data-cy="gantt-scheduler-banner-dismiss"
+            aria-label="Dismiss"
+            className="shrink-0 rounded p-1 text-green-700 hover:bg-green-100 dark:text-green-400 dark:hover:bg-green-900/40"
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
@@ -150,36 +173,12 @@ export function GanttPage() {
             <span>{timeline.start.toLocaleDateString()}</span>
             <span>{timeline.end.toLocaleDateString()}</span>
           </div>
-          <div className="space-y-1">
-            {scheduled.map((step) => {
-              const start = new Date(step.plannedStart!).getTime();
-              const end = new Date(step.plannedFinish!).getTime();
-              const leftPct = ((start - timeline.start.getTime()) / timeline.totalMs) * 100;
-              const widthPct = Math.max(((end - start) / timeline.totalMs) * 100, 0.5);
-              return (
-                <div key={step.stepUuid} className="grid grid-cols-[280px_1fr] items-center gap-3">
-                  <div className="flex items-center gap-2 truncate text-xs">
-                    <span className="font-mono text-slate-500 dark:text-slate-400">
-                      {project.key}-{step.taskNumber}
-                    </span>
-                    <span className="truncate text-slate-700 dark:text-slate-300">{step.taskTitle}</span>
-                    <Badge className="ml-auto text-[10px]">{step.phaseType[0]}</Badge>
-                  </div>
-                  <div className="relative h-6 rounded bg-slate-50 dark:bg-slate-700/50">
-                    <div
-                      className={`absolute top-0.5 h-5 rounded text-[10px] leading-5 text-white ${
-                        step.isCritical ? 'bg-red-500' : 'bg-brand-500'
-                      }`}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      title={`${humanizeStatus(step.stepKey)}\n${new Date(step.plannedStart!).toLocaleString()} — ${new Date(step.plannedFinish!).toLocaleString()}`}
-                    >
-                      <span className="pl-1 pr-1">{humanizeStatus(step.stepKey).slice(0, 12)}</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <GanttTimeline
+            scheduled={scheduled}
+            dependencies={data?.dependencies ?? []}
+            timeline={timeline}
+            projectKey={project.key}
+          />
           <div className="mt-4 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
             <span className="flex items-center gap-1">
               <span className="inline-block h-3 w-3 rounded bg-brand-500"></span> Normal
@@ -187,8 +186,176 @@ export function GanttPage() {
             <span className="flex items-center gap-1">
               <span className="inline-block h-3 w-3 rounded bg-red-500"></span> Critical path
             </span>
+            <span className="flex items-center gap-1">
+              <svg width="20" height="10" aria-hidden="true">
+                <line x1="0" y1="5" x2="16" y2="5" stroke="#94a3b8" strokeWidth="1.5" />
+                <polygon points="16,2 20,5 16,8" fill="#94a3b8" />
+              </svg>
+              Dependency
+            </span>
           </div>
         </Card>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// GanttTimeline — renders rows + SVG arrows for dependencies
+// ---------------------------------------------------------------------------
+interface TimelineInfo {
+  start: Date;
+  end: Date;
+  totalMs: number;
+}
+
+const ROW_HEIGHT = 26; // px — keep in sync with row class (h-6 + space-y-1)
+const LABEL_COL = 280; // px — keep in sync with grid-cols definition
+
+function GanttTimeline({
+  scheduled,
+  dependencies,
+  timeline,
+  projectKey,
+}: {
+  scheduled: GanttStep[];
+  dependencies: Array<{ fromTaskUuid: string; toTaskUuid: string }>;
+  timeline: TimelineInfo;
+  projectKey: string;
+}) {
+  // Group steps by task so dependency arrows connect task-to-task.
+  const stepsByTask = useMemo(() => {
+    const map = new Map<string, GanttStep[]>();
+    for (const s of scheduled) {
+      const arr = map.get(s.taskUuid) ?? [];
+      arr.push(s);
+      map.set(s.taskUuid, arr);
+    }
+    return map;
+  }, [scheduled]);
+
+  // Arrow descriptors anchored to specific rows (predecessor's last step → successor's first step).
+  const arrows = useMemo(() => {
+    const rowIndex = new Map<string, number>();
+    scheduled.forEach((s, i) => rowIndex.set(s.stepUuid, i));
+
+    type Arrow = {
+      fromRow: number;
+      toRow: number;
+      fromRight: number;
+      toLeft: number;
+      critical: boolean;
+    };
+    const out: Arrow[] = [];
+
+    for (const dep of dependencies) {
+      const fromSteps = stepsByTask.get(dep.fromTaskUuid);
+      const toSteps = stepsByTask.get(dep.toTaskUuid);
+      if (!fromSteps || !toSteps || fromSteps.length === 0 || toSteps.length === 0) continue;
+
+      const predecessor = fromSteps.reduce((latest, s) =>
+        new Date(s.plannedFinish!).getTime() > new Date(latest.plannedFinish!).getTime() ? s : latest,
+      );
+      const successor = toSteps.reduce((earliest, s) =>
+        new Date(s.plannedStart!).getTime() < new Date(earliest.plannedStart!).getTime() ? s : earliest,
+      );
+
+      const fromRow = rowIndex.get(predecessor.stepUuid);
+      const toRow = rowIndex.get(successor.stepUuid);
+      if (fromRow == null || toRow == null) continue;
+
+      const fromRight = ((new Date(predecessor.plannedFinish!).getTime() - timeline.start.getTime()) / timeline.totalMs) * 100;
+      const toLeft = ((new Date(successor.plannedStart!).getTime() - timeline.start.getTime()) / timeline.totalMs) * 100;
+
+      out.push({
+        fromRow,
+        toRow,
+        fromRight,
+        toLeft,
+        critical: predecessor.isCritical && successor.isCritical,
+      });
+    }
+    return out;
+  }, [dependencies, scheduled, stepsByTask, timeline]);
+
+  return (
+    <div className="relative">
+      <div className="space-y-1">
+        {scheduled.map((step) => {
+          const start = new Date(step.plannedStart!).getTime();
+          const end = new Date(step.plannedFinish!).getTime();
+          const leftPct = ((start - timeline.start.getTime()) / timeline.totalMs) * 100;
+          const widthPct = Math.max(((end - start) / timeline.totalMs) * 100, 0.5);
+          const fullName = humanizeStatus(step.stepKey);
+          const barTooltip = `${step.taskTitle}\n${fullName}\n${new Date(step.plannedStart!).toLocaleString()} — ${new Date(step.plannedFinish!).toLocaleString()}`;
+          return (
+            <div key={step.stepUuid} className="grid grid-cols-[280px_1fr] items-center gap-3">
+              <div className="flex items-center gap-2 truncate text-xs">
+                <span className="font-mono text-slate-500 dark:text-slate-400">
+                  {projectKey}-{step.taskNumber}
+                </span>
+                <span className="truncate text-slate-700 dark:text-slate-300" title={step.taskTitle}>
+                  {step.taskTitle}
+                </span>
+                <Badge className="ml-auto text-[10px]">{step.phaseType[0]}</Badge>
+              </div>
+              <div className="relative h-6 rounded bg-slate-50 dark:bg-slate-700/50">
+                <div
+                  className={`absolute top-0.5 h-5 rounded text-[10px] leading-5 text-white ${
+                    step.isCritical ? 'bg-red-500' : 'bg-brand-500'
+                  }`}
+                  style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                  title={barTooltip}
+                  data-cy="gantt-bar"
+                >
+                  <span className="pl-1 pr-1" title={fullName}>
+                    {fullName.length > 12 ? `${fullName.slice(0, 12)}…` : fullName}
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Dependency arrows overlay. Absolute positioned on top of the bar column. */}
+      {arrows.length > 0 && (
+        <svg
+          data-cy="gantt-dependency-arrows"
+          className="pointer-events-none absolute top-0"
+          style={{ left: LABEL_COL + 12, right: 0, height: scheduled.length * ROW_HEIGHT }}
+          aria-hidden="true"
+        >
+          <defs>
+            <marker id="fp-gantt-arrow-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
+            </marker>
+            <marker id="fp-gantt-arrow-critical" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ef4444" />
+            </marker>
+          </defs>
+          {arrows.map((a, idx) => {
+            const y1 = a.fromRow * ROW_HEIGHT + ROW_HEIGHT / 2;
+            const y2 = a.toRow * ROW_HEIGHT + ROW_HEIGHT / 2;
+            const midX = (a.fromRight + a.toLeft) / 2;
+            const stroke = a.critical ? '#ef4444' : '#94a3b8';
+            const marker = a.critical ? 'url(#fp-gantt-arrow-critical)' : 'url(#fp-gantt-arrow-normal)';
+            // Path: from predecessor finish → horizontal out → vertical → horizontal in → successor start (with arrow head).
+            const d = `M ${a.fromRight}% ${y1} L ${midX}% ${y1} L ${midX}% ${y2} L ${a.toLeft}% ${y2}`;
+            return (
+              <path
+                key={idx}
+                d={d}
+                fill="none"
+                stroke={stroke}
+                strokeWidth={1.5}
+                markerEnd={marker}
+                data-cy="gantt-dependency-arrow"
+                data-critical={a.critical}
+              />
+            );
+          })}
+        </svg>
       )}
     </div>
   );
