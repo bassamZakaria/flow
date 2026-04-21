@@ -39,8 +39,10 @@ export function MembersPage() {
   const [selectedRole, setSelectedRole] = useState('MEMBER');
   const [search, setSearch] = useState('');
 
-  const memberUserIds = new Set((members ?? []).map((m) => m.userId));
-  const availableUsers = users.filter((u) => !memberUserIds.has(u.id));
+  const memberUserUuids = new Set(
+    (members ?? []).map((m) => m.user?.uuid).filter((uuid): uuid is string => !!uuid),
+  );
+  const availableUsers = users.filter((u) => !memberUserUuids.has(u.uuid));
   const filteredMembers = search
     ? (members ?? []).filter((m) => {
         const name = `${m.user.firstName} ${m.user.lastName} ${m.user.email}`.toLowerCase();

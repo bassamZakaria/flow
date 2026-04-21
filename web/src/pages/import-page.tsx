@@ -57,7 +57,7 @@ export function ImportPage() {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
+          <div className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300">{error}</div>
         )}
 
         {result && (
@@ -82,7 +82,7 @@ export function ImportPage() {
               </tbody>
             </table>
             {result.errors.length > 0 && (
-              <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
                 <div className="mb-1 font-semibold">Errors ({result.errors.length})</div>
                 <ul className="list-disc pl-4">
                   {result.errors.map((err, i) => (

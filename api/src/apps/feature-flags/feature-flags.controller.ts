@@ -1,20 +1,19 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '@/apps/auth/jwt-auth.guard';
-import { getEnv } from '@/environments';
+import { FeatureFlagsService } from './feature-flags.service';
 
 @ApiTags('feature-flags')
 @Controller('feature-flags')
 export class FeatureFlagsController {
+  constructor(private readonly service: FeatureFlagsService) {}
+
   @Public()
   @Get()
   getFlags() {
-    const env = getEnv();
     return {
-      authEnabled: env.FEATURE_AUTH_ENABLED,
-      googleClientId: env.FEATURE_AUTH_ENABLED ? env.GOOGLE_CLIENT_ID : undefined,
-      watchersEnabled: env.FEATURE_WATCHERS_ENABLED,
-      checklistsEnabled: env.FEATURE_CHECKLISTS_ENABLED,
+      ...this.service.getEffective(),
+      googleClientId: this.service.getGoogleClientId(),
     };
   }
 }

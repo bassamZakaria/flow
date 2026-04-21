@@ -70,13 +70,29 @@ describe('Health', () => {
 });
 
 describe('FeatureFlags', () => {
-  it('GET /feature-flags returns flags object', async () => {
+  it('GET /feature-flags returns all 13 catalogue keys', async () => {
     const res = await request(app.getHttpServer()).get('/feature-flags');
     expect(res.status).toBe(200);
     const body = res.body.data ?? res.body;
-    expect(body).toHaveProperty('authEnabled');
-    expect(body).toHaveProperty('watchersEnabled');
-    expect(body).toHaveProperty('checklistsEnabled');
+    const expectedKeys = [
+      'authEnabled',
+      'watchersEnabled',
+      'checklistsEnabled',
+      'attachmentsEnabled',
+      'reviewRoundsEnabled',
+      'ganttEnabled',
+      'schedulerEnabled',
+      'workloadEnabled',
+      'standupEnabled',
+      'timesheetsEnabled',
+      'squadsEnabled',
+      'hrEnabled',
+      'importEnabled',
+    ];
+    for (const key of expectedKeys) {
+      expect(body).toHaveProperty(key);
+      expect(typeof body[key]).toBe('boolean');
+    }
   });
 });
 

@@ -6,25 +6,41 @@ import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useHierarchy } from '@/core/hooks/use-spaces';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
+import type { FeatureFlags } from '@/core/api/endpoints/feature-flags.api';
 import type { HierarchySpace } from '@/core/api/endpoints/spaces.api';
 import type { Project, Folder } from '@/core/types/domain';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
-const NAV = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/projects', label: 'Projects', icon: FolderOpen },
-  { to: '/timesheets', label: 'Timesheets', icon: Clock },
-  { to: '/squads', label: 'Squads', icon: Users2 },
-  { to: '/workload', label: 'Workload', icon: Users },
-  { to: '/standup', label: 'Daily Standup', icon: CalendarClock },
-  { to: '/labels', label: 'Labels', icon: Tag },
-  { to: '/members', label: 'Members', icon: Users },
-  { to: '/import', label: 'Import ClickUp', icon: Download },
+type BooleanFlagKey = Exclude<
+  {
+    [K in keyof FeatureFlags]: FeatureFlags[K] extends boolean ? K : never;
+  }[keyof FeatureFlags],
+  undefined
+>;
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  flag?: BooleanFlagKey;
+}
+
+const NAV: NavItem[] = [
+  { to: '/dashboard',   label: 'Dashboard',       icon: LayoutDashboard },
+  { to: '/projects',    label: 'Projects',        icon: FolderOpen },
+  { to: '/timesheets',  label: 'Timesheets',      icon: Clock, flag: 'timesheetsEnabled' },
+  { to: '/squads',      label: 'Squads',          icon: Users2, flag: 'squadsEnabled' },
+  { to: '/workload',    label: 'Workload',        icon: Users, flag: 'workloadEnabled' },
+  { to: '/standup',     label: 'Daily Standup',   icon: CalendarClock, flag: 'standupEnabled' },
+  { to: '/labels',      label: 'Labels',          icon: Tag },
+  { to: '/members',     label: 'Members',         icon: Users },
+  { to: '/import',      label: 'Import ClickUp',  icon: Download, flag: 'importEnabled' },
 ];
 
-const HR_NAV = [
-  { to: '/hr/requests', label: 'My Time Off', icon: Plane },
-  { to: '/hr/calendar', label: 'Team Calendar', icon: CalendarDays },
+const HR_NAV: NavItem[] = [
+  { to: '/hr/requests', label: 'My Time Off',   icon: Plane, flag: 'hrEnabled' },
+  { to: '/hr/calendar', label: 'Team Calendar', icon: CalendarDays, flag: 'hrEnabled' },
 ];
 
 export function Sidebar() {
@@ -33,6 +49,9 @@ export function Sidebar() {
   const { items: recents } = useRecents();
   const { workspace: ws } = useCurrentWorkspace();
   const { data: hierarchyData } = useHierarchy(ws?.uuid);
+  const flags = useFeatureFlags();
+  const visibleNav = NAV.filter((n) => !n.flag || flags[n.flag]);
+  const visibleHrNav = HR_NAV.filter((n) => !n.flag || flags[n.flag]);
 
   return (
     <aside data-cy="sidebar" className="flex h-full w-56 flex-col border-r border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
@@ -42,7 +61,7 @@ export function Sidebar() {
 
       <nav data-cy="main-nav" className="flex-1 overflow-y-auto px-2 py-2" aria-label="Main navigation">
         <ul className="space-y-0.5" role="list">
-          {NAV.map(({ to, label, icon: Icon }) => {
+          {visibleNav.map(({ to, label, icon: Icon }) => {
             const active = location.pathname.startsWith(to);
             return (
               <li key={to}>
@@ -66,13 +85,14 @@ export function Sidebar() {
         </ul>
 
         {/* HR */}
+        {visibleHrNav.length > 0 && (
         <div className="mt-4">
           <div className="mb-1 flex items-center gap-2 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
             <Plane size={11} aria-hidden="true" />
             HR
           </div>
           <ul className="space-y-0.5" role="list">
-            {HR_NAV.map(({ to, label, icon: Icon }) => {
+            {visibleHrNav.map(({ to, label, icon: Icon }) => {
               const active = location.pathname.startsWith(to);
               return (
                 <li key={to}>
@@ -95,6 +115,7 @@ export function Sidebar() {
             })}
           </ul>
         </div>
+        )}
 
         {/* Spaces — full hierarchy: Space → Folder → Project */}
         {hierarchyData && hierarchyData.spaces.length > 0 && (

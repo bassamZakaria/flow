@@ -17,6 +17,7 @@ import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
+import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
@@ -120,6 +121,7 @@ export function CalendarPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
   const { workspace: ws } = useCurrentWorkspace();
+  const flags = useFeatureFlags();
 
   const now = new Date();
   const [currentYear, setCurrentYear] = useState(now.getFullYear());
@@ -218,9 +220,11 @@ export function CalendarPage() {
           <Link to={`/list/${project.uuid}`}>
             <Button variant="ghost" size="sm"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
           </Link>
-          <Link to={`/gantt/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
-          </Link>
+          {flags.ganttEnabled && (
+            <Link to={`/gantt/${project.uuid}`}>
+              <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
+            </Link>
+          )}
           <Button variant="secondary" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
           <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
