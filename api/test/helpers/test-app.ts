@@ -1,8 +1,11 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { INestApplication, Provider, ValidationPipe } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClsModule } from 'nestjs-cls';
+import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
+import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
+import { __resetEnvCacheForTests } from '@/environments';
 
 import { GlobalExceptionFilter } from '@/common/filters/global-exception.filter';
 import { ResponseInterceptor } from '@/common/interceptors/response.interceptor';
@@ -31,7 +34,26 @@ import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
 import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
 import { StandupModule } from '@/apps/standup/standup.module';
 
-export async function createTestApp(): Promise<INestApplication> {
+export interface CreateTestAppOptions {
+  /** When true, registers JwtAuthGuard + WorkspaceScopeGuard and sets FEATURE_AUTH_ENABLED=true. */
+  authEnabled?: boolean;
+}
+
+export async function createTestApp(options: CreateTestAppOptions = {}): Promise<INestApplication> {
+  if (options.authEnabled) {
+    process.env.FEATURE_AUTH_ENABLED = 'true';
+  } else {
+    process.env.FEATURE_AUTH_ENABLED = 'false';
+  }
+  __resetEnvCacheForTests();
+
+  const guardProviders: Provider[] = options.authEnabled
+    ? [
+        { provide: APP_GUARD, useClass: JwtAuthGuard },
+        { provide: APP_GUARD, useClass: WorkspaceScopeGuard },
+      ]
+    : [];
+
   const moduleRef = await Test.createTestingModule({
     imports: [
       ClsModule.forRoot(clsConfig),
@@ -78,6 +100,7 @@ export async function createTestApp(): Promise<INestApplication> {
       },
       { provide: APP_FILTER, useClass: GlobalExceptionFilter },
       { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+      ...guardProviders,
     ],
   }).compile();
 

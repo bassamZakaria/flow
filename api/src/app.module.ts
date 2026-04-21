@@ -30,6 +30,7 @@ import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
 import { HrModule } from '@/apps/hr/hr.module';
 import { IntegrationsModule } from '@/apps/integrations/integrations.module';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
+import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { SeederModule } from '@/database/seeder/seeder.module';
 import { getEnv } from '@/environments';
 
@@ -72,8 +73,13 @@ import { getEnv } from '@/environments';
     },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+    // Guard ordering matters: JwtAuthGuard attaches req.user first, then
+    // WorkspaceScopeGuard consumes it to enforce workspace membership.
     ...(getEnv().FEATURE_AUTH_ENABLED
-      ? [{ provide: APP_GUARD, useClass: JwtAuthGuard } as Provider]
+      ? [
+          { provide: APP_GUARD, useClass: JwtAuthGuard } as Provider,
+          { provide: APP_GUARD, useClass: WorkspaceScopeGuard } as Provider,
+        ]
       : []),
   ],
 })

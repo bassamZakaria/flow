@@ -96,12 +96,22 @@ export class WorkspacesService {
 
   async findAll(
     dto: PaginationDto,
+    memberUserId?: number | null,
   ): Promise<{ items: Workspace[]; meta: { page: number; pageSize: number; total: number } }> {
-    const [items, total] = await this.workspaceRepo.findAndCount({
-      order: { createdAt: 'DESC' },
-      skip: dto.skip,
-      take: dto.take,
-    });
+    // PR1: when a caller identity is available, restrict to workspaces they
+    // have a membership row in. When memberUserId is undefined (dev/auth-off)
+    // the whole table is returned, preserving the legacy workflow.
+    const qb = this.workspaceRepo.createQueryBuilder('w').orderBy('w.createdAt', 'DESC');
+    if (memberUserId !== undefined && memberUserId !== null) {
+      qb.innerJoin(
+        'workspace_member',
+        'wm',
+        'wm.workspace_id = w.id AND wm.user_id = :uid',
+        { uid: memberUserId },
+      );
+    }
+    qb.skip(dto.skip).take(dto.take);
+    const [items, total] = await qb.getManyAndCount();
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 

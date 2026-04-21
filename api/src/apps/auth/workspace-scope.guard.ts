@@ -1,0 +1,317 @@
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  SetMetadata,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import { Request } from 'express';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { getEnv } from '@/environments';
+import { JwtPayload } from './jwt.util';
+
+/** Metadata key for @MinRole(...). */
+export const MIN_ROLE_KEY = 'workspaceMinRole';
+/** Skip the workspace-scope check (route has no workspace-scoped entity). */
+export const SKIP_WORKSPACE_SCOPE_KEY = 'skipWorkspaceScope';
+
+/**
+ * Declare the minimum workspace-role required for a handler.
+ *
+ * Ordered from least to most privileged:
+ * VIEWER < MEMBER < ADMIN < OWNER.
+ *
+ * Default when no decorator is present: `VIEWER` for GET methods (read),
+ * `MEMBER` otherwise (write).
+ */
+export const MinRole = (role: WorkspaceRole) => SetMetadata(MIN_ROLE_KEY, role);
+
+/** Mark a controller/handler as exempt from the workspace-scope check. */
+export const SkipWorkspaceScope = () => SetMetadata(SKIP_WORKSPACE_SCOPE_KEY, true);
+
+const ROLE_RANK: Record<WorkspaceRole, number> = {
+  [WorkspaceRole.Viewer]: 1,
+  [WorkspaceRole.Member]: 2,
+  [WorkspaceRole.Admin]: 3,
+  [WorkspaceRole.Owner]: 4,
+};
+
+type RouteKind =
+  | 'workspace'
+  | 'project'
+  | 'task'
+  | 'board'
+  | 'column'
+  | 'space'
+  | 'folder'
+  | 'squad'
+  | 'comment'
+  | 'attachment'
+  | 'checklist'
+  | 'checklist-item'
+  | 'dependency'
+  | 'relationship'
+  | 'lifecycle-step'
+  | 'list'
+  | 'label'
+  | 'time-entry'
+  | 'saved-view'
+  | null;
+
+/**
+ * Resolves the target workspace from the route's path params by walking the entity
+ * graph, then enforces that `req.user` has a `workspace_member` row with role ≥
+ * the handler's minimum role. Dev-mode (FEATURE_AUTH_ENABLED=false or req.user
+ * undefined) bypasses the check so the existing local workflow keeps working.
+ */
+@Injectable()
+export class WorkspaceScopeGuard implements CanActivate {
+  constructor(
+    private readonly reflector: Reflector,
+    @InjectDataSource() private readonly dataSource: DataSource,
+  ) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    if (!getEnv().FEATURE_AUTH_ENABLED) return true;
+
+    const skip = this.reflector.getAllAndOverride<boolean>(SKIP_WORKSPACE_SCOPE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (skip) return true;
+
+    const req = context.switchToHttp().getRequest<Request & { user?: JwtPayload }>();
+    // If no user attached, JwtAuthGuard is either off or the route is @Public.
+    // Either way there's no identity to enforce on — let the request through.
+    if (!req.user) return true;
+
+    const workspaceId = await this.resolveWorkspaceId(req);
+    if (workspaceId === null) return true; // non-workspace-scoped route
+
+    const userId = await this.resolveUserId(req);
+    if (userId === null) throw new ForbiddenException('User account not found');
+
+    const membership = await this.dataSource.query(
+      'SELECT role FROM workspace_member WHERE workspace_id = ? AND user_id = ? LIMIT 1',
+      [workspaceId, userId],
+    );
+    const row = Array.isArray(membership) ? (membership[0] as { role?: string } | undefined) : undefined;
+    if (!row?.role) throw new ForbiddenException('Not a member of this workspace');
+
+    const handlerMinRole =
+      this.reflector.getAllAndOverride<WorkspaceRole>(MIN_ROLE_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? this.defaultMinRole(req.method);
+
+    if (ROLE_RANK[row.role as WorkspaceRole] < ROLE_RANK[handlerMinRole]) {
+      throw new ForbiddenException(
+        `Requires ${handlerMinRole} role on this workspace (have ${row.role})`,
+      );
+    }
+
+    (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceId = workspaceId;
+    (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceRole = row.role;
+    return true;
+  }
+
+  private defaultMinRole(method: string): WorkspaceRole {
+    return method === 'GET' ? WorkspaceRole.Viewer : WorkspaceRole.Member;
+  }
+
+  private async resolveUserId(req: Request & { user?: JwtPayload }): Promise<number | null> {
+    const sub = req.user?.sub;
+    if (!sub) return null;
+    const rows = (await this.dataSource.query(
+      'SELECT id FROM user WHERE uuid = ? LIMIT 1',
+      [sub],
+    )) as Array<{ id: number }>;
+    return rows[0]?.id ?? null;
+  }
+
+  /** Walk the entity graph from whichever path param is present to workspace_id. */
+  private async resolveWorkspaceId(req: Request): Promise<number | null> {
+    const params = (req.params ?? {}) as Record<string, string | undefined>;
+
+    // Route params vary by controller; try each in priority order.
+    const attempts: Array<{ kind: RouteKind; uuid?: string }> = [
+      { kind: 'workspace', uuid: params.workspaceUuid },
+      { kind: 'project', uuid: params.projectUuid },
+      { kind: 'task', uuid: params.taskUuid },
+      { kind: 'board', uuid: params.boardUuid },
+      { kind: 'column', uuid: params.columnUuid },
+      { kind: 'space', uuid: params.spaceUuid },
+      { kind: 'folder', uuid: params.folderUuid },
+      { kind: 'squad', uuid: params.squadUuid },
+      { kind: 'list', uuid: params.listUuid },
+    ];
+
+    for (const a of attempts) {
+      if (a.uuid) {
+        const id = await this.lookup(a.kind!, a.uuid);
+        if (id !== null) return id;
+      }
+    }
+
+    // Fallback: plain :uuid on controller routes like GET /workspaces/:uuid,
+    // GET /projects/:uuid, GET /tasks/:uuid etc. We use the request path to
+    // figure out what :uuid refers to.
+    const uuid = params.uuid;
+    if (uuid) {
+      const kind = this.inferKindFromPath(req.path ?? req.url ?? '');
+      if (kind) {
+        const id = await this.lookup(kind, uuid);
+        if (id !== null) return id;
+      }
+    }
+
+    // Could not tie the route to any workspace. Treat as unscoped — guard allows.
+    return null;
+  }
+
+  private inferKindFromPath(path: string): RouteKind {
+    // Matches the most-specific segment immediately preceding :uuid
+    const segments = path.split('/').filter(Boolean);
+    // Find the pair (segment, uuid) where segment is a known entity name
+    for (let i = segments.length - 1; i >= 0; i--) {
+      const seg = segments[i];
+      switch (seg) {
+        case 'workspaces': return 'workspace';
+        case 'projects': return 'project';
+        case 'tasks': return 'task';
+        case 'boards': return 'board';
+        case 'columns': return 'column';
+        case 'spaces': return 'space';
+        case 'folders': return 'folder';
+        case 'squads': return 'squad';
+        case 'comments': return 'comment';
+        case 'attachments': return 'attachment';
+        case 'checklists': return 'checklist';
+        case 'checklist-items': return 'checklist-item';
+        case 'dependencies': return 'dependency';
+        case 'relationships': return 'relationship';
+        case 'lifecycle-steps': return 'lifecycle-step';
+        case 'lists': return 'list';
+        case 'labels': return 'label';
+        case 'time-entries': return 'time-entry';
+        case 'saved-views': return 'saved-view';
+      }
+    }
+    return null;
+  }
+
+  /** Resolve the workspace_id behind a given entity UUID. */
+  private async lookup(kind: RouteKind, uuid: string): Promise<number | null> {
+    if (!kind) return null;
+    const queries: Record<Exclude<RouteKind, null>, string> = {
+      workspace: 'SELECT id AS workspace_id FROM workspace WHERE uuid = ? LIMIT 1',
+      project: 'SELECT workspace_id FROM project WHERE uuid = ? LIMIT 1',
+      task: `
+        SELECT p.workspace_id AS workspace_id
+        FROM task t JOIN project p ON p.id = t.project_id
+        WHERE t.uuid = ? LIMIT 1
+      `,
+      board: `
+        SELECT p.workspace_id AS workspace_id
+        FROM board b JOIN project p ON p.id = b.project_id
+        WHERE b.uuid = ? LIMIT 1
+      `,
+      column: `
+        SELECT p.workspace_id AS workspace_id
+        FROM board_column bc
+          JOIN board b ON b.id = bc.board_id
+          JOIN project p ON p.id = b.project_id
+        WHERE bc.uuid = ? LIMIT 1
+      `,
+      space: 'SELECT workspace_id FROM space WHERE uuid = ? LIMIT 1',
+      folder: `
+        SELECT s.workspace_id AS workspace_id
+        FROM folder f JOIN space s ON s.id = f.space_id
+        WHERE f.uuid = ? LIMIT 1
+      `,
+      squad: 'SELECT workspace_id FROM squad WHERE uuid = ? LIMIT 1',
+      comment: `
+        SELECT p.workspace_id AS workspace_id
+        FROM task_comment c
+          JOIN task t ON t.id = c.task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE c.uuid = ? LIMIT 1
+      `,
+      attachment: `
+        SELECT p.workspace_id AS workspace_id
+        FROM task_attachment a
+          JOIN task t ON t.id = a.task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE a.uuid = ? LIMIT 1
+      `,
+      checklist: `
+        SELECT p.workspace_id AS workspace_id
+        FROM task_checklist cl
+          JOIN task t ON t.id = cl.task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE cl.uuid = ? LIMIT 1
+      `,
+      'checklist-item': `
+        SELECT p.workspace_id AS workspace_id
+        FROM checklist_item ci
+          JOIN task_checklist cl ON cl.id = ci.checklist_id
+          JOIN task t ON t.id = cl.task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE ci.uuid = ? LIMIT 1
+      `,
+      dependency: `
+        SELECT p.workspace_id AS workspace_id
+        FROM task_dependency d
+          JOIN task t ON t.id = d.predecessor_task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE d.uuid = ? LIMIT 1
+      `,
+      relationship: `
+        SELECT p.workspace_id AS workspace_id
+        FROM task_relationship r
+          JOIN task t ON t.id = r.source_task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE r.uuid = ? LIMIT 1
+      `,
+      'lifecycle-step': `
+        SELECT p.workspace_id AS workspace_id
+        FROM task_lifecycle_step ls
+          JOIN task t ON t.id = ls.task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE ls.uuid = ? LIMIT 1
+      `,
+      list: `
+        SELECT p.workspace_id AS workspace_id
+        FROM project_list pl JOIN project p ON p.id = pl.project_id
+        WHERE pl.uuid = ? LIMIT 1
+      `,
+      label: `
+        SELECT workspace_id FROM label WHERE uuid = ? LIMIT 1
+      `,
+      'time-entry': `
+        SELECT p.workspace_id AS workspace_id
+        FROM time_entry e
+          JOIN task t ON t.id = e.task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE e.uuid = ? LIMIT 1
+      `,
+      'saved-view': 'SELECT workspace_id FROM saved_view WHERE uuid = ? LIMIT 1',
+    };
+
+    try {
+      const rows = (await this.dataSource.query(queries[kind], [uuid])) as Array<{
+        workspace_id?: number | null;
+      }>;
+      const id = rows[0]?.workspace_id ?? null;
+      return typeof id === 'number' ? id : null;
+    } catch {
+      // If a referenced table doesn't exist (label doesn't have workspace_id on
+      // some schemas, for example), fall through to "unresolved" so the guard
+      // doesn't 500. Downstream code will return 404 on the missing entity.
+      return null;
+    }
+  }
+}

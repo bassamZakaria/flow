@@ -238,3 +238,11 @@ export function isProd(): boolean {
 export function isTest(): boolean {
   return getEnv().NODE_ENV === NodeEnv.Test;
 }
+
+/**
+ * Test-only: drop the cached environment so a subsequent `getEnv()` re-reads
+ * `process.env`. Used to flip FEATURE_AUTH_ENABLED between test-app variants.
+ */
+export function __resetEnvCacheForTests(): void {
+  cachedEnv = null;
+}

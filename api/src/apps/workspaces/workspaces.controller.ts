@@ -1,24 +1,46 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { WorkspacesService } from './workspaces.service';
 import { CreateWorkspaceDto } from './dtos/create-workspace.dto';
 import { UpdateWorkspaceDto } from './dtos/update-workspace.dto';
 import { AddMemberDto, UpdateMemberRoleDto } from './dtos/add-member.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
+import { MinRole } from '@/apps/auth/workspace-scope.guard';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 @ApiTags('workspaces')
 @Controller('workspaces')
 export class WorkspacesController {
-  constructor(private readonly workspacesService: WorkspacesService) {}
+  constructor(
+    private readonly workspacesService: WorkspacesService,
+    @InjectDataSource() private readonly dataSource: DataSource,
+  ) {}
 
   @Post()
   create(@Body() dto: CreateWorkspaceDto) {
+    // Creating a workspace is the one entry point that pre-dates any workspace
+    // membership — scope guard is effectively bypassed because the route has
+    // no :workspaceUuid to resolve from.
     return this.workspacesService.create(dto);
   }
 
   @Get()
-  findAll(@Query() dto: PaginationDto) {
-    return this.workspacesService.findAll(dto);
+  async findAll(
+    @Query() dto: PaginationDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    let memberUserId: number | null | undefined = undefined;
+    if (user?.sub) {
+      const rows = (await this.dataSource.query(
+        'SELECT id FROM user WHERE uuid = ? LIMIT 1',
+        [user.sub],
+      )) as Array<{ id: number }>;
+      memberUserId = rows[0]?.id ?? null;
+    }
+    return this.workspacesService.findAll(dto, memberUserId);
   }
 
   @Get(':uuid')
@@ -27,12 +49,14 @@ export class WorkspacesController {
   }
 
   @Patch(':uuid')
+  @MinRole(WorkspaceRole.Admin)
   update(@Param('uuid') uuid: string, @Body() dto: UpdateWorkspaceDto) {
     return this.workspacesService.update(uuid, dto);
   }
 
   @Delete(':uuid')
   @HttpCode(204)
+  @MinRole(WorkspaceRole.Owner)
   async remove(@Param('uuid') uuid: string) {
     await this.workspacesService.remove(uuid);
     return null;
@@ -45,11 +69,13 @@ export class WorkspacesController {
   }
 
   @Post(':uuid/members')
+  @MinRole(WorkspaceRole.Admin)
   addMember(@Param('uuid') uuid: string, @Body() dto: AddMemberDto) {
     return this.workspacesService.addMember(uuid, dto);
   }
 
   @Patch(':uuid/members/:userUuid')
+  @MinRole(WorkspaceRole.Admin)
   updateMemberRole(
     @Param('uuid') uuid: string,
     @Param('userUuid') userUuid: string,
@@ -60,6 +86,7 @@ export class WorkspacesController {
 
   @Delete(':uuid/members/:userUuid')
   @HttpCode(204)
+  @MinRole(WorkspaceRole.Admin)
   async removeMember(@Param('uuid') uuid: string, @Param('userUuid') userUuid: string) {
     await this.workspacesService.removeMember(uuid, userUuid);
     return null;
