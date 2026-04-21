@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Camera, CalendarDays, Contrast, LogOut, Moon, Save, Sun, User } from 'lucide-react';
 import {
@@ -34,20 +34,19 @@ export function ProfilePage() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
-  const [initialized, setInitialized] = useState(false);
 
   // Preferences stored in localStorage
   const [density, setDensity] = useState(() => localStorage.getItem('fp-density') ?? 'comfortable');
   const [dateFormat, setDateFormat] = useState(() => localStorage.getItem('fp-date-format') ?? 'relative');
   const [notifications, setNotifications] = useState(() => localStorage.getItem('fp-notifications') !== 'false');
 
-  if (currentUser && !initialized) {
+  useEffect(() => {
+    if (!currentUser) return;
     setFirstName(currentUser.firstName);
     setLastName(currentUser.lastName);
     setEmail(currentUser.email);
     setAvatarUrl(currentUser.avatarUrl ?? '');
-    setInitialized(true);
-  }
+  }, [currentUser?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateUser = useMutation({
     mutationFn: () => {
