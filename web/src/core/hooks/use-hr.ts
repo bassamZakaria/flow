@@ -17,10 +17,14 @@ function invalidateAll(qc: ReturnType<typeof useQueryClient>) {
   }
 }
 
-export function useVacationRequests(params: ListVacationRequestsParams = {}) {
+export function useVacationRequests(
+  params: ListVacationRequestsParams = {},
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: ['vacation-requests', params],
     queryFn: () => hrApi.list(params),
+    enabled: options.enabled ?? true,
   });
 }
 

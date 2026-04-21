@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Plane, Plus } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
-import { Select } from '@/ui/primitives/input';
+import { Select, Textarea } from '@/ui/primitives/input';
 import { Skeleton } from '@/ui/components/shared/skeleton';
 import { EmptyState } from '@/ui/components/shared/empty-state';
 import { Dialog } from '@/ui/primitives/dialog';
@@ -25,6 +25,9 @@ export function HrRequestsPage() {
   const [tab, setTab] = useState<Tab>('mine');
   const [statusFilter, setStatusFilter] = useState<VacationStatus | ''>('');
   const [createOpen, setCreateOpen] = useState(false);
+  const [rejectTarget, setRejectTarget] = useState<VacationRequest | null>(null);
+  const [rejectNote, setRejectNote] = useState('');
+  const [cancelTarget, setCancelTarget] = useState<VacationRequest | null>(null);
 
   const mineParams = useMemo(
     () => ({ requesterUuid: user?.uuid, ...(statusFilter ? { status: statusFilter } : {}), pageSize: 50 }),
@@ -33,9 +36,9 @@ export function HrRequestsPage() {
   const approvalsParams = useMemo(() => ({ status: VacationStatus.Pending, pageSize: 50 }), []);
   const allParams = useMemo(() => ({ ...(statusFilter ? { status: statusFilter } : {}), pageSize: 50 }), [statusFilter]);
 
-  const mine = useVacationRequests(tab === 'mine' ? mineParams : { requesterUuid: '__none__' });
-  const approvals = useVacationRequests(tab === 'approvals' ? approvalsParams : { status: VacationStatus.Pending, pageSize: 1 });
-  const all = useVacationRequests(tab === 'all' ? allParams : { pageSize: 1 });
+  const mine = useVacationRequests(mineParams, { enabled: tab === 'mine' });
+  const approvals = useVacationRequests(approvalsParams, { enabled: tab === 'approvals' });
+  const all = useVacationRequests(allParams, { enabled: tab === 'all' });
 
   const createMut = useCreateVacationRequest();
   const cancelMut = useCancelVacationRequest();
@@ -51,12 +54,30 @@ export function HrRequestsPage() {
   }
   function handleReject(r: VacationRequest) {
     if (!user) return;
-    const note = window.prompt('Optional rejection note:') ?? undefined;
-    rejectMut.mutate({ uuid: r.uuid, deciderUuid: user.uuid, note });
+    setRejectNote('');
+    setRejectTarget(r);
+  }
+  function submitReject() {
+    if (!user || !rejectTarget) return;
+    const note = rejectNote.trim() || undefined;
+    rejectMut.mutate(
+      { uuid: rejectTarget.uuid, deciderUuid: user.uuid, note },
+      {
+        onSuccess: () => {
+          setRejectTarget(null);
+          setRejectNote('');
+        },
+      },
+    );
   }
   function handleCancel(r: VacationRequest) {
-    if (!window.confirm('Cancel this request?')) return;
-    cancelMut.mutate(r.uuid);
+    setCancelTarget(r);
+  }
+  function submitCancel() {
+    if (!cancelTarget) return;
+    cancelMut.mutate(cancelTarget.uuid, {
+      onSuccess: () => setCancelTarget(null),
+    });
   }
 
   return (
@@ -147,6 +168,98 @@ export function HrRequestsPage() {
             );
           }}
         />
+      </Dialog>
+
+      <Dialog
+        open={!!rejectTarget}
+        onOpenChange={(o) => {
+          if (!o) {
+            setRejectTarget(null);
+            setRejectNote('');
+          }
+        }}
+        title="Reject request"
+      >
+        <div className="space-y-4" data-cy="reject-dialog">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Add an optional note explaining why this request is being rejected.
+          </p>
+          <div>
+            <label
+              htmlFor="reject-note"
+              className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400"
+            >
+              Rejection note
+            </label>
+            <Textarea
+              id="reject-note"
+              value={rejectNote}
+              onChange={(e) => setRejectNote(e.target.value)}
+              placeholder="Optional reason visible to the requester"
+              aria-label="Rejection note"
+              data-cy="reject-note"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setRejectTarget(null);
+                setRejectNote('');
+              }}
+              className="whitespace-nowrap shrink-0"
+              disabled={rejectMut.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={submitReject}
+              className="whitespace-nowrap shrink-0"
+              disabled={rejectMut.isPending}
+              data-cy="reject-submit"
+            >
+              {rejectMut.isPending ? 'Rejecting…' : 'Reject'}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={!!cancelTarget}
+        onOpenChange={(o) => {
+          if (!o) setCancelTarget(null);
+        }}
+        title="Cancel request"
+      >
+        <div className="space-y-4" data-cy="cancel-dialog">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Are you sure you want to cancel this time-off request? This cannot be undone.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setCancelTarget(null)}
+              className="whitespace-nowrap shrink-0"
+              disabled={cancelMut.isPending}
+            >
+              Keep request
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={submitCancel}
+              className="whitespace-nowrap shrink-0"
+              disabled={cancelMut.isPending}
+              data-cy="cancel-confirm"
+            >
+              {cancelMut.isPending ? 'Cancelling…' : 'Confirm cancel'}
+            </Button>
+          </div>
+        </div>
       </Dialog>
     </div>
   );
