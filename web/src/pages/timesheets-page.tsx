@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   BarChart3,
@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock,
   FileText,
+  Plus,
   Timer,
   Trash2,
   User as UserIcon,
@@ -21,18 +22,32 @@ import {
 import { useUsers } from '@/core/hooks/use-users';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
-import { useTimesheetWeekly, useDeleteTimeEntry } from '@/core/hooks/use-timer';
+import { useTimesheetWeekly, useDeleteTimeEntry, useCreateManualEntry } from '@/core/hooks/use-timer';
 import { useAuth } from '@/core/hooks/use-auth';
+import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
-import { Input, Select } from '@/ui/primitives/input';
+import { Dialog } from '@/ui/primitives/dialog';
+import { Input, Select, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { Skeleton } from '@/ui/components/shared/skeleton';
 import { formatDuration } from '@/core/utils/formatters';
 import { TimeEntry, User } from '@/core/types/domain';
 
-type Tab = 'timesheet' | 'entries' | 'estimates';
+type Tab = 'timesheet' | 'entries' | 'estimates' | 'reports';
 type TimesheetView = 'me' | 'all';
+type ReportGroupBy = 'task' | 'user' | 'day';
+
+interface ReportSummaryRow {
+  key: string;
+  label: string;
+  totalMinutes: number;
+}
+
+interface ReportSummaryResponse {
+  items: ReportSummaryRow[];
+  totalMinutes: number;
+}
 
 function getMonday(date: Date): Date {
   const d = new Date(date);
@@ -155,6 +170,34 @@ export function TimesheetsPage() {
     enabled: tab === 'estimates',
   });
 
+  // ----------- Reports tab (summary grouped by task/user/day) -----------
+  const [reportGroupBy, setReportGroupBy] = useState<ReportGroupBy>('user');
+  const { data: reportData, isLoading: reportLoading } = useQuery({
+    queryKey: ['report-summary', dateFrom, dateTo, reportGroupBy],
+    queryFn: () =>
+      apiClient.get<ReportSummaryResponse>('/time-entries/reports/summary', {
+        from: new Date(dateFrom).toISOString(),
+        to: new Date(dateTo + 'T23:59:59').toISOString(),
+        groupBy: reportGroupBy,
+      }),
+    enabled: tab === 'reports',
+  });
+
+  // ----------- Log-time dialog (manual entry create UI) -----------
+  const [logTimeOpen, setLogTimeOpen] = useState(false);
+  const createManual = useCreateManualEntry();
+
+  // Responsive hint for the week grid
+  const [isNarrow, setIsNarrow] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 800 : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsNarrow(window.innerWidth < 800);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       {/* Header */}
@@ -168,22 +211,24 @@ export function TimesheetsPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+      <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
         {([
           { key: 'timesheet' as const, icon: Calendar, label: 'Timesheet' },
           { key: 'entries' as const, icon: Clock, label: 'Time Entries' },
           { key: 'estimates' as const, icon: BarChart3, label: 'Estimates vs Actuals' },
+          { key: 'reports' as const, icon: FileText, label: 'Reports' },
         ]).map(({ key, icon: Icon, label }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
-            className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${
+            data-cy={`timesheet-tab-${key}`}
+            className={`flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
               tab === key
                 ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
                 : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
             }`}
           >
-            <Icon size={14} /> <span className="whitespace-nowrap">{label}</span>
+            <Icon size={14} /> <span>{label}</span>
           </button>
         ))}
       </div>
@@ -219,21 +264,31 @@ export function TimesheetsPage() {
               </button>
             </div>
 
+            <Button
+              size="sm"
+              onClick={() => setLogTimeOpen(true)}
+              data-cy="log-time-button"
+              className="whitespace-nowrap shrink-0"
+              aria-label="Log time manually"
+            >
+              <Plus size={14} /> Log time
+            </Button>
+
             {/* Week navigation */}
-            <div className="ml-auto flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={goToPrevWeek} aria-label="Previous week">
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={goToPrevWeek} aria-label="Previous week" className="whitespace-nowrap shrink-0">
                 <ChevronLeft size={16} />
               </Button>
               <button
                 onClick={goToThisWeek}
-                className="whitespace-nowrap rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                className="whitespace-nowrap shrink-0 rounded-md border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
               >
                 This Week
               </button>
-              <Button variant="ghost" size="sm" onClick={goToNextWeek} aria-label="Next week">
+              <Button variant="ghost" size="sm" onClick={goToNextWeek} aria-label="Next week" className="whitespace-nowrap shrink-0">
                 <ChevronRight size={16} />
               </Button>
-              <span className="ml-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+              <span className="ml-1 truncate text-sm font-medium text-slate-700 dark:text-slate-300">
                 {formatWeekRange(weekStart)}
               </span>
             </div>
@@ -281,8 +336,15 @@ export function TimesheetsPage() {
             </div>
           )}
 
+          {tsData && isNarrow && (
+            <div className="text-xs text-slate-500 dark:text-slate-400" aria-hidden="true">
+              ← scroll →
+            </div>
+          )}
+
           {tsData && (
-            <Card className="overflow-hidden">
+            <Card className="overflow-x-auto">
+              <div className="min-w-[800px]">
               {/* Header row with day columns */}
               <div className="grid border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
                 style={{ gridTemplateColumns: '1fr repeat(7, 80px) 90px' }}
@@ -358,6 +420,7 @@ export function TimesheetsPage() {
                   </p>
                 </div>
               )}
+              </div>
             </Card>
           )}
         </>
@@ -531,7 +594,250 @@ export function TimesheetsPage() {
           )}
         </>
       )}
+
+      {/* ==================== REPORTS TAB ==================== */}
+      {tab === 'reports' && (
+        <>
+          <Card className="flex flex-wrap items-end gap-4 p-4">
+            <div>
+              <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">From</label>
+              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-40" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">To</label>
+              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-40" />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Group by</label>
+              <Select
+                value={reportGroupBy}
+                onChange={(e) => setReportGroupBy(e.target.value as ReportGroupBy)}
+                className="w-full sm:w-40"
+                data-cy="reports-group-by"
+              >
+                <option value="user">User</option>
+                <option value="task">Task</option>
+                <option value="day">Day</option>
+              </Select>
+            </div>
+          </Card>
+
+          {reportLoading && (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 rounded-lg" />)}
+            </div>
+          )}
+
+          {reportData && (
+            <Card className="overflow-hidden" data-cy="reports-summary">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+                  <tr>
+                    <th className="px-4 py-2.5">{reportGroupBy === 'user' ? 'User' : reportGroupBy === 'task' ? 'Task' : 'Day'}</th>
+                    <th className="px-4 py-2.5 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(reportData.items ?? []).map((row) => (
+                    <tr key={row.key} className="border-t border-slate-100 dark:border-slate-700">
+                      <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300">{row.label}</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                        {formatDuration(row.totalMinutes)}
+                      </td>
+                    </tr>
+                  ))}
+                  {(reportData.items ?? []).length === 0 && (
+                    <tr>
+                      <td colSpan={2} className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+                        No time tracked in this range.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+                {(reportData.items ?? []).length > 0 && (
+                  <tfoot>
+                    <tr className="border-t-2 border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+                      <td className="px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300">Total</td>
+                      <td className="px-4 py-2.5 text-right font-mono text-sm font-bold text-brand-500">
+                        {formatDuration(reportData.totalMinutes ?? 0)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </Card>
+          )}
+        </>
+      )}
+
+      {/* Log-time dialog */}
+      <LogTimeDialog
+        open={logTimeOpen}
+        onOpenChange={setLogTimeOpen}
+        projects={projects}
+        defaultUserUuid={(authUser as { uuid?: string } | null)?.uuid}
+        onSubmit={(body) => createManual.mutate(body, { onSuccess: () => setLogTimeOpen(false) })}
+        isSubmitting={createManual.isPending}
+      />
     </div>
+  );
+}
+
+// ----------- Log Time dialog (manual entry create UI) -----------
+
+interface LogTimeDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  projects: { uuid: string; name: string; key: string }[];
+  defaultUserUuid?: string;
+  onSubmit: (body: { taskUuid: string; userUuid: string; startTime: string; endTime: string; description?: string }) => void;
+  isSubmitting: boolean;
+}
+
+function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit, isSubmitting }: LogTimeDialogProps) {
+  const [projectUuid, setProjectUuid] = useState<string>('');
+  const [taskUuid, setTaskUuid] = useState<string>('');
+  const [startTime, setStartTime] = useState<string>(() => {
+    const d = new Date();
+    d.setMinutes(d.getMinutes() - 60);
+    return d.toISOString().slice(0, 16);
+  });
+  const [endTime, setEndTime] = useState<string>(() => new Date().toISOString().slice(0, 16));
+  const [description, setDescription] = useState<string>('');
+
+  // Reset when dialog opens
+  useEffect(() => {
+    if (open) {
+      setProjectUuid(projects[0]?.uuid ?? '');
+      setTaskUuid('');
+      setDescription('');
+    }
+  }, [open, projects]);
+
+  const { data: projectTasksData } = useTasksForProject(projectUuid || undefined, { pageSize: 200 });
+  const projectTasks = projectTasksData?.items ?? [];
+
+  const canSubmit = Boolean(taskUuid && defaultUserUuid && startTime && endTime && new Date(endTime) > new Date(startTime));
+
+  function handleSubmit() {
+    if (!canSubmit || !defaultUserUuid) return;
+    onSubmit({
+      taskUuid,
+      userUuid: defaultUserUuid,
+      startTime: new Date(startTime).toISOString(),
+      endTime: new Date(endTime).toISOString(),
+      description: description.trim() || undefined,
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange} title="Log time">
+      <div className="space-y-3" data-cy="log-time-dialog">
+        <div>
+          <label htmlFor="log-time-project" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+            Project
+          </label>
+          <Select
+            id="log-time-project"
+            value={projectUuid}
+            onChange={(e) => { setProjectUuid(e.target.value); setTaskUuid(''); }}
+            data-cy="log-time-project"
+          >
+            <option value="">Select a project…</option>
+            {projects.map((p) => (
+              <option key={p.uuid} value={p.uuid}>{p.name}</option>
+            ))}
+          </Select>
+        </div>
+
+        <div>
+          <label htmlFor="log-time-task" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+            Task
+          </label>
+          <Select
+            id="log-time-task"
+            value={taskUuid}
+            onChange={(e) => setTaskUuid(e.target.value)}
+            data-cy="log-time-task"
+            disabled={!projectUuid}
+          >
+            <option value="">{projectUuid ? 'Select a task…' : 'Pick a project first'}</option>
+            {projectTasks.map((t) => (
+              <option key={t.uuid} value={t.uuid}>
+                {t.taskNumber ? `#${t.taskNumber} ` : ''}{t.title}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="log-time-start" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              Start time
+            </label>
+            <Input
+              id="log-time-start"
+              type="datetime-local"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              data-cy="log-time-start"
+            />
+          </div>
+          <div>
+            <label htmlFor="log-time-end" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              End time
+            </label>
+            <Input
+              id="log-time-end"
+              type="datetime-local"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              data-cy="log-time-end"
+              min={startTime || undefined}
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="log-time-description" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+            Description (optional)
+          </label>
+          <Textarea
+            id="log-time-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            data-cy="log-time-description"
+            placeholder="What did you work on?"
+            className="min-h-[72px]"
+          />
+        </div>
+
+        {!defaultUserUuid && (
+          <div className="text-xs text-red-600 dark:text-red-400">
+            Can&apos;t log time — current user not available.
+          </div>
+        )}
+        {startTime && endTime && new Date(endTime) <= new Date(startTime) && (
+          <div className="text-xs text-red-600 dark:text-red-400">
+            End time must be after start time.
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="ghost" onClick={() => onOpenChange(false)} className="whitespace-nowrap shrink-0">
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={!canSubmit || isSubmitting}
+            data-cy="log-time-submit"
+            className="whitespace-nowrap shrink-0"
+          >
+            {isSubmitting ? 'Saving…' : 'Save entry'}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   );
 }
 
