@@ -25,6 +25,8 @@ export function AppShell() {
   const [mobileNav, setMobileNav] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
+  const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const userMenuPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!showUserMenu) return;
@@ -35,6 +37,62 @@ export function AppShell() {
     }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
+  }, [showUserMenu]);
+
+  // User menu: keyboard nav + focus trap + focus restoration
+  useEffect(() => {
+    if (!showUserMenu) return;
+    const panel = userMenuPanelRef.current;
+    if (!panel) return;
+
+    function getMenuItems() {
+      return Array.from(
+        panel!.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      );
+    }
+
+    // Focus first item on open
+    const items = getMenuItems();
+    items[0]?.focus();
+
+    function handleKeyDown(e: KeyboardEvent) {
+      const menuItems = getMenuItems();
+      if (menuItems.length === 0) return;
+      const currentIndex = menuItems.indexOf(document.activeElement as HTMLElement);
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowUserMenu(false);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        const next = currentIndex < 0 ? 0 : (currentIndex + 1) % menuItems.length;
+        menuItems[next]?.focus();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        const next = currentIndex < 0 ? menuItems.length - 1 : (currentIndex - 1 + menuItems.length) % menuItems.length;
+        menuItems[next]?.focus();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        menuItems[0]?.focus();
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        menuItems[menuItems.length - 1]?.focus();
+      } else if (e.key === 'Tab') {
+        // trap focus inside the menu
+        e.preventDefault();
+        const next = e.shiftKey
+          ? (currentIndex <= 0 ? menuItems.length - 1 : currentIndex - 1)
+          : (currentIndex + 1) % menuItems.length;
+        menuItems[next]?.focus();
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      // Restore focus to trigger on close
+      userMenuTriggerRef.current?.focus();
+    };
   }, [showUserMenu]);
 
   // Cmd+K / Ctrl+K to open command palette
@@ -148,7 +206,13 @@ export function AppShell() {
             </button>
             <button
               onClick={toggleHighContrast}
-              className={`rounded-md p-2 hover:bg-slate-100 dark:hover:bg-slate-800 ${highContrast ? 'text-brand-500' : 'text-slate-500 dark:text-slate-400'}`}
+              data-cy="high-contrast-toggle"
+              data-pressed={highContrast}
+              className={`rounded-md p-2 ring-1 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
+                highContrast
+                  ? 'bg-brand-500/10 text-brand-500 ring-brand-500/30 dark:text-brand-400'
+                  : 'text-slate-500 ring-transparent dark:text-slate-400'
+              }`}
               title={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
               aria-label={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
               aria-pressed={highContrast}
@@ -157,10 +221,13 @@ export function AppShell() {
             </button>
             <div className="relative" ref={userMenuRef}>
               <button
+                ref={userMenuTriggerRef}
                 onClick={() => setShowUserMenu((v) => !v)}
                 data-cy="user-menu-button"
-                className="rounded-full ring-2 ring-transparent hover:ring-brand-400 transition-shadow"
+                className="rounded-full ring-2 ring-transparent hover:ring-brand-400 transition-shadow focus:outline-none focus:ring-brand-400"
                 aria-label="User menu"
+                aria-haspopup="menu"
+                aria-expanded={showUserMenu}
               >
                 {flags.authEnabled && user ? (
                   <Avatar
@@ -175,7 +242,12 @@ export function AppShell() {
                 )}
               </button>
               {showUserMenu && (
-                <div className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-50">
+                <div
+                  ref={userMenuPanelRef}
+                  role="menu"
+                  aria-label="User menu"
+                  className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-50"
+                >
                   {flags.authEnabled && user && (
                     <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
@@ -187,22 +259,24 @@ export function AppShell() {
                     </div>
                   )}
                   <button
+                    role="menuitem"
                     onClick={() => {
                       setShowUserMenu(false);
                       navigate('/profile');
                     }}
-                    className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
+                    className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none dark:text-slate-300 dark:hover:bg-slate-700/50 dark:focus:bg-slate-700"
                   >
                     <Settings size={14} />
                     Profile & Preferences
                   </button>
                   {flags.authEnabled && user && (
                     <button
+                      role="menuitem"
                       onClick={() => {
                         setShowUserMenu(false);
                         logout();
                       }}
-                      className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+                      className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none dark:text-red-400 dark:hover:bg-red-900/20 dark:focus:bg-red-900/20"
                     >
                       <LogOut size={14} />
                       Sign out
