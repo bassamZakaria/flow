@@ -241,8 +241,10 @@ export class TasksService {
       );
     }
     if (dto.parentTaskUuid) {
+      // PR9: match against live parents only — raw subquery bypasses TypeORM's
+      // automatic deleted_at filter on the outer entity.
       qb.andWhere(
-        `t.parent_task_id = (SELECT id FROM task WHERE uuid = :puuid)`,
+        `t.parent_task_id = (SELECT id FROM task WHERE uuid = :puuid AND deleted_at IS NULL)`,
         { puuid: dto.parentTaskUuid },
       );
     }
@@ -982,16 +984,24 @@ export class TasksService {
       where: { taskId: task.id },
       order: { position: 'ASC' },
     });
-    const result: (TaskChecklist & { items: ChecklistItem[] })[] = [];
-    for (const cl of checklists) {
-      const items = await this.checklistItemRepo.find({
-        where: { checklistId: cl.id },
-        relations: { assignee: true },
-        order: { position: 'ASC' },
-      });
-      result.push(Object.assign(cl, { items }));
+    if (checklists.length === 0) return [];
+
+    // PR10: batch-load every item across every checklist in a single query, then
+    // group them. Avoids 1 + N round-trips on task-detail reads.
+    const allItems = await this.checklistItemRepo.find({
+      where: { checklistId: In(checklists.map((c) => c.id)) },
+      relations: { assignee: true },
+      order: { position: 'ASC' },
+    });
+    const itemsByChecklist = new Map<number, ChecklistItem[]>();
+    for (const item of allItems) {
+      const arr = itemsByChecklist.get(item.checklistId) ?? [];
+      arr.push(item);
+      itemsByChecklist.set(item.checklistId, arr);
     }
-    return result;
+    return checklists.map((cl) =>
+      Object.assign(cl, { items: itemsByChecklist.get(cl.id) ?? [] }),
+    ) as (TaskChecklist & { items: ChecklistItem[] })[];
   }
 
   async addChecklist(taskUuid: string, dto: CreateChecklistDto): Promise<TaskChecklist> {
