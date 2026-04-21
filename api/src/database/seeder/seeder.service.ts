@@ -5,6 +5,7 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { Space } from '@/data-service/entities/space.entity';
 import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Label } from '@/data-service/entities/label/label.entity';
@@ -48,14 +49,15 @@ export class SeederService {
 
       const users = await this.seedUsers(manager);
       const workspace = await this.seedWorkspace(manager, users);
+      const space = await this.seedDefaultSpace(manager, workspace);
       await this.seedMembers(manager, workspace, users);
-      const project = await this.seedProject(manager, workspace, users.sara.id);
+      const project = await this.seedProject(manager, workspace, space, users.sara.id);
       const board = await this.seedBoard(manager, project.id);
       const columns = await this.seedColumns(manager, board.id);
       const labels = await this.seedLabels(manager, workspace.id);
       const tasks = await this.seedTasks(manager, project, columns, labels, users);
       await this.seedTimeEntries(manager, tasks, users);
-      await this.seedLargeProject(manager, workspace, users, labels);
+      await this.seedLargeProject(manager, workspace, space, users, labels);
 
       this.logger.log('Seed complete');
       return { created: true };
@@ -85,6 +87,18 @@ export class SeederService {
     }));
   }
 
+  private async seedDefaultSpace(manager: EntityManager, workspace: Workspace): Promise<Space> {
+    return manager.save(
+      Space,
+      manager.create(Space, {
+        workspaceId: workspace.id,
+        name: 'General',
+        color: '#6366F1',
+        position: 0,
+      }),
+    );
+  }
+
   private async seedMembers(manager: EntityManager, workspace: Workspace, users: { sara: User; ahmed: User; khaled: User }) {
     await manager.save(WorkspaceMember, [
       manager.create(WorkspaceMember, { workspaceId: workspace.id, userId: users.sara.id, role: WorkspaceRole.Owner }),
@@ -93,9 +107,9 @@ export class SeederService {
     ]);
   }
 
-  private async seedProject(manager: EntityManager, workspace: Workspace, creatorId: number): Promise<Project> {
+  private async seedProject(manager: EntityManager, workspace: Workspace, space: Space, creatorId: number): Promise<Project> {
     return manager.save(Project, manager.create(Project, {
-      workspaceId: workspace.id, name: 'Demo Project', description: 'Tasks in various lifecycle states',
+      workspaceId: workspace.id, spaceId: space.id, name: 'Demo Project', description: 'Tasks in various lifecycle states',
       key: 'DEMO', color: '#3B82F6', createdById: creatorId, taskSequence: 0,
       externalSource: SEED_SOURCE, externalId: 'seed-proj-1',
     }));
@@ -232,6 +246,7 @@ export class SeederService {
   private async seedLargeProject(
     manager: EntityManager,
     workspace: Workspace,
+    space: Space,
     users: { sara: User; ahmed: User; khaled: User },
     labels: Label[],
   ) {
@@ -241,7 +256,7 @@ export class SeederService {
     this.logger.log('Seeding large project (60 tasks)…');
 
     const project = await manager.save(Project, manager.create(Project, {
-      workspaceId: workspace.id, name: 'Platform Rebuild', description: 'Large project for testing',
+      workspaceId: workspace.id, spaceId: space.id, name: 'Platform Rebuild', description: 'Large project for testing',
       key: 'PLAT', color: '#8B5CF6', createdById: users.sara.id, taskSequence: 0,
       externalSource: SEED_SOURCE, externalId: 'seed-proj-large',
     }));
