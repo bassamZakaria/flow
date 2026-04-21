@@ -1,5 +1,5 @@
 import { apiClient } from '@/core/api/client';
-import { ChecklistItem, Task, TaskChecklist, TaskComment, TaskDependency, TaskRelationship, User } from '@/core/types/domain';
+import { ChecklistItem, PhaseType, Task, TaskChecklist, TaskComment, TaskDependency, TaskRelationship, User } from '@/core/types/domain';
 import { Paginated } from '@/core/types/api';
 
 export interface ListTasksParams {
@@ -9,6 +9,7 @@ export interface ListTasksParams {
   status?: string;
   type?: string;
   priority?: string;
+  phase?: PhaseType | string;
   labelUuid?: string;
   assigneeUuid?: string;
   parentTaskUuid?: string;

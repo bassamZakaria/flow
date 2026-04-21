@@ -1,6 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseUuidEntity } from '../base-uuid.entity';
-import { LifecycleStepKey, LifecycleStepStatus } from '@/common/enums/domain.enums';
+import { LifecycleStepKey, LifecycleStepStatus, PhaseType } from '@/common/enums/domain.enums';
 import { Task } from './task.entity';
 import { User } from '../user/user.entity';
 
@@ -16,6 +16,12 @@ export class TaskLifecycleStep extends BaseUuidEntity {
 
   @Column({ type: 'varchar', length: 40 })
   stepKey!: LifecycleStepKey;
+
+  @Column({ type: 'varchar', length: 16, default: PhaseType.Design })
+  phaseType!: PhaseType;
+
+  @Column({ type: 'int', default: 1 })
+  attemptNumber!: number;
 
   @Column({ type: 'varchar', length: 16, default: LifecycleStepStatus.Todo })
   status!: LifecycleStepStatus;

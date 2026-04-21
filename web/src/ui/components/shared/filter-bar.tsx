@@ -9,6 +9,7 @@ export interface FilterState {
   status: string;
   priority: string;
   type: string;
+  phase: string;
   assignee: string;
   label: string;
   sort: string;
@@ -16,7 +17,7 @@ export interface FilterState {
   groupBy: string;
 }
 
-const EMPTY: FilterState = { q: '', status: '', priority: '', type: '', assignee: '', label: '', sort: '', order: 'ASC', groupBy: '' };
+const EMPTY: FilterState = { q: '', status: '', priority: '', type: '', phase: '', assignee: '', label: '', sort: '', order: 'ASC', groupBy: '' };
 
 interface Props {
   value: FilterState;
@@ -29,7 +30,7 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
 
-  const hasFilters = value.q !== '' || value.status !== '' || value.priority !== '' || value.type !== '' || value.assignee !== '' || value.label !== '' || value.sort !== '' || value.order !== 'ASC' || value.groupBy !== '';
+  const hasFilters = value.q !== '' || value.status !== '' || value.priority !== '' || value.type !== '' || value.phase !== '' || value.assignee !== '' || value.label !== '' || value.sort !== '' || value.order !== 'ASC' || value.groupBy !== '';
 
   // Saved views state
   const [viewsOpen, setViewsOpen] = useState(false);
@@ -202,6 +203,14 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         <option value="TASK">Task</option>
         <option value="BUG">Bug</option>
         <option value="EPIC">Epic</option>
+      </Select>
+
+      <Select value={value.phase} onChange={(e) => onChange({ ...value, phase: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
+        <option value="">All phases</option>
+        <option value="DESIGN">Design</option>
+        <option value="DEVELOPMENT">Development</option>
+        <option value="DEMO">Demo</option>
+        <option value="DONE">Done</option>
       </Select>
 
       <Select value={value.assignee} onChange={(e) => onChange({ ...value, assignee: e.target.value })} className="h-8 w-full sm:w-36 text-xs">

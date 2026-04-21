@@ -4,31 +4,81 @@ import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
+import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
 import {
   LifecycleStepKey,
   LifecycleStepStatus,
   LIFECYCLE_STEP_ORDER,
+  PhaseType,
   REVIEW_STEPS,
   ReviewRoundStatus,
   TaskOverallStatus,
   TaskType,
 } from '@/common/enums/domain.enums';
+import { DEVELOPMENT_PHASE_STEPS, DEMO_PHASE_STEPS, STEP_TO_PHASE } from '@/common/utils/step-to-phase';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+
+export interface GroupedPhase {
+  phaseType: PhaseType;
+  currentAttempt: number;
+  status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
+  totalTimeMinutes: number;
+  steps: TaskLifecycleStep[];
+  previousAttempts?: PreviousAttempt[];
+}
+
+export interface PreviousAttempt {
+  attemptNumber: number;
+  startedAt: Date;
+  completedAt: Date | null;
+  totalTimeMinutes: number;
+  bouncedFromStep: LifecycleStepKey | null;
+  bouncedReason: string | null;
+  steps: TaskLifecycleStep[];
+}
+
+export interface GroupedLifecycle {
+  currentPhase: PhaseType;
+  currentDevAttempt: number;
+  phases: GroupedPhase[];
+}
 
 @Injectable()
 export class TaskLifecycleService {
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
     if (task.type === TaskType.Epic) return [];
 
+    const now = new Date();
+
     const steps = LIFECYCLE_STEP_ORDER.map((stepKey, idx) =>
       manager.create(TaskLifecycleStep, {
         taskId: task.id,
         stepKey,
+        phaseType: STEP_TO_PHASE[stepKey],
+        attemptNumber: 1,
         status: LifecycleStepStatus.Todo,
         position: idx,
       }),
     );
-    return manager.save(TaskLifecycleStep, steps);
+    const saved = await manager.save(TaskLifecycleStep, steps);
+
+    // Open initial Design phase attempt
+    await manager.save(
+      PhaseAttempt,
+      manager.create(PhaseAttempt, {
+        taskId: task.id,
+        phaseType: PhaseType.Design,
+        attemptNumber: 1,
+        startedAt: now,
+      }),
+    );
+
+    // Update task
+    task.currentPhase = PhaseType.Design;
+    task.currentDevAttempt = 1;
+    await manager.save(Task, task);
+
+    return saved;
   }
 
   async transitionTo(
@@ -50,6 +100,11 @@ export class TaskLifecycleService {
     const fromStepKey = activeStep?.stepKey ?? null;
 
     if (fromStepKey === toStepKey) return task;
+
+    // Special case: DEMO -> PENDING_DEVELOPMENT is a "demo bounce"
+    if (fromStepKey === LifecycleStepKey.Demo && toStepKey === LifecycleStepKey.PendingDevelopment) {
+      return this.bounceFromDemo(manager, task, null, actorId);
+    }
 
     const now = new Date();
 
@@ -111,12 +166,230 @@ export class TaskLifecycleService {
       }),
     );
 
-    // Update task
+    // Update task — phase and step
+    const newPhase = STEP_TO_PHASE[toStepKey];
+    await this.rotatePhaseAttempt(manager, task, newPhase);
+    task.currentPhase = newPhase;
     task.lifecycleStatus = toStepKey;
     task.overallStatus = toStepKey === LifecycleStepKey.Done
       ? TaskOverallStatus.Done
       : TaskOverallStatus.Active;
     return manager.save(Task, task);
+  }
+
+  async bounceFromDemo(
+    manager: EntityManager,
+    task: Task,
+    feedback: string | null,
+    actorId?: number | null,
+  ): Promise<Task> {
+    const now = new Date();
+    const newAttemptNumber = task.currentDevAttempt + 1;
+
+    // 1. Find and close the active DEMO step (if any)
+    const demoStep = await manager.findOne(TaskLifecycleStep, {
+      where: {
+        taskId: task.id,
+        stepKey: LifecycleStepKey.Demo,
+        attemptNumber: 1,
+      },
+    });
+    if (!demoStep) {
+      ExceptionUtility.badRequest('Cannot bounce — task has no Demo step');
+    }
+    if (demoStep!.status === LifecycleStepStatus.Active && demoStep!.enteredAt) {
+      const duration = Math.max(
+        1,
+        Math.round((now.getTime() - new Date(demoStep!.enteredAt).getTime()) / 60000),
+      );
+      demoStep!.timeSpentMinutes += duration;
+    }
+    demoStep!.status = LifecycleStepStatus.Done;
+    demoStep!.completedAt = now;
+    await manager.save(TaskLifecycleStep, demoStep!);
+
+    // 2. Close the open Demo PhaseAttempt
+    const openDemoAttempt = await manager
+      .createQueryBuilder(PhaseAttempt, 'pa')
+      .where('pa.taskId = :taskId', { taskId: task.id })
+      .andWhere('pa.phaseType = :phaseType', { phaseType: PhaseType.Demo })
+      .andWhere('pa.completedAt IS NULL')
+      .getOne();
+    if (openDemoAttempt) {
+      openDemoAttempt.completedAt = now;
+      const sum = await manager
+        .createQueryBuilder(TaskLifecycleStep, 'st')
+        .select('COALESCE(SUM(st.timeSpentMinutes), 0)', 'total')
+        .where('st.taskId = :taskId', { taskId: task.id })
+        .andWhere('st.phaseType = :phaseType', { phaseType: PhaseType.Demo })
+        .getRawOne<{ total: string }>();
+      openDemoAttempt.totalTimeMinutes = parseInt(sum?.total ?? '0', 10);
+      await manager.save(PhaseAttempt, openDemoAttempt);
+    }
+
+    // 3. Reset Demo phase steps to TODO
+    await manager
+      .createQueryBuilder()
+      .update(TaskLifecycleStep)
+      .set({ status: LifecycleStepStatus.Todo, enteredAt: null, completedAt: null, timeSpentMinutes: 0 })
+      .where('taskId = :taskId', { taskId: task.id })
+      .andWhere('phaseType = :phaseType', { phaseType: PhaseType.Demo })
+      .execute();
+
+    // 4. Insert fresh Development step rows with attemptNumber = N+1
+    const lastPosition = await manager
+      .createQueryBuilder(TaskLifecycleStep, 'st')
+      .select('MAX(st.position)', 'max')
+      .where('st.taskId = :taskId', { taskId: task.id })
+      .getRawOne<{ max: number | null }>();
+    let nextPos = (lastPosition?.max ?? 0) + 1;
+
+    const newDevSteps = DEVELOPMENT_PHASE_STEPS.map((stepKey) =>
+      manager.create(TaskLifecycleStep, {
+        taskId: task.id,
+        stepKey,
+        phaseType: PhaseType.Development,
+        attemptNumber: newAttemptNumber,
+        status: stepKey === LifecycleStepKey.PendingDevelopment
+          ? LifecycleStepStatus.Active
+          : LifecycleStepStatus.Todo,
+        position: nextPos++,
+        enteredAt: stepKey === LifecycleStepKey.PendingDevelopment ? now : null,
+      }),
+    );
+    await manager.save(TaskLifecycleStep, newDevSteps);
+
+    // 5. Ensure Development PhaseAttempt 1 exists (may be missing if dev was skipped)
+    const devAttempt1 = await manager.findOne(PhaseAttempt, {
+      where: { taskId: task.id, phaseType: PhaseType.Development, attemptNumber: 1 },
+    });
+    if (!devAttempt1) {
+      await manager.save(
+        PhaseAttempt,
+        manager.create(PhaseAttempt, {
+          taskId: task.id,
+          phaseType: PhaseType.Development,
+          attemptNumber: 1,
+          startedAt: now,
+          completedAt: now,
+        }),
+      );
+    }
+
+    // Open new Development PhaseAttempt
+    await manager.save(
+      PhaseAttempt,
+      manager.create(PhaseAttempt, {
+        taskId: task.id,
+        phaseType: PhaseType.Development,
+        attemptNumber: newAttemptNumber,
+        startedAt: now,
+        bouncedFromStep: LifecycleStepKey.Demo,
+        bouncedReason: feedback ?? null,
+      }),
+    );
+
+    // 6. Log the transition
+    await manager.save(
+      TaskStatusLog,
+      manager.create(TaskStatusLog, {
+        taskId: task.id,
+        fromStep: LifecycleStepKey.Demo,
+        toStep: LifecycleStepKey.PendingDevelopment,
+        durationMinutes: null,
+        actorId: actorId ?? null,
+        changedAt: now,
+      }),
+    );
+
+    // 7. Update task
+    task.currentDevAttempt = newAttemptNumber;
+    task.currentPhase = PhaseType.Development;
+    task.lifecycleStatus = LifecycleStepKey.PendingDevelopment;
+    task.overallStatus = TaskOverallStatus.Active;
+    return manager.save(Task, task);
+  }
+
+  async getGroupedLifecycle(manager: EntityManager, taskId: number): Promise<GroupedLifecycle> {
+    const task = await manager.findOneOrFail(Task, { where: { id: taskId } });
+    const allSteps = await manager.find(TaskLifecycleStep, {
+      where: { taskId },
+      relations: { assignee: true },
+      order: { position: 'ASC' },
+    });
+    const allAttempts = await manager.find(PhaseAttempt, {
+      where: { taskId },
+      order: { attemptNumber: 'ASC' },
+    });
+
+    const phaseOrder: PhaseType[] = [PhaseType.Design, PhaseType.Development, PhaseType.Demo];
+    const phases: GroupedPhase[] = phaseOrder.map((phaseType) => {
+      const currentAttempt =
+        phaseType === PhaseType.Development ? task.currentDevAttempt : 1;
+
+      const currentSteps = allSteps.filter(
+        (s) => s.phaseType === phaseType && s.attemptNumber === currentAttempt,
+      );
+
+      const isCurrent = task.currentPhase === phaseType;
+      const allDoneOrSkipped = currentSteps.length > 0 &&
+        currentSteps.every(
+          (s) => s.status === LifecycleStepStatus.Done || s.status === LifecycleStepStatus.Skipped,
+        );
+      const anyStarted = currentSteps.some(
+        (s) => s.status !== LifecycleStepStatus.Todo,
+      );
+      let status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
+      if (isCurrent) {
+        status = 'ACTIVE';
+      } else if (allDoneOrSkipped) {
+        status = 'COMPLETED';
+      } else if (!anyStarted) {
+        status = 'PENDING';
+      } else {
+        status = 'COMPLETED';
+      }
+
+      const currentAttemptRow = allAttempts.find(
+        (a) => a.phaseType === phaseType && a.attemptNumber === currentAttempt,
+      );
+      const totalTimeMinutes = currentAttemptRow?.totalTimeMinutes ??
+        currentSteps.reduce((sum, s) => sum + s.timeSpentMinutes, 0);
+
+      const previousAttempts: PreviousAttempt[] = allAttempts
+        .filter((a) => a.phaseType === phaseType && a.attemptNumber < currentAttempt)
+        .map((a) => {
+          const nextAttempt = allAttempts.find(
+            (n) => n.phaseType === phaseType && n.attemptNumber === a.attemptNumber + 1,
+          );
+          return {
+            attemptNumber: a.attemptNumber,
+            startedAt: a.startedAt,
+            completedAt: a.completedAt ?? null,
+            totalTimeMinutes: a.totalTimeMinutes,
+            bouncedFromStep: nextAttempt?.bouncedFromStep ?? null,
+            bouncedReason: nextAttempt?.bouncedReason ?? null,
+            steps: allSteps.filter(
+              (s) => s.phaseType === phaseType && s.attemptNumber === a.attemptNumber,
+            ),
+          };
+        });
+
+      return {
+        phaseType,
+        currentAttempt,
+        status,
+        totalTimeMinutes,
+        steps: currentSteps,
+        ...(previousAttempts.length > 0 ? { previousAttempts } : {}),
+      };
+    });
+
+    return {
+      currentPhase: task.currentPhase,
+      currentDevAttempt: task.currentDevAttempt,
+      phases,
+    };
   }
 
   async recomputeOverallStatus(manager: EntityManager, task: Task): Promise<Task> {
@@ -143,6 +416,59 @@ export class TaskLifecycleService {
       task.overallStatus = TaskOverallStatus.Todo;
     }
     return manager.save(Task, task);
+  }
+
+  private async rotatePhaseAttempt(
+    manager: EntityManager,
+    task: Task,
+    newPhase: PhaseType,
+  ): Promise<void> {
+    if (task.currentPhase === newPhase) return;
+
+    const now = new Date();
+
+    const openAttempts = await manager
+      .createQueryBuilder(PhaseAttempt, 'pa')
+      .where('pa.taskId = :taskId', { taskId: task.id })
+      .andWhere('pa.phaseType = :phaseType', { phaseType: task.currentPhase })
+      .andWhere('pa.completedAt IS NULL')
+      .orderBy('pa.id', 'DESC')
+      .getMany();
+
+    if (openAttempts.length > 0) {
+      const open = openAttempts[0];
+      open.completedAt = now;
+      const sum = await manager
+        .createQueryBuilder(TaskLifecycleStep, 'st')
+        .select('COALESCE(SUM(st.timeSpentMinutes), 0)', 'total')
+        .where('st.taskId = :taskId', { taskId: task.id })
+        .andWhere('st.phaseType = :phaseType', { phaseType: task.currentPhase })
+        .andWhere('st.attemptNumber = :attemptNumber', { attemptNumber: open.attemptNumber })
+        .getRawOne<{ total: string }>();
+      open.totalTimeMinutes = parseInt(sum?.total ?? '0', 10);
+      await manager.save(PhaseAttempt, open);
+    }
+
+    const expectedAttemptNumber =
+      newPhase === PhaseType.Development ? task.currentDevAttempt : 1;
+
+    const existing = await manager.findOne(PhaseAttempt, {
+      where: { taskId: task.id, phaseType: newPhase, attemptNumber: expectedAttemptNumber },
+    });
+    if (existing) {
+      existing.completedAt = null;
+      await manager.save(PhaseAttempt, existing);
+    } else {
+      await manager.save(
+        PhaseAttempt,
+        manager.create(PhaseAttempt, {
+          taskId: task.id,
+          phaseType: newPhase,
+          attemptNumber: expectedAttemptNumber,
+          startedAt: now,
+        }),
+      );
+    }
   }
 
   private async openReviewRound(manager: EntityManager, step: TaskLifecycleStep) {

@@ -8,6 +8,7 @@ import {
 } from '@/common/decorators/field.decorators';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import {
+  PhaseType,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -148,6 +149,9 @@ export class ListTasksDto extends PaginationDto {
   @UUIDField({ optional: true })
   parentTaskUuid?: string;
 
+  @EnumField(() => PhaseType, { optional: true })
+  phase?: PhaseType;
+
   @StringField({ optional: true })
   q?: string;
 }
@@ -227,4 +231,9 @@ export class CreateDependencyDto {
 export class AddWatcherDto {
   @UUIDField()
   userUuid!: string;
+}
+
+export class BounceFromDemoDto {
+  @StringField({ optional: true, maxLength: 2000 })
+  feedback?: string;
 }

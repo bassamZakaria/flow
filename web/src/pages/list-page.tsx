@@ -65,6 +65,7 @@ export function ListPage() {
     status: filters.status || undefined,
     priority: filters.priority || undefined,
     type: filters.type || undefined,
+    phase: filters.phase || undefined,
     labelUuid: filters.label || undefined,
     sort: filters.sort || undefined,
     order: filters.order || undefined,

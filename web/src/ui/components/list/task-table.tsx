@@ -669,7 +669,8 @@ function TaskRow({
   colCount?: number;
 }) {
   const isEpic = task.type === 'EPIC';
-  const { data: lifecycleSteps } = useLifecycleSteps(expanded && !isEpic ? task.uuid : undefined);
+  const { data: lifecycleData } = useLifecycleSteps(expanded && !isEpic ? task.uuid : undefined);
+  const lifecycleSteps: TaskLifecycleStep[] = (lifecycleData?.phases ?? []).flatMap((p) => p.steps);
   const { data: subtasks } = useSubtasks(expanded && isEpic ? task.uuid : undefined);
   const updateTask = useUpdateTask();
   const { data: usersData } = useUsers();
@@ -912,7 +913,7 @@ function TaskRow({
         </tr>
       )}
 
-      {expanded && !isEpic && lifecycleSteps && (
+      {expanded && !isEpic && lifecycleSteps.length > 0 && (
         <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
           <td colSpan={colCount} className="px-10 py-3">
             <div className="flex flex-wrap gap-1.5">

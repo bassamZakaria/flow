@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, ExternalLink, Eye, GitPullRequest, Hourglass, Layers, MessageSquare, Play, Plus, Repeat, Square, Trash2, X } from 'lucide-react';
-import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, Task, TaskLifecycleStep, TaskRecurrence, User, formatRecurrence, parseRecurrence } from '@/core/types/domain';
+import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskRecurrence, User, formatRecurrence, parseRecurrence } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import {
   displayStatus,
@@ -28,6 +28,8 @@ import { DependenciesSection } from './dependencies-section';
 import { CommentsSection } from './comments-section';
 import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
+import { PhaseSection } from './phase-section';
+import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
 
 interface Props {
   task: Task | null;
@@ -39,7 +41,7 @@ interface Props {
 
 export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenChange }: Props) {
   const flags = useFeatureFlags();
-  const { data: lifecycleSteps } = useLifecycleSteps(task?.uuid);
+  const { data: lifecycle } = useLifecycleSteps(task?.uuid);
   const isEpic = task?.type === 'EPIC';
   const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
   const updateTask = useUpdateTask();
@@ -58,6 +60,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity'>('comments');
   const [timerTarget, setTimerTarget] = useState<string>('');
+  const [showBounceDialog, setShowBounceDialog] = useState(false);
 
   if (!task) return null;
 
@@ -73,9 +76,10 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
     setEditingDesc(false);
   }
 
-  const activeStep = lifecycleSteps?.find((s) => s.status === LifecycleStepStatus.Active);
-  const doneSteps = lifecycleSteps?.filter((s) => s.status === LifecycleStepStatus.Done).length ?? 0;
-  const totalSteps = lifecycleSteps?.length ?? 0;
+  const allSteps: TaskLifecycleStep[] = (lifecycle?.phases ?? []).flatMap((p) => p.steps);
+  const activeStep = allSteps.find((s) => s.status === 'ACTIVE');
+  const doneSteps = allSteps.filter((s) => s.status === 'DONE').length;
+  const totalSteps = allSteps.length;
   const progressPct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0;
 
   return (
@@ -83,7 +87,7 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
       <div className="space-y-4">
 
         {/* ── Status strip ── */}
-        {!isEpic && activeStep && (
+        {!isEpic && lifecycle && activeStep && (
           <div className="flex items-center gap-3 rounded-lg bg-brand-50 px-4 py-2.5 dark:bg-brand-900/20">
             <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
             <div className="flex-1">
@@ -91,7 +95,13 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
                 <div className="h-1.5 rounded-full bg-brand-500 transition-all" style={{ width: `${progressPct}%` }} />
               </div>
             </div>
-            <span className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400">{progressPct}%</span>
+            <span className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400">
+              {humanizeStatus(lifecycle.currentPhase)}
+              {lifecycle.currentDevAttempt > 1 && lifecycle.currentPhase === PhaseType.Development
+                ? ` · Attempt ${lifecycle.currentDevAttempt}`
+                : ''}
+              {' · '}{progressPct}%
+            </span>
           </div>
         )}
 
@@ -251,13 +261,36 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
         </div>
 
         {/* ── Lifecycle ── */}
-        {!isEpic && lifecycleSteps && lifecycleSteps.length > 0 && (
+        {!isEpic && lifecycle && (
           <div>
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Lifecycle</span>
+              <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Lifecycle
+              </span>
               <span className="text-xs text-slate-400">{doneSteps}/{totalSteps} steps</span>
             </div>
-            <LifecycleStepList steps={lifecycleSteps} taskUuid={task.uuid} />
+            <div className="space-y-2">
+              {lifecycle.phases.map((phase) => (
+                <PhaseSection
+                  key={phase.phaseType}
+                  phase={phase}
+                  taskUuid={task.uuid}
+                  isCurrentPhase={phase.phaseType === lifecycle.currentPhase}
+                  renderStep={(step) => (
+                    <LifecycleStepRow
+                      step={step}
+                      taskUuid={task.uuid}
+                      isPendingStep={(PENDING_STEPS as string[]).includes(step.stepKey)}
+                    />
+                  )}
+                  onBounceClick={
+                    phase.phaseType === PhaseType.Demo
+                      ? () => setShowBounceDialog(true)
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
           </div>
         )}
 
@@ -299,6 +332,13 @@ export function TaskDetailPanel({ task, projectKey, projectUuid, open, onOpenCha
           </div>
         </div>
       </div>
+      {task && (
+        <BounceFromDemoDialog
+          taskUuid={task.uuid}
+          open={showBounceDialog}
+          onOpenChange={setShowBounceDialog}
+        />
+      )}
     </Dialog>
   );
 }
@@ -406,23 +446,6 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
           Mark Done
         </Button>
       )}
-    </div>
-  );
-}
-
-function LifecycleStepList({ steps, taskUuid }: { steps: TaskLifecycleStep[]; taskUuid: string }) {
-  const pendingKeys = PENDING_STEPS as string[];
-
-  return (
-    <div className="space-y-1">
-      {steps.map((step) => (
-        <LifecycleStepRow
-          key={step.uuid}
-          step={step}
-          taskUuid={taskUuid}
-          isPendingStep={pendingKeys.includes(step.stepKey)}
-        />
-      ))}
     </div>
   );
 }

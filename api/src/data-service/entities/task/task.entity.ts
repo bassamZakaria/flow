@@ -2,6 +2,7 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, Unique } from 
 import { BaseDeletableEntity } from '../base-deletable.entity';
 import {
   LifecycleStepKey,
+  PhaseType,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -46,6 +47,12 @@ export class Task extends BaseDeletableEntity {
 
   @Column({ type: 'varchar', length: 40, nullable: true })
   lifecycleStatus?: LifecycleStepKey | null;
+
+  @Column({ type: 'varchar', length: 16, default: PhaseType.Design })
+  currentPhase!: PhaseType;
+
+  @Column({ type: 'int', default: 1 })
+  currentDevAttempt!: number;
 
   @Column({ type: 'varchar', length: 16, default: TaskPriority.None })
   priority!: TaskPriority;

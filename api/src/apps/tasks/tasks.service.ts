@@ -203,6 +203,9 @@ export class TasksService {
     if (dto.status) qb.andWhere('t.overall_status = :status', { status: dto.status });
     if (dto.type) qb.andWhere('t.type = :type', { type: dto.type });
     if (dto.priority) qb.andWhere('t.priority = :priority', { priority: dto.priority });
+    if (dto.phase) {
+      qb.andWhere('t.current_phase = :phase', { phase: dto.phase });
+    }
     if (dto.labelUuid) {
       qb.andWhere(
         `EXISTS (SELECT 1 FROM task_label tl JOIN label l ON l.id = tl.label_id
@@ -603,23 +606,30 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Lifecycle
   // -----------------------------------------------------------------------
-  async getLifecycleSteps(taskUuid: string): Promise<TaskLifecycleStep[]> {
+  async getLifecycleSteps(taskUuid: string) {
     const task = await this.findByUuid(taskUuid);
-    return this.dataSource.getRepository(TaskLifecycleStep).find({
-      where: { taskId: task.id },
-      relations: { assignee: true },
-      order: { position: 'ASC' },
-    });
+    return this.dataSource.transaction((manager) =>
+      this.lifecycle.getGroupedLifecycle(manager, task.id),
+    );
   }
 
-  async transitionLifecycle(taskUuid: string, toStep: string): Promise<Task> {
+  async transitionLifecycle(taskUuid: string, toStep: string) {
     const task = await this.findByUuid(taskUuid);
     const stepKey = toStep as LifecycleStepKey;
     if (!Object.values(LifecycleStepKey).includes(stepKey)) {
       ExceptionUtility.badRequest(`Invalid lifecycle step: ${toStep}`);
     }
     return this.dataSource.transaction(async (manager) => {
-      return this.lifecycle.transitionTo(manager, task, stepKey);
+      await this.lifecycle.transitionTo(manager, task, stepKey);
+      return this.lifecycle.getGroupedLifecycle(manager, task.id);
+    });
+  }
+
+  async bounceFromDemo(taskUuid: string, feedback: string | null) {
+    const task = await this.findByUuid(taskUuid);
+    return this.dataSource.transaction(async (manager) => {
+      await this.lifecycle.bounceFromDemo(manager, task, feedback);
+      return this.lifecycle.getGroupedLifecycle(manager, task.id);
     });
   }
 

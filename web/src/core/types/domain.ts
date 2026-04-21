@@ -35,6 +35,8 @@ export enum LifecycleStepKey {
   PrReview = 'PR_REVIEW',
   PendingFixReviewComments = 'PENDING_FIX_REVIEW_COMMENTS',
   FixReviewComments = 'FIX_REVIEW_COMMENTS',
+  PendingDemo = 'PENDING_DEMO',
+  Demo = 'DEMO',
   Done = 'DONE',
 }
 
@@ -54,7 +56,17 @@ export const PENDING_STEPS: LifecycleStepKey[] = [
   LifecycleStepKey.PendingDevelopment,
   LifecycleStepKey.PendingPrReview,
   LifecycleStepKey.PendingFixReviewComments,
+  LifecycleStepKey.PendingDemo,
 ];
+
+export enum PhaseType {
+  Design = 'DESIGN',
+  Development = 'DEVELOPMENT',
+  Demo = 'DEMO',
+  Done = 'DONE',
+}
+
+export type PhaseStatus = 'PENDING' | 'ACTIVE' | 'COMPLETED';
 
 export enum SquadRole {
   Lead = 'LEAD',
@@ -172,6 +184,8 @@ export interface TaskLifecycleStep {
   uuid: string;
   taskId: number;
   stepKey: LifecycleStepKey;
+  phaseType: PhaseType;
+  attemptNumber: number;
   status: LifecycleStepStatus;
   position: number;
   assigneeId?: number | null;
@@ -180,6 +194,44 @@ export interface TaskLifecycleStep {
   timeSpentMinutes: number;
   enteredAt?: string | null;
   completedAt?: string | null;
+}
+
+export interface PhaseAttempt {
+  id: number;
+  uuid: string;
+  taskId: number;
+  phaseType: PhaseType;
+  attemptNumber: number;
+  startedAt: string;
+  completedAt?: string | null;
+  totalTimeMinutes: number;
+  bouncedFromStep?: LifecycleStepKey | null;
+  bouncedReason?: string | null;
+}
+
+export interface PreviousAttempt {
+  attemptNumber: number;
+  startedAt: string;
+  completedAt: string | null;
+  totalTimeMinutes: number;
+  bouncedFromStep: LifecycleStepKey | null;
+  bouncedReason: string | null;
+  steps: TaskLifecycleStep[];
+}
+
+export interface GroupedPhase {
+  phaseType: PhaseType;
+  currentAttempt: number;
+  status: PhaseStatus;
+  totalTimeMinutes: number;
+  steps: TaskLifecycleStep[];
+  previousAttempts?: PreviousAttempt[];
+}
+
+export interface GroupedLifecycle {
+  currentPhase: PhaseType;
+  currentDevAttempt: number;
+  phases: GroupedPhase[];
 }
 
 export interface TaskStatusLog {
@@ -209,6 +261,8 @@ export interface Task {
   type: TaskType;
   overallStatus: TaskOverallStatus;
   lifecycleStatus?: LifecycleStepKey | null;
+  currentPhase: PhaseType;
+  currentDevAttempt: number;
   priority: TaskPriority;
   assigneeId?: number | null;
   assignee?: User | null;
