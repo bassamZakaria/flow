@@ -4,6 +4,7 @@ import { AppShell } from '@/ui/layouts/app-shell';
 import { LoginPage } from '@/pages/login-page';
 import { Button } from '@/ui/primitives/button';
 import { ErrorBoundary } from '@/ui/components/shared/error-boundary';
+import { FeatureRoute } from '@/ui/layouts/feature-route';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 
@@ -60,18 +61,18 @@ export function App() {
         <Route path="/projects" element={<ErrorBoundary><ProjectsPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/list/:projectUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />
-        <Route path="/gantt/:projectUuid" element={<ErrorBoundary><GanttPage /></ErrorBoundary>} />
+        <Route path="/gantt/:projectUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/calendar/:projectUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
-        <Route path="/timesheets" element={<ErrorBoundary><TimesheetsPage /></ErrorBoundary>} />
-        <Route path="/squads" element={<ErrorBoundary><SquadsPage /></ErrorBoundary>} />
-        <Route path="/workload" element={<ErrorBoundary><WorkloadPage /></ErrorBoundary>} />
-        <Route path="/standup" element={<ErrorBoundary><StandupPage /></ErrorBoundary>} />
+        <Route path="/timesheets" element={<FeatureRoute flag="timesheetsEnabled"><ErrorBoundary><TimesheetsPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/squads" element={<FeatureRoute flag="squadsEnabled"><ErrorBoundary><SquadsPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/workload" element={<FeatureRoute flag="workloadEnabled"><ErrorBoundary><WorkloadPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/standup" element={<FeatureRoute flag="standupEnabled"><ErrorBoundary><StandupPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/labels" element={<ErrorBoundary><LabelsPage /></ErrorBoundary>} />
         <Route path="/members" element={<ErrorBoundary><MembersPage /></ErrorBoundary>} />
-        <Route path="/import" element={<ErrorBoundary><ImportPage /></ErrorBoundary>} />
+        <Route path="/import" element={<FeatureRoute flag="importEnabled"><ErrorBoundary><ImportPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
-        <Route path="/hr/requests" element={<ErrorBoundary><HrRequestsPage /></ErrorBoundary>} />
-        <Route path="/hr/calendar" element={<ErrorBoundary><HrCalendarPage /></ErrorBoundary>} />
+        <Route path="/hr/requests" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrRequestsPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/hr/calendar" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrCalendarPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
