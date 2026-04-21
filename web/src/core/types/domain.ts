@@ -374,6 +374,20 @@ export interface TaskComment {
   updatedAt: string;
 }
 
+export interface TaskAttachment {
+  id: number;
+  uuid: string;
+  taskId: number;
+  uploadedById?: number | null;
+  uploadedBy?: User | null;
+  fileName: string;
+  fileUrl: string;
+  fileSize: number;
+  mimeType: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface TaskDependency {
   id: number;
   uuid: string;
