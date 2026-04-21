@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertCircle,
   BarChart3,
   Calendar,
   ChevronLeft,
@@ -102,7 +103,6 @@ function groupTasksByDate(tasks: Task[]): Map<string, Task[]> {
   const map = new Map<string, Task[]>();
   for (const task of tasks) {
     if (!task.dueDate) continue;
-    // Parse as YYYY-MM-DD from the ISO string
     const key = task.dueDate.slice(0, 10);
     const list = map.get(key);
     if (list) {
@@ -113,6 +113,39 @@ function groupTasksByDate(tasks: Task[]): Map<string, Task[]> {
   }
   return map;
 }
+
+function getUndatedTasks(tasks: Task[]): Task[] {
+  return tasks.filter((t) => !t.dueDate);
+}
+
+function buildWeekStart(year: number, month: number, day: number): Date {
+  const d = new Date(year, month, day);
+  d.setDate(d.getDate() - d.getDay());
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function buildWeekDays(weekStart: Date): CalendarDay[] {
+  const today = new Date();
+  const todayKey = toDateKey(today);
+  const days: CalendarDay[] = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(weekStart);
+    d.setDate(weekStart.getDate() + i);
+    const dateKey = toDateKey(d);
+    const dayOfWeek = d.getDay();
+    days.push({
+      date: new Date(d),
+      dateKey,
+      isCurrentMonth: true,
+      isToday: dateKey === todayKey,
+      isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
+    });
+  }
+  return days;
+}
+
+type CalendarViewMode = 'month' | 'week' | 'day';
 
 const MAX_VISIBLE_TASKS = 3;
 const MAX_VISIBLE_TASKS_MOBILE = 2;
@@ -126,6 +159,26 @@ export function CalendarPage() {
   const now = new Date();
   const [currentYear, setCurrentYear] = useState(now.getFullYear());
   const [currentMonth, setCurrentMonth] = useState(now.getMonth());
+  const [currentDay, setCurrentDay] = useState(now.getDate());
+  const [viewMode, setViewMode] = useState<CalendarViewMode>('month');
+  const [showUndatedPopover, setShowUndatedPopover] = useState(false);
+
+  // ResizeObserver-driven width (replaces render-time window.innerWidth read)
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1024,
+  );
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        setContainerWidth(entry.contentRect.width);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const [filters, setFilters] = useFilterState();
   const debouncedSearch = useDebounce(filters.q, 300);
@@ -164,24 +217,72 @@ export function CalendarPage() {
     [currentYear, currentMonth],
   );
 
-  const tasksByDate = useMemo(() => groupTasksByDate(tasks), [tasks]);
+  const weekDays = useMemo(
+    () => buildWeekDays(buildWeekStart(currentYear, currentMonth, currentDay)),
+    [currentYear, currentMonth, currentDay],
+  );
 
-  function goToPreviousMonth() {
-    if (currentMonth === 0) {
-      setCurrentMonth(11);
-      setCurrentYear((y) => y - 1);
+  const singleDay = useMemo<CalendarDay>(() => {
+    const d = new Date(currentYear, currentMonth, currentDay);
+    const todayKey = toDateKey(new Date());
+    const dateKey = toDateKey(d);
+    const dayOfWeek = d.getDay();
+    return {
+      date: d,
+      dateKey,
+      isCurrentMonth: true,
+      isToday: dateKey === todayKey,
+      isWeekend: dayOfWeek === 0 || dayOfWeek === 6,
+    };
+  }, [currentYear, currentMonth, currentDay]);
+
+  const tasksByDate = useMemo(() => groupTasksByDate(tasks), [tasks]);
+  const undatedTasks = useMemo(() => getUndatedTasks(tasks), [tasks]);
+
+  function goToPrevious() {
+    if (viewMode === 'month') {
+      if (currentMonth === 0) {
+        setCurrentMonth(11);
+        setCurrentYear((y) => y - 1);
+      } else {
+        setCurrentMonth((m) => m - 1);
+      }
+    } else if (viewMode === 'week') {
+      const d = new Date(currentYear, currentMonth, currentDay);
+      d.setDate(d.getDate() - 7);
+      setCurrentYear(d.getFullYear());
+      setCurrentMonth(d.getMonth());
+      setCurrentDay(d.getDate());
     } else {
-      setCurrentMonth((m) => m - 1);
+      const d = new Date(currentYear, currentMonth, currentDay);
+      d.setDate(d.getDate() - 1);
+      setCurrentYear(d.getFullYear());
+      setCurrentMonth(d.getMonth());
+      setCurrentDay(d.getDate());
     }
     setExpandedDay(null);
   }
 
-  function goToNextMonth() {
-    if (currentMonth === 11) {
-      setCurrentMonth(0);
-      setCurrentYear((y) => y + 1);
+  function goToNext() {
+    if (viewMode === 'month') {
+      if (currentMonth === 11) {
+        setCurrentMonth(0);
+        setCurrentYear((y) => y + 1);
+      } else {
+        setCurrentMonth((m) => m + 1);
+      }
+    } else if (viewMode === 'week') {
+      const d = new Date(currentYear, currentMonth, currentDay);
+      d.setDate(d.getDate() + 7);
+      setCurrentYear(d.getFullYear());
+      setCurrentMonth(d.getMonth());
+      setCurrentDay(d.getDate());
     } else {
-      setCurrentMonth((m) => m + 1);
+      const d = new Date(currentYear, currentMonth, currentDay);
+      d.setDate(d.getDate() + 1);
+      setCurrentYear(d.getFullYear());
+      setCurrentMonth(d.getMonth());
+      setCurrentDay(d.getDate());
     }
     setExpandedDay(null);
   }
@@ -190,7 +291,20 @@ export function CalendarPage() {
     const today = new Date();
     setCurrentYear(today.getFullYear());
     setCurrentMonth(today.getMonth());
+    setCurrentDay(today.getDate());
     setExpandedDay(null);
+  }
+
+  function headerTitle(): string {
+    if (viewMode === 'month') return `${MONTH_NAMES[currentMonth]} ${currentYear}`;
+    if (viewMode === 'week') {
+      const start = buildWeekStart(currentYear, currentMonth, currentDay);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+      return `${start.toLocaleDateString(undefined, opts)} — ${end.toLocaleDateString(undefined, opts)}, ${end.getFullYear()}`;
+    }
+    return singleDay.date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   }
 
   if (!project) return <PageSpinner label="Loading calendar..." />;
@@ -215,18 +329,18 @@ export function CalendarPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={`/board/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
+            <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
           </Link>
           <Link to={`/list/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
+            <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
           </Link>
           {flags.ganttEnabled && (
             <Link to={`/gantt/${project.uuid}`}>
-              <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
+              <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
             </Link>
           )}
-          <Button variant="secondary" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
-          <Button size="sm" onClick={() => setShowCreate(true)}>
+          <Button variant="secondary" size="sm" className="whitespace-nowrap shrink-0"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
+          <Button size="sm" onClick={() => setShowCreate(true)} className="whitespace-nowrap shrink-0">
             <Plus size={14} /> New task
           </Button>
         </div>
@@ -234,119 +348,136 @@ export function CalendarPage() {
 
       <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} projectUuid={projectUuid} />
 
-      {/* Month navigation */}
+      {/* View-mode toggle + undated chip */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="flex rounded-md border border-slate-200 dark:border-slate-700" role="group" aria-label="Calendar view">
+          <button
+            type="button"
+            onClick={() => setViewMode('month')}
+            data-cy="calendar-view-month"
+            className={`whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium transition-colors ${
+              viewMode === 'month'
+                ? 'bg-brand-500 text-white'
+                : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
+            aria-pressed={viewMode === 'month'}
+          >
+            Month
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('week')}
+            data-cy="calendar-view-week"
+            className={`whitespace-nowrap shrink-0 border-l border-slate-200 px-3 py-1.5 text-xs font-medium transition-colors dark:border-slate-700 ${
+              viewMode === 'week'
+                ? 'bg-brand-500 text-white'
+                : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
+            aria-pressed={viewMode === 'week'}
+          >
+            Week
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('day')}
+            data-cy="calendar-view-day"
+            className={`whitespace-nowrap shrink-0 border-l border-slate-200 px-3 py-1.5 text-xs font-medium transition-colors dark:border-slate-700 ${
+              viewMode === 'day'
+                ? 'bg-brand-500 text-white'
+                : 'text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
+            }`}
+            aria-pressed={viewMode === 'day'}
+          >
+            Day
+          </button>
+        </div>
+
+        {undatedTasks.length > 0 && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setShowUndatedPopover((v) => !v)}
+              data-cy="undated-tasks-chip"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/30"
+              aria-expanded={showUndatedPopover}
+              aria-label={`${undatedTasks.length} tasks without due date`}
+            >
+              <AlertCircle size={12} />
+              {undatedTasks.length} task{undatedTasks.length === 1 ? '' : 's'} without due date
+            </button>
+            {showUndatedPopover && (
+              <div
+                className="absolute left-0 top-full z-30 mt-1 max-h-80 w-80 overflow-auto rounded-lg border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-800"
+                data-cy="undated-tasks-popover"
+              >
+                <div className="mb-1 px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  Tasks without a due date
+                </div>
+                <ul className="space-y-0.5">
+                  {undatedTasks.map((t) => (
+                    <li key={t.uuid}>
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedTask(t); setShowUndatedPopover(false); }}
+                        className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-700"
+                      >
+                        <span className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${priorityDotColor(t.priority)}`} />
+                        <span className="truncate text-slate-700 dark:text-slate-300">{t.title}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Period navigation */}
       <div className="mt-3 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-          {MONTH_NAMES[currentMonth]} {currentYear}
+          {headerTitle()}
         </h2>
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={goToPreviousMonth}>
+          <Button variant="ghost" size="sm" onClick={goToPrevious} aria-label="Previous period" className="whitespace-nowrap shrink-0">
             <ChevronLeft size={16} />
           </Button>
-          <Button variant="secondary" size="sm" onClick={goToToday}>
+          <Button variant="secondary" size="sm" onClick={goToToday} className="whitespace-nowrap shrink-0">
             Today
           </Button>
-          <Button variant="ghost" size="sm" onClick={goToNextMonth}>
+          <Button variant="ghost" size="sm" onClick={goToNext} aria-label="Next period" className="whitespace-nowrap shrink-0">
             <ChevronRight size={16} />
           </Button>
         </div>
       </div>
 
-      {/* Calendar grid */}
-      <div className="mt-3 flex-1 overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
-        {/* Day-of-week headers */}
-        <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-700">
-          {DAYS_OF_WEEK.map((day, i) => (
-            <div
-              key={day}
-              className={`px-2 py-2 text-center text-xs font-medium uppercase tracking-wider ${
-                i === 0 || i === 6
-                  ? 'bg-slate-100 text-slate-500 dark:bg-slate-800/50 dark:text-slate-400'
-                  : 'bg-white text-slate-500 dark:bg-slate-900 dark:text-slate-400'
-              }`}
-            >
-              <span className="sm:hidden">{day[0]}</span>
-              <span className="hidden sm:inline">{day}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* Day cells */}
-        <div className="grid grid-cols-7">
-          {calendarDays.map((day) => {
-            const dayTasks = tasksByDate.get(day.dateKey) ?? [];
-            const isExpanded = expandedDay === day.dateKey;
-            const isMobile = window.innerWidth < 640;
-            const maxVisible = isMobile ? MAX_VISIBLE_TASKS_MOBILE : MAX_VISIBLE_TASKS;
-            const visibleTasks = isExpanded ? dayTasks : dayTasks.slice(0, maxVisible);
-            const hiddenCount = dayTasks.length - maxVisible;
-
-            return (
-              <div
-                key={day.dateKey}
-                className={`min-h-[60px] sm:min-h-[100px] border-b border-r border-slate-200 p-1.5 dark:border-slate-700 ${
-                  day.isWeekend
-                    ? 'bg-slate-50 dark:bg-slate-800/30'
-                    : 'bg-white dark:bg-slate-900'
-                } ${
-                  !day.isCurrentMonth ? 'opacity-40' : ''
-                } ${
-                  day.isToday
-                    ? 'ring-2 ring-inset ring-brand-500 dark:ring-brand-400'
-                    : ''
-                }`}
-              >
-                {/* Day number */}
-                <div
-                  className={`mb-1 text-right text-xs font-medium ${
-                    day.isToday
-                      ? 'text-brand-600 dark:text-brand-400'
-                      : day.isCurrentMonth
-                        ? 'text-slate-700 dark:text-slate-300'
-                        : 'text-slate-400 dark:text-slate-600'
-                  }`}
-                >
-                  {day.date.getDate()}
-                </div>
-
-                {/* Task pills */}
-                <div className="space-y-0.5">
-                  {visibleTasks.map((task) => (
-                    <button
-                      key={task.uuid}
-                      className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[10px] sm:text-[11px] leading-tight hover:bg-slate-100 dark:hover:bg-slate-700/60"
-                      onClick={() => setSelectedTask(task)}
-                      title={task.title}
-                    >
-                      <span
-                        className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${priorityDotColor(task.priority)}`}
-                      />
-                      <span className="truncate text-slate-700 dark:text-slate-300">
-                        {task.title}
-                      </span>
-                    </button>
-                  ))}
-                  {!isExpanded && hiddenCount > 0 && (
-                    <button
-                      className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/20"
-                      onClick={() => setExpandedDay(day.dateKey)}
-                    >
-                      +{hiddenCount} more
-                    </button>
-                  )}
-                  {isExpanded && dayTasks.length > maxVisible && (
-                    <button
-                      className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/60"
-                      onClick={() => setExpandedDay(null)}
-                    >
-                      Show less
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      {/* Calendar body */}
+      <div ref={rootRef} className="mt-3 flex-1 overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
+        {viewMode === 'month' && (
+          <MonthGrid
+            days={calendarDays}
+            tasksByDate={tasksByDate}
+            expandedDay={expandedDay}
+            onExpand={setExpandedDay}
+            onCollapse={() => setExpandedDay(null)}
+            onTaskClick={setSelectedTask}
+            containerWidth={containerWidth}
+          />
+        )}
+        {viewMode === 'week' && (
+          <WeekAgenda
+            days={weekDays}
+            tasksByDate={tasksByDate}
+            onTaskClick={setSelectedTask}
+          />
+        )}
+        {viewMode === 'day' && (
+          <DayAgenda
+            day={singleDay}
+            tasks={tasksByDate.get(singleDay.dateKey) ?? []}
+            onTaskClick={setSelectedTask}
+          />
+        )}
       </div>
 
       {/* Task detail panel */}
@@ -362,6 +493,211 @@ export function CalendarPage() {
         open={showCreate}
         onOpenChange={setShowCreate}
       />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// View sub-components
+// ---------------------------------------------------------------------------
+
+interface MonthGridProps {
+  days: CalendarDay[];
+  tasksByDate: Map<string, Task[]>;
+  expandedDay: string | null;
+  onExpand: (dateKey: string) => void;
+  onCollapse: () => void;
+  onTaskClick: (task: Task) => void;
+  containerWidth: number;
+}
+
+function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onTaskClick, containerWidth }: MonthGridProps) {
+  const isMobile = containerWidth < 640;
+  const maxVisible = isMobile ? MAX_VISIBLE_TASKS_MOBILE : MAX_VISIBLE_TASKS;
+
+  return (
+    <div>
+      <div className="grid grid-cols-7 border-b border-slate-200 dark:border-slate-700">
+        {DAYS_OF_WEEK.map((day, i) => (
+          <div
+            key={day}
+            className={`px-2 py-2 text-center text-xs font-medium uppercase tracking-wider ${
+              i === 0 || i === 6
+                ? 'bg-slate-100 text-slate-500 dark:bg-slate-800/50 dark:text-slate-400'
+                : 'bg-white text-slate-500 dark:bg-slate-900 dark:text-slate-400'
+            }`}
+          >
+            <span className="sm:hidden">{day[0]}</span>
+            <span className="hidden sm:inline">{day}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7">
+        {days.map((day) => {
+          const dayTasks = tasksByDate.get(day.dateKey) ?? [];
+          const isExpanded = expandedDay === day.dateKey;
+          const visibleTasks = isExpanded ? dayTasks : dayTasks.slice(0, maxVisible);
+          const hiddenCount = dayTasks.length - maxVisible;
+
+          return (
+            <div
+              key={day.dateKey}
+              className={`min-h-[60px] sm:min-h-[100px] border-b border-r border-slate-200 p-1.5 dark:border-slate-700 ${
+                day.isWeekend
+                  ? 'bg-slate-50 dark:bg-slate-800/30'
+                  : 'bg-white dark:bg-slate-900'
+              } ${
+                !day.isCurrentMonth ? 'opacity-40' : ''
+              } ${
+                day.isToday
+                  ? 'ring-2 ring-inset ring-brand-500 dark:ring-brand-400'
+                  : ''
+              }`}
+            >
+              <div
+                className={`mb-1 text-right text-xs font-medium ${
+                  day.isToday
+                    ? 'text-brand-600 dark:text-brand-400'
+                    : day.isCurrentMonth
+                      ? 'text-slate-700 dark:text-slate-300'
+                      : 'text-slate-400 dark:text-slate-600'
+                }`}
+              >
+                {day.date.getDate()}
+              </div>
+
+              <div className="space-y-0.5">
+                {visibleTasks.map((task) => (
+                  <button
+                    key={task.uuid}
+                    className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[10px] sm:text-[11px] leading-tight hover:bg-slate-100 dark:hover:bg-slate-700/60"
+                    onClick={() => onTaskClick(task)}
+                    title={task.title}
+                  >
+                    <span
+                      className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${priorityDotColor(task.priority)}`}
+                    />
+                    <span className="truncate text-slate-700 dark:text-slate-300">
+                      {task.title}
+                    </span>
+                  </button>
+                ))}
+                {!isExpanded && hiddenCount > 0 && (
+                  <button
+                    className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/20"
+                    onClick={() => onExpand(day.dateKey)}
+                  >
+                    +{hiddenCount} more
+                  </button>
+                )}
+                {isExpanded && dayTasks.length > maxVisible && (
+                  <button
+                    className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/60"
+                    onClick={onCollapse}
+                  >
+                    Show less
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+interface WeekAgendaProps {
+  days: CalendarDay[];
+  tasksByDate: Map<string, Task[]>;
+  onTaskClick: (task: Task) => void;
+}
+
+function WeekAgenda({ days, tasksByDate, onTaskClick }: WeekAgendaProps) {
+  return (
+    <div data-cy="calendar-week-view" className="grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-7 sm:divide-x sm:divide-y-0 dark:divide-slate-700">
+      {days.map((day) => {
+        const dayTasks = tasksByDate.get(day.dateKey) ?? [];
+        return (
+          <div
+            key={day.dateKey}
+            className={`min-h-[120px] p-2 ${
+              day.isWeekend ? 'bg-slate-50 dark:bg-slate-800/30' : 'bg-white dark:bg-slate-900'
+            } ${day.isToday ? 'ring-2 ring-inset ring-brand-500 dark:ring-brand-400' : ''}`}
+          >
+            <div className="mb-2 flex items-baseline justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {DAYS_OF_WEEK[day.date.getDay()]}
+              </span>
+              <span className={`text-sm font-semibold ${
+                day.isToday ? 'text-brand-600 dark:text-brand-400' : 'text-slate-700 dark:text-slate-300'
+              }`}>
+                {day.date.getDate()}
+              </span>
+            </div>
+            <div className="space-y-1">
+              {dayTasks.length === 0 ? (
+                <div className="text-xs text-slate-400 dark:text-slate-600">No tasks</div>
+              ) : (
+                dayTasks.map((task) => (
+                  <button
+                    key={task.uuid}
+                    className="flex w-full items-center gap-1.5 rounded px-1.5 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-700/60"
+                    onClick={() => onTaskClick(task)}
+                    title={task.title}
+                  >
+                    <span className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${priorityDotColor(task.priority)}`} />
+                    <span className="truncate text-slate-700 dark:text-slate-300">{task.title}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+interface DayAgendaProps {
+  day: CalendarDay;
+  tasks: Task[];
+  onTaskClick: (task: Task) => void;
+}
+
+function DayAgenda({ day, tasks, onTaskClick }: DayAgendaProps) {
+  return (
+    <div data-cy="calendar-day-view" className="p-4">
+      <div className="mb-3 flex items-baseline justify-between">
+        <h3 className={`text-base font-semibold ${
+          day.isToday ? 'text-brand-600 dark:text-brand-400' : 'text-slate-700 dark:text-slate-300'
+        }`}>
+          {day.date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}
+        </h3>
+        <span className="text-xs text-slate-500 dark:text-slate-400">
+          {tasks.length} task{tasks.length === 1 ? '' : 's'}
+        </span>
+      </div>
+      {tasks.length === 0 ? (
+        <div className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          No tasks due on this day.
+        </div>
+      ) : (
+        <ul className="space-y-1">
+          {tasks.map((task) => (
+            <li key={task.uuid}>
+              <button
+                className="flex w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left text-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700/60"
+                onClick={() => onTaskClick(task)}
+              >
+                <span className={`inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full ${priorityDotColor(task.priority)}`} />
+                <span className="truncate text-slate-700 dark:text-slate-300">{task.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

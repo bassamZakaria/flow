@@ -17,6 +17,7 @@ import { useBulkUpdateTasks, useConvertToEpic, useCreateTask, useSubtasks, useUp
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
+import { Spinner } from '@/ui/components/shared/spinner';
 import {
   CheckCircle2,
   ChevronDown,
@@ -681,16 +682,33 @@ function TaskRow({
 
   // Inline editing state
   const [editingField, setEditingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
+  // Field last edited — used to render a pending spinner next to that cell until the mutation settles.
+  const [pendingField, setPendingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
+
+  const isRowPending =
+    updateTask.isPending &&
+    (updateTask.variables as { uuid?: string } | undefined)?.uuid === task.uuid;
+
+  useEffect(() => {
+    if (!isRowPending && pendingField) {
+      setPendingField(null);
+    }
+  }, [isRowPending, pendingField]);
 
   function handleInlineChange(field: string, value: string | null) {
     const patch: Record<string, unknown> = {};
-    if (field === 'overallStatus') patch.overallStatus = value;
-    else if (field === 'priority') patch.priority = value;
-    else if (field === 'assigneeUuid') patch.assigneeUuid = value || null;
-    else if (field === 'dueDate') patch.dueDate = value || null;
+    let marker: typeof pendingField = null;
+    if (field === 'overallStatus') { patch.overallStatus = value; marker = 'status'; }
+    else if (field === 'priority') { patch.priority = value; marker = 'priority'; }
+    else if (field === 'assigneeUuid') { patch.assigneeUuid = value || null; marker = 'assignee'; }
+    else if (field === 'dueDate') { patch.dueDate = value || null; marker = 'dueDate'; }
+    setPendingField(marker);
     updateTask.mutate({ uuid: task.uuid, patch: patch as Parameters<typeof updateTask.mutate>[0]['patch'] });
     setEditingField(null);
   }
+
+  const showSpinnerFor = (field: 'status' | 'priority' | 'assignee' | 'dueDate') =>
+    isRowPending && pendingField === field;
 
   return (
     <>
@@ -762,8 +780,11 @@ function TaskRow({
               <option value="CANCELLED">Cancelled</option>
             </select>
           ) : (
-            <div className="cursor-pointer" onClick={() => setEditingField('status')} title="Click to change status">
-              <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+            <div className="flex items-center gap-1.5">
+              <div className="cursor-pointer" onClick={() => setEditingField('status')} title="Click to change status">
+                <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+              </div>
+              {showSpinnerFor('status') && <Spinner size="sm" />}
             </div>
           )}
         </td>
@@ -788,8 +809,11 @@ function TaskRow({
               <option value="URGENT">Urgent</option>
             </select>
           ) : (
-            <div className="cursor-pointer" onClick={() => setEditingField('priority')} title="Click to change priority">
-              <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
+            <div className="flex items-center gap-1.5">
+              <div className="cursor-pointer" onClick={() => setEditingField('priority')} title="Click to change priority">
+                <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
+              </div>
+              {showSpinnerFor('priority') && <Spinner size="sm" />}
             </div>
           )}
         </td>
@@ -813,15 +837,18 @@ function TaskRow({
               ))}
             </select>
           ) : (
-            <div className="cursor-pointer" onClick={() => setEditingField('assignee')} title="Click to change assignee">
-              {task.assignee ? (
-                <div className="flex items-center gap-1.5">
-                  <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
-                  <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
-                </div>
-              ) : (
-                <span className="text-xs text-slate-400">--</span>
-              )}
+            <div className="flex items-center gap-1.5">
+              <div className="cursor-pointer" onClick={() => setEditingField('assignee')} title="Click to change assignee">
+                {task.assignee ? (
+                  <div className="flex items-center gap-1.5">
+                    <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
+                    <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
+                  </div>
+                ) : (
+                  <span className="text-xs text-slate-400">--</span>
+                )}
+              </div>
+              {showSpinnerFor('assignee') && <Spinner size="sm" />}
             </div>
           )}
         </td>
@@ -843,8 +870,11 @@ function TaskRow({
               className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
             />
           ) : (
-            <div className="cursor-pointer text-xs text-slate-600 dark:text-slate-400" onClick={() => setEditingField('dueDate')} title="Click to change due date">
-              {formatDate(task.dueDate)}
+            <div className="flex items-center gap-1.5">
+              <div className="cursor-pointer text-xs text-slate-600 dark:text-slate-400" onClick={() => setEditingField('dueDate')} title="Click to change due date">
+                {formatDate(task.dueDate)}
+              </div>
+              {showSpinnerFor('dueDate') && <Spinner size="sm" />}
             </div>
           )}
         </td>

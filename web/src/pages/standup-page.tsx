@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CalendarClock, CheckCircle2, Clock, History } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Clock, History, NotebookPen } from 'lucide-react';
 import { apiClient } from '@/core/api/client';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
-import { Input } from '@/ui/primitives/input';
+import { Input, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { useToast } from '@/ui/components/shared/toast';
@@ -41,14 +41,95 @@ interface HistoryItem {
   totalOverdue: number;
 }
 
+const MANUAL_STORAGE_PREFIX = 'fp-standup-manual';
+
+interface ManualStandupEntry {
+  yesterday: string;
+  today: string;
+  blockers: string;
+  savedAt: string;
+}
+
+function manualStorageKey(workspaceUuid: string | undefined, date: string): string {
+  return `${MANUAL_STORAGE_PREFIX}-${workspaceUuid ?? 'unknown'}-${date}`;
+}
+
+function loadManualEntry(workspaceUuid: string | undefined, date: string): ManualStandupEntry {
+  try {
+    const raw = localStorage.getItem(manualStorageKey(workspaceUuid, date));
+    if (!raw) return { yesterday: '', today: '', blockers: '', savedAt: '' };
+    return JSON.parse(raw);
+  } catch {
+    return { yesterday: '', today: '', blockers: '', savedAt: '' };
+  }
+}
+
 export function StandupPage() {
   const { workspace: ws } = useCurrentWorkspace();
   const qc = useQueryClient();
-  const { success } = useToast();
+  const { success, error } = useToast();
 
   const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [showHistory, setShowHistory] = useState(false);
   const [viewingReport, setViewingReport] = useState<string | null>(null);
+
+  // Browser timezone (replaces the hardcoded "local time" string)
+  const localTimezone = useMemo(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
+    } catch {
+      return 'UTC';
+    }
+  }, []);
+
+  // Manual-entry composer (Yesterday / Today / Blockers)
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualYesterday, setManualYesterday] = useState('');
+  const [manualToday, setManualToday] = useState('');
+  const [manualBlockers, setManualBlockers] = useState('');
+  const [manualSavedBanner, setManualSavedBanner] = useState<string | null>(null);
+  const [manualFellBackToLocal, setManualFellBackToLocal] = useState(false);
+
+  // Hydrate manual entry from localStorage whenever the date or workspace changes
+  useMemo(() => {
+    if (!ws) return;
+    const entry = loadManualEntry(ws.uuid, reportDate);
+    setManualYesterday(entry.yesterday);
+    setManualToday(entry.today);
+    setManualBlockers(entry.blockers);
+    setManualSavedBanner(entry.savedAt ? `Last saved ${new Date(entry.savedAt).toLocaleString()}` : null);
+  }, [ws?.uuid, reportDate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const manualSaveMut = useMutation({
+    mutationFn: async (body: { yesterday: string; today: string; blockers: string }) => {
+      if (!ws) throw new Error('Workspace not ready');
+      try {
+        return await apiClient.post(`/workspaces/${ws.uuid}/standup/manual`, {
+          reportDate,
+          ...body,
+        });
+      } catch (err) {
+        const msg = (err as Error).message ?? '';
+        if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
+          setManualFellBackToLocal(true);
+          return { persisted: 'local' };
+        }
+        throw err;
+      }
+    },
+    onSuccess: () => {
+      const entry: ManualStandupEntry = {
+        yesterday: manualYesterday,
+        today: manualToday,
+        blockers: manualBlockers,
+        savedAt: new Date().toISOString(),
+      };
+      if (ws) localStorage.setItem(manualStorageKey(ws.uuid, reportDate), JSON.stringify(entry));
+      setManualSavedBanner(`Saved ${new Date(entry.savedAt).toLocaleString()}`);
+      success('Manual standup entry saved');
+    },
+    onError: (err) => error((err as Error).message),
+  });
 
   const generateMut = useMutation({
     mutationFn: () =>
@@ -85,15 +166,95 @@ export function StandupPage() {
         </div>
         <div className="mt-1 text-sm text-slate-400 dark:text-slate-500">{'─'.repeat(30)}</div>
 
+        {/* Manual entry composer (collapsible) */}
+        <div className="mt-4 rounded-md border border-slate-200 dark:border-slate-700" data-cy="manual-entry-section">
+          <button
+            type="button"
+            onClick={() => setManualOpen((v) => !v)}
+            className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
+            aria-expanded={manualOpen}
+            aria-controls="manual-entry-panel"
+            data-cy="manual-entry-toggle"
+          >
+            <span className="flex items-center gap-2">
+              {manualOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              <NotebookPen size={14} />
+              Manual entry
+            </span>
+            {manualSavedBanner && (
+              <span className="truncate text-xs font-normal text-slate-400 dark:text-slate-500">{manualSavedBanner}</span>
+            )}
+          </button>
+          {manualOpen && (
+            <div id="manual-entry-panel" className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700">
+              <div>
+                <label htmlFor="manual-yesterday" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                  Yesterday
+                </label>
+                <Textarea
+                  id="manual-yesterday"
+                  data-cy="manual-yesterday"
+                  value={manualYesterday}
+                  onChange={(e) => setManualYesterday(e.target.value)}
+                  placeholder="What did you finish yesterday?"
+                  className="min-h-[72px]"
+                />
+              </div>
+              <div>
+                <label htmlFor="manual-today" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                  Today
+                </label>
+                <Textarea
+                  id="manual-today"
+                  data-cy="manual-today"
+                  value={manualToday}
+                  onChange={(e) => setManualToday(e.target.value)}
+                  placeholder="What will you focus on today?"
+                  className="min-h-[72px]"
+                />
+              </div>
+              <div>
+                <label htmlFor="manual-blockers" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                  Blockers
+                </label>
+                <Textarea
+                  id="manual-blockers"
+                  data-cy="manual-blockers"
+                  value={manualBlockers}
+                  onChange={(e) => setManualBlockers(e.target.value)}
+                  placeholder="Anything blocking you?"
+                  className="min-h-[72px]"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  data-cy="manual-save-button"
+                  onClick={() => manualSaveMut.mutate({ yesterday: manualYesterday, today: manualToday, blockers: manualBlockers })}
+                  disabled={manualSaveMut.isPending}
+                  className="whitespace-nowrap shrink-0"
+                >
+                  {manualSaveMut.isPending ? 'Saving…' : 'Save'}
+                </Button>
+                {manualFellBackToLocal && (
+                  <span className="text-xs text-amber-600 dark:text-amber-400">
+                    Backend endpoint not available — saved to this browser only.
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <div>
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Date</label>
             <Input type="date" value={reportDate} onChange={(e) => { setReportDate(e.target.value); setViewingReport(null); }} className="w-40" />
           </div>
-          <Button onClick={() => { setViewingReport(null); generateMut.mutate(); }} disabled={generateMut.isPending}>
+          <Button onClick={() => { setViewingReport(null); generateMut.mutate(); }} disabled={generateMut.isPending} className="whitespace-nowrap shrink-0">
             {generateMut.isPending ? 'Generating…' : 'Generate Report'}
           </Button>
-          <Button variant="secondary" onClick={() => setShowHistory(!showHistory)}>
+          <Button variant="secondary" onClick={() => setShowHistory(!showHistory)} className="whitespace-nowrap shrink-0">
             <History size={14} /> {showHistory ? 'Hide' : 'Show'} History
           </Button>
         </div>
@@ -236,7 +397,9 @@ export function StandupPage() {
                 <li className="text-green-600 dark:text-green-400"><CheckCircle2 size={14} className="mr-1 inline" /> No critical action items detected.</li>
               )}
             </ul>
-            <div className="mt-3 text-xs text-slate-400 dark:text-slate-500">⏱️ Report generated at {new Date().toLocaleString()} — local time</div>
+            <div className="mt-3 text-xs text-slate-400 dark:text-slate-500">
+              ⏱️ Report generated at {new Date().toLocaleString()} — All times shown in your local timezone ({localTimezone})
+            </div>
           </Card>
         </>
       )}
