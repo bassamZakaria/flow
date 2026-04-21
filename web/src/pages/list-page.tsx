@@ -18,10 +18,12 @@ import { Button } from '@/ui/primitives/button';
 import { Task, Label } from '@/core/types/domain';
 import { apiClient } from '@/core/api/client';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageSpinner, Spinner } from '@/ui/components/shared/spinner';
 import { SkeletonTable } from '@/ui/components/shared/skeleton';
+import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
+import { useToast } from '@/ui/components/shared/toast';
 
-function exportTasksCsv(tasks: Task[], projectKey: string) {
+function tasksToCsv(tasks: Task[], projectKey: string): string {
   const headers = ['Key', 'Title', 'Type', 'Status', 'Priority', 'Assignee', 'Estimate (hrs)', 'Due Date', 'Start Date', 'Description'];
   const rows = tasks.map(t => [
     `${projectKey}-${t.taskNumber}`,
@@ -35,14 +37,43 @@ function exportTasksCsv(tasks: Task[], projectKey: string) {
     t.startDate ? new Date(t.startDate).toISOString().slice(0, 10) : '',
     `"${(t.description || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`,
   ]);
-  const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+  return [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+}
+
+function downloadCsv(csv: string, filename: string) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${projectKey}-tasks.csv`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+const EXPORT_PAGE_SIZE = 200;
+
+async function fetchAllFilteredTasks(
+  projectUuid: string,
+  filterParams: ListTasksParams,
+  onProgress?: (loaded: number, total: number) => void,
+): Promise<Task[]> {
+  const all: Task[] = [];
+  let page = 1;
+  let total = Infinity;
+  while (all.length < total) {
+    const res = await tasksApi.listForProject(projectUuid, {
+      ...filterParams,
+      page,
+      pageSize: EXPORT_PAGE_SIZE,
+    });
+    total = res.meta?.total ?? res.items.length;
+    all.push(...res.items);
+    onProgress?.(all.length, total);
+    if (res.items.length < EXPORT_PAGE_SIZE) break;
+    page += 1;
+    if (page > 100) break; // safety cap
+  }
+  return all;
 }
 
 export function ListPage() {
@@ -83,6 +114,37 @@ export function ListPage() {
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const { error: toastError } = useToast();
+
+  async function handleExport() {
+    if (!projectUuid || !project) return;
+    setExporting(true);
+    setExportProgress({ loaded: 0, total: 0 });
+    try {
+      const filterParams: ListTasksParams = {
+        q: debouncedSearch || undefined,
+        status: filters.status || undefined,
+        priority: filters.priority || undefined,
+        type: filters.type || undefined,
+        phase: filters.phase || undefined,
+        labelUuid: filters.label || undefined,
+        sort: filters.sort || undefined,
+        order: filters.order || undefined,
+      };
+      const allTasks = await fetchAllFilteredTasks(projectUuid, filterParams, (loaded, total) => {
+        setExportProgress({ loaded, total });
+      });
+      const csv = tasksToCsv(allTasks, project.key);
+      downloadCsv(csv, `${project.key}-tasks.csv`);
+    } catch (err) {
+      toastError(`Export failed: ${(err as Error).message ?? 'unknown error'}`);
+    } finally {
+      setExporting(false);
+      setExportProgress(null);
+    }
+  }
 
   const TOGGLEABLE_COLUMNS = [
     { key: 'type', label: 'Type' },
@@ -208,8 +270,23 @@ export function ListPage() {
           >
             <AlignJustify size={14} /> <span className="hidden sm:inline">{density === 'compact' ? 'Compact' : 'Comfortable'}</span>
           </Button>
-          <Button variant="secondary" size="sm" onClick={() => exportTasksCsv(tasks, project.key)}>
-            <Download size={14} /> <span className="hidden sm:inline">Export CSV</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleExport}
+            disabled={exporting}
+            data-cy="export-csv-button"
+            aria-label="Export all filtered tasks to CSV"
+            className="whitespace-nowrap shrink-0"
+          >
+            {exporting ? <Spinner size="sm" /> : <Download size={14} />}
+            <span className="hidden sm:inline">
+              {exporting
+                ? exportProgress && exportProgress.total > 0
+                  ? `Exporting ${exportProgress.loaded}/${exportProgress.total}`
+                  : 'Exporting…'
+                : 'Export CSV'}
+            </span>
           </Button>
           <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
