@@ -1,6 +1,6 @@
 /**
  * Fractional indexing helpers for kanban position.
- * See ARCHITECTURE.md §13.
+ * See docs/architecture.md §11.
  */
 
 export const POSITION_STEP = 1000;

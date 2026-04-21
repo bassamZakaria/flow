@@ -92,7 +92,7 @@ export class Task extends BaseDeletableEntity {
   @Column({ type: 'int', default: 0 })
   estimatedTotalMinutes!: number;
 
-  // Fractional indexing — see ARCHITECTURE.md §13.
+  // Fractional indexing — see docs/architecture.md §11.
   // SQLite stores this as REAL (double), Postgres as decimal.
   @Column({ type: 'float', default: 0 })
   position!: number;

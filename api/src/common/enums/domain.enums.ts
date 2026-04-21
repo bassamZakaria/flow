@@ -1,6 +1,6 @@
 // -----------------------------------------------------------------------------
 // Domain enums — single source of truth for all status values in the system.
-// Mirrors §3 "Key Enums" in ARCHITECTURE.md.
+// Mirrors §3 "Key Enums" in docs/architecture.md.
 // -----------------------------------------------------------------------------
 
 // ------------------ Workspace / project ------------------
