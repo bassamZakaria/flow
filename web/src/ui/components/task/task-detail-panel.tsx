@@ -46,7 +46,7 @@ import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
 import { PhaseSection } from './phase-section';
 import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
-import { InlineEmpty } from '../shared/empty-state';
+import { DetailSection } from './detail-section';
 
 interface Props {
   task: Task | null;
@@ -639,23 +639,16 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
   };
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          <GitPullRequest size={12} />
-          Pull Requests
-          {prList.length > 0 && (
-            <span className="ml-1 font-normal">({prList.length})</span>
-          )}
-        </div>
-        <button
-          onClick={() => setShowAdd(!showAdd)}
-          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700"
-        >
-          <Plus size={14} />
-        </button>
-      </div>
-
+    <DetailSection
+      icon={GitPullRequest}
+      title="Pull Requests"
+      count={prList.length}
+      action={
+        <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
+          <Plus size={14} /> Link
+        </Button>
+      }
+    >
       {showAdd && (
         <form onSubmit={handleAdd} className="mb-2 flex gap-2">
           <Input
@@ -702,7 +695,7 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
           ))}
         </ul>
       )}
-    </div>
+    </DetailSection>
   );
 }
 
@@ -742,22 +735,25 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
   const totalCount = (subtasks ?? []).length;
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <Layers size={16} />
-          Subtasks
+    <DetailSection
+      icon={Layers}
+      title="Subtasks"
+      count={totalCount}
+      action={
+        <div className="flex items-center gap-2">
           {totalCount > 0 && (
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {doneCount}/{totalCount} done
             </span>
           )}
+          <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
+            <Plus size={14} /> Add
+          </Button>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
-          <Plus size={14} /> Add
-        </Button>
-      </div>
-
+      }
+      isEmpty={totalCount === 0 && !showAdd}
+      emptyLabel={<>No subtasks yet — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add</strong> to create one</>}
+    >
       {/* Progress bar */}
       {totalCount > 0 && (
         <div className="mb-3 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700">
@@ -788,50 +784,47 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
       )}
 
       {/* Subtask list */}
-      <div className="space-y-1">
-        {(subtasks ?? []).map((sub) => (
-          <div
-            key={sub.uuid}
-            className="flex items-center gap-3 rounded-md border border-slate-100 px-3 py-2 dark:border-slate-700"
-          >
-            {sub.overallStatus === 'DONE' ? (
-              <CheckCircle2 size={16} className="shrink-0 text-green-500" />
-            ) : (
-              <Circle size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                  {formatTaskNumber(projectKey, sub.taskNumber)}
-                </span>
-                <span className={`truncate text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
-                  {sub.title}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Badge tone={priorityColor(sub.priority)} className="text-xs">
-                {humanizeStatus(sub.priority)}
-              </Badge>
-              <Badge tone={statusColor(sub.overallStatus)} className="text-xs">
-                {humanizeStatus(sub.overallStatus)}
-              </Badge>
-              {sub.assignee && (
-                <Avatar
-                  name={`${sub.assignee.firstName} ${sub.assignee.lastName}`}
-                  size="sm"
-                />
+      {totalCount > 0 && (
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {(subtasks ?? []).map((sub) => (
+            <li
+              key={sub.uuid}
+              className="flex items-center gap-3 py-2"
+            >
+              {sub.overallStatus === 'DONE' ? (
+                <CheckCircle2 size={16} className="shrink-0 text-green-500" />
+              ) : (
+                <Circle size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
               )}
-            </div>
-          </div>
-        ))}
-        {(subtasks ?? []).length === 0 && !showAdd && (
-          <InlineEmpty icon={Layers}>
-            No subtasks yet — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add</strong> to create one
-          </InlineEmpty>
-        )}
-      </div>
-    </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {formatTaskNumber(projectKey, sub.taskNumber)}
+                  </span>
+                  <span className={`truncate text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
+                    {sub.title}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Badge tone={priorityColor(sub.priority)} className="text-xs">
+                  {humanizeStatus(sub.priority)}
+                </Badge>
+                <Badge tone={statusColor(sub.overallStatus)} className="text-xs">
+                  {humanizeStatus(sub.overallStatus)}
+                </Badge>
+                {sub.assignee && (
+                  <Avatar
+                    name={`${sub.assignee.firstName} ${sub.assignee.lastName}`}
+                    size="sm"
+                  />
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DetailSection>
   );
 }
 
@@ -850,16 +843,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
   );
 
   return (
-    <div>
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        <Eye size={12} />
-        Watchers
-        {watcherList.length > 0 && (
-          <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-600 dark:bg-slate-600 dark:text-slate-300">
-            {watcherList.length}
-          </span>
-        )}
-      </div>
+    <DetailSection icon={Eye} title="Watchers" count={watcherList.length}>
       <div className="flex flex-wrap items-center gap-2">
         {watcherList.map((u) => (
           <span
@@ -897,7 +881,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
           ))}
         </Select>
       </div>
-    </div>
+    </DetailSection>
   );
 }
 

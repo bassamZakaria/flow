@@ -10,7 +10,7 @@ import {
 } from '@/core/hooks/use-tasks';
 import { Button } from '@/ui/primitives/button';
 import { Input } from '@/ui/primitives/input';
-import { InlineEmpty } from '@/ui/components/shared/empty-state';
+import { DetailSection } from './detail-section';
 
 interface Props {
   taskUuid: string;
@@ -33,19 +33,20 @@ export function ChecklistSection({ taskUuid }: Props) {
   if (!checklists) return null;
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <CheckSquare size={16} />
-          Checklists
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => setShowNewCl(!showNewCl)}>
+    <DetailSection
+      icon={CheckSquare}
+      title="Checklists"
+      count={checklists.length}
+      action={
+        <Button size="sm" variant="ghost" onClick={() => setShowNewCl((v) => !v)}>
           <Plus size={14} /> Add checklist
         </Button>
-      </div>
-
+      }
+      isEmpty={checklists.length === 0 && !showNewCl}
+      emptyLabel={<>No checklists — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add checklist</strong> to create one</>}
+    >
       {showNewCl && (
-        <form onSubmit={handleAddChecklist} className="flex gap-2">
+        <form onSubmit={handleAddChecklist} className="mb-3 flex gap-2">
           <Input
             value={newClName}
             onChange={(e) => setNewClName(e.target.value)}
@@ -58,16 +59,12 @@ export function ChecklistSection({ taskUuid }: Props) {
         </form>
       )}
 
-      {checklists.map((cl) => (
-        <ChecklistCard key={cl.uuid} checklist={cl} />
-      ))}
-
-      {checklists.length === 0 && !showNewCl && (
-        <InlineEmpty icon={CheckSquare}>
-          No checklists — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add checklist</strong> to create one
-        </InlineEmpty>
-      )}
-    </div>
+      <div className="space-y-3">
+        {checklists.map((cl) => (
+          <ChecklistCard key={cl.uuid} checklist={cl} />
+        ))}
+      </div>
+    </DetailSection>
   );
 }
 
@@ -90,8 +87,8 @@ function ChecklistCard({ checklist }: { checklist: TaskChecklist }) {
   }
 
   return (
-    <div className="rounded-md border border-slate-100 p-3 dark:border-slate-700">
-      <div className="mb-2 flex items-center justify-between">
+    <div>
+      <div className="mb-1.5 flex items-center justify-between">
         <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
           {checklist.name}
           {total > 0 && (
@@ -102,7 +99,6 @@ function ChecklistCard({ checklist }: { checklist: TaskChecklist }) {
         </div>
       </div>
 
-      {/* Progress bar */}
       {total > 0 && (
         <div className="mb-2 h-1 w-full rounded-full bg-slate-200 dark:bg-slate-700">
           <div
@@ -112,7 +108,6 @@ function ChecklistCard({ checklist }: { checklist: TaskChecklist }) {
         </div>
       )}
 
-      {/* Items */}
       <div className="space-y-0.5">
         {checklist.items.map((item) => (
           <div key={item.uuid} className="group flex items-center gap-2 rounded px-1 py-1 hover:bg-slate-50 dark:hover:bg-slate-700/50">
@@ -136,7 +131,6 @@ function ChecklistCard({ checklist }: { checklist: TaskChecklist }) {
         ))}
       </div>
 
-      {/* Add item */}
       {showAdd ? (
         <form onSubmit={handleAdd} className="mt-2 flex gap-2">
           <Input

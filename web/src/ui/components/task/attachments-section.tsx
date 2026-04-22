@@ -9,7 +9,7 @@ import {
 import { useUsers } from '@/core/hooks/use-users';
 import { Button } from '@/ui/primitives/button';
 import { Spinner } from '@/ui/components/shared/spinner';
-import { InlineEmpty } from '@/ui/components/shared/empty-state';
+import { DetailSection } from './detail-section';
 
 interface Props {
   taskUuid: string;
@@ -108,20 +108,12 @@ export function AttachmentsSection({ taskUuid }: Props) {
   const list = attachments ?? [];
 
   return (
-    <div data-cy="attachments-section">
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          <Paperclip size={12} />
-          Attachments
-          {list.length > 0 && (
-            <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-600 dark:bg-slate-600 dark:text-slate-300">
-              {list.length}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Drop zone / choose file */}
+    <DetailSection
+      icon={Paperclip}
+      title="Attachments"
+      count={list.length}
+      dataCy="attachments-section"
+    >
       <div
         data-cy="attachments-dropzone"
         onDrop={onDrop}
@@ -172,7 +164,6 @@ export function AttachmentsSection({ taskUuid }: Props) {
         </div>
       )}
 
-      {/* List */}
       {isLoading ? (
         <div className="py-4"><Spinner size="sm" /></div>
       ) : list.length > 0 ? (
@@ -187,9 +178,11 @@ export function AttachmentsSection({ taskUuid }: Props) {
           ))}
         </ul>
       ) : (
-        <InlineEmpty icon={Paperclip}>No attachments yet</InlineEmpty>
+        <p className="py-2 text-center text-xs text-slate-400 dark:text-slate-500">
+          No attachments yet
+        </p>
       )}
-    </div>
+    </DetailSection>
   );
 }
 

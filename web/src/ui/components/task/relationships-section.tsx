@@ -4,8 +4,8 @@ import { useRelationships, useAddRelationship, useRemoveRelationship, useTasksFo
 import { Badge } from '../shared/badge';
 import { Button } from '@/ui/primitives/button';
 import { Select } from '@/ui/primitives/input';
-import { InlineEmpty } from '@/ui/components/shared/empty-state';
 import { formatTaskNumber, humanizeStatus, statusColor } from '@/core/utils/formatters';
+import { DetailSection } from './detail-section';
 
 interface Props {
   taskUuid: string;
@@ -19,7 +19,6 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
   const removeRel = useRemoveRelationship();
   const [showAdd, setShowAdd] = useState(false);
 
-  // Load tasks from same project for the picker
   const { data: tasksData } = useTasksForProject(showAdd ? projectUuid : undefined, { pageSize: 100 });
   const availableTasks = (tasksData?.items ?? []).filter(
     (t) => t.uuid !== taskUuid && !(relationships ?? []).some((r) => r.task.uuid === t.uuid),
@@ -27,21 +26,21 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
 
   if (!relationships) return null;
 
+  const hasItems = relationships.length > 0;
+
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <Link2 size={16} />
-          Linked Tasks
-          {relationships.length > 0 && (
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{relationships.length}</span>
-          )}
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
+    <DetailSection
+      icon={Link2}
+      title="Linked Tasks"
+      count={relationships.length}
+      action={
+        <Button size="sm" variant="ghost" onClick={() => setShowAdd((v) => !v)}>
           <Plus size={14} /> Link
         </Button>
-      </div>
-
+      }
+      isEmpty={!hasItems && !showAdd}
+      emptyLabel={<>No linked tasks — click <strong className="font-medium text-slate-500 dark:text-slate-400">Link</strong> to connect related tasks</>}
+    >
       {showAdd && (
         <div className="mb-3">
           <Select
@@ -64,7 +63,7 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
         </div>
       )}
 
-      {relationships.length > 0 && (
+      {hasItems && (
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {relationships.map((rel) => (
             <div
@@ -92,12 +91,6 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
           ))}
         </div>
       )}
-
-      {relationships.length === 0 && !showAdd && (
-        <InlineEmpty icon={Link2}>
-          No linked tasks — click <strong className="font-medium text-slate-500 dark:text-slate-400">Link</strong> to connect related tasks
-        </InlineEmpty>
-      )}
-    </div>
+    </DetailSection>
   );
 }
