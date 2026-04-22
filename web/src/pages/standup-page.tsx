@@ -94,7 +94,22 @@ export function StandupPage() {
     enabled: !!viewingReport,
   });
 
-  const report: StandupData | undefined = viewingReport ? savedReport?.parsed : generateQuery.data;
+  const rawReport: StandupData | undefined = viewingReport ? savedReport?.parsed : generateQuery.data;
+
+  // Older compiled API builds and pre-2026-04-22 saved reports do not include
+  // manualEntry / suggestions per member. Normalize so the rest of the page
+  // can access them without null checks.
+  const report: StandupData | undefined = useMemo(() => {
+    if (!rawReport) return undefined;
+    return {
+      ...rawReport,
+      members: (rawReport.members ?? []).map((m) => ({
+        ...m,
+        manualEntry: m.manualEntry ?? { yesterday: '', today: '', blockers: '' },
+        suggestions: m.suggestions ?? { yesterday: '', today: '', blockers: '' },
+      })),
+    };
+  }, [rawReport]);
 
   // Regenerate when the auto-fetch completes (so history sees a fresh row)
   useEffect(() => {
