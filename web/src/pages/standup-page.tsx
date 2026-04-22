@@ -60,7 +60,6 @@ export function StandupPage() {
   const { success, error } = useToast();
 
   const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [showHistory, setShowHistory] = useState(false);
   const [viewingReport, setViewingReport] = useState<string | null>(null);
 
   const localTimezone = useMemo(() => {
@@ -167,7 +166,35 @@ export function StandupPage() {
   if (!ws) return <PageSpinner label="Loading workspace…" />;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <aside className="order-last lg:order-first">
+        <Card className="p-4 lg:sticky lg:top-4">
+          <h3 className="mb-3 flex items-center gap-1 text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <History size={14} /> Report History
+          </h3>
+          {(history ?? []).length === 0 ? (
+            <div className="text-sm text-slate-500 dark:text-slate-400">No saved reports yet.</div>
+          ) : (
+            <div className="max-h-[70vh] space-y-1 overflow-y-auto pr-1">
+              {(history ?? []).map((h) => (
+                <button
+                  key={h.uuid}
+                  onClick={() => { setViewingReport(h.uuid); setReportDate(h.reportDate); setManualHydratedFor(null); }}
+                  className={`flex w-full flex-col items-start gap-0.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 ${viewingReport === h.uuid ? 'bg-brand-500/10 text-brand-400' : 'text-slate-700 dark:text-slate-300'}`}
+                >
+                  <span className="truncate font-medium">{h.reportDate}</span>
+                  <span className="truncate text-xs text-slate-400">
+                    {h.totalMembers} members · {formatDuration(h.totalMinutesLogged)}
+                    {h.totalOverdue > 0 && <span className="ml-1 text-red-500">· {h.totalOverdue} overdue</span>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </Card>
+      </aside>
+
+      <div className="space-y-6">
       <Card className="p-6">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Daily Standup Summary</h1>
         <div className="mt-1 flex items-center gap-2 text-slate-500 dark:text-slate-400">
@@ -281,38 +308,8 @@ export function StandupPage() {
           >
             {generateQuery.isFetching ? 'Regenerating…' : 'Regenerate'}
           </Button>
-          <Button variant="secondary" onClick={() => setShowHistory(!showHistory)} className="whitespace-nowrap shrink-0">
-            <History size={14} /> {showHistory ? 'Hide' : 'Show'} History
-          </Button>
         </div>
       </Card>
-
-      {showHistory && (
-        <Card className="p-4">
-          <h3 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-300">
-            <History size={14} className="mr-1 inline" /> Report History
-          </h3>
-          {(history ?? []).length === 0 ? (
-            <div className="text-sm text-slate-500 dark:text-slate-400">No saved reports yet.</div>
-          ) : (
-            <div className="space-y-1">
-              {(history ?? []).map((h) => (
-                <button
-                  key={h.uuid}
-                  onClick={() => { setViewingReport(h.uuid); setReportDate(h.reportDate); setManualHydratedFor(null); }}
-                  className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 ${viewingReport === h.uuid ? 'bg-brand-500/10 text-brand-400' : 'text-slate-700 dark:text-slate-300'}`}
-                >
-                  <span>{h.reportDate}</span>
-                  <span className="text-xs text-slate-400">
-                    {h.totalMembers} members · {formatDuration(h.totalMinutesLogged)}
-                    {h.totalOverdue > 0 && <span className="ml-1 text-red-500">· {h.totalOverdue} overdue</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </Card>
-      )}
 
       {generateQuery.isFetching && !report && <PageSpinner label="Generating standup…" />}
 
@@ -441,6 +438,7 @@ export function StandupPage() {
           </Card>
         </>
       )}
+      </div>
     </div>
   );
 }
