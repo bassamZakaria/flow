@@ -28,13 +28,6 @@ export interface ClickUpImportProject {
   color?: string;
 }
 
-export interface ClickUpImportLabel {
-  id: string;
-  workspaceId: string;
-  name: string;
-  color?: string;
-}
-
 export interface ClickUpImportTask {
   id: string;
   projectId: string;
@@ -47,7 +40,6 @@ export interface ClickUpImportTask {
   creatorId?: string;
   dueDate?: string;
   startDate?: string;
-  labelIds?: string[];
 }
 
 export interface ClickUpImportComment {
@@ -72,7 +64,6 @@ export interface ClickUpImportPayload {
   users?: ClickUpImportUser[];
   workspaces?: ClickUpImportWorkspace[];
   projects?: ClickUpImportProject[];
-  labels?: ClickUpImportLabel[];
   tasks?: ClickUpImportTask[];
   comments?: ClickUpImportComment[];
   timeEntries?: ClickUpImportTimeEntry[];
@@ -82,7 +73,6 @@ export interface ImportCounts {
   users: { created: number; updated: number };
   workspaces: { created: number; updated: number };
   projects: { created: number; updated: number };
-  labels: { created: number; updated: number };
   tasks: { created: number; updated: number };
   comments: { created: number; updated: number };
   timeEntries: { created: number; updated: number };

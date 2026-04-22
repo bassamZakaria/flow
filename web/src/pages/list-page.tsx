@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { AlignJustify, BarChart3, Calendar, Columns, Download, Plus, Star, Trello } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
@@ -15,9 +14,7 @@ import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { FilterBar, FilterState, useFilterState } from '@/ui/components/shared/filter-bar';
 import { Pagination } from '@/ui/components/shared/pagination';
 import { Button } from '@/ui/primitives/button';
-import { Task, Label } from '@/core/types/domain';
-import { apiClient } from '@/core/api/client';
-import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { Task } from '@/core/types/domain';
 import { PageSpinner, Spinner } from '@/ui/components/shared/spinner';
 import { SkeletonTable } from '@/ui/components/shared/skeleton';
 import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
@@ -79,7 +76,6 @@ async function fetchAllFilteredTasks(
 export function ListPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
-  const { workspace: ws } = useCurrentWorkspace();
   const flags = useFeatureFlags();
 
   const [page, setPage] = useState(1);
@@ -99,18 +95,11 @@ export function ListPage() {
     priority: filters.priority || undefined,
     type: filters.type || undefined,
     phase: filters.phase || undefined,
-    labelUuid: filters.label || undefined,
     sort: filters.sort || undefined,
     order: filters.order || undefined,
   });
   const tasks = tasksData?.items ?? [];
   const total = tasksData?.meta?.total ?? 0;
-
-  const { data: labels } = useQuery({
-    queryKey: ['labels', ws?.uuid],
-    queryFn: () => apiClient.get<Label[]>(`/workspaces/${ws!.uuid}/labels`),
-    enabled: !!ws,
-  });
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -129,7 +118,6 @@ export function ListPage() {
         priority: filters.priority || undefined,
         type: filters.type || undefined,
         phase: filters.phase || undefined,
-        labelUuid: filters.label || undefined,
         sort: filters.sort || undefined,
         order: filters.order || undefined,
       };
@@ -294,7 +282,7 @@ export function ListPage() {
         </div>
       </div>
 
-      <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} projectUuid={projectUuid} />
+      <FilterBar value={filters} onChange={setFilters} projectUuid={projectUuid} />
 
       {tasksLoading ? (
         <SkeletonTable rows={8} />

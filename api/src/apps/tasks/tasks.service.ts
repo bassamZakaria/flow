@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, In, Repository } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { TaskLabel } from '@/data-service/entities/task/task-label.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
 import { TaskAttachment } from '@/data-service/entities/task/task-attachment.entity';
 import { TaskDependency } from '@/data-service/entities/task/task-dependency.entity';
@@ -10,7 +9,6 @@ import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { ProjectList } from '@/data-service/entities/project/project-list.entity';
-import { Label } from '@/data-service/entities/label/label.entity';
 import {
   DependencyType,
   LifecycleStepKey,
@@ -23,7 +21,6 @@ import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '../activity/activity.service';
 import { ProjectsService } from '../projects/projects.service';
 import { UsersService } from '../users/users.service';
-import { LabelsService } from '../labels/labels.service';
 import {
   BulkUpdateTasksDto,
   CreateChecklistDto,
@@ -54,7 +51,6 @@ import { computeNewPosition } from './utils/fractional-position';
 export class TasksService {
   constructor(
     @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
-    @InjectRepository(TaskLabel) private readonly taskLabelRepo: Repository<TaskLabel>,
     @InjectRepository(TaskComment) private readonly commentRepo: Repository<TaskComment>,
     @InjectRepository(TaskAttachment) private readonly attachmentRepo: Repository<TaskAttachment>,
     @InjectRepository(TaskDependency) private readonly dependencyRepo: Repository<TaskDependency>,
@@ -66,7 +62,6 @@ export class TasksService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly projectsService: ProjectsService,
     private readonly usersService: UsersService,
-    private readonly labelsService: LabelsService,
     private readonly lifecycle: TaskLifecycleService,
     private readonly activityService: ActivityService,
   ) {}
@@ -78,9 +73,6 @@ export class TasksService {
     const project = await this.projectsService.findByUuid(dto.projectUuid);
     const creator = dto.creatorUuid ? await this.usersService.findByUuid(dto.creatorUuid) : null;
     const assignee = dto.assigneeUuid ? await this.usersService.findByUuid(dto.assigneeUuid) : null;
-    const labels = dto.labelUuids?.length
-      ? await this.labelsService.findByUuids(dto.labelUuids)
-      : [];
     const parent = dto.parentTaskUuid
       ? await this.taskRepo.findOne({ where: { uuid: dto.parentTaskUuid } })
       : null;
@@ -141,14 +133,6 @@ export class TasksService {
         overallStatus: TaskOverallStatus.Todo,
       });
       const saved = await manager.save(Task, task);
-
-      // Labels
-      if (labels.length) {
-        await manager.save(
-          TaskLabel,
-          labels.map((l) => manager.create(TaskLabel, { taskId: saved.id, labelId: l.id })),
-        );
-      }
 
       // Multiple assignees
       const assigneeUuids = dto.assigneeUuids ?? (dto.assigneeUuid ? [dto.assigneeUuid] : []);
@@ -250,13 +234,6 @@ export class TasksService {
     if (dto.priority) qb.andWhere('t.priority = :priority', { priority: dto.priority });
     if (dto.phase) {
       qb.andWhere('t.current_phase = :phase', { phase: dto.phase });
-    }
-    if (dto.labelUuid) {
-      qb.andWhere(
-        `EXISTS (SELECT 1 FROM task_label tl JOIN label l ON l.id = tl.label_id
-                 WHERE tl.task_id = t.id AND l.uuid = :luuid)`,
-        { luuid: dto.labelUuid },
-      );
     }
     if (dto.assigneeUuid) {
       qb.andWhere(
@@ -386,8 +363,7 @@ export class TasksService {
 
   async findHydrated(uuid: string): Promise<Record<string, unknown>> {
     const task = await this.findByUuid(uuid);
-    const [labelRows, comments, attachments, outDeps, inDeps, subtasks, parentTask, checklists, assigneeRows, relationships, watchers] = await Promise.all([
-      this.taskLabelRepo.find({ where: { taskId: task.id }, relations: { label: true } }),
+    const [comments, attachments, outDeps, inDeps, subtasks, parentTask, checklists, assigneeRows, relationships, watchers] = await Promise.all([
       this.commentRepo.find({
         where: { taskId: task.id },
         relations: { author: true },
@@ -417,7 +393,6 @@ export class TasksService {
     ]);
     return {
       ...task,
-      labels: labelRows.map((r) => r.label),
       comments,
       attachments,
       dependencies: {
@@ -497,16 +472,6 @@ export class TasksService {
         });
       }
 
-      if (dto.labelUuids !== undefined) {
-        await manager.delete(TaskLabel, { taskId: saved.id });
-        if (dto.labelUuids.length) {
-          const labels = await manager.find(Label, { where: { uuid: In(dto.labelUuids) } });
-          await manager.save(
-            TaskLabel,
-            labels.map((l) => manager.create(TaskLabel, { taskId: saved.id, labelId: l.id })),
-          );
-        }
-      }
       if (dto.assigneeUuids !== undefined) {
         await manager.delete(TaskAssignee, { taskId: saved.id });
         if (dto.assigneeUuids.length) {
@@ -595,14 +560,6 @@ export class TasksService {
     });
     const spawned = await manager.save(Task, clone);
 
-    // Copy labels
-    const labels = await manager.find(TaskLabel, { where: { taskId: source.id } });
-    if (labels.length) {
-      await manager.save(
-        TaskLabel,
-        labels.map((l) => manager.create(TaskLabel, { taskId: spawned.id, labelId: l.labelId })),
-      );
-    }
     // Copy multi-assignees
     const extraAssignees = await manager.find(TaskAssignee, { where: { taskId: source.id } });
     if (extraAssignees.length) {

@@ -24,7 +24,6 @@ const GLOBAL_ROUTES = [
   { name: 'Squads', path: '/squads' },
   { name: 'Workload', path: '/workload' },
   { name: 'Standup', path: '/standup' },
-  { name: 'Labels', path: '/labels' },
   { name: 'Members', path: '/members' },
   { name: 'Import', path: '/import' },
   { name: 'Profile', path: '/profile' },

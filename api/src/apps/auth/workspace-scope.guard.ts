@@ -56,7 +56,6 @@ type RouteKind =
   | 'relationship'
   | 'lifecycle-step'
   | 'list'
-  | 'label'
   | 'time-entry'
   | 'saved-view'
   | null;
@@ -195,7 +194,6 @@ export class WorkspaceScopeGuard implements CanActivate {
         case 'relationships': return 'relationship';
         case 'lifecycle-steps': return 'lifecycle-step';
         case 'lists': return 'list';
-        case 'labels': return 'label';
         case 'time-entries': return 'time-entry';
         case 'saved-views': return 'saved-view';
       }
@@ -288,9 +286,6 @@ export class WorkspaceScopeGuard implements CanActivate {
         FROM project_list pl JOIN project p ON p.id = pl.project_id
         WHERE pl.uuid = ? LIMIT 1
       `,
-      label: `
-        SELECT workspace_id FROM label WHERE uuid = ? LIMIT 1
-      `,
       'time-entry': `
         SELECT p.workspace_id AS workspace_id
         FROM time_entry e
@@ -308,9 +303,6 @@ export class WorkspaceScopeGuard implements CanActivate {
       const id = rows[0]?.workspace_id ?? null;
       return typeof id === 'number' ? id : null;
     } catch {
-      // If a referenced table doesn't exist (label doesn't have workspace_id on
-      // some schemas, for example), fall through to "unresolved" so the guard
-      // doesn't 500. Downstream code will return 404 on the missing entity.
       return null;
     }
   }

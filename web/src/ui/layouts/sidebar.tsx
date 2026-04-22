@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Layers, LayoutDashboard, Plane, Star, Tag, Users, Users2, X } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Layers, LayoutDashboard, Plane, Star, Users, Users2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
@@ -33,7 +33,6 @@ const NAV: NavItem[] = [
   { to: '/squads',      label: 'Squads',          icon: Users2, flag: 'squadsEnabled' },
   { to: '/workload',    label: 'Workload',        icon: Users, flag: 'workloadEnabled' },
   { to: '/standup',     label: 'Daily Standup',   icon: CalendarClock, flag: 'standupEnabled' },
-  { to: '/labels',      label: 'Labels',          icon: Tag },
   { to: '/members',     label: 'Members',         icon: Users },
   { to: '/import',      label: 'Import ClickUp',  icon: Download, flag: 'importEnabled' },
 ];

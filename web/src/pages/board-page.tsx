@@ -1,11 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import { BarChart3, Calendar, List, Plus, Star } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useBoardsForProject, useBoard } from '@/core/hooks/use-boards';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
-import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
@@ -16,14 +14,12 @@ import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
 import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { FilterBar, useFilterState } from '@/ui/components/shared/filter-bar';
 import { Button } from '@/ui/primitives/button';
-import { Task, Label } from '@/core/types/domain';
-import { apiClient } from '@/core/api/client';
+import { Task } from '@/core/types/domain';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 
 export function BoardPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
-  const { workspace: ws } = useCurrentWorkspace();
   const { data: boards } = useBoardsForProject(projectUuid);
   const defaultBoard = boards?.find((b) => b.isDefault) ?? boards?.[0];
   const { data: board } = useBoard(defaultBoard?.uuid);
@@ -39,15 +35,8 @@ export function BoardPage() {
     priority: filters.priority || undefined,
     type: filters.type || undefined,
     phase: filters.phase || undefined,
-    labelUuid: filters.label || undefined,
   });
   const tasks = tasksData?.items ?? [];
-
-  const { data: labels } = useQuery({
-    queryKey: ['labels', ws?.uuid],
-    queryFn: () => apiClient.get<Label[]>(`/workspaces/${ws!.uuid}/labels`),
-    enabled: !!ws,
-  });
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -100,7 +89,7 @@ export function BoardPage() {
         </div>
       </div>
 
-      <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} projectUuid={projectUuid} />
+      <FilterBar value={filters} onChange={setFilters} projectUuid={projectUuid} />
 
       <div className="mt-3 flex-1 overflow-hidden">
         <KanbanBoard

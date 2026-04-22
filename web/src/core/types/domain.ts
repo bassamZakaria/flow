@@ -161,14 +161,6 @@ export interface Board {
   columns?: BoardColumn[];
 }
 
-export interface Label {
-  id: number;
-  uuid: string;
-  name: string;
-  color: string;
-  workspaceId: number;
-}
-
 export interface ProjectList {
   id: number;
   uuid: string;
@@ -273,7 +265,6 @@ export interface Task {
   originalDueDate?: string | null;
   startDate?: string | null;
   originalStartDate?: string | null;
-  labels?: Label[];
   subtasks?: Task[];
   subtaskCount?: number;
   recurrence?: string | null;

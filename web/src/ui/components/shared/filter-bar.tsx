@@ -13,22 +13,20 @@ export interface FilterState {
   type: string;
   phase: string;
   assignee: string;
-  label: string;
   sort: string;
   order: string;
   groupBy: string;
 }
 
-const EMPTY: FilterState = { q: '', status: '', priority: '', type: '', phase: '', assignee: '', label: '', sort: '', order: 'ASC', groupBy: '' };
+const EMPTY: FilterState = { q: '', status: '', priority: '', type: '', phase: '', assignee: '', sort: '', order: 'ASC', groupBy: '' };
 
 interface Props {
   value: FilterState;
   onChange: (f: FilterState) => void;
-  labels?: Array<{ uuid: string; name: string; color: string }>;
   projectUuid?: string;
 }
 
-export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) {
+export function FilterBar({ value, onChange, projectUuid }: Props) {
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
 
@@ -39,7 +37,6 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
     (value.type !== '' ? 1 : 0) +
     (value.phase !== '' ? 1 : 0) +
     (value.assignee !== '' ? 1 : 0) +
-    (value.label !== '' ? 1 : 0) +
     (value.groupBy !== '' ? 1 : 0);
   const sortActive = value.sort !== '' || value.order !== 'ASC';
   const hasFilters = activeFilterCount > 0 || sortActive;
@@ -312,15 +309,6 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
           </div>
         )}
       </div>
-
-      {labels.length > 0 && (
-        <Select value={value.label} onChange={(e) => onChange({ ...value, label: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
-          <option value="">All tags</option>
-          {labels.map((l) => (
-            <option key={l.uuid} value={l.uuid}>{l.name}</option>
-          ))}
-        </Select>
-      )}
 
       <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-600" />
 

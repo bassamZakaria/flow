@@ -77,22 +77,6 @@ export const BOARD = {
   ],
 };
 
-export const LABEL_1 = {
-  id: 1,
-  uuid: 'label-1',
-  name: 'Frontend',
-  color: '#3b82f6',
-  workspaceId: 1,
-};
-
-export const LABEL_2 = {
-  id: 2,
-  uuid: 'label-2',
-  name: 'Backend',
-  color: '#22c55e',
-  workspaceId: 1,
-};
-
 export const TASK_1 = {
   id: 1,
   uuid: 'task-1',
@@ -115,7 +99,6 @@ export const TASK_1 = {
   originalDueDate: '2026-05-15',
   startDate: '2026-04-20',
   originalStartDate: '2026-04-20',
-  labels: [LABEL_1],
   subtasks: [],
   subtaskCount: 0,
   currentPhase: 'DESIGN',
@@ -144,7 +127,6 @@ export const TASK_2 = {
   originalDueDate: '2026-06-01',
   startDate: null,
   originalStartDate: null,
-  labels: [],
   subtasks: [],
   subtaskCount: 0,
   currentPhase: 'DESIGN',
@@ -338,7 +320,7 @@ export const TIME_ENTRY = {
 export const VIEW_1 = {
   uuid: 'view-1',
   name: 'Active High Priority',
-  filters: JSON.stringify({ q: '', status: 'ACTIVE', priority: 'HIGH', type: '', assignee: '', label: '', sort: '', order: 'ASC', groupBy: '' }),
+  filters: JSON.stringify({ q: '', status: 'ACTIVE', priority: 'HIGH', type: '', assignee: '', sort: '', order: 'ASC', groupBy: '' }),
   isDefault: false,
   icon: null,
   color: null,
@@ -458,12 +440,6 @@ export function stubAllApis() {
   // Users
   cy.intercept('GET', '/api/v1/users', { body: { items: [USER_1, USER_2] } }).as('users');
   cy.intercept('PATCH', '/api/v1/users/*', { body: USER_1 }).as('updateUser');
-
-  // Labels
-  cy.intercept('GET', '/api/v1/workspaces/*/labels', { body: { items: [LABEL_1, LABEL_2] } }).as('labels');
-  cy.intercept('POST', '/api/v1/workspaces/*/labels', { body: LABEL_1 }).as('createLabel');
-  cy.intercept('PATCH', '/api/v1/labels/*', { body: LABEL_1 }).as('updateLabel');
-  cy.intercept('DELETE', '/api/v1/labels/*', { statusCode: 204, body: '' }).as('deleteLabel');
 
   // Members
   cy.intercept('GET', '/api/v1/workspaces/*/members', { body: { items: [MEMBER_1, MEMBER_2] } }).as('members');

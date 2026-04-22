@@ -18,7 +18,6 @@ import { UsersModule } from '@/apps/users/users.module';
 import { WorkspacesModule } from '@/apps/workspaces/workspaces.module';
 import { ProjectsModule } from '@/apps/projects/projects.module';
 import { BoardsModule } from '@/apps/boards/boards.module';
-import { LabelsModule } from '@/apps/labels/labels.module';
 import { TasksModule } from '@/apps/tasks/tasks.module';
 import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
@@ -73,7 +72,6 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       ProjectsModule,
       SpacesModule,
       BoardsModule,
-      LabelsModule,
       TasksModule,
       TimeTrackingModule,
       ActivityModule,

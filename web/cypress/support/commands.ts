@@ -61,11 +61,6 @@ Cypress.Commands.add('interceptApi', () => {
   cy.intercept('GET', '/api/v1/workspaces/*/squads').as('squads');
   cy.intercept('POST', '/api/v1/squads').as('createSquad');
   cy.intercept('GET', '/api/v1/time-entries*').as('timeEntries');
-  // Labels
-  cy.intercept('GET', '/api/v1/workspaces/*/labels').as('labels');
-  cy.intercept('POST', '/api/v1/workspaces/*/labels').as('createLabel');
-  cy.intercept('PATCH', '/api/v1/labels/*').as('updateLabel');
-  cy.intercept('DELETE', '/api/v1/labels/*').as('deleteLabel');
   // Task detail
   cy.intercept('GET', '/api/v1/tasks/*').as('taskDetail');
   cy.intercept('POST', '/api/v1/tasks/*/comments').as('addComment');

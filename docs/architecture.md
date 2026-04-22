@@ -68,9 +68,9 @@ api/src/
 │   ├── logger/
 │   └── utilities/      # ExceptionUtility
 ├── data-service/
-│   ├── entities/       # base*, user, workspace, project, board, task(+phases/steps/deps), label, squad, time-entry, activity, space, folder, saved-view
+│   ├── entities/       # base*, user, workspace, project, board, task(+phases/steps/deps), squad, time-entry, activity, space, folder, saved-view
 │   └── repositories/   # BaseRepository mixin + one repo per entity
-├── apps/               # auth, users, workspaces, spaces, projects, tasks, boards, phases, labels, squads, time-tracking, activity, standup, saved-views, scheduling, feature-flags, import, health
+├── apps/               # auth, users, workspaces, spaces, projects, tasks, boards, phases, squads, time-tracking, activity, standup, saved-views, scheduling, feature-flags, import, health
 └── database/migrations/
 ```
 
@@ -174,7 +174,6 @@ TaskPhase 1──M ReviewRound
 Task 1──M TaskAssignee M──1 User
 Task 1──M TaskDependency (predecessor/successor)
 Task 1──M TaskRelationship (related/blocked-by)
-Task M──M Label (via TaskLabel)
 Task 1──M TaskWatcher M──1 User
 Task 1──M TaskChecklist 1──M ChecklistItem
 Task 1──M TaskComment, TaskAttachment, TimeEntry
@@ -220,8 +219,6 @@ StandupReport M──1 Workspace
 - Created on entering DESIGN_REVIEW or PR_REVIEW_AND_TEST.
 - `CHANGES_REQUESTED` → phase reverts to `FIX_*`; on re-review, a new round is created.
 
-**label**: id, uuid, workspace_id, name, color — joined via **task_label**.
-
 **task_comment**: id, uuid, task_id, author_id, content
 
 **task_attachment**: id, uuid, task_id, uploaded_by_id, file_name, file_url, file_size, mime_type
@@ -253,7 +250,6 @@ Every importable entity gets optional `external_id` (varchar, indexed) + `extern
 | Status columns | PhaseStep mapping |
 | Task | Task + TaskPhases + PhaseSteps |
 | Subtask | Task (child of Epic) |
-| Tag | Label |
 | Comment | TaskComment |
 | Time entry | TimeEntry |
 | Member | User |
@@ -298,7 +294,7 @@ web/src/
 │   └── theme/
 ├── pages/                   # dashboard, projects, board, list, gantt, calendar,
 │                            #   timesheets, workload, standup, squads, profile, import, login,
-│                            #   members, labels, hr-calendar, hr-requests
+│                            #   members, hr-calendar, hr-requests
 └── cypress/e2e/
 ```
 
@@ -343,7 +339,6 @@ web/src/
 /standup                  → standup reports
 /squads                   → team management
 /members                  → workspace members
-/labels                   → label CRUD
 /profile                  → user profile
 /import                   → ClickUp import
 /hr-requests              → vacation/time-off requests (WIP)
@@ -481,7 +476,6 @@ Server is the source of truth — client sends `{ beforeUuid?, afterUuid? }`, se
 - **3 users** — Sara (designer), Ahmed (reviewer), Khaled (developer).
 - **1 workspace** — "FlowPilot Team".
 - **1 project** — "Demo Project" (`DEMO`), default board with 4 columns.
-- **2 labels** — `frontend`, `backend`.
 - **8 tasks** spread across lifecycle states (TODO, Design active, Design review, Dev active, PR review with 2 rounds, Done, Epic with children).
 - **Time entries** on `DEMO-4` (closed) + one **running** timer on `DEMO-5`.
 
@@ -503,7 +497,7 @@ Pragmatic pyramid — test paths likely to regress or hard to reason about.
 
 ### Critical-path tests
 
-1. `task-lifecycle.int.spec.ts` — create task, assert 2 phases + all steps; walk Design forward; enter review; request changes; re-enter review; approve; assert exactly 2 review rounds.
+1. `task-lifecycle.int.spec.ts` — create task, assert 2 phases + all steps; walk Design forward; enter review; request changes; re-enter review; advance past review via lifecycle transition; assert exactly 2 review rounds (first implicit, second recorded after the CHANGES_REQUESTED cycle).
 2. `clickup-import.int.spec.ts` — import fixture; re-import same file (zero inserts); mutate fixture; re-import (updates only).
 3. `phase-step-state.unit.spec.ts` — for each status, assert derived done/active/upcoming split.
 4. `fractional-position.unit.spec.ts` — append, insert between, drag to top/bottom, trigger rebalance.
