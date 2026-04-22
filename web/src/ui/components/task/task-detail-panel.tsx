@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Activity, ArrowRight, Calendar, CheckCircle2, Circle, Clock, ExternalLink, Eye, GitPullRequest, Hourglass, Layers, MessageSquare, Play, Plus, Repeat, Square, Trash2, X } from 'lucide-react';
-import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, TaskRecurrence, User, formatRecurrence, parseRecurrence } from '@/core/types/domain';
+import { Activity, ArrowRight, Calendar, CalendarClock, CheckCircle2, Circle, Clock, ExternalLink, Eye, Flag, GitPullRequest, Hourglass, Layers, MessageSquare, PanelRight, Play, Plus, Rows, Square, Trash2, Users, X } from 'lucide-react';
+import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, User } from '@/core/types/domain';
 import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
 import { Badge } from '../shared/badge';
 import {
@@ -11,6 +11,7 @@ import {
   formatTaskNumber,
   humanizeStatus,
   lifecycleStepColor,
+  parseDurationToMinutes,
   priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
@@ -24,7 +25,18 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Select, Input, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '../shared/avatar';
+import { AssigneePicker } from './assignee-picker';
 import { AttachmentsSection } from './attachments-section';
+import { TimerControl } from './timer-control';
+import {
+  DateField,
+  FieldLabel,
+  FieldRow,
+  PriorityChip,
+  dueDateIconColor,
+  dueDateTextColor,
+  priorityIconColor,
+} from '../shared/form-fields';
 import { ChecklistSection } from './checklist-section';
 import { ReviewRoundsSection } from './review-rounds-section';
 import { RelationshipsSection } from './relationships-section';
@@ -69,8 +81,17 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity'>('comments');
-  const [timerTarget, setTimerTarget] = useState<string>('');
   const [showBounceDialog, setShowBounceDialog] = useState(false);
+  const [layout, setLayout] = useState<'stacked' | 'split'>(() => {
+    if (typeof window === 'undefined') return 'split';
+    // New default: split (lifecycle on the right). Honor an explicit override.
+    const stored = window.localStorage.getItem('flowpilot.taskDetailLayout');
+    return stored === 'stacked' ? 'stacked' : 'split';
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem('flowpilot.taskDetailLayout', layout);
+  }, [layout]);
 
   const originalDescription = task?.description ?? '';
   const hasUnsavedDescription = editingDesc && descDraft !== originalDescription;
@@ -120,194 +141,273 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   }
 
   const allSteps: TaskLifecycleStep[] = (lifecycle?.phases ?? []).flatMap((p) => p.steps);
-  const activeStep = allSteps.find((s) => s.status === 'ACTIVE');
   const doneSteps = allSteps.filter((s) => s.status === 'DONE').length;
   const totalSteps = allSteps.length;
-  const progressPct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0;
+  // Derive the task estimate from lifecycle step estimates so edits to a step
+  // reflect in the task's total immediately (without waiting for the server
+  // round-trip to refresh task.estimatedTotalMinutes). Falls back to the
+  // server value when lifecycle hasn't loaded yet.
+  const lifecycleEstimate = allSteps.reduce(
+    (sum, s) => sum + (s.estimatedMinutes ?? 0),
+    0,
+  );
+  const displayedEstimate = lifecycle ? lifecycleEstimate : task.estimatedTotalMinutes;
+  // Total logged time across all lifecycle steps (sum of step.timeSpentMinutes).
+  const loggedMinutes = allSteps.reduce(
+    (sum, s) => sum + (s.timeSpentMinutes ?? 0),
+    0,
+  );
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={formatTaskNumber(projectKey, task.taskNumber)} size="xl">
-      <div className="space-y-4">
-
-        {/* ── Status strip ── */}
-        {!isEpic && lifecycle && activeStep && (
-          <div className="flex items-center gap-3 rounded-lg bg-brand-50 px-4 py-2.5 dark:bg-brand-900/20">
-            <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
-            <div className="flex-1">
-              <div className="h-1.5 rounded-full bg-brand-100 dark:bg-brand-900/40">
-                <div className="h-1.5 rounded-full bg-brand-500 transition-all" style={{ width: `${progressPct}%` }} />
-              </div>
-            </div>
-            <span className="shrink-0 text-xs font-medium text-brand-600 dark:text-brand-400">
-              {humanizeStatus(lifecycle.currentPhase)}
-              {lifecycle.currentDevAttempt > 1 && lifecycle.currentPhase === PhaseType.Development
-                ? ` · Attempt ${lifecycle.currentDevAttempt}`
-                : ''}
-              {' · '}{progressPct}%
-            </span>
-          </div>
-        )}
-
-        {/* ── Title ── */}
-        {editingTitle ? (
-          <div className="flex items-center gap-2">
-            <Input
-              data-cy="task-title-input"
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={(e) => {
-                const next = e.relatedTarget as HTMLElement | null;
-                if (next?.dataset?.cy === 'task-title-cancel' || next?.dataset?.cy === 'task-title-save') return;
-                saveTitle();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') saveTitle();
-                if (e.key === 'Escape') cancelTitle();
-              }}
-              autoFocus
-              className="text-lg font-semibold"
-            />
-            <Button
-              data-cy="task-title-save"
-              size="sm"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={saveTitle}
-            >
-              Save
-            </Button>
-            <Button
-              data-cy="task-title-cancel"
-              size="sm"
-              variant="ghost"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={cancelTitle}
-            >
-              Cancel
-            </Button>
-          </div>
-        ) : (
-          <h3
-            data-cy="task-title"
-            className="cursor-pointer text-lg font-semibold text-slate-900 hover:text-brand dark:text-white dark:hover:text-brand-400"
-            onClick={() => { setTitleDraft(task.title); setEditingTitle(true); }}
-          >
-            {task.title}
-          </h3>
-        )}
-
-        {/* ── Properties (2-column grid like ClickUp) ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-          {/* Priority */}
-          <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Priority</span>
-            <Select
-              value={task.priority}
-              onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { priority: e.target.value as TaskPriority } })}
-              className="h-7 min-w-0 flex-1 text-xs"
-            >
-              <option value="NONE">None</option>
-              <option value="LOW">Low</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="HIGH">High</option>
-              <option value="URGENT">Urgent</option>
-            </Select>
-          </div>
-
-          {/* Assignees */}
-          <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Assignees</span>
-            <div className="flex items-center min-w-0">
-              <div className="flex items-center -space-x-1.5">
-                {(task.assignees ?? (task.assignee ? [task.assignee] : [])).map((u) => (
-                  <div key={u.uuid} className="group relative">
-                    <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" className="ring-2 ring-white dark:ring-slate-800 cursor-pointer" />
-                    <button
-                      onClick={() => { const ids = (task.assignees ?? []).map((a) => a.uuid); updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: ids.filter((id) => id !== u.uuid) } }); }}
-                      className="absolute -right-0.5 -top-0.5 hidden rounded-full bg-red-500 p-0.5 text-white group-hover:flex"
-                      aria-label={`Remove ${u.firstName}`}
-                    >
-                      <X size={8} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <Select value="" onChange={(e) => { if (!e.target.value) return; const ids = (task.assignees ?? []).map((a) => a.uuid); if (!ids.includes(e.target.value)) updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids: [...ids, e.target.value] } }); e.target.value = ''; }} className="ml-1.5 h-6 w-6 shrink-0 cursor-pointer rounded-full border border-dashed border-slate-300 bg-transparent p-0 text-center text-slate-400 hover:border-brand-500 hover:text-brand-500 dark:border-slate-600 dark:hover:border-brand-400 dark:hover:text-brand-400 [&>option]:text-left [&>option]:text-slate-900" aria-label="Add assignee" title="Add assignee">
-                <option value="">+</option>
-                {users.filter((u) => !(task.assignees ?? []).some((a) => a.uuid === u.uuid)).map((u) => (
-                  <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
-                ))}
-              </Select>
-            </div>
-          </div>
-
-          {/* Start date */}
-          <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Start date</span>
-            <Input type="date" value={task.startDate ? new Date(task.startDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { startDate: e.target.value || null } })} className="h-7 min-w-0 flex-1 text-xs" />
-          </div>
-
-          {/* Due date */}
-          <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Due date</span>
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Input type="date" value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''} onChange={(e) => updateTask.mutate({ uuid: task.uuid, patch: { dueDate: e.target.value || null } })} className="h-7 min-w-0 flex-1 text-xs" />
-              {task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate && (
-                <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
+  const lifecycleBlock =
+    !isEpic && lifecycle ? (
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Lifecycle
+          </span>
+          <span className="text-xs text-slate-400">
+            {doneSteps}/{totalSteps} steps
+          </span>
+        </div>
+        <div className="space-y-2">
+          {lifecycle.phases.map((phase) => (
+            <PhaseSection
+              key={phase.phaseType}
+              phase={phase}
+              taskUuid={task.uuid}
+              isCurrentPhase={phase.phaseType === lifecycle.currentPhase}
+              renderStep={(step) => (
+                <LifecycleStepRow
+                  step={step}
+                  taskUuid={task.uuid}
+                  isPendingStep={(PENDING_STEPS as string[]).includes(step.stepKey)}
+                />
               )}
-            </div>
-          </div>
-
-          {/* Repeat */}
-          <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Repeat</span>
-            <RecurrenceSelect
-              value={parseRecurrence(task.recurrence)}
-              onChange={(next) =>
-                updateTask.mutate({
-                  uuid: task.uuid,
-                  patch: { recurrence: next },
-                })
+              onBounceClick={
+                phase.phaseType === PhaseType.Demo ? () => setShowBounceDialog(true) : undefined
+              }
+              footer={
+                flags.reviewRoundsEnabled &&
+                (phase.phaseType === PhaseType.Design ||
+                  phase.phaseType === PhaseType.Development) ? (
+                  <ReviewRoundsSection taskUuid={task.uuid} phaseType={phase.phaseType} />
+                ) : undefined
               }
             />
-          </div>
+          ))}
+        </div>
+      </div>
+    ) : null;
 
-          {/* Estimate */}
-          <div className="flex items-center gap-3">
-            <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Estimate</span>
-            <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-              <Hourglass size={12} className="text-slate-400" />
-              {formatDuration(task.estimatedTotalMinutes)}
-              <span className="text-slate-400">(lifecycle)</span>
-            </div>
-          </div>
+  const isSplit = layout === 'split' && !!lifecycleBlock;
 
-          {/* Timer */}
-          {!isEpic && (
-            <div className="flex items-center gap-3">
-              <span className="w-20 shrink-0 text-xs text-slate-500 dark:text-slate-400">Timer</span>
-              <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                {isTimerForThisTask ? (
-                  <>
-                    <Clock size={12} className="text-blue-500" />
-                    <span className="text-xs text-blue-600 whitespace-nowrap">Since {new Date(runningTimer!.startTime).toLocaleTimeString()}</span>
-                    <Button size="sm" variant="danger" onClick={() => stopTimer.mutate(runningTimer!.uuid)} disabled={stopTimer.isPending} className="shrink-0 whitespace-nowrap text-xs"><Square size={10} /> Stop</Button>
-                  </>
-                ) : (
-                  <>
-                    <Select value={timerTarget} onChange={(e) => setTimerTarget(e.target.value)} className="h-7 min-w-0 flex-1 text-xs" aria-label="Log time to">
-                      <option value="">Log time to...</option>
-                      {LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done).map((k) => (
-                        <option key={k} value={`step:${k}`}>{humanizeStatus(k)}</option>
-                      ))}
-                      <option value="category:SUPPORT">Support</option>
-                      <option value="category:DOCUMENTATION">Documentation</option>
-                    </Select>
-                    <Button size="sm" variant="secondary" onClick={() => { if (firstUser && task) { const isStep = timerTarget.startsWith('step:'); const isCat = timerTarget.startsWith('category:'); startTimer.mutate({ taskUuid: task.uuid, userUuid: firstUser.uuid, ...(isStep ? { lifecycleStepKey: timerTarget.split(':')[1] } : {}), ...(isCat ? { category: timerTarget.split(':')[1] } : {}) }); } }} disabled={startTimer.isPending || !firstUser || !timerTarget} className="shrink-0 whitespace-nowrap text-xs"><Play size={10} /></Button>
-                  </>
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="2xl"
+      title={
+        <div className="flex items-center gap-2">
+          <span
+            data-cy="task-key"
+            className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+          >
+            {formatTaskNumber(projectKey, task.taskNumber)}
+          </span>
+          <PriorityChip
+            value={task.priority}
+            dataCy="task-priority"
+            onChange={(next) => updateTask.mutate({ uuid: task.uuid, patch: { priority: next } })}
+          />
+        </div>
+      }
+      headerRight={
+        <span
+          data-cy="task-type"
+          className={`rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+            isEpic
+              ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
+              : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+          }`}
+        >
+          {isEpic ? 'Epic' : 'Task'}
+        </span>
+      }
+    >
+      <div
+        className={
+          isSplit
+            ? 'grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_1px_minmax(0,1fr)]'
+            : 'space-y-4'
+        }
+      >
+        <div className="space-y-4 min-w-0">
+
+          {/* ── Title (ClickUp-style — key lives in the header) ── */}
+          <div>
+            {editingTitle ? (
+              <div className="flex items-center gap-2">
+                <Input
+                  data-cy="task-title-input"
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onBlur={(e) => {
+                    const next = e.relatedTarget as HTMLElement | null;
+                    if (next?.dataset?.cy === 'task-title-cancel' || next?.dataset?.cy === 'task-title-save') return;
+                    saveTitle();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') saveTitle();
+                    if (e.key === 'Escape') cancelTitle();
+                  }}
+                  autoFocus
+                  className="text-2xl font-semibold"
+                />
+                <Button
+                  data-cy="task-title-save"
+                  size="sm"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={saveTitle}
+                >
+                  Save
+                </Button>
+                <Button
+                  data-cy="task-title-cancel"
+                  size="sm"
+                  variant="ghost"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={cancelTitle}
+                >
+                  Cancel
+                </Button>
+                {!isEpic && (
+                  <TimerControl
+                    taskId={task.id}
+                    taskUuid={task.uuid}
+                    userUuid={firstUser?.uuid}
+                    runningTimer={isTimerForThisTask ? runningTimer! : null}
+                    onStart={(params) => startTimer.mutate(params)}
+                    onStop={(uuid) => stopTimer.mutate(uuid)}
+                    startPending={startTimer.isPending}
+                    stopPending={stopTimer.isPending}
+                  />
+                )}
+                {lifecycleBlock && (
+                  <LayoutToggle layout={layout} onChange={setLayout} />
                 )}
               </div>
+            ) : (
+              <div className="flex items-start gap-2">
+                <h2
+                  data-cy="task-title"
+                  className="flex-1 cursor-pointer text-2xl font-semibold leading-tight text-slate-900 hover:text-brand dark:text-white dark:hover:text-brand-400"
+                  onClick={() => { setTitleDraft(task.title); setEditingTitle(true); }}
+                >
+                  {task.title}
+                </h2>
+                {!isEpic && (
+                  <TimerControl
+                    taskId={task.id}
+                    taskUuid={task.uuid}
+                    userUuid={firstUser?.uuid}
+                    runningTimer={isTimerForThisTask ? runningTimer! : null}
+                    onStart={(params) => startTimer.mutate(params)}
+                    onStop={(uuid) => stopTimer.mutate(uuid)}
+                    startPending={startTimer.isPending}
+                    stopPending={stopTimer.isPending}
+                  />
+                )}
+                {lifecycleBlock && (
+                  <LayoutToggle layout={layout} onChange={setLayout} />
+                )}
+              </div>
+            )}
+          </div>
+
+        {/* ── Properties (ClickUp-style label + value grid) ── */}
+        <div className="space-y-1 text-xs">
+          {/* Assignees — full row */}
+          <div className="grid grid-cols-[110px_1fr] items-center gap-x-3">
+            <FieldLabel icon={<Users size={12} />}>Assignees</FieldLabel>
+            <div className="min-w-0">
+              <AssigneePicker
+                users={users}
+                assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])}
+                me={firstUser ?? null}
+                onChange={(assigneeUuids) =>
+                  updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids } })
+                }
+              />
             </div>
-          )}
+          </div>
+
+          {/* Dates — two columns */}
+          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+            <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
+              <FieldLabel icon={<Calendar size={12} />}>Start date</FieldLabel>
+              <FieldRow>
+                <DateField
+                  value={task.startDate}
+                  placeholder="Set start date"
+                  onChange={(next) =>
+                    updateTask.mutate({ uuid: task.uuid, patch: { startDate: next } })
+                  }
+                />
+              </FieldRow>
+            </div>
+            <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
+              <FieldLabel icon={<CalendarClock size={12} className={dueDateIconColor(task.dueDate)} />}>
+                Due date
+              </FieldLabel>
+              <FieldRow>
+                <DateField
+                  value={task.dueDate}
+                  placeholder="Set due date"
+                  onChange={(next) =>
+                    updateTask.mutate({ uuid: task.uuid, patch: { dueDate: next } })
+                  }
+                  valueClassName={dueDateTextColor(task.dueDate)}
+                  suffix={
+                    task.originalDueDate && task.dueDate && task.originalDueDate !== task.dueDate ? (
+                      <SlippageIndicator original={task.originalDueDate} current={task.dueDate} />
+                    ) : null
+                  }
+                />
+              </FieldRow>
+            </div>
+          </div>
+
+          {/* Estimate + Tracked — two columns */}
+          <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+            <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
+              <FieldLabel icon={<Hourglass size={12} />}>Estimate</FieldLabel>
+              <FieldRow>
+                <span data-cy="task-estimate-total" className="font-medium text-slate-700 dark:text-slate-200">
+                  {formatDuration(displayedEstimate)}
+                </span>
+                <span className="ml-2 text-[10px] text-slate-400">(lifecycle sum)</span>
+              </FieldRow>
+            </div>
+            <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
+              <FieldLabel icon={<Clock size={12} className={loggedMinutes > 0 ? 'text-blue-500' : undefined} />}>
+                Tracked
+              </FieldLabel>
+              <FieldRow>
+                <span data-cy="task-logged-total" className="font-medium text-slate-700 dark:text-slate-200">
+                  {formatDuration(loggedMinutes)}
+                </span>
+                {displayedEstimate > 0 && loggedMinutes > 0 && (
+                  <span
+                    className={`ml-2 text-[10px] ${
+                      loggedMinutes > displayedEstimate ? 'text-red-500' : 'text-slate-400'
+                    }`}
+                  >
+                    {Math.round((loggedMinutes / displayedEstimate) * 100)}%
+                  </span>
+                )}
+              </FieldRow>
+            </div>
+          </div>
         </div>
 
         {/* ── Description ── */}
@@ -332,39 +432,8 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           )}
         </div>
 
-        {/* ── Lifecycle ── */}
-        {!isEpic && lifecycle && (
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Lifecycle
-              </span>
-              <span className="text-xs text-slate-400">{doneSteps}/{totalSteps} steps</span>
-            </div>
-            <div className="space-y-2">
-              {lifecycle.phases.map((phase) => (
-                <PhaseSection
-                  key={phase.phaseType}
-                  phase={phase}
-                  taskUuid={task.uuid}
-                  isCurrentPhase={phase.phaseType === lifecycle.currentPhase}
-                  renderStep={(step) => (
-                    <LifecycleStepRow
-                      step={step}
-                      taskUuid={task.uuid}
-                      isPendingStep={(PENDING_STEPS as string[]).includes(step.stepKey)}
-                    />
-                  )}
-                  onBounceClick={
-                    phase.phaseType === PhaseType.Demo
-                      ? () => setShowBounceDialog(true)
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
-          </div>
-        )}
+        {/* ── Lifecycle (stacked mode) ── */}
+        {!isSplit && lifecycleBlock}
 
         {isEpic && task && <SubtaskSection task={task} projectKey={projectKey} projectUuid={projectUuid} />}
 
@@ -376,7 +445,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           {flags.watchersEnabled && <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />}
           {flags.checklistsEnabled && <ChecklistSection taskUuid={task.uuid} />}
           {flags.attachmentsEnabled && <AttachmentsSection taskUuid={task.uuid} />}
-          {!isEpic && flags.reviewRoundsEnabled && <ReviewRoundsSection taskUuid={task.uuid} />}
         </div>
 
         {/* ── Comments / Activity ── */}
@@ -405,6 +473,13 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             {activeTab === 'activity' && <ActivitySection taskId={task.id} />}
           </div>
         </div>
+        </div>
+        {isSplit && (
+          <>
+            <div className="hidden bg-slate-200 lg:block dark:bg-slate-700" aria-hidden />
+            <div className="min-w-0 lg:pl-2">{lifecycleBlock}</div>
+          </>
+        )}
       </div>
       {task && (
         <BounceFromDemoDialog
@@ -432,8 +507,15 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
   const isSkipped = step.status === LifecycleStepStatus.Skipped;
 
   function saveEstimate() {
-    const mins = parseInt(estimateDraft, 10);
-    if (!isNaN(mins) && mins >= 0) {
+    const trimmed = estimateDraft.trim();
+    if (trimmed === '') {
+      // Clear the estimate
+      updateStep.mutate({ stepUuid: step.uuid, estimatedMinutes: 0 });
+      setEditingEstimate(false);
+      return;
+    }
+    const mins = parseDurationToMinutes(trimmed);
+    if (mins !== null) {
       updateStep.mutate({ stepUuid: step.uuid, estimatedMinutes: mins });
     }
     setEditingEstimate(false);
@@ -464,22 +546,26 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         editingEstimate ? (
           <Input
             data-cy="lifecycle-step-estimate-input"
-            type="number"
-            min={0}
+            type="text"
+            inputMode="text"
             autoFocus
             value={estimateDraft}
             onChange={(e) => setEstimateDraft(e.target.value)}
             onBlur={saveEstimate}
             onKeyDown={(e) => { if (e.key === 'Enter') saveEstimate(); if (e.key === 'Escape') setEditingEstimate(false); }}
-            className="h-7 w-16 shrink-0 px-1.5 py-0.5 text-xs"
-            placeholder="min"
+            className="h-7 w-20 shrink-0 px-1.5 py-0.5 text-xs"
+            placeholder="5h 30m"
+            title="Formats: 5m, 5h, 5h30m, 1d 2h 30m (1d = 8h, 1w = 5d)"
           />
         ) : (
           <button
             data-cy="lifecycle-step-estimate-button"
-            onClick={() => { setEstimateDraft(String(step.estimatedMinutes ?? '')); setEditingEstimate(true); }}
+            onClick={() => {
+              setEstimateDraft(step.estimatedMinutes ? formatDuration(step.estimatedMinutes) : '');
+              setEditingEstimate(true);
+            }}
             className="shrink-0 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
-            title="Click to set estimate (minutes)"
+            title="Click to set estimate — e.g. 5m, 5h, 5h30m, 1d 2h"
           >
             <Hourglass size={10} className="mr-0.5 inline" />
             {step.estimatedMinutes ? formatDuration(step.estimatedMinutes) : 'Est.'}
@@ -814,50 +900,25 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
   );
 }
 
-// -----------------------------------------------------------------------
-// Recurrence selector
-// -----------------------------------------------------------------------
-
-function RecurrenceSelect({
-  value,
+function LayoutToggle({
+  layout,
   onChange,
 }: {
-  value: TaskRecurrence | null;
-  onChange: (next: TaskRecurrence | null) => void;
+  layout: 'stacked' | 'split';
+  onChange: (next: 'stacked' | 'split') => void;
 }) {
-  const current = value ? `${value.freq}:${value.interval}` : '';
+  const next = layout === 'split' ? 'stacked' : 'split';
+  const label = layout === 'split' ? 'Stack lifecycle below' : 'Show lifecycle on the right';
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2">
-      <Repeat
-        size={12}
-        className={value ? 'text-brand-500' : 'text-slate-400'}
-        aria-hidden="true"
-      />
-      <Select
-        value={current}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (!v) onChange(null);
-          else {
-            const [freq, interval] = v.split(':');
-            onChange({
-              freq: freq as 'DAILY' | 'WEEKLY' | 'MONTHLY',
-              interval: parseInt(interval, 10),
-            });
-          }
-        }}
-        className="h-7 min-w-0 flex-1 text-xs"
-        aria-label="Task recurrence"
-      >
-        <option value="">Does not repeat</option>
-        <option value="DAILY:1">Daily</option>
-        <option value="WEEKLY:1">Weekly</option>
-        <option value="WEEKLY:2">Every 2 weeks</option>
-        <option value="MONTHLY:1">Monthly</option>
-      </Select>
-      {value && (
-        <span className="shrink-0 text-[10px] text-slate-400">{formatRecurrence(value)}</span>
-      )}
-    </div>
+    <button
+      type="button"
+      data-cy="task-layout-toggle"
+      aria-label={label}
+      title={label}
+      onClick={() => onChange(next)}
+      className="shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+    >
+      {layout === 'split' ? <Rows size={14} /> : <PanelRight size={14} />}
+    </button>
   );
 }

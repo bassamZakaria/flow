@@ -44,12 +44,14 @@ describe('Review Rounds section', () => {
     stubAllApis();
   });
 
-  it('renders the section when the flag is on and rounds exist', () => {
+  it('renders the section inside the Design phase when the flag is on and rounds exist', () => {
     stubFlag(true);
     cy.intercept('GET', '/api/v1/tasks/*/review-rounds', { body: [ROUND] }).as('rounds');
     cy.visit(`/list/${PROJECT.uuid}`);
     cy.wait('@tasks');
     cy.contains(TASK_1.title).click();
+    // Rounds live inside the phase they belong to — expand Design first.
+    cy.get('[data-cy="phase-toggle-DESIGN"]').click();
     cy.get('[data-cy="review-rounds-section"]').should('be.visible');
     cy.get(`[data-cy="review-round-row-${ROUND.uuid}"]`).should('be.visible');
     cy.get(`[data-cy="review-round-status-${ROUND.uuid}"]`).should('contain', 'In Review');
@@ -57,13 +59,14 @@ describe('Review Rounds section', () => {
     cy.get('[data-cy="review-round-request-changes"]').should('be.visible');
   });
 
-  it('shows an empty state when no rounds exist', () => {
+  it('stays quiet inside a phase when there are no rounds yet', () => {
     stubFlag(true);
     cy.intercept('GET', '/api/v1/tasks/*/review-rounds', { body: [] }).as('rounds');
     cy.visit(`/list/${PROJECT.uuid}`);
     cy.wait('@tasks');
     cy.contains(TASK_1.title).click();
-    cy.get('[data-cy="review-rounds-empty"]').should('be.visible');
+    cy.get('[data-cy="phase-toggle-DESIGN"]').click();
+    cy.get('[data-cy="review-rounds-section"]').should('not.exist');
   });
 
   it('hides the section entirely when reviewRoundsEnabled is false', () => {
@@ -80,6 +83,7 @@ describe('Review Rounds section', () => {
     cy.visit(`/list/${PROJECT.uuid}`);
     cy.wait('@tasks');
     cy.contains(TASK_1.title).click();
+    cy.get('[data-cy="phase-toggle-DESIGN"]').click();
     cy.get('[data-cy="review-round-request-changes"]').click();
     cy.get('[data-cy="review-round-feedback-input"]').should('be.visible');
   });

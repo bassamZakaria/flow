@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronRight, MessageSquare, ShieldCheck, XCircle } from 'lucide-react';
 import clsx from 'clsx';
-import { LifecycleStepKey, ReviewRound, ReviewRoundStatus } from '@/core/types/domain';
+import { LifecycleStepKey, PhaseType, ReviewRound, ReviewRoundStatus } from '@/core/types/domain';
 import { useReviewRounds } from '@/core/hooks/use-review-rounds';
 import { useLifecycleTransition } from '@/core/hooks/use-lifecycle';
 import { Badge } from '../shared/badge';
@@ -14,7 +14,19 @@ import { useToast } from '../shared/toast';
 
 interface Props {
   taskUuid: string;
+  /**
+   * If provided, only rounds belonging to this phase are rendered. DESIGN_REVIEW
+   * rounds live in DESIGN, PR_REVIEW rounds live in DEVELOPMENT.
+   */
+  phaseType?: PhaseType;
 }
+
+const PHASE_STEP_KEYS: Record<PhaseType, LifecycleStepKey[]> = {
+  [PhaseType.Design]: [LifecycleStepKey.DesignReview],
+  [PhaseType.Development]: [LifecycleStepKey.PrReview],
+  [PhaseType.Demo]: [],
+  [PhaseType.Done]: [],
+};
 
 const STATUS_BADGE: Record<ReviewRoundStatus, { tone: string; label: string }> = {
   PENDING: {
@@ -75,7 +87,7 @@ function resolveTransitionTargets(stepKey: string | null | undefined): {
   return { approveTo: null, changesTo: null };
 }
 
-export function ReviewRoundsSection({ taskUuid }: Props) {
+export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
   const { data: rounds, isLoading } = useReviewRounds(taskUuid);
   const transition = useLifecycleTransition();
   const { error } = useToast();
@@ -84,11 +96,25 @@ export function ReviewRoundsSection({ taskUuid }: Props) {
   const [feedbackDraft, setFeedbackDraft] = useState('');
   const [pendingRound, setPendingRound] = useState<ReviewRound | null>(null);
 
-  const list = rounds ?? [];
+  const allowedKeys = phaseType ? PHASE_STEP_KEYS[phaseType] : null;
+  const list = useMemo(() => {
+    const all = rounds ?? [];
+    if (!allowedKeys) return all;
+    return all.filter((r) => {
+      const key = r.lifecycleStep?.stepKey;
+      return key ? (allowedKeys as string[]).includes(key) : false;
+    });
+  }, [rounds, allowedKeys]);
   const activeRound = useMemo(
     () => list.find((r) => r.status === 'IN_REVIEW') ?? null,
     [list],
   );
+
+  // When scoped to a phase that has no review step, render nothing.
+  if (allowedKeys && allowedKeys.length === 0) return null;
+  // If scoped and there are no rounds for that phase yet, stay quiet (the
+  // rounds appear automatically once the task enters review).
+  if (allowedKeys && !isLoading && list.length === 0) return null;
 
   function handleApprove(round: ReviewRound) {
     const { approveTo } = resolveTransitionTargets(round.lifecycleStep?.stepKey);

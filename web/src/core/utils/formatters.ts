@@ -7,6 +7,47 @@ export function formatDuration(minutes: number | null | undefined): string {
   return `${h}h ${m}m`;
 }
 
+/**
+ * Parse ClickUp-style duration strings into minutes.
+ *
+ * Accepts combinations of weeks/days/hours/minutes/seconds, in any order, with
+ * or without spaces, case-insensitive. Examples:
+ *   "5m"       → 5
+ *   "5h"       → 300
+ *   "5h5m5s"   → 305 (seconds rounded into minutes → 5h 5m 5s ≈ 305m)
+ *   "1d 2h"    → 600 (1d = 8 work hours)
+ *   "2w"       → 4800 (2w = 10 work days)
+ *   "90"       → 90 (bare integer treated as minutes, matching ClickUp)
+ * Returns null if the input is empty or unparseable.
+ *
+ * Unit conventions follow ClickUp: 1d = 8h, 1w = 5d.
+ */
+export function parseDurationToMinutes(input: string): number | null {
+  const str = input.trim().toLowerCase();
+  if (!str) return null;
+  // Bare integer → treat as minutes.
+  if (/^\d+$/.test(str)) return parseInt(str, 10);
+  const compact = str.replace(/\s+/g, '');
+  const re = /(\d+(?:\.\d+)?)(w|d|h|m|s)/g;
+  const unitToSeconds: Record<string, number> = {
+    s: 1,
+    m: 60,
+    h: 3600,
+    d: 8 * 3600,
+    w: 5 * 8 * 3600,
+  };
+  let totalSeconds = 0;
+  let consumed = '';
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(compact)) !== null) {
+    const n = parseFloat(match[1]);
+    totalSeconds += n * unitToSeconds[match[2]];
+    consumed += match[0];
+  }
+  if (!consumed || consumed !== compact) return null;
+  return Math.max(0, Math.round(totalSeconds / 60));
+}
+
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);

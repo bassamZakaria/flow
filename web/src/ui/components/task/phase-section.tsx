@@ -32,9 +32,10 @@ interface Props {
   isCurrentPhase: boolean;
   renderStep: (step: TaskLifecycleStep) => React.ReactNode;
   onBounceClick?: () => void;
+  footer?: React.ReactNode;
 }
 
-export function PhaseSection({ phase, isCurrentPhase, renderStep, onBounceClick }: Props) {
+export function PhaseSection({ phase, isCurrentPhase, renderStep, onBounceClick, footer }: Props) {
   const [expanded, setExpanded] = useState(isCurrentPhase);
   const doneCount = phase.steps.filter(
     (s) => s.status === 'DONE' || s.status === 'SKIPPED',
@@ -107,6 +108,12 @@ export function PhaseSection({ phase, isCurrentPhase, renderStep, onBounceClick 
 
           {phase.phaseType === PhaseType.Development && phase.previousAttempts && (
             <PreviousAttempts attempts={phase.previousAttempts} />
+          )}
+
+          {footer && (
+            <div className="border-t border-slate-100 px-3 py-2 dark:border-slate-700/50">
+              {footer}
+            </div>
           )}
         </div>
       )}
