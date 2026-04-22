@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { BarChart3, Calendar, List, Trello } from 'lucide-react';
-import { Button } from '@/ui/primitives/button';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
+import clsx from 'clsx';
 
 type View = 'board' | 'list' | 'gantt' | 'calendar';
 
@@ -18,34 +18,44 @@ const VIEWS: { view: View; label: string; icon: typeof List; flag?: 'ganttEnable
 ];
 
 /**
- * View toggle cluster — Board / List / Gantt / Calendar. The current view
- * gets the secondary (solid-ish) button treatment, siblings are ghost, and
- * Gantt hides behind its feature flag.
+ * ClickUp-style segmented view switcher — a single pill with an internal
+ * white-highlighted "current" segment, flanked by ghost links to the
+ * sibling views.
  */
 export function ViewSwitcher({ projectUuid, current }: Props) {
   const flags = useFeatureFlags();
+  const visible = VIEWS.filter(({ flag }) => !flag || flags[flag]);
 
   return (
-    <>
-      {VIEWS.map(({ view, label, icon: Icon, flag }) => {
-        if (flag && !flags[flag]) return null;
+    <div
+      className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-slate-100 p-0.5 dark:bg-slate-800"
+      role="tablist"
+      aria-label="View switcher"
+    >
+      {visible.map(({ view, label, icon: Icon }) => {
         const isCurrent = view === current;
         const href = `/${view}/${projectUuid}`;
-        const button = (
-          <Button
-            variant={isCurrent ? 'secondary' : 'ghost'}
-            size="sm"
-            className="whitespace-nowrap shrink-0"
-          >
-            <Icon size={14} /> <span className="hidden sm:inline">{label}</span>
-          </Button>
+        const classes = clsx(
+          'inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap',
+          isCurrent
+            ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-700 dark:text-white'
+            : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',
         );
-        return isCurrent ? (
-          <span key={view}>{button}</span>
-        ) : (
-          <Link key={view} to={href}>{button}</Link>
+        if (isCurrent) {
+          return (
+            <span key={view} className={classes} role="tab" aria-selected="true">
+              <Icon size={13} />
+              <span className="hidden sm:inline">{label}</span>
+            </span>
+          );
+        }
+        return (
+          <Link key={view} to={href} className={classes} role="tab" aria-selected="false">
+            <Icon size={13} />
+            <span className="hidden sm:inline">{label}</span>
+          </Link>
         );
       })}
-    </>
+    </div>
   );
 }
