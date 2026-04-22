@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Plane, Plus } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
@@ -16,12 +17,24 @@ import {
   useVacationRequests,
 } from '@/core/hooks/use-hr';
 import { useAuth } from '@/core/hooks/use-auth';
+import { usersApi } from '@/core/api/endpoints/users.api';
 import { VacationRequest, VacationStatus } from '@/core/types/domain';
 
 type Tab = 'mine' | 'approvals' | 'all';
 
 export function HrRequestsPage() {
-  const { user } = useAuth();
+  const { user: authUser } = useAuth();
+  // Fall back to the first user when auth is disabled so the page is usable in dev.
+  const { data: usersData } = useQuery({
+    queryKey: ['users'],
+    queryFn: () => usersApi.list({ pageSize: 100 }),
+    enabled: !authUser,
+  });
+  const user = authUser
+    ? { uuid: authUser.uuid }
+    : usersData?.items?.[0]
+      ? { uuid: usersData.items[0].uuid }
+      : null;
   const [tab, setTab] = useState<Tab>('mine');
   const [statusFilter, setStatusFilter] = useState<VacationStatus | ''>('');
   const [createOpen, setCreateOpen] = useState(false);
