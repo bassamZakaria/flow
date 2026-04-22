@@ -145,7 +145,7 @@ export function AppShell() {
       {mobileNav && (
         <div className="fixed inset-0 z-40 flex md:hidden" role="presentation">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileNav(false)} />
-          <div className="relative z-50 w-56">
+          <div className="relative z-50 w-60">
             <Sidebar />
           </div>
           <button
@@ -159,46 +159,49 @@ export function AppShell() {
       )}
 
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-700 dark:bg-slate-900" role="banner">
-          <div className="flex items-center gap-3">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-800 dark:bg-slate-900" role="banner">
+          <div className="flex min-w-0 items-center gap-3">
             <button
-              className="rounded-md p-2.5 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
               onClick={() => setMobileNav(true)}
               aria-label="Open navigation menu"
             >
               <Menu size={20} />
             </button>
-            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">FlowPilot</span>
-          </div>
-          <div className="flex items-center gap-2">
             <button
               onClick={() => setShowCommandPalette(true)}
-              className="rounded-md p-2.5 text-slate-500 hover:bg-slate-100 sm:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+              data-cy="search-button"
+              className="group hidden items-center gap-2 rounded-md bg-slate-100 px-3 py-1.5 text-sm text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 sm:flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700/80 dark:hover:text-slate-200"
+              aria-label="Search"
+            >
+              <Search size={14} />
+              <span>Search tasks, projects…</span>
+              <kbd className="ml-8 rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⌘K</kbd>
+            </button>
+            <button
+              onClick={() => setShowCommandPalette(true)}
+              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 sm:hidden dark:text-slate-400 dark:hover:bg-slate-800"
               aria-label="Search"
             >
               <Search size={18} />
             </button>
-            <button
-              onClick={() => setShowCommandPalette(true)}
-              data-cy="search-button"
-              className="hidden rounded-md border border-slate-200 px-3 py-1 text-xs text-slate-400 hover:bg-slate-100 sm:block dark:border-slate-600 dark:hover:bg-slate-800"
-              aria-label="Search"
-            >
-              <kbd className="font-mono">⌘K</kbd> Search
-            </button>
+          </div>
+          <div className="flex items-center gap-1">
             <button
               onClick={() => setShowShortcuts(true)}
-              className="hidden rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-400 hover:bg-slate-100 sm:block dark:border-slate-600 dark:hover:bg-slate-800"
+              className="hidden rounded-md p-2 text-slate-500 hover:bg-slate-100 sm:block dark:text-slate-400 dark:hover:bg-slate-800"
               aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
             >
-              <kbd className="font-mono">?</kbd> Shortcuts
+              <kbd className="font-mono text-xs">?</kbd>
             </button>
             <HeaderTimer />
             <NotificationInbox />
+            <div className="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
             <button
               onClick={toggle}
               data-cy="theme-toggle"
-              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               title={theme === 'dark' ? 'Switch to light mode (Shift+D)' : 'Switch to dark mode (Shift+D)'}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
@@ -208,10 +211,10 @@ export function AppShell() {
               onClick={toggleHighContrast}
               data-cy="high-contrast-toggle"
               data-pressed={highContrast}
-              className={`rounded-md p-2 ring-1 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
+              className={`rounded-md p-2 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
                 highContrast
-                  ? 'bg-brand-500/10 text-brand-500 ring-brand-500/30 dark:text-brand-400'
-                  : 'text-slate-500 ring-transparent dark:text-slate-400'
+                  ? 'bg-brand-500/10 text-brand-500 dark:text-brand-400'
+                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
               title={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
               aria-label={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
