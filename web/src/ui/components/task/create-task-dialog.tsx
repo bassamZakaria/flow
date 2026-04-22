@@ -113,6 +113,11 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
                 onChange={setAssigneeUuids}
               />
             </div>
+            {assigneeUuids.length > 1 && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                Only the first assignee will be saved on create. Add the rest after the task is created.
+              </p>
+            )}
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">List</label>

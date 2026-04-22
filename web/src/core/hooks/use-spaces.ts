@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { spacesApi } from '@/core/api/endpoints/spaces.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 
 export function useHierarchy(workspaceUuid: string | undefined) {
   return useQuery({

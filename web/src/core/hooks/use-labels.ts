@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { labelsApi } from '@/core/api/endpoints/labels.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 
 export function useLabels(workspaceUuid: string | undefined) {
   return useQuery({

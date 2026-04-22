@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { attachmentsApi } from '@/core/api/endpoints/attachments.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 
 export function useAttachments(taskUuid: string | undefined) {
   return useQuery({

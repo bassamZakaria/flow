@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { workspacesApi } from '@/core/api/endpoints/workspaces.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 
 export function useWorkspaces() {
   return useQuery({

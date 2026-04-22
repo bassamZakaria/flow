@@ -7,7 +7,7 @@ import {
   UpdateVacationRequestInput,
   googleCalendarApi,
 } from '@/core/api/endpoints/hr.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 
 const ALL_KEYS = ['vacation-requests', 'vacation-calendar', 'vacation-out-today', 'vacation-upcoming'] as const;
 

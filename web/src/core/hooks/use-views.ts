@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { viewsApi } from '@/core/api/endpoints/views.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 
 export function useViewsForProject(projectUuid: string | undefined) {
   return useQuery({

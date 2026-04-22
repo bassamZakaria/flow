@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListTasksParams, tasksApi } from '@/core/api/endpoints/tasks.api';
 import { apiClient } from '@/core/api/client';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 import { Task, TaskComment, User } from '@/core/types/domain';
 import { useUndoContext } from './use-undo-context';
 

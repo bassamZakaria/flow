@@ -1,39 +1,21 @@
-import { createContext, useCallback, useContext, useState, ReactNode } from 'react';
+import { useCallback, useState, ReactNode } from 'react';
 import { CheckCircle2, AlertTriangle, Info, X, XCircle } from 'lucide-react';
 import clsx from 'clsx';
+import {
+  ToastContext,
+  ToastContextValue,
+  ToastType,
+  ToastAction,
+  useToast,
+} from '@/core/toast/toast-context';
 
-type ToastType = 'success' | 'error' | 'warning' | 'info';
-
-interface ToastAction {
-  label: string;
-  onClick: () => void;
-}
+export { useToast };
 
 interface Toast {
   id: number;
   type: ToastType;
   message: string;
   action?: ToastAction;
-}
-
-interface ToastContextValue {
-  toast: (type: ToastType, message: string, action?: ToastAction) => void;
-  success: (message: string, action?: ToastAction) => void;
-  error: (message: string, action?: ToastAction) => void;
-  warning: (message: string, action?: ToastAction) => void;
-  info: (message: string, action?: ToastAction) => void;
-}
-
-const ToastContext = createContext<ToastContextValue>({
-  toast: () => {},
-  success: () => {},
-  error: () => {},
-  warning: () => {},
-  info: () => {},
-});
-
-export function useToast() {
-  return useContext(ToastContext);
 }
 
 let nextId = 0;

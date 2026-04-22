@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lifecycleApi } from '@/core/api/endpoints/lifecycle.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 import { humanizeStatus } from '@/core/utils/formatters';
 import type { GroupedLifecycle, TaskLifecycleStep } from '@/core/types/domain';
 

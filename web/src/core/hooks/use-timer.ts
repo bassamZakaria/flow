@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { timeTrackingApi } from '@/core/api/endpoints/time-tracking.api';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/core/toast/toast-context';
 
 export function useRunningTimer(userUuid: string | undefined) {
   return useQuery({
