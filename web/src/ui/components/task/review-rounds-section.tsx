@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronRight, MessageSquare, ShieldCheck, XCircle } from 'lucide-react';
+import { ChevronDown, ChevronRight, MessageSquare, ShieldCheck, XCircle } from 'lucide-react';
 import clsx from 'clsx';
 import { LifecycleStepKey, PhaseType, ReviewRound, ReviewRoundStatus } from '@/core/types/domain';
 import { useReviewRounds } from '@/core/hooks/use-review-rounds';
@@ -64,27 +64,10 @@ function relativeTime(iso: string | null | undefined): string {
   return `${Math.round(mon / 12)}y ago`;
 }
 
-/**
- * Map the review step to the lifecycle steps used for Approve / Request Changes.
- * Approve advances past the review, Request Changes routes to the fix step.
- */
-function resolveTransitionTargets(stepKey: string | null | undefined): {
-  approveTo: LifecycleStepKey | null;
-  changesTo: LifecycleStepKey | null;
-} {
-  if (stepKey === LifecycleStepKey.DesignReview) {
-    return {
-      approveTo: LifecycleStepKey.PendingDevelopment,
-      changesTo: LifecycleStepKey.FixDesignComments,
-    };
-  }
-  if (stepKey === LifecycleStepKey.PrReview) {
-    return {
-      approveTo: LifecycleStepKey.PendingDemo,
-      changesTo: LifecycleStepKey.FixReviewComments,
-    };
-  }
-  return { approveTo: null, changesTo: null };
+function resolveChangesTarget(stepKey: string | null | undefined): LifecycleStepKey | null {
+  if (stepKey === LifecycleStepKey.DesignReview) return LifecycleStepKey.FixDesignComments;
+  if (stepKey === LifecycleStepKey.PrReview) return LifecycleStepKey.FixReviewComments;
+  return null;
 }
 
 export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
@@ -112,18 +95,9 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
 
   // When scoped to a phase that has no review step, render nothing.
   if (allowedKeys && allowedKeys.length === 0) return null;
-  // If scoped and there are no rounds for that phase yet, stay quiet (the
-  // rounds appear automatically once the task enters review).
-  if (allowedKeys && !isLoading && list.length === 0) return null;
-
-  function handleApprove(round: ReviewRound) {
-    const { approveTo } = resolveTransitionTargets(round.lifecycleStep?.stepKey);
-    if (!approveTo) {
-      error('Cannot approve — unknown review step');
-      return;
-    }
-    transition.mutate({ taskUuid, toStep: approveTo });
-  }
+  // The first round is implicit — only surface the section once a cycle has
+  // happened (round #2 exists), which is what users actually care about.
+  if (!isLoading && list.length < 2) return null;
 
   function handleRequestChanges(round: ReviewRound) {
     setPendingRound(round);
@@ -133,7 +107,7 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
 
   function submitRequestChanges() {
     if (!pendingRound) return;
-    const { changesTo } = resolveTransitionTargets(pendingRound.lifecycleStep?.stepKey);
+    const changesTo = resolveChangesTarget(pendingRound.lifecycleStep?.stepKey);
     if (!changesTo) {
       error('Cannot request changes — unknown review step');
       return;
@@ -180,13 +154,6 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
             </div>
-          ) : list.length === 0 ? (
-            <div
-              data-cy="review-rounds-empty"
-              className="rounded-md border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500"
-            >
-              No review rounds yet. Rounds are created automatically when the task enters Design Review or PR Review.
-            </div>
           ) : (
             <ul className="space-y-2" role="list">
               {list.map((round) => (
@@ -195,7 +162,6 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
                   round={round}
                   isCurrent={activeRound?.uuid === round.uuid}
                   isPending={transition.isPending}
-                  onApprove={() => handleApprove(round)}
                   onRequestChanges={() => handleRequestChanges(round)}
                 />
               ))}
@@ -264,11 +230,10 @@ interface RowProps {
   round: ReviewRound;
   isCurrent: boolean;
   isPending: boolean;
-  onApprove: () => void;
   onRequestChanges: () => void;
 }
 
-function ReviewRoundRow({ round, isCurrent, isPending, onApprove, onRequestChanges }: RowProps) {
+function ReviewRoundRow({ round, isCurrent, isPending, onRequestChanges }: RowProps) {
   const [showFullFeedback, setShowFullFeedback] = useState(false);
   const statusMeta = STATUS_BADGE[round.status];
   const reviewer = round.reviewer;
@@ -337,16 +302,6 @@ function ReviewRoundRow({ round, isCurrent, isPending, onApprove, onRequestChang
 
       {isCurrent && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="primary"
-            data-cy="review-round-approve"
-            disabled={isPending}
-            onClick={onApprove}
-            className="shrink-0 whitespace-nowrap"
-          >
-            <CheckCircle2 size={12} /> Approve
-          </Button>
           <Button
             size="sm"
             variant="secondary"
