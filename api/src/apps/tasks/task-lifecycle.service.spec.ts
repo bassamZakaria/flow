@@ -236,6 +236,26 @@ describe('TaskLifecycleService', () => {
       expect(newAttempt.bouncedReason).toBe('Color palette wrong');
       expect(newAttempt.completedAt).toBeNull();
     });
+
+    it('Go here during Dev attempt #2 activates the attempt-2 row, not attempt-1', async () => {
+      await service.bounceFromDemo(manager, task, null);
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentDevAttempt).toBe(2);
+
+      await service.transitionTo(manager, refreshed, LifecycleStepKey.Development);
+
+      const rows = await manager.find(TaskLifecycleStep, {
+        where: {
+          taskId: task.id,
+          phaseType: PhaseType.Development,
+          stepKey: LifecycleStepKey.Development,
+        },
+      });
+      const attempt1 = rows.find((r) => r.attemptNumber === 1)!;
+      const attempt2 = rows.find((r) => r.attemptNumber === 2)!;
+      expect(attempt2.status).toBe(LifecycleStepStatus.Active);
+      expect(attempt1.status).not.toBe(LifecycleStepStatus.Active);
+    });
   });
 
   describe('getGroupedLifecycle', () => {
