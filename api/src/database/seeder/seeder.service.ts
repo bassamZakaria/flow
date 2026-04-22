@@ -58,6 +58,7 @@ export class SeederService {
       const tasks = await this.seedTasks(manager, project, columns, labels, users);
       await this.seedTimeEntries(manager, tasks, users);
       await this.seedLargeProject(manager, workspace, space, users, labels);
+      await this.seedStandupFixtures(manager, users);
 
       this.logger.log('Seed complete');
       return { created: true };
@@ -381,5 +382,209 @@ export class SeederService {
     }
 
     this.logger.log(`Seeded ${TASK_COUNT} tasks in PLAT project`);
+  }
+
+  /**
+   * Seed time entries + task dates covering the last 21 days so the Daily
+   * Standup view has meaningful data regardless of which date the reviewer
+   * opens. Each user has:
+   *   - A role-appropriate catalogue of step keys + canned descriptions.
+   *   - Weekday activity (2–4 entries, 90–200 min/day) with occasional
+   *     lighter Saturdays and zero-activity Sundays (realistic pattern).
+   *   - Today + yesterday richer so the default standup view shows multiple
+   *     entries and distinct descriptions.
+   *   - One task pinned to due today (→ `todayTasks`) and one task pinned 3
+   *     days in the past + still Active (→ `overdueTasks`).
+   *
+   * Deterministic: uses a seeded LCG so re-runs produce identical data.
+   */
+  private async seedStandupFixtures(
+    manager: EntityManager,
+    users: { sara: User; ahmed: User; khaled: User },
+  ): Promise<void> {
+    this.logger.log('Seeding standup fixtures (3 weeks of time entries + due dates)…');
+
+    const DAYS_BACK = 21;
+    const startOfToday = new Date();
+    startOfToday.setHours(9, 0, 0, 0);
+
+    const MIN = 60 * 1000;
+
+    // Deterministic PRNG so fixture is stable across seeds.
+    let seed = 0x51ed;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) & 0xffffffff;
+      return ((seed >>> 0) % 10000) / 10000;
+    };
+    const pick = <T>(arr: readonly T[]): T => arr[Math.floor(rand() * arr.length)];
+    const between = (lo: number, hi: number) => Math.floor(lo + rand() * (hi - lo + 1));
+
+    type Catalogue = {
+      stepKey: LifecycleStepKey;
+      descriptions: readonly string[];
+    };
+
+    const saraCatalogue: readonly Catalogue[] = [
+      { stepKey: LifecycleStepKey.Design, descriptions: [
+        'Wireframing onboarding flow',
+        'Iterate on component library proposals',
+        'Research accessibility patterns for modals',
+        'Mock up settings page redesign',
+        'High-fidelity designs for notification preferences',
+        'Explore dashboard widget layouts',
+      ] },
+      { stepKey: LifecycleStepKey.Research, descriptions: [
+        'User interviews round-up: onboarding friction',
+        'Competitor audit: dashboards and filtering',
+        'Review accessibility audit findings',
+      ] },
+      { stepKey: LifecycleStepKey.FixDesignComments, descriptions: [
+        'Address design review feedback on settings',
+        'Refine colour tokens from review session',
+      ] },
+    ];
+
+    const khaledCatalogue: readonly Catalogue[] = [
+      { stepKey: LifecycleStepKey.Development, descriptions: [
+        'Implement auth middleware refactor',
+        'Wire up caching layer',
+        'Migrate to new DB schema',
+        'Add rate limiter config',
+        'Build admin panel shell',
+        'Fix race condition in queue',
+        'Add unit tests for service',
+        'Optimize database queries',
+        'Implement feature flag catalogue',
+      ] },
+      { stepKey: LifecycleStepKey.FixReviewComments, descriptions: [
+        'Address PR feedback on rate limiter',
+        'Rework caching invalidation per review',
+      ] },
+      { stepKey: LifecycleStepKey.PrReview, descriptions: [
+        'Peer review on admin panel PR',
+      ] },
+    ];
+
+    const ahmedCatalogue: readonly Catalogue[] = [
+      { stepKey: LifecycleStepKey.PrReview, descriptions: [
+        'PR review for auth middleware',
+        'PR review for caching layer',
+        'PR review for rate limiter tests',
+        'PR review for admin panel shell',
+        'PR review for feature flag catalogue',
+      ] },
+      { stepKey: LifecycleStepKey.DesignReview, descriptions: [
+        'Design review for notification prefs',
+        'Design review for settings redesign',
+      ] },
+      { stepKey: LifecycleStepKey.Development, descriptions: [
+        'Pair with Khaled on rate limiter edge cases',
+        'Write integration tests for caching layer',
+      ] },
+    ];
+
+    const catalogues: Record<number, readonly Catalogue[]> = {
+      [users.sara.id]: saraCatalogue,
+      [users.khaled.id]: khaledCatalogue,
+      [users.ahmed.id]: ahmedCatalogue,
+    };
+
+    const userList: User[] = [users.sara, users.khaled, users.ahmed];
+
+    // All PLAT tasks, filtered per user (must be assigned + not Done).
+    const allPlatTasks = await manager.find(Task, {
+      where: { externalSource: SEED_SOURCE },
+      order: { id: 'ASC' },
+    });
+    const platTasks = allPlatTasks.filter((t) => t.externalId?.startsWith('seed-large-task-'));
+
+    let entrySeq = 0;
+    const timeEntries: TimeEntry[] = [];
+
+    for (const user of userList) {
+      const userTasks = platTasks.filter(
+        (t) => t.assigneeId === user.id && t.overallStatus !== TaskOverallStatus.Done,
+      );
+      if (userTasks.length === 0) continue;
+
+      const catalogue = catalogues[user.id];
+
+      // Pin today + overdue tasks (drives todayTasks / overdueTasks).
+      const todayTask = userTasks[0];
+      const overdueTask = userTasks[1] ?? userTasks[0];
+
+      const todayDue = new Date(startOfToday);
+      todayDue.setHours(17, 0, 0, 0);
+      await manager.update(Task, todayTask.id, {
+        dueDate: todayDue,
+        originalDueDate: todayDue,
+        overallStatus: TaskOverallStatus.Active,
+      });
+
+      if (overdueTask.id !== todayTask.id) {
+        const overdueDate = new Date(startOfToday);
+        overdueDate.setDate(overdueDate.getDate() - 3);
+        await manager.update(Task, overdueTask.id, {
+          dueDate: overdueDate,
+          originalDueDate: overdueDate,
+          overallStatus: TaskOverallStatus.Active,
+        });
+      }
+
+      // Walk back DAYS_BACK days; skip Sundays entirely, make Saturdays light.
+      for (let d = 0; d < DAYS_BACK; d++) {
+        const dayStart = new Date(startOfToday);
+        dayStart.setDate(dayStart.getDate() - d);
+        const dow = dayStart.getDay(); // 0 = Sunday
+
+        if (dow === 0) continue; // rest day
+
+        // Entry count: today + yesterday are richer; Saturdays lighter.
+        let entryCount: number;
+        if (d === 0) entryCount = between(3, 4);
+        else if (d === 1) entryCount = between(2, 3);
+        else if (dow === 6) entryCount = rand() < 0.5 ? 0 : between(1, 2); // Saturday
+        else entryCount = between(2, 3);
+
+        if (entryCount === 0) continue;
+
+        let offsetMin = between(0, 30);
+        for (let e = 0; e < entryCount; e++) {
+          const cat = pick(catalogue);
+          const description = pick(cat.descriptions);
+          const durationMin = between(25, 90);
+          const attachTo = userTasks[(entrySeq + e) % userTasks.length];
+          const start = new Date(dayStart.getTime() + offsetMin * MIN);
+          const end = new Date(start.getTime() + durationMin * MIN);
+
+          entrySeq += 1;
+          timeEntries.push(
+            manager.create(TimeEntry, {
+              taskId: attachTo.id,
+              userId: user.id,
+              lifecycleStepKey: cat.stepKey,
+              description,
+              startTime: start,
+              endTime: end,
+              durationMinutes: durationMin,
+              isManual: false,
+              externalSource: SEED_SOURCE,
+              externalId: `seed-standup-time-${entrySeq}`,
+            }),
+          );
+
+          offsetMin += durationMin + between(5, 20); // gap between entries
+        }
+      }
+    }
+
+    // Bulk insert — cheaper than individual saves.
+    if (timeEntries.length > 0) {
+      await manager.save(TimeEntry, timeEntries);
+    }
+
+    this.logger.log(
+      `Seeded ${entrySeq} standup time entries across ${userList.length} users over ${DAYS_BACK} days`,
+    );
   }
 }
