@@ -142,73 +142,73 @@ export function CommentsSection({ taskUuid }: Props) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Add comment form */}
-      <form onSubmit={handleSubmit} className="space-y-2">
-        <div className="flex items-start gap-3">
-          {firstUser && (
-            <Avatar name={`${firstUser.firstName} ${firstUser.lastName}`} size="md" className="mt-1 shrink-0" />
-          )}
+      <form onSubmit={handleSubmit} className="flex items-start gap-3">
+        {firstUser && (
+          <Avatar name={`${firstUser.firstName} ${firstUser.lastName}`} size="sm" className="mt-1 shrink-0" />
+        )}
+        <div className="min-w-0 flex-1 space-y-2">
           <MentionInput
             value={draft}
             onChange={setDraft}
             placeholder="Write a comment... (type @ to mention someone)"
-            className="min-h-[72px] flex-1 text-sm"
+            className="min-h-[64px] w-full text-sm"
             onSubmit={() => void handleSubmit()}
           />
-        </div>
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            type="submit"
-            disabled={addComment.isPending || !draft.trim()}
-          >
-            <Send size={14} /> Comment
-          </Button>
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              type="submit"
+              disabled={addComment.isPending || !draft.trim()}
+            >
+              <Send size={14} /> Comment
+            </Button>
+          </div>
         </div>
       </form>
 
       {/* Comments list */}
       {sorted.length > 0 ? (
-        <div className="space-y-3">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {sorted.map((comment) => {
             const authorName = comment.author
               ? `${comment.author.firstName} ${comment.author.lastName}`
               : 'Unknown';
             return (
-              <div
+              <li
                 key={comment.uuid}
-                className="group flex gap-3 rounded-md border border-slate-100 p-3 dark:border-slate-700"
+                className="group flex gap-3 py-3 first:pt-0"
               >
                 <Avatar name={authorName} size="sm" className="mt-0.5 shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  <div className="flex items-baseline gap-2">
+                    <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                       {authorName}
                     </span>
-                    <span className="text-xs text-slate-400 dark:text-slate-500">
+                    <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
                       {timeAgo(comment.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">
+                  <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                     {renderCommentContent(comment.content)}
                   </p>
                   <CommentReactions commentUuid={comment.uuid} currentUserName={currentUserName} />
                 </div>
                 <button
                   onClick={() => removeComment.mutate(comment.uuid)}
-                  className="rounded p-1 text-slate-300 opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:text-red-400"
+                  className="shrink-0 rounded p-1 text-slate-300 opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:text-red-400"
                   aria-label="Delete comment"
                 >
                   <Trash2 size={14} />
                 </button>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       ) : (
-        <div className="rounded-md border border-dashed border-slate-200 p-6 text-center dark:border-slate-600">
-          <MessageSquare size={24} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+        <div className="flex flex-col items-center gap-2 py-8 text-center">
+          <MessageSquare size={22} className="text-slate-300 dark:text-slate-600" />
           <p className="text-sm text-slate-400 dark:text-slate-500">No comments yet</p>
         </div>
       )}

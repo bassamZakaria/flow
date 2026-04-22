@@ -76,7 +76,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
               />
             ))}
             {tasks.length === 0 && (
-              <div className="rounded border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
+              <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
                 No tasks
               </div>
             )}

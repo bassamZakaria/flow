@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckSquare, Plus, Trash2, X } from 'lucide-react';
+import { CheckSquare, Plus, X } from 'lucide-react';
 import { TaskChecklist } from '@/core/types/domain';
 import {
   useChecklists,
@@ -10,6 +10,7 @@ import {
 } from '@/core/hooks/use-tasks';
 import { Button } from '@/ui/primitives/button';
 import { Input } from '@/ui/primitives/input';
+import { InlineEmpty } from '@/ui/components/shared/empty-state';
 
 interface Props {
   taskUuid: string;
@@ -62,9 +63,9 @@ export function ChecklistSection({ taskUuid }: Props) {
       ))}
 
       {checklists.length === 0 && !showNewCl && (
-        <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500">
-          No checklists — click <strong>Add checklist</strong> to create one
-        </div>
+        <InlineEmpty icon={CheckSquare}>
+          No checklists — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add checklist</strong> to create one
+        </InlineEmpty>
       )}
     </div>
   );
@@ -89,7 +90,7 @@ function ChecklistCard({ checklist }: { checklist: TaskChecklist }) {
   }
 
   return (
-    <div className="rounded-md border border-slate-200 p-3 dark:border-slate-600">
+    <div className="rounded-md border border-slate-100 p-3 dark:border-slate-700">
       <div className="mb-2 flex items-center justify-between">
         <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
           {checklist.name}

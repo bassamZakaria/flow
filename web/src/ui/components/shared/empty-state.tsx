@@ -22,3 +22,19 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
     </div>
   );
 }
+
+interface InlineEmptyProps {
+  icon?: LucideIcon;
+  children: ReactNode;
+  className?: string;
+}
+
+/** Compact, flat empty state for use inside sections/panels (no dashed border card). */
+export function InlineEmpty({ icon: Icon, children, className }: InlineEmptyProps) {
+  return (
+    <div className={`flex flex-col items-center gap-2 py-6 text-center ${className ?? ''}`}>
+      {Icon && <Icon size={20} className="text-slate-300 dark:text-slate-600" />}
+      <p className="text-xs text-slate-400 dark:text-slate-500">{children}</p>
+    </div>
+  );
+}

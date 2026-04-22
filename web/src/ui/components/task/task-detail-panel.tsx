@@ -46,6 +46,7 @@ import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
 import { PhaseSection } from './phase-section';
 import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
+import { InlineEmpty } from '../shared/empty-state';
 
 interface Props {
   task: Task | null;
@@ -449,7 +450,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
 
         {/* ── Comments / Activity ── */}
         <div>
-          <div className="flex border-b border-slate-200 dark:border-slate-700">
+          <div className="flex gap-1 border-b border-slate-200 dark:border-slate-700">
             {([
               { key: 'comments' as const, label: 'Comments', icon: <MessageSquare size={14} /> },
               { key: 'activity' as const, label: 'Activity', icon: <Activity size={14} /> },
@@ -457,10 +458,10 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
                   activeTab === tab.key
                     ? 'border-brand-500 text-brand-600 dark:border-brand-400 dark:text-brand-400'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-300'
+                    : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
                 }`}
               >
                 {tab.icon}
@@ -468,7 +469,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               </button>
             ))}
           </div>
-          <div className="pt-3">
+          <div className="pt-5">
             {activeTab === 'comments' && <CommentsSection taskUuid={task.uuid} />}
             {activeTab === 'activity' && <ActivitySection taskId={task.id} />}
           </div>
@@ -825,9 +826,9 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
           </div>
         ))}
         {(subtasks ?? []).length === 0 && !showAdd && (
-          <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500">
-            No subtasks yet — click <strong>Add</strong> to create one
-          </div>
+          <InlineEmpty icon={Layers}>
+            No subtasks yet — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add</strong> to create one
+          </InlineEmpty>
         )}
       </div>
     </div>

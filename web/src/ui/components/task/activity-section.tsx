@@ -21,25 +21,25 @@ const INITIAL_LIMIT = 20;
 function actionIcon(action: string) {
   switch (action) {
     case 'CREATED':
-      return <Plus size={14} className="text-green-500" />;
+      return <Plus size={12} className="text-green-500" />;
     case 'STATUS_CHANGED':
-      return <ArrowRightLeft size={14} className="text-blue-500" />;
+      return <ArrowRightLeft size={12} className="text-blue-500" />;
     case 'ASSIGNED':
     case 'UNASSIGNED':
-      return <UserPlus size={14} className="text-purple-500" />;
+      return <UserPlus size={12} className="text-purple-500" />;
     case 'COMMENTED':
-      return <MessageSquare size={14} className="text-amber-500" />;
+      return <MessageSquare size={12} className="text-amber-500" />;
     case 'COMPLETED':
-      return <CheckCircle2 size={14} className="text-green-500" />;
+      return <CheckCircle2 size={12} className="text-green-500" />;
     case 'UPDATED':
     case 'FIELD_CHANGED':
-      return <Edit3 size={14} className="text-slate-500" />;
+      return <Edit3 size={12} className="text-slate-500" />;
     case 'TAGGED':
     case 'LABEL_ADDED':
     case 'LABEL_REMOVED':
-      return <Tag size={14} className="text-pink-500" />;
+      return <Tag size={12} className="text-pink-500" />;
     default:
-      return <Activity size={14} className="text-slate-400" />;
+      return <Activity size={12} className="text-slate-400" />;
   }
 }
 
@@ -134,55 +134,49 @@ export function ActivitySection({ taskId }: Props) {
 
   if (items.length === 0) {
     return (
-      <div className="rounded-md border border-dashed border-slate-200 p-6 text-center dark:border-slate-600">
-        <Activity size={24} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+      <div className="flex flex-col items-center gap-2 py-8 text-center">
+        <Activity size={22} className="text-slate-300 dark:text-slate-600" />
         <p className="text-sm text-slate-400 dark:text-slate-500">No activity recorded yet</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-1">
-      {displayed.map((entry, idx) => {
-        const actorName = entry.actor
-          ? `${entry.actor.firstName} ${entry.actor.lastName}`
-          : 'System';
-        const isLast = idx === displayed.length - 1;
+    <div className="relative">
+      {/* Continuous timeline line */}
+      <div className="absolute left-[11px] top-2 bottom-2 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
 
-        return (
-          <div key={entry.uuid} className="flex gap-3">
-            {/* Timeline connector */}
-            <div className="flex flex-col items-center">
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800">
+      <ol className="relative space-y-3">
+        {displayed.map((entry) => {
+          const actorName = entry.actor
+            ? `${entry.actor.firstName} ${entry.actor.lastName}`
+            : 'System';
+
+          return (
+            <li key={entry.uuid} className="relative flex items-start gap-3">
+              <div className="relative z-10 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-slate-200 dark:bg-slate-800 dark:ring-slate-600">
                 {actionIcon(entry.action)}
               </div>
-              {!isLast && (
-                <div className="w-px flex-1 bg-slate-200 dark:bg-slate-700" />
-              )}
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 pb-4">
-              <div className="flex items-baseline gap-2">
-                <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                  {actorName}
-                </span>
-                <span className="text-sm text-slate-600 dark:text-slate-400">
+              <div className="min-w-0 flex-1 pt-0.5">
+                <p className="text-sm leading-snug text-slate-600 dark:text-slate-400">
+                  <span className="font-medium text-slate-900 dark:text-slate-100">{actorName}</span>
+                  {' '}
                   {describeAction(entry.action, entry.oldValue, entry.newValue, entry.metadata)}
-                </span>
+                  <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                  <span className="text-xs text-slate-400 dark:text-slate-500">
+                    {timeAgo(entry.createdAt)}
+                  </span>
+                </p>
               </div>
-              <span className="text-xs text-slate-400 dark:text-slate-500">
-                {timeAgo(entry.createdAt)}
-              </span>
-            </div>
-          </div>
-        );
-      })}
+            </li>
+          );
+        })}
+      </ol>
 
       {hasMore && (
         <button
           onClick={() => setShowAll(true)}
-          className="w-full rounded-md py-2 text-center text-sm font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-slate-800"
+          className="mt-3 w-full rounded-md py-2 text-center text-sm font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-slate-800"
         >
           Show all {total > items.length ? total : items.length} activities
         </button>

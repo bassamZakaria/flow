@@ -5,6 +5,7 @@ import { Task, TaskDependency } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Button } from '@/ui/primitives/button';
 import { Select } from '@/ui/primitives/input';
+import { InlineEmpty } from '@/ui/components/shared/empty-state';
 import { formatTaskNumber, humanizeStatus, statusColor } from '@/core/utils/formatters';
 
 interface Props {
@@ -71,7 +72,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
     return (
       <div
         key={dep.uuid}
-        className="group flex items-center gap-3 rounded-md border border-slate-100 px-3 py-2 dark:border-slate-700"
+        className="group flex items-center gap-3 py-2"
       >
         <GitBranch size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
         <div className="flex-1 min-w-0">
@@ -152,7 +153,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
           <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Waiting on
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {waitingOn.map(({ dep, task }) => renderDepRow(dep, task))}
           </div>
         </div>
@@ -170,9 +171,9 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
       )}
 
       {totalCount === 0 && !showAdd && (
-        <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500">
-          No dependencies — click <strong>Add</strong> to set up task dependencies
-        </div>
+        <InlineEmpty icon={GitBranch}>
+          No dependencies — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add</strong> to set up task dependencies
+        </InlineEmpty>
       )}
     </div>
   );
