@@ -1,6 +1,19 @@
 import { ReactNode, useEffect, useRef, useId } from 'react';
 import { X } from 'lucide-react';
 
+/**
+ * Standard form-label styling for dialog fields — matches the uppercase
+ * metadata labels used on the task-detail property grid so forms and
+ * read-only property rows read as the same family.
+ */
+export function DialogFieldLabel({ children }: { children: ReactNode }) {
+  return (
+    <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      {children}
+    </label>
+  );
+}
+
 interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -9,6 +22,8 @@ interface DialogProps {
   size?: 'md' | 'lg' | 'xl' | '2xl';
   /** Rendered in the header before the close button (e.g. task type badge). */
   headerRight?: ReactNode;
+  /** Sticky footer region below the scrolling body (e.g. Cancel/Submit buttons). */
+  footer?: ReactNode;
 }
 
 const sizes = {
@@ -18,7 +33,7 @@ const sizes = {
   '2xl': 'max-w-[97vw] sm:max-w-6xl xl:max-w-7xl',
 };
 
-export function Dialog({ open, onOpenChange, title, children, size = 'md', headerRight }: DialogProps) {
+export function Dialog({ open, onOpenChange, title, children, size = 'md', headerRight, footer }: DialogProps) {
   const titleId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
@@ -106,6 +121,11 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md', heade
           </div>
         </div>
         <div className="p-4 sm:p-5 overflow-y-auto">{children}</div>
+        {footer && (
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-slate-50/60 px-5 py-3 dark:border-slate-700 dark:bg-slate-900/40">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
