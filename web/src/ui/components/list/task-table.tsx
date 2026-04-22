@@ -462,7 +462,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
           {col('estimate') && <col style={{ width: widths.estimate }} />}
           {col('due') && <col style={{ width: widths.due }} />}
         </colgroup>
-        <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+        <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_theme(colors.slate.200)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
           <tr>
             <th className={`px-3 ${cellPy}`}>
               <input

@@ -39,27 +39,41 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
 
   return (
     <div ref={setSortableRef} style={style} data-cy="kanban-column" className="flex h-full w-72 shrink-0 flex-col">
-      <div className="group flex items-center justify-between rounded-t-md border border-b-0 border-slate-200 bg-slate-50 px-3 py-2 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-800/60">
-        <div className="flex items-center gap-2">
-          <button
-            className="cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-slate-500 active:cursor-grabbing dark:text-slate-500 dark:hover:text-slate-300"
-            {...attributes}
-            {...listeners}
-            aria-label={`Drag column ${column.name}`}
-          >
-            <GripVertical size={14} />
-          </button>
-          <span
-            className="h-2.5 w-2.5 rounded-full"
-            style={{ background: column.color }}
-          />
-          <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{column.name}</span>
-          <span className="rounded bg-slate-200 px-1.5 text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-400">{tasks.length}</span>
-        </div>
-        {column.wipLimit != null && (
-          <span className="text-xs text-slate-400">WIP {column.wipLimit}</span>
-        )}
-      </div>
+      {(() => {
+        const overWip = column.wipLimit != null && tasks.length > column.wipLimit;
+        return (
+          <div className={`group flex items-center justify-between rounded-t-md border border-b-0 px-3 py-2 transition-colors ${
+            overWip
+              ? 'border-red-200 bg-red-50 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-900/20 dark:hover:bg-red-900/30'
+              : 'border-slate-200 bg-slate-50 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-800/60'
+          }`}>
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-slate-500 active:cursor-grabbing dark:text-slate-500 dark:hover:text-slate-300"
+                {...attributes}
+                {...listeners}
+                aria-label={`Drag column ${column.name}`}
+              >
+                <GripVertical size={14} />
+              </button>
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                style={{ background: column.color }}
+              />
+              <span className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{column.name}</span>
+              <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-400">{tasks.length}</span>
+            </div>
+            {column.wipLimit != null && (
+              <span
+                className={`shrink-0 text-xs font-medium ${overWip ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}
+                title={overWip ? `Over WIP limit (${column.wipLimit})` : `WIP limit ${column.wipLimit}`}
+              >
+                WIP {tasks.length}/{column.wipLimit}
+              </span>
+            )}
+          </div>
+        );
+      })()}
 
       <div
         ref={setDropRef}
