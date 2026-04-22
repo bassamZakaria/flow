@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { featureFlagsApi, FeatureFlags } from '@/core/api/endpoints/feature-flags.api';
 
 const DEFAULTS: FeatureFlags = {
-  authEnabled: true,
+  // authEnabled defaults to false so the dev app is usable even when the API
+  // is offline or the flags endpoint fails. Production re-enables it via the
+  // live FEATURE_AUTH_ENABLED env var returned by /api/v1/feature-flags.
+  authEnabled: false,
   watchersEnabled: true,
   checklistsEnabled: true,
   attachmentsEnabled: true,
