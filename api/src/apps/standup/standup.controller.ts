@@ -1,11 +1,28 @@
-import { Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { StandupService } from './standup.service';
-import { StringField, NumberField } from '@/common/decorators/field.decorators';
+import { StringField, UUIDField } from '@/common/decorators/field.decorators';
 
 class GenerateDto {
   @StringField({ optional: true })
-  date?: string; // YYYY-MM-DD, defaults to today
+  date?: string;
+}
+
+class SaveManualEntryDto {
+  @UUIDField()
+  userUuid!: string;
+
+  @StringField()
+  reportDate!: string;
+
+  @StringField({ optional: true })
+  yesterday?: string;
+
+  @StringField({ optional: true })
+  today?: string;
+
+  @StringField({ optional: true })
+  blockers?: string;
 }
 
 @ApiTags('standup')
@@ -21,7 +38,6 @@ export class StandupController {
   ) {
     const date = dto.date ?? new Date().toISOString().slice(0, 10);
     const data = await this.standupService.generate(workspaceUuid, date);
-    // Auto-save to history
     await this.standupService.saveReport(workspaceUuid, date, data);
     return data;
   }
@@ -36,5 +52,18 @@ export class StandupController {
   @Get('standup/reports/:uuid')
   getReport(@Param('uuid') uuid: string) {
     return this.standupService.getReport(uuid);
+  }
+
+  /** Persist a user's manual Yesterday/Today/Blockers notes. */
+  @Post('workspaces/:workspaceUuid/standup/manual')
+  saveManual(
+    @Param('workspaceUuid') workspaceUuid: string,
+    @Body() dto: SaveManualEntryDto,
+  ) {
+    return this.standupService.saveManualEntry(workspaceUuid, dto.userUuid, dto.reportDate, {
+      yesterday: dto.yesterday ?? '',
+      today: dto.today ?? '',
+      blockers: dto.blockers ?? '',
+    });
   }
 }

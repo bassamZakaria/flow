@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Not, Repository, LessThan, Between } from 'typeorm';
+import { Between, DataSource, Repository } from 'typeorm';
 import { StandupReport } from '@/data-service/entities/activity/standup-report.entity';
+import { StandupManualEntry } from '@/data-service/entities/activity/standup-manual-entry.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
+import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { LifecycleStepKey } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 export interface MemberStandupData {
@@ -17,6 +20,14 @@ export interface MemberStandupData {
   overdueTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   todayTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   missingDataTasks: Array<{ uuid: string; title: string; missing: string[] }>;
+  manualEntry: ManualEntryPayload;
+  suggestions: ManualEntryPayload;
+}
+
+export interface ManualEntryPayload {
+  yesterday: string;
+  today: string;
+  blockers: string;
 }
 
 export interface StandupData {
@@ -34,7 +45,9 @@ export interface StandupData {
 export class StandupService {
   constructor(
     @InjectRepository(StandupReport) private readonly reportRepo: Repository<StandupReport>,
+    @InjectRepository(StandupManualEntry) private readonly manualRepo: Repository<StandupManualEntry>,
     @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
+    @InjectRepository(TaskStatusLog) private readonly statusLogRepo: Repository<TaskStatusLog>,
     @InjectRepository(TimeEntry) private readonly entryRepo: Repository<TimeEntry>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectRepository(WorkspaceMember) private readonly memberRepo: Repository<WorkspaceMember>,
@@ -78,6 +91,35 @@ export class StandupService {
         to: dayEnd.toISOString(),
       })
       .getMany();
+
+    // Prior-day window used to infer "what I did yesterday" (wraps Sunday -> Friday)
+    const prevStart = new Date(dayStart);
+    const dayOfWeek = dayStart.getDay();
+    const backDays = dayOfWeek === 1 ? 3 : dayOfWeek === 0 ? 2 : 1;
+    prevStart.setDate(prevStart.getDate() - backDays);
+    prevStart.setHours(0, 0, 0, 0);
+    const prevEnd = new Date(dayStart);
+    prevEnd.setMilliseconds(-1);
+
+    const prevEntries = await this.entryRepo
+      .createQueryBuilder('e')
+      .leftJoinAndSelect('e.task', 'task')
+      .leftJoin('task.project', 'p')
+      .addSelect(['p.key'])
+      .where('e.start_time >= :from AND e.start_time <= :to', {
+        from: prevStart.toISOString(),
+        to: prevEnd.toISOString(),
+      })
+      .getMany();
+
+    const prevTransitions = await this.statusLogRepo.find({
+      where: { changedAt: Between(prevStart, prevEnd) },
+      relations: { task: true, actor: true },
+    });
+
+    const savedManual = await this.manualRepo.find({
+      where: { workspaceId: workspace!.id, reportDate: date },
+    });
 
     const now = new Date();
     const memberData: MemberStandupData[] = members.map((m) => {
@@ -146,7 +188,31 @@ export class StandupService {
           ],
         }));
 
-      return { user: { uuid: user.uuid, firstName: user.firstName, lastName: user.lastName, email: user.email }, totalMinutes, entries, activeTasks, overdueTasks, todayTasks, missingDataTasks };
+      const suggestions = this.buildSuggestions({
+        userId: user.id,
+        prevEntries,
+        prevTransitions,
+        activeTasks,
+        todayTasks,
+        overdueTasks,
+      });
+
+      const saved = savedManual.find((s) => s.userId === user.id);
+      const manualEntry: ManualEntryPayload = saved
+        ? { yesterday: saved.yesterday, today: saved.today, blockers: saved.blockers }
+        : { yesterday: '', today: '', blockers: '' };
+
+      return {
+        user: { uuid: user.uuid, firstName: user.firstName, lastName: user.lastName, email: user.email },
+        totalMinutes,
+        entries,
+        activeTasks,
+        overdueTasks,
+        todayTasks,
+        missingDataTasks,
+        manualEntry,
+        suggestions,
+      };
     });
 
     const totalMinutes = memberData.reduce((s, m) => s + m.totalMinutes, 0);
@@ -213,5 +279,84 @@ export class StandupService {
     const report = await this.reportRepo.findOne({ where: { uuid } });
     if (!report) ExceptionUtility.notFound('StandupReport', uuid);
     return Object.assign(report!, { parsed: JSON.parse(report!.content) });
+  }
+
+  async saveManualEntry(
+    workspaceUuid: string,
+    userUuid: string,
+    reportDate: string,
+    payload: ManualEntryPayload,
+  ): Promise<StandupManualEntry> {
+    const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
+    if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) ExceptionUtility.notFound('User', userUuid);
+
+    const existing = await this.manualRepo.findOne({
+      where: { workspaceId: workspace!.id, userId: user!.id, reportDate },
+    });
+    if (existing) {
+      existing.yesterday = payload.yesterday ?? '';
+      existing.today = payload.today ?? '';
+      existing.blockers = payload.blockers ?? '';
+      return this.manualRepo.save(existing);
+    }
+    return this.manualRepo.save(
+      this.manualRepo.create({
+        workspaceId: workspace!.id,
+        userId: user!.id,
+        reportDate,
+        yesterday: payload.yesterday ?? '',
+        today: payload.today ?? '',
+        blockers: payload.blockers ?? '',
+      }),
+    );
+  }
+
+  private buildSuggestions(ctx: {
+    userId: number;
+    prevEntries: TimeEntry[];
+    prevTransitions: TaskStatusLog[];
+    activeTasks: MemberStandupData['activeTasks'];
+    todayTasks: MemberStandupData['todayTasks'];
+    overdueTasks: MemberStandupData['overdueTasks'];
+  }): ManualEntryPayload {
+    const userPrevEntries = ctx.prevEntries.filter((e) => e.userId === ctx.userId);
+    const yesterdayFromEntries = userPrevEntries
+      .map((e) => {
+        const projectKey = (e.task as unknown as { project?: { key: string } })?.project?.key ?? '';
+        const taskNumber = (e.task as Task & { taskNumber: number })?.taskNumber ?? 0;
+        const ref = projectKey && taskNumber ? `${projectKey}-${taskNumber}` : '';
+        const title = e.task?.title ?? '';
+        return ref ? `- ${ref} ${title}`.trim() : `- ${title}`.trim();
+      })
+      .filter((l, i, arr) => l.length > 2 && arr.indexOf(l) === i);
+
+    const userTransitions = ctx.prevTransitions.filter((t) => t.actorId === ctx.userId);
+    const completedRefs = userTransitions
+      .filter((t) => t.toStep === LifecycleStepKey.Done)
+      .map((t) => t.task)
+      .filter(Boolean)
+      .map((t) => `- Completed: ${t!.title}`);
+
+    const yesterdayLines = [...completedRefs, ...yesterdayFromEntries].slice(0, 8);
+
+    const todayLines = [
+      ...ctx.todayTasks.map((t) => `- Due today: ${t.projectKey}-${t.taskNumber} ${t.title}`),
+      ...ctx.activeTasks
+        .filter((t) => !ctx.todayTasks.some((d) => d.uuid === t.uuid))
+        .slice(0, 5)
+        .map((t) => `- ${t.projectKey}-${t.taskNumber} ${t.title}`),
+    ].slice(0, 8);
+
+    const blockerLines = ctx.overdueTasks
+      .slice(0, 5)
+      .map((t) => `- Overdue: ${t.projectKey}-${t.taskNumber} ${t.title} (due ${new Date(t.dueDate).toLocaleDateString()})`);
+
+    return {
+      yesterday: yesterdayLines.join('\n'),
+      today: todayLines.join('\n'),
+      blockers: blockerLines.join('\n'),
+    };
   }
 }

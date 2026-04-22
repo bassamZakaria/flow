@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Clock, History, NotebookPen } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Clock, History, NotebookPen, Sparkles } from 'lucide-react';
 import { apiClient } from '@/core/api/client';
+import { useAuth } from '@/core/hooks/use-auth';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useUsers } from '@/core/hooks/use-users';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Textarea } from '@/ui/primitives/input';
@@ -12,6 +14,12 @@ import { PageSpinner } from '@/ui/components/shared/spinner';
 import { useToast } from '@/ui/components/shared/toast';
 import { formatDuration } from '@/core/utils/formatters';
 
+interface ManualEntryPayload {
+  yesterday: string;
+  today: string;
+  blockers: string;
+}
+
 interface MemberData {
   user: { uuid: string; firstName: string; lastName: string; email: string };
   totalMinutes: number;
@@ -20,6 +28,8 @@ interface MemberData {
   overdueTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   todayTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   missingDataTasks: Array<{ uuid: string; title: string; missing: string[] }>;
+  manualEntry: ManualEntryPayload;
+  suggestions: ManualEntryPayload;
 }
 
 interface StandupData {
@@ -42,31 +52,10 @@ interface HistoryItem {
   totalOverdue: number;
 }
 
-const MANUAL_STORAGE_PREFIX = 'fp-standup-manual';
-
-interface ManualStandupEntry {
-  yesterday: string;
-  today: string;
-  blockers: string;
-  savedAt: string;
-}
-
-function manualStorageKey(workspaceUuid: string | undefined, date: string): string {
-  return `${MANUAL_STORAGE_PREFIX}-${workspaceUuid ?? 'unknown'}-${date}`;
-}
-
-function loadManualEntry(workspaceUuid: string | undefined, date: string): ManualStandupEntry {
-  try {
-    const raw = localStorage.getItem(manualStorageKey(workspaceUuid, date));
-    if (!raw) return { yesterday: '', today: '', blockers: '', savedAt: '' };
-    return JSON.parse(raw);
-  } catch {
-    return { yesterday: '', today: '', blockers: '', savedAt: '' };
-  }
-}
-
 export function StandupPage() {
   const { workspace: ws } = useCurrentWorkspace();
+  const { user: authUser } = useAuth();
+  const { data: usersData } = useUsers();
   const qc = useQueryClient();
   const { success, error } = useToast();
 
@@ -74,7 +63,6 @@ export function StandupPage() {
   const [showHistory, setShowHistory] = useState(false);
   const [viewingReport, setViewingReport] = useState<string | null>(null);
 
-  // Browser timezone (replaces the hardcoded "local time" string)
   const localTimezone = useMemo(() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
@@ -83,62 +71,15 @@ export function StandupPage() {
     }
   }, []);
 
-  // Manual-entry composer (Yesterday / Today / Blockers)
-  const [manualOpen, setManualOpen] = useState(false);
-  const [manualYesterday, setManualYesterday] = useState('');
-  const [manualToday, setManualToday] = useState('');
-  const [manualBlockers, setManualBlockers] = useState('');
-  const [manualSavedBanner, setManualSavedBanner] = useState<string | null>(null);
-  const [manualFellBackToLocal, setManualFellBackToLocal] = useState(false);
+  // Current user — falls back to the first workspace user in dev (auth off)
+  const currentUserUuid = authUser?.uuid ?? usersData?.items?.[0]?.uuid;
 
-  // Hydrate manual entry from localStorage whenever the date or workspace changes
-  useMemo(() => {
-    if (!ws) return;
-    const entry = loadManualEntry(ws.uuid, reportDate);
-    setManualYesterday(entry.yesterday);
-    setManualToday(entry.today);
-    setManualBlockers(entry.blockers);
-    setManualSavedBanner(entry.savedAt ? `Last saved ${new Date(entry.savedAt).toLocaleString()}` : null);
-  }, [ws?.uuid, reportDate]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const manualSaveMut = useMutation({
-    mutationFn: async (body: { yesterday: string; today: string; blockers: string }) => {
-      if (!ws) throw new Error('Workspace not ready');
-      try {
-        return await apiClient.post(`/workspaces/${ws.uuid}/standup/manual`, {
-          reportDate,
-          ...body,
-        });
-      } catch (err) {
-        const msg = (err as Error).message ?? '';
-        if (msg.includes('404') || msg.toLowerCase().includes('not found')) {
-          setManualFellBackToLocal(true);
-          return { persisted: 'local' };
-        }
-        throw err;
-      }
-    },
-    onSuccess: () => {
-      const entry: ManualStandupEntry = {
-        yesterday: manualYesterday,
-        today: manualToday,
-        blockers: manualBlockers,
-        savedAt: new Date().toISOString(),
-      };
-      if (ws) localStorage.setItem(manualStorageKey(ws.uuid, reportDate), JSON.stringify(entry));
-      setManualSavedBanner(`Saved ${new Date(entry.savedAt).toLocaleString()}`);
-      success('Manual standup entry saved');
-    },
-    onError: (err) => error((err as Error).message),
-  });
-
-  const generateMut = useMutation({
-    mutationFn: () =>
+  const generateQuery = useQuery({
+    queryKey: ['standup-generate', ws?.uuid, reportDate],
+    queryFn: () =>
       apiClient.post<StandupData>(`/workspaces/${ws!.uuid}/standup/generate?date=${reportDate}`),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['standup-history'] });
-      success('Standup report generated and saved');
-    },
+    enabled: !!ws && !viewingReport,
+    staleTime: 0,
   });
 
   const { data: history } = useQuery({
@@ -153,7 +94,60 @@ export function StandupPage() {
     enabled: !!viewingReport,
   });
 
-  const report = viewingReport ? savedReport?.parsed : generateMut.data;
+  const report: StandupData | undefined = viewingReport ? savedReport?.parsed : generateQuery.data;
+
+  // Regenerate when the auto-fetch completes (so history sees a fresh row)
+  useEffect(() => {
+    if (generateQuery.isSuccess) {
+      void qc.invalidateQueries({ queryKey: ['standup-history'] });
+    }
+  }, [generateQuery.isSuccess, qc]);
+
+  // My member slice drives the manual-entry composer
+  const myMember = report?.members.find((m) => m.user.uuid === currentUserUuid);
+
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualYesterday, setManualYesterday] = useState('');
+  const [manualToday, setManualToday] = useState('');
+  const [manualBlockers, setManualBlockers] = useState('');
+  const [manualHydratedFor, setManualHydratedFor] = useState<string | null>(null);
+
+  // Prefill once per (date, member) with saved entry if any, otherwise with suggestions
+  useEffect(() => {
+    if (!myMember || !ws) return;
+    const key = `${ws.uuid}:${reportDate}:${myMember.user.uuid}`;
+    if (manualHydratedFor === key) return;
+    const src = myMember.manualEntry.yesterday || myMember.manualEntry.today || myMember.manualEntry.blockers
+      ? myMember.manualEntry
+      : myMember.suggestions;
+    setManualYesterday(src.yesterday);
+    setManualToday(src.today);
+    setManualBlockers(src.blockers);
+    setManualHydratedFor(key);
+  }, [myMember, ws, reportDate, manualHydratedFor]);
+
+  const manualSaveMut = useMutation({
+    mutationFn: (body: ManualEntryPayload) => {
+      if (!ws || !currentUserUuid) throw new Error('Workspace not ready');
+      return apiClient.post(`/workspaces/${ws.uuid}/standup/manual`, {
+        userUuid: currentUserUuid,
+        reportDate,
+        ...body,
+      });
+    },
+    onSuccess: () => {
+      success('Standup notes saved');
+      void qc.invalidateQueries({ queryKey: ['standup-generate'], refetchType: 'all' });
+    },
+    onError: (err) => error((err as Error).message),
+  });
+
+  const applySuggestions = () => {
+    if (!myMember) return;
+    setManualYesterday(myMember.suggestions.yesterday);
+    setManualToday(myMember.suggestions.today);
+    setManualBlockers(myMember.suggestions.blockers);
+  };
 
   if (!ws) return <PageSpinner label="Loading workspace…" />;
 
@@ -165,9 +159,7 @@ export function StandupPage() {
           <CalendarClock size={16} />
           <span>{report?.fullDate ?? new Date(reportDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
         </div>
-        <div className="mt-1 text-sm text-slate-400 dark:text-slate-500">{'─'.repeat(30)}</div>
 
-        {/* Manual entry composer (collapsible) */}
         <div className="mt-4 rounded-md border border-slate-200 dark:border-slate-700" data-cy="manual-entry-section">
           <button
             type="button"
@@ -180,50 +172,49 @@ export function StandupPage() {
             <span className="flex items-center gap-2">
               {manualOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
               <NotebookPen size={14} />
-              Manual entry
+              My standup notes
             </span>
-            {manualSavedBanner && (
-              <span className="truncate text-xs font-normal text-slate-400 dark:text-slate-500">{manualSavedBanner}</span>
+            {myMember?.manualEntry && (myMember.manualEntry.yesterday || myMember.manualEntry.today || myMember.manualEntry.blockers) && (
+              <span className="truncate text-xs font-normal text-slate-400 dark:text-slate-500">Saved</span>
             )}
           </button>
           {manualOpen && (
             <div id="manual-entry-panel" className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700">
+              {!myMember && generateQuery.isSuccess && (
+                <div className="text-xs text-amber-600 dark:text-amber-400">
+                  You're not a member of this workspace — nothing to pre-fill.
+                </div>
+              )}
               <div>
-                <label htmlFor="manual-yesterday" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-                  Yesterday
-                </label>
+                <label htmlFor="manual-yesterday" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Yesterday</label>
                 <Textarea
                   id="manual-yesterday"
                   data-cy="manual-yesterday"
                   value={manualYesterday}
                   onChange={(e) => setManualYesterday(e.target.value)}
-                  placeholder="What did you finish yesterday?"
+                  placeholder="Auto-filled from time entries and completed tasks"
                   className="min-h-[72px]"
                 />
               </div>
               <div>
-                <label htmlFor="manual-today" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-                  Today
-                </label>
+                <label htmlFor="manual-today" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Today</label>
                 <Textarea
                   id="manual-today"
                   data-cy="manual-today"
                   value={manualToday}
                   onChange={(e) => setManualToday(e.target.value)}
-                  placeholder="What will you focus on today?"
+                  placeholder="Auto-filled from tasks due today and active assignments"
                   className="min-h-[72px]"
                 />
               </div>
               <div>
-                <label htmlFor="manual-blockers" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-                  Blockers
-                </label>
+                <label htmlFor="manual-blockers" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Blockers</label>
                 <Textarea
                   id="manual-blockers"
                   data-cy="manual-blockers"
                   value={manualBlockers}
                   onChange={(e) => setManualBlockers(e.target.value)}
-                  placeholder="Anything blocking you?"
+                  placeholder="Auto-filled from overdue tasks"
                   className="min-h-[72px]"
                 />
               </div>
@@ -232,16 +223,20 @@ export function StandupPage() {
                   size="sm"
                   data-cy="manual-save-button"
                   onClick={() => manualSaveMut.mutate({ yesterday: manualYesterday, today: manualToday, blockers: manualBlockers })}
-                  disabled={manualSaveMut.isPending}
+                  disabled={manualSaveMut.isPending || !myMember}
                   className="whitespace-nowrap shrink-0"
                 >
                   {manualSaveMut.isPending ? 'Saving…' : 'Save'}
                 </Button>
-                {manualFellBackToLocal && (
-                  <span className="text-xs text-amber-600 dark:text-amber-400">
-                    Backend endpoint not available — saved to this browser only.
-                  </span>
-                )}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={applySuggestions}
+                  disabled={!myMember}
+                  className="whitespace-nowrap shrink-0"
+                >
+                  <Sparkles size={12} /> Use suggestions
+                </Button>
               </div>
             </div>
           )}
@@ -252,13 +247,24 @@ export function StandupPage() {
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Date</label>
             <DateField
               value={reportDate}
-              onChange={(next) => { setReportDate(next ?? ''); setViewingReport(null); }}
+              onChange={(next) => {
+                setReportDate(next ?? '');
+                setViewingReport(null);
+                setManualHydratedFor(null);
+              }}
               placeholder="Report date"
               ariaLabel="Report date"
             />
           </div>
-          <Button onClick={() => { setViewingReport(null); generateMut.mutate(); }} disabled={generateMut.isPending} className="whitespace-nowrap shrink-0">
-            {generateMut.isPending ? 'Generating…' : 'Generate Report'}
+          <Button
+            onClick={() => {
+              setViewingReport(null);
+              void qc.invalidateQueries({ queryKey: ['standup-generate', ws.uuid, reportDate] });
+            }}
+            disabled={generateQuery.isFetching}
+            className="whitespace-nowrap shrink-0"
+          >
+            {generateQuery.isFetching ? 'Regenerating…' : 'Regenerate'}
           </Button>
           <Button variant="secondary" onClick={() => setShowHistory(!showHistory)} className="whitespace-nowrap shrink-0">
             <History size={14} /> {showHistory ? 'Hide' : 'Show'} History
@@ -278,7 +284,7 @@ export function StandupPage() {
               {(history ?? []).map((h) => (
                 <button
                   key={h.uuid}
-                  onClick={() => { setViewingReport(h.uuid); setReportDate(h.reportDate); }}
+                  onClick={() => { setViewingReport(h.uuid); setReportDate(h.reportDate); setManualHydratedFor(null); }}
                   className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 ${viewingReport === h.uuid ? 'bg-brand-500/10 text-brand-400' : 'text-slate-700 dark:text-slate-300'}`}
                 >
                   <span>{h.reportDate}</span>
@@ -293,13 +299,7 @@ export function StandupPage() {
         </Card>
       )}
 
-      {!report && !generateMut.isPending && (
-        <Card className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-          Click <strong>Generate Report</strong> to create the standup summary.
-        </Card>
-      )}
-
-      {generateMut.isPending && <PageSpinner label="Generating standup…" />}
+      {generateQuery.isFetching && !report && <PageSpinner label="Generating standup…" />}
 
       {report && (
         <>
@@ -344,6 +344,23 @@ export function StandupPage() {
                 )}
 
                 {m.entries.length === 0 && <div className="mt-2 text-sm text-slate-400 dark:text-slate-500">No records.</div>}
+
+                {(m.manualEntry.yesterday || m.manualEntry.today || m.manualEntry.blockers) && (
+                  <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/50">
+                    <div className="mb-1 font-semibold text-slate-600 dark:text-slate-400">
+                      <NotebookPen size={12} className="mr-1 inline" /> Notes
+                    </div>
+                    {m.manualEntry.yesterday && (
+                      <div className="whitespace-pre-line"><span className="font-semibold">Yesterday:</span> {m.manualEntry.yesterday}</div>
+                    )}
+                    {m.manualEntry.today && (
+                      <div className="whitespace-pre-line"><span className="font-semibold">Today:</span> {m.manualEntry.today}</div>
+                    )}
+                    {m.manualEntry.blockers && (
+                      <div className="whitespace-pre-line text-red-600 dark:text-red-400"><span className="font-semibold">Blockers:</span> {m.manualEntry.blockers}</div>
+                    )}
+                  </div>
+                )}
 
                 {m.overdueTasks.length > 0 && (
                   <div className="mt-3">
