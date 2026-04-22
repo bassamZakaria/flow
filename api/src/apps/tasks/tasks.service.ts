@@ -209,12 +209,35 @@ export class TasksService {
     dto: ListTasksDto,
   ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
     const project = await this.projectsService.findByUuid(projectUuid);
-
     const qb = this.taskRepo
       .createQueryBuilder('t')
       .leftJoinAndSelect('t.boardColumn', 'col')
       .where('t.project_id = :pid', { pid: project.id });
+    return this.runListQuery(qb, dto);
+  }
 
+  async listForWorkspace(
+    workspaceUuid: string,
+    dto: ListTasksDto,
+  ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
+    const qb = this.taskRepo
+      .createQueryBuilder('t')
+      .leftJoinAndSelect('t.boardColumn', 'col')
+      .innerJoin('t.project', 'p')
+      .where(
+        'p.workspace_id = (SELECT id FROM workspace WHERE uuid = :wsuuid)',
+        { wsuuid: workspaceUuid },
+      );
+    if (dto.projectUuid) {
+      qb.andWhere('p.uuid = :puuid', { puuid: dto.projectUuid });
+    }
+    return this.runListQuery(qb, dto);
+  }
+
+  private async runListQuery(
+    qb: ReturnType<Repository<Task>['createQueryBuilder']>,
+    dto: ListTasksDto,
+  ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
     if (dto.boardUuid) {
       qb.andWhere(
         `col.board_id = (SELECT id FROM board WHERE uuid = :buuid)`,
@@ -268,7 +291,6 @@ export class TasksService {
 
     const [items, total] = await qb.getManyAndCount();
 
-    // Attach subtask counts in a single query
     if (items.length > 0) {
       const ids = items.map((i) => i.id);
       const counts = await this.taskRepo
@@ -281,7 +303,6 @@ export class TasksService {
         .getRawMany<{ parentId: number; count: string }>();
       const countMap = new Map(counts.map((r) => [r.parentId, parseInt(r.count, 10)]));
 
-      // Batch load multiple assignees
       const assigneeRows = await this.taskAssigneeRepo.find({
         where: { taskId: In(ids) },
         relations: { user: true },

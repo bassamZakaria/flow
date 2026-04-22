@@ -25,6 +25,7 @@ import { RecentActivity } from '@/ui/components/dashboard/recent-activity';
 import { MyTasks } from '@/ui/components/dashboard/my-tasks';
 import { TimeSummary } from '@/ui/components/dashboard/time-summary';
 import { MyUpcomingTimeOff, TeamOutToday } from '@/ui/components/dashboard/time-off-widgets';
+import { SkeletonDashboard } from '@/ui/components/shared/skeleton';
 import { useAuth } from '@/core/hooks/use-auth';
 
 // ---------------------------------------------------------------------------
@@ -36,22 +37,14 @@ export function DashboardPage() {
   const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
   const projects = projectsData?.items ?? [];
 
-  // Fetch all tasks across all projects.
   // Query key starts with 'tasks' so existing `invalidateQueries({ queryKey: ['tasks'] })`
   // calls in useCreateTask / useUpdateTask / useMoveTask refresh this view automatically.
-  const projectUuids = projects.map((p) => p.uuid);
-  const { data: allTasksArrays } = useQuery({
-    queryKey: ['tasks', 'dashboard-all', projectUuids],
-    queryFn: async () => {
-      if (projectUuids.length === 0) return [];
-      const results = await Promise.all(
-        projectUuids.map((uuid) => tasksApi.listForProject(uuid, { pageSize: 200 })),
-      );
-      return results.flatMap((r) => r.items);
-    },
-    enabled: projectUuids.length > 0,
+  const { data: allTasksResult, isLoading: tasksLoading } = useQuery({
+    queryKey: ['tasks', 'dashboard-all', workspace?.uuid],
+    queryFn: () => tasksApi.listForWorkspace(workspace!.uuid, { pageSize: 500 }),
+    enabled: !!workspace,
   });
-  const allTasks: Task[] = allTasksArrays ?? [];
+  const allTasks: Task[] = allTasksResult?.items ?? [];
 
   // Prefer the authenticated user; fall back to the first user so dev (auth off) still renders.
   const { data: usersData } = useQuery({
@@ -91,7 +84,9 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {projects.length === 0 ? (
+      {tasksLoading ? (
+        <SkeletonDashboard />
+      ) : projects.length === 0 ? (
         <Card className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
           No projects yet &mdash;{' '}
           <Link className="text-brand-600 underline dark:text-brand-400" to="/projects">

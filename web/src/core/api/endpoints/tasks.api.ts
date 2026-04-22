@@ -13,6 +13,7 @@ export interface ListTasksParams {
   labelUuid?: string;
   assigneeUuid?: string;
   parentTaskUuid?: string;
+  projectUuid?: string;
   q?: string;
   page?: number;
   pageSize?: number;
@@ -53,6 +54,11 @@ export const tasksApi = {
   listForProject: (projectUuid: string, params?: ListTasksParams) =>
     apiClient.get<Paginated<Task>>(
       `/projects/${projectUuid}/tasks`,
+      params as Record<string, unknown> | undefined,
+    ),
+  listForWorkspace: (workspaceUuid: string, params?: ListTasksParams) =>
+    apiClient.get<Paginated<Task>>(
+      `/workspaces/${workspaceUuid}/tasks`,
       params as Record<string, unknown> | undefined,
     ),
   get: (uuid: string) => apiClient.get<Task & Record<string, unknown>>(`/tasks/${uuid}`),

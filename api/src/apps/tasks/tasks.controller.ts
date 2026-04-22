@@ -60,6 +60,14 @@ export class TasksController {
     return this.tasksService.listForProject(projectUuid, dto);
   }
 
+  @Get('workspaces/:workspaceUuid/tasks')
+  listForWorkspace(
+    @Param('workspaceUuid') workspaceUuid: string,
+    @Query() dto: ListTasksDto,
+  ) {
+    return this.tasksService.listForWorkspace(workspaceUuid, dto);
+  }
+
   @Get('tasks/:uuid')
   findOne(@Param('uuid') uuid: string) {
     return this.tasksService.findHydrated(uuid);

@@ -101,6 +101,41 @@ describe('Tasks — Read', () => {
     expect(result.items.every((t) => t.type === TaskType.Epic)).toBe(true);
   });
 
+  it('listForWorkspace returns tasks across every project in the workspace', async () => {
+    const { user, ws } = await seedProject('ws-scope');
+    const wsSpaces = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+    const space = wsSpaces.items[0];
+    const p1 = await projects.create({
+      workspaceUuid: ws.uuid, spaceUuid: space.uuid, name: 'P1', key: `WSA${counter}`,
+    });
+    const p2 = await projects.create({
+      workspaceUuid: ws.uuid, spaceUuid: space.uuid, name: 'P2', key: `WSB${counter}`,
+    });
+    await tasks.create({ projectUuid: p1.uuid, title: 'p1-a' });
+    await tasks.create({ projectUuid: p1.uuid, title: 'p1-b' });
+    await tasks.create({ projectUuid: p2.uuid, title: 'p2-a' });
+
+    const all = await tasks.listForWorkspace(ws.uuid, {
+      page: 1, pageSize: 50, skip: 0, take: 50,
+    } as Parameters<TasksService['listForWorkspace']>[1]);
+    const titles = all.items.map((t) => t.title).sort();
+    expect(titles).toEqual(['p1-a', 'p1-b', 'p2-a']);
+
+    const onlyP2 = await tasks.listForWorkspace(ws.uuid, {
+      projectUuid: p2.uuid, page: 1, pageSize: 50, skip: 0, take: 50,
+    } as Parameters<TasksService['listForWorkspace']>[1]);
+    expect(onlyP2.items.map((t) => t.title)).toEqual(['p2-a']);
+
+    // Other workspaces must be invisible from this workspace's scope
+    const other = await seedProject('other-ws');
+    await tasks.create({ projectUuid: other.project.uuid, title: 'other' });
+    const stillThree = await tasks.listForWorkspace(ws.uuid, {
+      page: 1, pageSize: 50, skip: 0, take: 50,
+    } as Parameters<TasksService['listForWorkspace']>[1]);
+    expect(stillThree.items.map((t) => t.title).sort()).toEqual(['p1-a', 'p1-b', 'p2-a']);
+    void user;
+  });
+
   it('globalSearch finds by title substring', async () => {
     const { project } = await seedProject('gs');
     await tasks.create({ projectUuid: project.uuid, title: 'Eagles nest flight' });
