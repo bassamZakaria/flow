@@ -93,7 +93,14 @@ export class TaskLifecycleService {
     });
     if (steps.length === 0) ExceptionUtility.badRequest('Task has no lifecycle steps');
 
-    const targetStep = steps.find((s) => s.stepKey === toStepKey);
+    // Multiple rows can share a stepKey once Dev has been retried (attempts #2+),
+    // so scope the lookup to the attempt currently in play for the target phase.
+    const targetPhase = STEP_TO_PHASE[toStepKey];
+    const targetAttempt =
+      targetPhase === PhaseType.Development ? task.currentDevAttempt : 1;
+    const targetStep = steps.find(
+      (s) => s.stepKey === toStepKey && s.attemptNumber === targetAttempt,
+    );
     if (!targetStep) ExceptionUtility.badRequest(`Unknown lifecycle step: ${toStepKey}`);
 
     const activeStep = steps.find((s) => s.status === LifecycleStepStatus.Active);
