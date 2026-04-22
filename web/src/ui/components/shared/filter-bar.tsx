@@ -145,7 +145,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
                       )}
                       <span className="truncate text-slate-700 dark:text-slate-300">{v.name}</span>
                       {v.isDefault && (
-                        <span className="ml-auto shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium text-brand-600 dark:bg-brand-900/30 dark:text-brand-400">
+                        <span className="ml-auto shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-600 dark:bg-brand-900/30 dark:text-brand-400">
                           default
                         </span>
                       )}
@@ -350,7 +350,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
           {activeFilterCount > 0 && (
             <span
               data-cy="filter-active-count"
-              className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-[11px] font-semibold text-brand-600 dark:bg-brand-400/10 dark:text-brand-400"
+              className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-xs font-semibold text-brand-600 dark:bg-brand-400/10 dark:text-brand-400"
               aria-label={`${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}`}
             >
               {activeFilterCount}

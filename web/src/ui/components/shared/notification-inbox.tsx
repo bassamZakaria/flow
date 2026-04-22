@@ -239,7 +239,7 @@ export function NotificationInbox() {
                     <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                       {describeAction(entry.action, entry.oldValue, entry.newValue, entry.metadata)}
                     </p>
-                    <span className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                    <span className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
                       {timeAgo(entry.createdAt)}
                     </span>
                   </div>

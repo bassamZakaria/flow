@@ -225,7 +225,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
       headerRight={
         <span
           data-cy="task-type"
-          className={`rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+          className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
             isEpic
               ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
               : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
@@ -386,7 +386,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 <span data-cy="task-estimate-total" className="font-medium text-slate-700 dark:text-slate-200">
                   {formatDuration(displayedEstimate)}
                 </span>
-                <span className="ml-2 text-[10px] text-slate-400">(lifecycle sum)</span>
+                <span className="ml-2 text-xs text-slate-400">(lifecycle sum)</span>
               </FieldRow>
             </div>
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
@@ -399,7 +399,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 </span>
                 {displayedEstimate > 0 && loggedMinutes > 0 && (
                   <span
-                    className={`ml-2 text-[10px] ${
+                    className={`ml-2 text-xs ${
                       loggedMinutes > displayedEstimate ? 'text-red-500' : 'text-slate-400'
                     }`}
                   >
@@ -810,10 +810,10 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <Badge tone={priorityColor(sub.priority)} className="text-[10px]">
+              <Badge tone={priorityColor(sub.priority)} className="text-xs">
                 {humanizeStatus(sub.priority)}
               </Badge>
-              <Badge tone={statusColor(sub.overallStatus)} className="text-[10px]">
+              <Badge tone={statusColor(sub.overallStatus)} className="text-xs">
                 {humanizeStatus(sub.overallStatus)}
               </Badge>
               {sub.assignee && (

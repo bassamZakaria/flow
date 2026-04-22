@@ -26,7 +26,7 @@ const HrCalendarPage = lazy(() => import('@/pages/hr-calendar-page').then(m => (
 
 function NotFoundPage() {
   return (
-    <div className="flex h-64 flex-col items-center justify-center gap-4">
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
       <div className="text-6xl font-bold text-slate-200 dark:text-slate-700">404</div>
       <p className="text-sm text-slate-500 dark:text-slate-400">Page not found</p>
       <Link to="/dashboard">

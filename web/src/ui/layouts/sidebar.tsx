@@ -69,7 +69,7 @@ export function Sidebar() {
                   data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                   aria-current={active ? 'page' : undefined}
                   className={clsx(
-                    'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
+                    'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
                     active
                       ? 'bg-brand-500/10 text-brand-400'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200',
@@ -100,7 +100,7 @@ export function Sidebar() {
                     data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
                     aria-current={active ? 'page' : undefined}
                     className={clsx(
-                      'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
+                      'flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand',
                       active
                         ? 'bg-brand-500/10 text-brand-400'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200',

@@ -276,7 +276,7 @@ export function ListPage() {
                 : 'Export CSV'}
             </span>
           </Button>
-          <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
+          <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)} className="whitespace-nowrap shrink-0">
             <Plus size={14} /> New task
           </Button>
         </div>

@@ -140,7 +140,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         {/* Title row */}
         <div className="flex items-start justify-between gap-1.5">
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium leading-snug text-slate-900 dark:text-slate-100 line-clamp-2">{task.title}</div>
+            <div className="text-sm font-medium leading-snug text-slate-900 dark:text-slate-100 line-clamp-2">{task.title}</div>
           </div>
           <button
             className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
@@ -154,10 +154,10 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         </div>
 
         {/* Metadata row */}
-        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
           <span className="shrink-0 font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
           {task.currentPhase && (
-              <Badge tone={PHASE_CHIP_TONE[task.currentPhase]} className="shrink-0 text-[10px]">
+              <Badge tone={PHASE_CHIP_TONE[task.currentPhase]} className="shrink-0 text-xs">
                 {task.currentPhase === PhaseType.Development && task.currentDevAttempt > 1
                   ? `Dev #${task.currentDevAttempt}`
                   : task.currentPhase.charAt(0) + task.currentPhase.slice(1).toLowerCase()}
@@ -172,7 +172,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         </div>
 
         {/* Footer row */}
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
+        <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
           <div className="flex items-center gap-2.5">
             {task.dueDate && (
               <span className="flex items-center gap-1 shrink-0" title="Due date">

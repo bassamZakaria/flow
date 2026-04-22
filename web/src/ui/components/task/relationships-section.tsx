@@ -78,7 +78,7 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
                 </span>
                 <span className="text-sm text-slate-900 dark:text-slate-100">{rel.task.title}</span>
               </div>
-              <Badge tone={statusColor(rel.task.overallStatus)} className="text-[10px]">
+              <Badge tone={statusColor(rel.task.overallStatus)} className="text-xs">
                 {humanizeStatus(rel.task.overallStatus)}
               </Badge>
               <button
