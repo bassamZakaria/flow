@@ -5,7 +5,6 @@ import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
-import { TimeTrackingService } from '@/apps/time-tracking/time-tracking.service';
 import { StandupService } from '@/apps/standup/standup.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 
@@ -15,7 +14,6 @@ let workspaces: WorkspacesService;
 let projects: ProjectsService;
 let spaces: SpacesService;
 let tasks: TasksService;
-let time: TimeTrackingService;
 let standup: StandupService;
 
 let counter = 0;
@@ -41,7 +39,6 @@ beforeAll(async () => {
   projects = app.get(ProjectsService);
   spaces = app.get(SpacesService);
   tasks = app.get(TasksService);
-  time = app.get(TimeTrackingService);
   standup = app.get(StandupService);
 });
 
@@ -49,24 +46,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('Standup — manual entries and suggestions', () => {
-  it('saveManualEntry persists and upserts per (workspace, user, date)', async () => {
-    const { owner, ws } = await seedWorkspaceWithUsers('sv');
-    const date = '2026-04-22';
-
-    const first = await standup.saveManualEntry(ws.uuid, owner.uuid, date, {
-      yesterday: 'Shipped A', today: 'Shipping B', blockers: '',
-    });
-    expect(first.yesterday).toBe('Shipped A');
-
-    const second = await standup.saveManualEntry(ws.uuid, owner.uuid, date, {
-      yesterday: 'Shipped A and C', today: 'Shipping B', blockers: 'Waiting on design',
-    });
-    expect(second.uuid).toBe(first.uuid);
-    expect(second.yesterday).toBe('Shipped A and C');
-    expect(second.blockers).toBe('Waiting on design');
-  });
-
+describe('Standup — auto-generated suggestions', () => {
   it('generate returns per-member suggestions populated from overdue + today tasks', async () => {
     const { owner, ws, project } = await seedWorkspaceWithUsers('gen');
     const overdue = await tasks.create({
@@ -84,17 +64,5 @@ describe('Standup — manual entries and suggestions', () => {
     expect(me).toBeTruthy();
     expect(me!.suggestions.blockers).toContain('Overdue work');
     expect(me!.suggestions.today).toContain('Due today task');
-  });
-
-  it('generate includes a member’s saved manual entry in their manualEntry field', async () => {
-    const { owner, ws } = await seedWorkspaceWithUsers('mr');
-    const date = new Date().toISOString().slice(0, 10);
-    await standup.saveManualEntry(ws.uuid, owner.uuid, date, {
-      yesterday: 'Fixed bug #42', today: 'Writing tests', blockers: '',
-    });
-    const report = await standup.generate(ws.uuid, date);
-    const me = report.members.find((m) => m.user.uuid === owner.uuid);
-    expect(me!.manualEntry.yesterday).toBe('Fixed bug #42');
-    expect(me!.manualEntry.today).toBe('Writing tests');
   });
 });

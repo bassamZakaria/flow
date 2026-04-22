@@ -1,20 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Clock, History, NotebookPen, Sparkles } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CalendarClock, CheckCircle2, Clock, History, Sparkles } from 'lucide-react';
 import { apiClient } from '@/core/api/client';
-import { useAuth } from '@/core/hooks/use-auth';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
-import { useUsers } from '@/core/hooks/use-users';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
-import { Textarea } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { DateField } from '@/ui/components/shared/form-fields';
 import { PageSpinner } from '@/ui/components/shared/spinner';
-import { useToast } from '@/ui/components/shared/toast';
 import { formatDuration } from '@/core/utils/formatters';
 
-interface ManualEntryPayload {
+interface AutoNarrative {
   yesterday: string;
   today: string;
   blockers: string;
@@ -28,8 +24,7 @@ interface MemberData {
   overdueTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   todayTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   missingDataTasks: Array<{ uuid: string; title: string; missing: string[] }>;
-  manualEntry: ManualEntryPayload;
-  suggestions: ManualEntryPayload;
+  suggestions: AutoNarrative;
 }
 
 interface StandupData {
@@ -54,10 +49,7 @@ interface HistoryItem {
 
 export function StandupPage() {
   const { workspace: ws } = useCurrentWorkspace();
-  const { user: authUser } = useAuth();
-  const { data: usersData } = useUsers();
   const qc = useQueryClient();
-  const { success, error } = useToast();
 
   const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [viewingReport, setViewingReport] = useState<string | null>(null);
@@ -69,9 +61,6 @@ export function StandupPage() {
       return 'UTC';
     }
   }, []);
-
-  // Current user — falls back to the first workspace user in dev (auth off)
-  const currentUserUuid = authUser?.uuid ?? usersData?.items?.[0]?.uuid;
 
   const generateQuery = useQuery({
     queryKey: ['standup-generate', ws?.uuid, reportDate],
@@ -95,73 +84,25 @@ export function StandupPage() {
 
   const rawReport: StandupData | undefined = viewingReport ? savedReport?.parsed : generateQuery.data;
 
-  // Older compiled API builds and pre-2026-04-22 saved reports do not include
-  // manualEntry / suggestions per member. Normalize so the rest of the page
-  // can access them without null checks.
+  // Historical saved reports generated before suggestions landed may omit the
+  // field — fill in empty defaults so the page renders cleanly.
   const report: StandupData | undefined = useMemo(() => {
     if (!rawReport) return undefined;
     return {
       ...rawReport,
       members: (rawReport.members ?? []).map((m) => ({
         ...m,
-        manualEntry: m.manualEntry ?? { yesterday: '', today: '', blockers: '' },
         suggestions: m.suggestions ?? { yesterday: '', today: '', blockers: '' },
       })),
     };
   }, [rawReport]);
 
-  // Regenerate when the auto-fetch completes (so history sees a fresh row)
+  // Refresh the history list each time a new report lands.
   useEffect(() => {
     if (generateQuery.isSuccess) {
       void qc.invalidateQueries({ queryKey: ['standup-history'] });
     }
   }, [generateQuery.isSuccess, qc]);
-
-  // My member slice drives the manual-entry composer
-  const myMember = report?.members.find((m) => m.user.uuid === currentUserUuid);
-
-  const [manualOpen, setManualOpen] = useState(false);
-  const [manualYesterday, setManualYesterday] = useState('');
-  const [manualToday, setManualToday] = useState('');
-  const [manualBlockers, setManualBlockers] = useState('');
-  const [manualHydratedFor, setManualHydratedFor] = useState<string | null>(null);
-
-  // Prefill once per (date, member) with saved entry if any, otherwise with suggestions
-  useEffect(() => {
-    if (!myMember || !ws) return;
-    const key = `${ws.uuid}:${reportDate}:${myMember.user.uuid}`;
-    if (manualHydratedFor === key) return;
-    const src = myMember.manualEntry.yesterday || myMember.manualEntry.today || myMember.manualEntry.blockers
-      ? myMember.manualEntry
-      : myMember.suggestions;
-    setManualYesterday(src.yesterday);
-    setManualToday(src.today);
-    setManualBlockers(src.blockers);
-    setManualHydratedFor(key);
-  }, [myMember, ws, reportDate, manualHydratedFor]);
-
-  const manualSaveMut = useMutation({
-    mutationFn: (body: ManualEntryPayload) => {
-      if (!ws || !currentUserUuid) throw new Error('Workspace not ready');
-      return apiClient.post(`/workspaces/${ws.uuid}/standup/manual`, {
-        userUuid: currentUserUuid,
-        reportDate,
-        ...body,
-      });
-    },
-    onSuccess: () => {
-      success('Standup notes saved');
-      void qc.invalidateQueries({ queryKey: ['standup-generate'], refetchType: 'all' });
-    },
-    onError: (err) => error((err as Error).message),
-  });
-
-  const applySuggestions = () => {
-    if (!myMember) return;
-    setManualYesterday(myMember.suggestions.yesterday);
-    setManualToday(myMember.suggestions.today);
-    setManualBlockers(myMember.suggestions.blockers);
-  };
 
   if (!ws) return <PageSpinner label="Loading workspace…" />;
 
@@ -179,7 +120,7 @@ export function StandupPage() {
               {(history ?? []).map((h) => (
                 <button
                   key={h.uuid}
-                  onClick={() => { setViewingReport(h.uuid); setReportDate(h.reportDate); setManualHydratedFor(null); }}
+                  onClick={() => { setViewingReport(h.uuid); setReportDate(h.reportDate); }}
                   className={`flex w-full flex-col items-start gap-0.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-slate-700 ${viewingReport === h.uuid ? 'bg-brand-500/10 text-brand-400' : 'text-slate-700 dark:text-slate-300'}`}
                 >
                   <span className="truncate font-medium">{h.reportDate}</span>
@@ -202,88 +143,6 @@ export function StandupPage() {
           <span>{report?.fullDate ?? new Date(reportDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
         </div>
 
-        <div className="mt-4 rounded-md border border-slate-200 dark:border-slate-700" data-cy="manual-entry-section">
-          <button
-            type="button"
-            onClick={() => setManualOpen((v) => !v)}
-            className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
-            aria-expanded={manualOpen}
-            aria-controls="manual-entry-panel"
-            data-cy="manual-entry-toggle"
-          >
-            <span className="flex items-center gap-2">
-              {manualOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-              <NotebookPen size={14} />
-              My standup notes
-            </span>
-            {myMember?.manualEntry && (myMember.manualEntry.yesterday || myMember.manualEntry.today || myMember.manualEntry.blockers) && (
-              <span className="truncate text-xs font-normal text-slate-400 dark:text-slate-500">Saved</span>
-            )}
-          </button>
-          {manualOpen && (
-            <div id="manual-entry-panel" className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-700">
-              {!myMember && generateQuery.isSuccess && (
-                <div className="text-xs text-amber-600 dark:text-amber-400">
-                  You're not a member of this workspace — nothing to pre-fill.
-                </div>
-              )}
-              <div>
-                <label htmlFor="manual-yesterday" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Yesterday</label>
-                <Textarea
-                  id="manual-yesterday"
-                  data-cy="manual-yesterday"
-                  value={manualYesterday}
-                  onChange={(e) => setManualYesterday(e.target.value)}
-                  placeholder="Auto-filled from time entries and completed tasks"
-                  className="min-h-[72px]"
-                />
-              </div>
-              <div>
-                <label htmlFor="manual-today" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Today</label>
-                <Textarea
-                  id="manual-today"
-                  data-cy="manual-today"
-                  value={manualToday}
-                  onChange={(e) => setManualToday(e.target.value)}
-                  placeholder="Auto-filled from tasks due today and active assignments"
-                  className="min-h-[72px]"
-                />
-              </div>
-              <div>
-                <label htmlFor="manual-blockers" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Blockers</label>
-                <Textarea
-                  id="manual-blockers"
-                  data-cy="manual-blockers"
-                  value={manualBlockers}
-                  onChange={(e) => setManualBlockers(e.target.value)}
-                  placeholder="Auto-filled from overdue tasks"
-                  className="min-h-[72px]"
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  data-cy="manual-save-button"
-                  onClick={() => manualSaveMut.mutate({ yesterday: manualYesterday, today: manualToday, blockers: manualBlockers })}
-                  disabled={manualSaveMut.isPending || !myMember}
-                  className="whitespace-nowrap shrink-0"
-                >
-                  {manualSaveMut.isPending ? 'Saving…' : 'Save'}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  onClick={applySuggestions}
-                  disabled={!myMember}
-                  className="whitespace-nowrap shrink-0"
-                >
-                  <Sparkles size={12} /> Use suggestions
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <div>
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Date</label>
@@ -292,7 +151,6 @@ export function StandupPage() {
               onChange={(next) => {
                 setReportDate(next ?? '');
                 setViewingReport(null);
-                setManualHydratedFor(null);
               }}
               placeholder="Report date"
               ariaLabel="Report date"
@@ -357,19 +215,19 @@ export function StandupPage() {
 
                 {m.entries.length === 0 && <div className="mt-2 text-sm text-slate-400 dark:text-slate-500">No records.</div>}
 
-                {(m.manualEntry.yesterday || m.manualEntry.today || m.manualEntry.blockers) && (
+                {(m.suggestions.yesterday || m.suggestions.today || m.suggestions.blockers) && (
                   <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-700 dark:bg-slate-800/50">
-                    <div className="mb-1 font-semibold text-slate-600 dark:text-slate-400">
-                      <NotebookPen size={12} className="mr-1 inline" /> Notes
+                    <div className="mb-1 flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-400">
+                      <Sparkles size={12} /> Auto summary
                     </div>
-                    {m.manualEntry.yesterday && (
-                      <div className="whitespace-pre-line"><span className="font-semibold">Yesterday:</span> {m.manualEntry.yesterday}</div>
+                    {m.suggestions.yesterday && (
+                      <div className="whitespace-pre-line"><span className="font-semibold">Yesterday:</span> {m.suggestions.yesterday}</div>
                     )}
-                    {m.manualEntry.today && (
-                      <div className="whitespace-pre-line"><span className="font-semibold">Today:</span> {m.manualEntry.today}</div>
+                    {m.suggestions.today && (
+                      <div className="whitespace-pre-line"><span className="font-semibold">Today:</span> {m.suggestions.today}</div>
                     )}
-                    {m.manualEntry.blockers && (
-                      <div className="whitespace-pre-line text-red-600 dark:text-red-400"><span className="font-semibold">Blockers:</span> {m.manualEntry.blockers}</div>
+                    {m.suggestions.blockers && (
+                      <div className="whitespace-pre-line text-red-600 dark:text-red-400"><span className="font-semibold">Blockers:</span> {m.suggestions.blockers}</div>
                     )}
                   </div>
                 )}

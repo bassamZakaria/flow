@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Between, DataSource, Repository } from 'typeorm';
 import { StandupReport } from '@/data-service/entities/activity/standup-report.entity';
-import { StandupManualEntry } from '@/data-service/entities/activity/standup-manual-entry.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
@@ -20,11 +19,10 @@ export interface MemberStandupData {
   overdueTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   todayTasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; dueDate: string }>;
   missingDataTasks: Array<{ uuid: string; title: string; missing: string[] }>;
-  manualEntry: ManualEntryPayload;
-  suggestions: ManualEntryPayload;
+  suggestions: AutoNarrative;
 }
 
-export interface ManualEntryPayload {
+export interface AutoNarrative {
   yesterday: string;
   today: string;
   blockers: string;
@@ -45,7 +43,6 @@ export interface StandupData {
 export class StandupService {
   constructor(
     @InjectRepository(StandupReport) private readonly reportRepo: Repository<StandupReport>,
-    @InjectRepository(StandupManualEntry) private readonly manualRepo: Repository<StandupManualEntry>,
     @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
     @InjectRepository(TaskStatusLog) private readonly statusLogRepo: Repository<TaskStatusLog>,
     @InjectRepository(TimeEntry) private readonly entryRepo: Repository<TimeEntry>,
@@ -115,10 +112,6 @@ export class StandupService {
     const prevTransitions = await this.statusLogRepo.find({
       where: { changedAt: Between(prevStart, prevEnd) },
       relations: { task: true, actor: true },
-    });
-
-    const savedManual = await this.manualRepo.find({
-      where: { workspaceId: workspace!.id, reportDate: date },
     });
 
     const now = new Date();
@@ -197,11 +190,6 @@ export class StandupService {
         overdueTasks,
       });
 
-      const saved = savedManual.find((s) => s.userId === user.id);
-      const manualEntry: ManualEntryPayload = saved
-        ? { yesterday: saved.yesterday, today: saved.today, blockers: saved.blockers }
-        : { yesterday: '', today: '', blockers: '' };
-
       return {
         user: { uuid: user.uuid, firstName: user.firstName, lastName: user.lastName, email: user.email },
         totalMinutes,
@@ -210,7 +198,6 @@ export class StandupService {
         overdueTasks,
         todayTasks,
         missingDataTasks,
-        manualEntry,
         suggestions,
       };
     });
@@ -281,38 +268,6 @@ export class StandupService {
     return Object.assign(report!, { parsed: JSON.parse(report!.content) });
   }
 
-  async saveManualEntry(
-    workspaceUuid: string,
-    userUuid: string,
-    reportDate: string,
-    payload: ManualEntryPayload,
-  ): Promise<StandupManualEntry> {
-    const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
-    if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
-    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
-    if (!user) ExceptionUtility.notFound('User', userUuid);
-
-    const existing = await this.manualRepo.findOne({
-      where: { workspaceId: workspace!.id, userId: user!.id, reportDate },
-    });
-    if (existing) {
-      existing.yesterday = payload.yesterday ?? '';
-      existing.today = payload.today ?? '';
-      existing.blockers = payload.blockers ?? '';
-      return this.manualRepo.save(existing);
-    }
-    return this.manualRepo.save(
-      this.manualRepo.create({
-        workspaceId: workspace!.id,
-        userId: user!.id,
-        reportDate,
-        yesterday: payload.yesterday ?? '',
-        today: payload.today ?? '',
-        blockers: payload.blockers ?? '',
-      }),
-    );
-  }
-
   private buildSuggestions(ctx: {
     userId: number;
     prevEntries: TimeEntry[];
@@ -320,7 +275,7 @@ export class StandupService {
     activeTasks: MemberStandupData['activeTasks'];
     todayTasks: MemberStandupData['todayTasks'];
     overdueTasks: MemberStandupData['overdueTasks'];
-  }): ManualEntryPayload {
+  }): AutoNarrative {
     const userPrevEntries = ctx.prevEntries.filter((e) => e.userId === ctx.userId);
     const yesterdayFromEntries = userPrevEntries
       .map((e) => {
