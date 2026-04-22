@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Button } from '@/ui/primitives/button';
-import { Input, Select, Textarea } from '@/ui/primitives/input';
+import { Select, Textarea } from '@/ui/primitives/input';
+import { DateField } from '@/ui/components/shared/form-fields';
 import { VacationType } from '@/core/types/domain';
 
 export interface VacationFormSubmit {
@@ -55,30 +56,30 @@ export function VacationRequestForm({ onSubmit, submitting, submitLabel = 'Submi
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor="vr-start" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+            <div className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
               From
-            </label>
-            <Input
-              id="vr-start"
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              aria-label="Start date"
-              required
-            />
+            </div>
+            <div className="flex h-9 items-center rounded-md border border-slate-200 bg-white px-2 dark:border-slate-700 dark:bg-slate-800">
+              <DateField
+                value={startDate}
+                onChange={(next) => setStartDate(next ?? '')}
+                placeholder="Start date"
+                ariaLabel="Start date"
+              />
+            </div>
           </div>
           <div>
-            <label htmlFor="vr-end" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+            <div className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
               To
-            </label>
-            <Input
-              id="vr-end"
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              aria-label="End date"
-              required
-            />
+            </div>
+            <div className="flex h-9 items-center rounded-md border border-slate-200 bg-white px-2 dark:border-slate-700 dark:bg-slate-800">
+              <DateField
+                value={endDate}
+                onChange={(next) => setEndDate(next ?? '')}
+                placeholder="End date"
+                ariaLabel="End date"
+              />
+            </div>
           </div>
         </div>
       </div>

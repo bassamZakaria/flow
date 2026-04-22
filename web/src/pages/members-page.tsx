@@ -88,12 +88,25 @@ export function MembersPage() {
           <form onSubmit={handleAdd} className="flex items-end gap-3">
             <div className="flex-1">
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">User</label>
-              <Select value={selectedUser} onChange={(e) => setSelectedUser(e.target.value)}>
-                <option value="">Select user...</option>
-                {availableUsers.map((u) => (
-                  <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName} ({u.email})</option>
-                ))}
-              </Select>
+              {/* Single-user selection — AssigneePicker is multi-select, so we keep Select + render an Avatar for ClickUp-style visual parity. */}
+              <div className="flex items-center gap-2">
+                {(() => {
+                  const selected = users.find((u) => u.uuid === selectedUser);
+                  return selected ? (
+                    <Avatar
+                      name={`${selected.firstName} ${selected.lastName}`}
+                      src={selected.avatarUrl}
+                      size="sm"
+                    />
+                  ) : null;
+                })()}
+                <Select value={selectedUser} onChange={(e) => setSelectedUser(e.target.value)} className="min-w-0 flex-1">
+                  <option value="">Select user...</option>
+                  {availableUsers.map((u) => (
+                    <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName} ({u.email})</option>
+                  ))}
+                </Select>
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Role</label>

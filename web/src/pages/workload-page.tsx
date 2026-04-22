@@ -6,9 +6,10 @@ import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useUsers } from '@/core/hooks/use-users';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { Card } from '@/ui/primitives/card';
-import { Input, Select } from '@/ui/primitives/input';
+import { Select } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { Badge } from '@/ui/components/shared/badge';
+import { DateField } from '@/ui/components/shared/form-fields';
 import { formatDuration, humanizeStatus, statusColor } from '@/core/utils/formatters';
 import { Project, Task, User } from '@/core/types/domain';
 
@@ -225,31 +226,26 @@ export function WorkloadPage() {
 
           {dateRange === 'custom' && (
             <>
-              <div>
+              <div data-cy="workload-custom-from">
                 <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
                   From
                 </label>
-                <Input
-                  type="date"
+                <DateField
                   value={customFrom}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                  className="w-full sm:w-40"
-                  data-cy="workload-custom-from"
-                  aria-label="Custom range start date"
+                  onChange={(next) => setCustomFrom(next ?? '')}
+                  placeholder="From date"
+                  ariaLabel="Custom range start date"
                 />
               </div>
-              <div>
+              <div data-cy="workload-custom-to">
                 <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
                   To
                 </label>
-                <Input
-                  type="date"
+                <DateField
                   value={customTo}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                  className="w-full sm:w-40"
-                  data-cy="workload-custom-to"
-                  aria-label="Custom range end date"
-                  min={customFrom || undefined}
+                  onChange={(next) => setCustomTo(next ?? '')}
+                  placeholder="To date"
+                  ariaLabel="Custom range end date"
                 />
               </div>
             </>

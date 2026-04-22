@@ -8,7 +8,6 @@ import {
   formatTaskNumber,
   getTaskWarnings,
   humanizeStatus,
-  priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -18,6 +17,7 @@ import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
 import { Spinner } from '@/ui/components/shared/spinner';
+import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/components/shared/form-fields';
 import {
   CheckCircle2,
   ChevronDown,
@@ -25,6 +25,7 @@ import {
   Circle,
   ClipboardCopy,
   Copy,
+  Flag,
   Layers,
   Trash2,
   X,
@@ -810,8 +811,13 @@ function TaskRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5">
-              <div className="cursor-pointer" onClick={() => setEditingField('priority')} title="Click to change priority">
-                <Badge tone={priorityColor(task.priority)}>{humanizeStatus(task.priority)}</Badge>
+              <div
+                className="flex cursor-pointer items-center gap-1.5"
+                onClick={() => setEditingField('priority')}
+                title="Click to change priority"
+              >
+                <Flag size={12} className={priorityIconColor(task.priority)} />
+                <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{humanizeStatus(task.priority)}</span>
               </div>
               {showSpinnerFor('priority') && <Spinner size="sm" />}
             </div>
@@ -859,24 +865,16 @@ function TaskRow({
         {/* Due date — inline editable */}
         {vc('due') && (
         <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
-          {editingField === 'dueDate' ? (
-            <input
-              type="date"
-              autoFocus
-              value={task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : ''}
-              onChange={(e) => handleInlineChange('dueDate', e.target.value)}
-              onBlur={() => setEditingField(null)}
-              onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
-              className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+          <div className="flex items-center gap-1.5 text-xs">
+            <DateField
+              value={task.dueDate}
+              onChange={(next) => handleInlineChange('dueDate', next)}
+              placeholder="--"
+              valueClassName={dueDateTextColor(task.dueDate)}
+              ariaLabel="Due date"
             />
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <div className="cursor-pointer text-xs text-slate-600 dark:text-slate-400" onClick={() => setEditingField('dueDate')} title="Click to change due date">
-                {formatDate(task.dueDate)}
-              </div>
-              {showSpinnerFor('dueDate') && <Spinner size="sm" />}
-            </div>
-          )}
+            {showSpinnerFor('dueDate') && <Spinner size="sm" />}
+          </div>
         </td>
         )}
       </tr>
@@ -917,7 +915,10 @@ function TaskRow({
                       )}
                       {vc('priority') && (
                       <td className="w-28 px-3 py-1.5">
-                        <Badge tone={priorityColor(sub.priority)}>{humanizeStatus(sub.priority)}</Badge>
+                        <div className="flex items-center gap-1.5">
+                          <Flag size={12} className={priorityIconColor(sub.priority)} />
+                          <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{humanizeStatus(sub.priority)}</span>
+                        </div>
                       </td>
                       )}
                       {vc('assignee') && (
@@ -933,7 +934,13 @@ function TaskRow({
                       </td>
                       )}
                       {vc('estimate') && <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDuration(sub.estimatedTotalMinutes)}</td>}
-                      {vc('due') && <td className="w-28 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDate(sub.dueDate)}</td>}
+                      {vc('due') && (
+                        <td className="w-28 px-3 py-1.5 text-xs">
+                          <span className={dueDateTextColor(sub.dueDate)}>
+                            {sub.dueDate ? formatDate(sub.dueDate) : '—'}
+                          </span>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

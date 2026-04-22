@@ -28,9 +28,10 @@ import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
-import { Input, Select, Textarea } from '@/ui/primitives/input';
+import { Select, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { Skeleton } from '@/ui/components/shared/skeleton';
+import { DateField, FieldRow } from '@/ui/components/shared/form-fields';
 import { formatDuration } from '@/core/utils/formatters';
 import { TimeEntry, User } from '@/core/types/domain';
 
@@ -430,13 +431,27 @@ export function TimesheetsPage() {
       {tab === 'entries' && (
         <>
           <Card className="flex flex-wrap items-end gap-4 p-4">
-            <div>
+            <div className="w-full sm:w-40">
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">From</label>
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-40" />
+              <FieldRow>
+                <DateField
+                  value={dateFrom}
+                  onChange={(next) => setDateFrom(next ?? '')}
+                  placeholder="From"
+                  ariaLabel="From date"
+                />
+              </FieldRow>
             </div>
-            <div>
+            <div className="w-full sm:w-40">
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">To</label>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-40" />
+              <FieldRow>
+                <DateField
+                  value={dateTo}
+                  onChange={(next) => setDateTo(next ?? '')}
+                  placeholder="To"
+                  ariaLabel="To date"
+                />
+              </FieldRow>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">User</label>
@@ -521,13 +536,27 @@ export function TimesheetsPage() {
       {tab === 'estimates' && (
         <>
           <Card className="flex flex-wrap items-end gap-4 p-4">
-            <div>
+            <div className="w-full sm:w-40">
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">From</label>
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-40" />
+              <FieldRow>
+                <DateField
+                  value={dateFrom}
+                  onChange={(next) => setDateFrom(next ?? '')}
+                  placeholder="From"
+                  ariaLabel="From date"
+                />
+              </FieldRow>
             </div>
-            <div>
+            <div className="w-full sm:w-40">
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">To</label>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-40" />
+              <FieldRow>
+                <DateField
+                  value={dateTo}
+                  onChange={(next) => setDateTo(next ?? '')}
+                  placeholder="To"
+                  ariaLabel="To date"
+                />
+              </FieldRow>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Project</label>
@@ -599,13 +628,27 @@ export function TimesheetsPage() {
       {tab === 'reports' && (
         <>
           <Card className="flex flex-wrap items-end gap-4 p-4">
-            <div>
+            <div className="w-full sm:w-40">
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">From</label>
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-full sm:w-40" />
+              <FieldRow>
+                <DateField
+                  value={dateFrom}
+                  onChange={(next) => setDateFrom(next ?? '')}
+                  placeholder="From"
+                  ariaLabel="From date"
+                />
+              </FieldRow>
             </div>
-            <div>
+            <div className="w-full sm:w-40">
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">To</label>
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-full sm:w-40" />
+              <FieldRow>
+                <DateField
+                  value={dateTo}
+                  onChange={(next) => setDateTo(next ?? '')}
+                  placeholder="To"
+                  ariaLabel="To date"
+                />
+              </FieldRow>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Group by</label>
@@ -775,26 +818,32 @@ function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit
             <label htmlFor="log-time-start" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
               Start time
             </label>
-            <Input
-              id="log-time-start"
-              type="datetime-local"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              data-cy="log-time-start"
-            />
+            <FieldRow>
+              <input
+                id="log-time-start"
+                type="datetime-local"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                data-cy="log-time-start"
+                className="h-7 w-full border-0 bg-transparent text-xs font-medium text-slate-700 outline-none focus:ring-0 dark:text-slate-200"
+              />
+            </FieldRow>
           </div>
           <div>
             <label htmlFor="log-time-end" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
               End time
             </label>
-            <Input
-              id="log-time-end"
-              type="datetime-local"
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              data-cy="log-time-end"
-              min={startTime || undefined}
-            />
+            <FieldRow>
+              <input
+                id="log-time-end"
+                type="datetime-local"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                data-cy="log-time-end"
+                min={startTime || undefined}
+                className="h-7 w-full border-0 bg-transparent text-xs font-medium text-slate-700 outline-none focus:ring-0 dark:text-slate-200"
+              />
+            </FieldRow>
           </div>
         </div>
 

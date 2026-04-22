@@ -357,8 +357,19 @@ function SquadCard({
                   Add a new member
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="flex-1 min-w-[160px]">
-                    <Select value={addUserUuid} onChange={(e) => setAddUserUuid(e.target.value)} className="h-8 text-xs">
+                  {/* Single-user selection — AssigneePicker is multi-select, so we keep Select + render an Avatar for ClickUp-style visual parity. */}
+                  <div className="flex-1 min-w-[160px] flex items-center gap-2">
+                    {(() => {
+                      const selected = users.find((u) => u.uuid === addUserUuid);
+                      return selected ? (
+                        <Avatar
+                          name={`${selected.firstName} ${selected.lastName}`}
+                          src={selected.avatarUrl}
+                          size="sm"
+                        />
+                      ) : null;
+                    })()}
+                    <Select value={addUserUuid} onChange={(e) => setAddUserUuid(e.target.value)} className="h-8 text-xs min-w-0 flex-1">
                       <option value="">Select user...</option>
                       {availableUsers.map((u) => (
                         <option key={u.uuid} value={u.uuid}>

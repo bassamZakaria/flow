@@ -5,8 +5,9 @@ import { apiClient } from '@/core/api/client';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
-import { Input, Textarea } from '@/ui/primitives/input';
+import { Textarea } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
+import { DateField } from '@/ui/components/shared/form-fields';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { useToast } from '@/ui/components/shared/toast';
 import { formatDuration } from '@/core/utils/formatters';
@@ -249,7 +250,12 @@ export function StandupPage() {
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <div>
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Date</label>
-            <Input type="date" value={reportDate} onChange={(e) => { setReportDate(e.target.value); setViewingReport(null); }} className="w-40" />
+            <DateField
+              value={reportDate}
+              onChange={(next) => { setReportDate(next ?? ''); setViewingReport(null); }}
+              placeholder="Report date"
+              ariaLabel="Report date"
+            />
           </div>
           <Button onClick={() => { setViewingReport(null); generateMut.mutate(); }} disabled={generateMut.isPending} className="whitespace-nowrap shrink-0">
             {generateMut.isPending ? 'Generating…' : 'Generate Report'}

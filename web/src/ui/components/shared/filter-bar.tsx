@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input, Select } from '@/ui/primitives/input';
-import { ArrowDown, ArrowUp, Bookmark, Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bookmark, ChevronDown, Flag, Plus, Save, Search, Trash2, X } from 'lucide-react';
 import { useUsers } from '@/core/hooks/use-users';
 import { useViewsForProject, useCreateView, useDeleteView } from '@/core/hooks/use-views';
+import { priorityIconColor } from '@/ui/components/shared/form-fields';
+import { Avatar } from '@/ui/components/shared/avatar';
 
 export interface FilterState {
   q: string;
@@ -47,6 +49,21 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
   const [saving, setSaving] = useState(false);
   const [viewName, setViewName] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Assignee filter dropdown state (single-select with avatars)
+  const [assigneeOpen, setAssigneeOpen] = useState(false);
+  const assigneeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!assigneeOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (assigneeRef.current && !assigneeRef.current.contains(e.target as Node)) {
+        setAssigneeOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [assigneeOpen]);
+  const selectedAssignee = users.find((u) => u.uuid === value.assignee);
 
   const { data: views } = useViewsForProject(projectUuid);
   const createView = useCreateView();
@@ -199,14 +216,27 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         <option value="CANCELLED">Cancelled</option>
       </Select>
 
-      <Select value={value.priority} onChange={(e) => onChange({ ...value, priority: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
-        <option value="">All priorities</option>
-        <option value="URGENT">Urgent</option>
-        <option value="HIGH">High</option>
-        <option value="MEDIUM">Medium</option>
-        <option value="LOW">Low</option>
-        <option value="NONE">None</option>
-      </Select>
+      {/* Kept as native <Select> styled like PriorityChip so the filter can include an "Any" state that PriorityChip doesn't support. */}
+      <label className="relative inline-flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 sm:w-32">
+        <Flag size={12} className={value.priority ? priorityIconColor(value.priority) : 'text-slate-400'} />
+        <span className="truncate font-medium">
+          {value.priority ? value.priority.charAt(0) + value.priority.slice(1).toLowerCase() : 'Any priority'}
+        </span>
+        <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
+        <Select
+          value={value.priority}
+          onChange={(e) => onChange({ ...value, priority: e.target.value })}
+          aria-label="Priority filter"
+          className="absolute inset-0 cursor-pointer border-0 bg-transparent opacity-0"
+        >
+          <option value="">Any priority</option>
+          <option value="URGENT">Urgent</option>
+          <option value="HIGH">High</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="LOW">Low</option>
+          <option value="NONE">None</option>
+        </Select>
+      </label>
 
       <Select value={value.type} onChange={(e) => onChange({ ...value, type: e.target.value })} className="h-8 w-full sm:w-24 text-xs">
         <option value="">All types</option>
@@ -223,12 +253,65 @@ export function FilterBar({ value, onChange, labels = [], projectUuid }: Props) 
         <option value="DONE">Done</option>
       </Select>
 
-      <Select value={value.assignee} onChange={(e) => onChange({ ...value, assignee: e.target.value })} className="h-8 w-full sm:w-36 text-xs">
-        <option value="">All assignees</option>
-        {users.map((u) => (
-          <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
-        ))}
-      </Select>
+      {/* Single-select assignee filter rendered as a custom dropdown so options can show avatars (native <option> can't embed components). */}
+      <div className="relative w-full sm:w-40" ref={assigneeRef}>
+        <button
+          type="button"
+          onClick={() => setAssigneeOpen((v) => !v)}
+          aria-label="Assignee filter"
+          className="inline-flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          {selectedAssignee ? (
+            <>
+              <Avatar
+                name={`${selectedAssignee.firstName} ${selectedAssignee.lastName}`}
+                src={selectedAssignee.avatarUrl}
+                size="sm"
+                className="h-5 w-5 text-[9px]"
+              />
+              <span className="truncate font-medium">
+                {selectedAssignee.firstName} {selectedAssignee.lastName}
+              </span>
+            </>
+          ) : (
+            <span className="truncate text-slate-500 dark:text-slate-400">All assignees</span>
+          )}
+          <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
+        </button>
+        {assigneeOpen && (
+          <div className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+            <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => { onChange({ ...value, assignee: '' }); setAssigneeOpen(false); }}
+                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60"
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 dark:border-slate-600">
+                    <X size={10} />
+                  </span>
+                  <span className="font-medium">All assignees</span>
+                </button>
+              </li>
+              {users.map((u) => (
+                <li key={u.uuid}>
+                  <button
+                    type="button"
+                    onClick={() => { onChange({ ...value, assignee: u.uuid }); setAssigneeOpen(false); }}
+                    aria-selected={value.assignee === u.uuid}
+                    className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                  >
+                    <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                    <span className="truncate text-slate-900 dark:text-white">
+                      {u.firstName} {u.lastName}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
 
       {labels.length > 0 && (
         <Select value={value.label} onChange={(e) => onChange({ ...value, label: e.target.value })} className="h-8 w-full sm:w-28 text-xs">

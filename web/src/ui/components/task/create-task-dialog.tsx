@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
@@ -7,7 +7,9 @@ import { useCreateTask } from '@/core/hooks/use-tasks';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
 import { apiClient } from '@/core/api/client';
-import { Label, ProjectList } from '@/core/types/domain';
+import { Label, ProjectList, TaskPriority } from '@/core/types/domain';
+import { PriorityChip } from '@/ui/components/shared/form-fields';
+import { AssigneePicker } from '@/ui/components/task/assignee-picker';
 
 interface Props {
   projectUuid: string;
@@ -19,8 +21,8 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [type, setType] = useState('TASK');
-  const [priority, setPriority] = useState('NONE');
-  const [assigneeUuid, setAssigneeUuid] = useState('');
+  const [priority, setPriority] = useState<TaskPriority>(TaskPriority.None);
+  const [assigneeUuids, setAssigneeUuids] = useState<string[]>([]);
   const [listUuid, setListUuid] = useState('');
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const createTask = useCreateTask();
@@ -38,6 +40,12 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
     enabled: !!projectUuid,
   });
   const users = usersData?.items ?? [];
+  const selectedAssignees = useMemo(
+    () => assigneeUuids
+      .map((uuid) => users.find((u) => u.uuid === uuid))
+      .filter((u): u is NonNullable<typeof u> => !!u),
+    [assigneeUuids, users],
+  );
 
   function toggleLabel(uuid: string) {
     setSelectedLabels((prev) =>
@@ -54,15 +62,17 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
       description: description.trim() || undefined,
       type,
       priority,
-      assigneeUuid: assigneeUuid || undefined,
+      // TODO: backend create endpoint only accepts a single assigneeUuid — send the
+      // first picked assignee and drop the rest until multi-assignee create lands.
+      assigneeUuid: assigneeUuids[0] || undefined,
       projectListUuid: listUuid || undefined,
       labelUuids: selectedLabels.length > 0 ? selectedLabels : undefined,
     });
     setTitle('');
     setDescription('');
     setType('TASK');
-    setPriority('NONE');
-    setAssigneeUuid('');
+    setPriority(TaskPriority.None);
+    setAssigneeUuids([]);
     setListUuid('');
     setSelectedLabels([]);
     onOpenChange(false);
@@ -90,22 +100,19 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Priority</label>
-            <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
-              <option value="NONE">None</option>
-              <option value="LOW">Low</option>
-              <option value="MEDIUM">Medium</option>
-              <option value="HIGH">High</option>
-              <option value="URGENT">Urgent</option>
-            </Select>
+            <div className="flex h-7 items-center">
+              <PriorityChip value={priority} onChange={setPriority} dataCy="create-task-priority" />
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Assignee</label>
-            <Select value={assigneeUuid} onChange={(e) => setAssigneeUuid(e.target.value)}>
-              <option value="">Unassigned</option>
-              {users.map((u) => (
-                <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
-              ))}
-            </Select>
+            <div className="flex h-7 items-center">
+              <AssigneePicker
+                users={users}
+                assignees={selectedAssignees}
+                onChange={setAssigneeUuids}
+              />
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">List</label>
