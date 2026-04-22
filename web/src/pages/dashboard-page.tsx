@@ -202,7 +202,7 @@ function MiniStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label:
     <div className="text-center">
       <Icon size={14} className={`mx-auto ${tone}`} />
       <div className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-white">{value}</div>
-      <div className="text-[10px] uppercase tracking-wider text-slate-400">{label}</div>
+      <div className="text-xs uppercase tracking-wider text-slate-400">{label}</div>
     </div>
   );
 }

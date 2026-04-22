@@ -363,7 +363,7 @@ export function TimesheetsPage() {
                         today ? 'bg-brand-500/5' : ''
                       }`}
                     >
-                      <span className={`text-[10px] font-semibold tracking-wider ${
+                      <span className={`text-xs font-semibold tracking-wider ${
                         today ? 'text-brand-500' : 'text-slate-400 dark:text-slate-500'
                       }`}>
                         {dayName}
@@ -971,7 +971,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
                         <span className="ml-2 text-xs text-slate-400">{entry.description}</span>
                       )}
                     </div>
-                    <span className={`ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    <span className={`ml-1 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${
                       entry.isManual
                         ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
                         : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'

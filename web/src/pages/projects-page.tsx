@@ -352,7 +352,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
       >
         {p.name}
       </Link>
-      <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{p.key}</span>
+      <span className="font-mono text-xs text-slate-400 dark:text-slate-500">{p.key}</span>
 
       {/* Quick-nav buttons */}
       <div className="ml-2 flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:transition-opacity">

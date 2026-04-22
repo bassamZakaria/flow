@@ -74,7 +74,7 @@ export function HrCalendarPage() {
 
         <div className="ml-auto flex min-w-0 items-end gap-2">
           <div className="min-w-0">
-            <label className="mb-1 block text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">Type</label>
+            <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Type</label>
             <Select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as VacationType | '')}

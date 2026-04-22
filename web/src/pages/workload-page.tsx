@@ -327,7 +327,7 @@ export function WorkloadPage() {
                         />
                       )}
                     </div>
-                    <div className="mt-1 flex justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                    <div className="mt-1 flex justify-between text-xs text-slate-400 dark:text-slate-500">
                       <span>{allocatedHours.toFixed(1)}h allocated</span>
                       <span>{capacityHours}h capacity</span>
                     </div>
@@ -372,7 +372,7 @@ export function WorkloadPage() {
                     style={{ width: `${Math.min(barWidth, 100)}%` }}
                   />
                 </div>
-                <div className="mt-1 flex justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                <div className="mt-1 flex justify-between text-xs text-slate-400 dark:text-slate-500">
                   <span>{allocatedHours.toFixed(1)}h / {capacityHours}h</span>
                   <span>{wl.tasks.length} tasks</span>
                 </div>
