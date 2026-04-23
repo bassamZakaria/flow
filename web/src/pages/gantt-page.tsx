@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Play, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/core/api/client';
 import { useProject } from '@/core/hooks/use-projects';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
+import { useActiveView, useViewsForProject } from '@/core/hooks/use-views';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Badge } from '@/ui/components/shared/badge';
 import { humanizeStatus } from '@/core/utils/formatters';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { ViewSwitcher } from '@/ui/layouts/view-switcher';
+import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
 
 interface GanttStep {
   stepUuid: string;
@@ -34,9 +35,19 @@ interface GanttData {
 }
 
 export function GanttPage() {
-  const { projectUuid } = useParams();
+  const { projectUuid, viewUuid } = useParams();
+  const navigate = useNavigate();
   const qc = useQueryClient();
   const { data: project } = useProject(projectUuid);
+  const { data: allViews } = useViewsForProject(projectUuid);
+  const { view: activeView, views } = useActiveView(projectUuid, viewUuid);
+
+  useEffect(() => {
+    if (activeView && !viewUuid && projectUuid) {
+      navigate(`/gantt/${projectUuid}/v/${activeView.uuid}`, { replace: true });
+    }
+  }, [activeView?.uuid, viewUuid, projectUuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const { data, isLoading } = useQuery({
     queryKey: ['gantt', projectUuid],
@@ -97,7 +108,7 @@ export function GanttPage() {
     return { start, end, totalMs };
   }, [scheduled]);
 
-  if (!project) return <PageSpinner label="Loading Gantt…" />;
+  if (!project || !allViews) return <PageSpinner label="Loading Gantt…" />;
 
   return (
     <div className="space-y-4">
@@ -108,7 +119,16 @@ export function GanttPage() {
           { label: 'Gantt' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Gantt` }}
-        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="gantt" />}
+        viewSwitcher={
+          projectUuid && views ? (
+            <ViewTabBar
+              projectUuid={projectUuid}
+              views={views}
+              activeUuid={activeView?.uuid}
+              isDirty={false}
+            />
+          ) : null
+        }
         primaryAction={
           flags.schedulerEnabled ? (
             <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
