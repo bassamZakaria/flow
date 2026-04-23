@@ -75,5 +75,5 @@ export const apiClient = {
   postForm: <T>(path: string, form: FormData) =>
     request<T>('POST', path, { body: form, isForm: true }),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),
-  delete: <T>(path: string) => request<T>('DELETE', path),
+  delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body !== undefined ? { body } : {}),
 };

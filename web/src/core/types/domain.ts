@@ -337,8 +337,11 @@ export interface TaskPullRequest {
   mergedAt?: string | null;
 }
 
+export type TaskRelationshipKind = 'RELATES_TO' | 'DUPLICATES';
+
 export interface TaskRelationship {
   uuid: string;
+  kind: TaskRelationshipKind;
   label: string | null;
   task: Task;
 }

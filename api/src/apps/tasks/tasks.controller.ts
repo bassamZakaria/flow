@@ -18,6 +18,7 @@ import { DeployTaskDto } from './dtos/deploy-task.dto';
 import {
   AddWatcherDto,
   BounceFromDemoDto,
+  BulkRemoveTasksDto,
   BulkUpdateTasksDto,
   CreateChecklistDto,
   CreateChecklistItemDto,
@@ -140,6 +141,12 @@ export class TasksController {
   @Post('tasks/bulk')
   bulk(@Body() dto: BulkUpdateTasksDto) {
     return this.tasksService.bulkUpdate(dto);
+  }
+
+  @Delete('tasks/bulk')
+  async bulkRemove(@Body() dto: BulkRemoveTasksDto) {
+    const count = await this.tasksService.bulkRemove(dto.uuids);
+    return { removed: count };
   }
 
   // ---------- Comments ----------

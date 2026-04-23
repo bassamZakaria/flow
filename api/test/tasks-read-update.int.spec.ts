@@ -204,6 +204,38 @@ describe('Tasks — Delete', () => {
     await tasks.remove(task.uuid);
     await expect(tasks.findHydrated(task.uuid)).rejects.toThrow();
   });
+
+  it('bulkRemove soft-deletes each task in the list', async () => {
+    const { project } = await seedProject('bulkdel');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    const count = await tasks.bulkRemove([a.uuid, b.uuid]);
+    expect(count).toBe(2);
+    await expect(tasks.findHydrated(a.uuid)).rejects.toThrow();
+    await expect(tasks.findHydrated(b.uuid)).rejects.toThrow();
+  });
+});
+
+describe('Tasks — Relationships (typed kind)', () => {
+  it('addRelationship defaults kind to RELATES_TO', async () => {
+    const { project } = await seedProject('relk1');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    const rel = await tasks.addRelationship(a.uuid, { targetTaskUuid: b.uuid });
+    expect(rel.kind).toBe('RELATES_TO');
+  });
+
+  it('DUPLICATES link is distinguishable from RELATES_TO in listRelationships', async () => {
+    const { project } = await seedProject('relk2');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    const c = await tasks.create({ projectUuid: project.uuid, title: 'C' });
+    await tasks.addRelationship(a.uuid, { targetTaskUuid: b.uuid, kind: 'RELATES_TO' });
+    await tasks.addRelationship(a.uuid, { targetTaskUuid: c.uuid, kind: 'DUPLICATES' });
+    const list = await tasks.listRelationships(a.uuid);
+    const kinds = list.map((l) => l.kind).sort();
+    expect(kinds).toEqual(['DUPLICATES', 'RELATES_TO']);
+  });
 });
 
 describe('Tasks — Move (reorder + reparent)', () => {

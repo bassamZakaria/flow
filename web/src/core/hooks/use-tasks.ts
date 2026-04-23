@@ -190,8 +190,8 @@ export function useAddRelationship() {
   const qc = useQueryClient();
   const { error } = useToast();
   return useMutation({
-    mutationFn: ({ taskUuid, targetTaskUuid, label }: { taskUuid: string; targetTaskUuid: string; label?: string }) =>
-      tasksApi.addRelationship(taskUuid, targetTaskUuid, label),
+    mutationFn: ({ taskUuid, targetTaskUuid, kind, label }: { taskUuid: string; targetTaskUuid: string; kind?: 'RELATES_TO' | 'DUPLICATES'; label?: string }) =>
+      tasksApi.addRelationship(taskUuid, targetTaskUuid, { kind, label }),
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: ['relationships'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
@@ -325,11 +325,25 @@ export function useBulkUpdateTasks() {
   const { success, error } = useToast();
   return useMutation({
     mutationFn: ({ uuids, patch }: { uuids: string[]; patch: Record<string, unknown> }) =>
-      apiClient.post<void>('/tasks/bulk', { uuids, ...patch }),
+      apiClient.post<void>('/tasks/bulk', { uuids, patch }),
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
       success(`${vars.uuids.length} tasks updated`);
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
+export function useBulkRemoveTasks() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: (uuids: string[]) =>
+      apiClient.delete<{ removed: number }>('/tasks/bulk', { uuids }),
+    onSuccess: (_, uuids) => {
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      success(`${uuids.length} task${uuids.length === 1 ? '' : 's'} deleted`);
     },
     onError: (err) => error((err as Error).message),
   });
