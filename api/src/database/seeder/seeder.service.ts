@@ -150,8 +150,8 @@ export class SeederService {
       { external: 'seed-task-3', title: 'Fix double-submit on checkout', type: TaskType.Bug, priority: TaskPriority.Urgent, column: review, lifecycleStatus: LifecycleStepKey.DesignReview, overallStatus: TaskOverallStatus.Active },
       { external: 'seed-task-4', title: 'Build notification service', type: TaskType.Task, priority: TaskPriority.Medium, column: inProgress, lifecycleStatus: LifecycleStepKey.Development, overallStatus: TaskOverallStatus.Active },
       { external: 'seed-task-5', title: 'Add search to task list', type: TaskType.Task, priority: TaskPriority.High, column: review, lifecycleStatus: LifecycleStepKey.PrReview, overallStatus: TaskOverallStatus.Active },
-      { external: 'seed-task-6', title: 'Upgrade Node to 22 LTS', type: TaskType.Task, priority: TaskPriority.Low, column: done, lifecycleStatus: LifecycleStepKey.Done, overallStatus: TaskOverallStatus.Done },
-      { external: 'seed-task-7', title: 'Deploy v0.1 to staging', type: TaskType.Task, priority: TaskPriority.Medium, column: done, lifecycleStatus: LifecycleStepKey.Done, overallStatus: TaskOverallStatus.Done },
+      { external: 'seed-task-6', title: 'Upgrade Node to 22 LTS', type: TaskType.Task, priority: TaskPriority.Low, column: done, lifecycleStatus: LifecycleStepKey.Deployed, overallStatus: TaskOverallStatus.Done },
+      { external: 'seed-task-7', title: 'Deploy v0.1 to staging', type: TaskType.Task, priority: TaskPriority.Medium, column: done, lifecycleStatus: LifecycleStepKey.Deployed, overallStatus: TaskOverallStatus.Done },
       { external: 'seed-task-8', title: 'Billing module (epic)', type: TaskType.Epic, priority: TaskPriority.High, column: backlog, lifecycleStatus: null, overallStatus: TaskOverallStatus.Todo },
     ];
 
@@ -254,7 +254,7 @@ export class SeederService {
     const allUsers = [users.sara, users.ahmed, users.khaled];
     const priorities = [TaskPriority.Urgent, TaskPriority.High, TaskPriority.Medium, TaskPriority.Low, TaskPriority.None];
     const types = [TaskType.Task, TaskType.Task, TaskType.Task, TaskType.Bug, TaskType.Task];
-    const lifecycleStatuses = [null, LifecycleStepKey.Design, LifecycleStepKey.Development, LifecycleStepKey.PrReview, LifecycleStepKey.Done];
+    const lifecycleStatuses = [null, LifecycleStepKey.Design, LifecycleStepKey.Development, LifecycleStepKey.PrReview, LifecycleStepKey.Deployed];
 
     const TASK_COUNT = 60;
     const taskTitles = [
@@ -290,7 +290,7 @@ export class SeederService {
 
       const colIdx = i % 4;
       const lcStatus = lifecycleStatuses[i % lifecycleStatuses.length];
-      const isDone = lcStatus === LifecycleStepKey.Done;
+      const isDone = lcStatus === LifecycleStepKey.Deployed;
       const isActive = lcStatus !== null && !isDone;
       const hasDueDate = i % 3 !== 2;
       const dueDate = hasDueDate ? new Date(now + ((i % 10) - 5) * DAY) : null;
@@ -321,7 +321,7 @@ export class SeederService {
               step.status = LifecycleStepStatus.Done;
               step.timeSpentMinutes = 30 + stepIdx * 10;
             } else if (stepIdx === targetIdx) {
-              step.status = lcStatus === LifecycleStepKey.Done ? LifecycleStepStatus.Done : LifecycleStepStatus.Active;
+              step.status = lcStatus === LifecycleStepKey.Deployed ? LifecycleStepStatus.Done : LifecycleStepStatus.Active;
               step.enteredAt = new Date(now - DAY);
             }
             await manager.save(TaskLifecycleStep, step);

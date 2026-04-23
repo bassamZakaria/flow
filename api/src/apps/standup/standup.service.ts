@@ -289,7 +289,7 @@ export class StandupService {
 
     const userTransitions = ctx.prevTransitions.filter((t) => t.actorId === ctx.userId);
     const completedRefs = userTransitions
-      .filter((t) => t.toStep === LifecycleStepKey.Done)
+      .filter((t) => t.toStep === LifecycleStepKey.Deployed)
       .map((t) => t.task)
       .filter(Boolean)
       .map((t) => `- Completed: ${t!.title}`);

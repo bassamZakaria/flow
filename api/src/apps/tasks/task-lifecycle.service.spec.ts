@@ -77,16 +77,17 @@ describe('TaskLifecycleService', () => {
   });
 
   describe('initializeLifecycle', () => {
-    it('creates 16 steps for a TASK with phaseType denormalized and attemptNumber=1', async () => {
+    it('creates 17 steps for a TASK with phaseType denormalized and attemptNumber=1', async () => {
       await service.initializeLifecycle(manager, task);
 
       const steps = await manager.find(TaskLifecycleStep, { where: { taskId: task.id } });
-      expect(steps.length).toBe(16);
+      expect(steps.length).toBe(17);
       expect(steps.every((s) => s.attemptNumber === 1)).toBe(true);
       expect(steps.find((s) => s.stepKey === LifecycleStepKey.Research)?.phaseType).toBe(PhaseType.Design);
       expect(steps.find((s) => s.stepKey === LifecycleStepKey.Development)?.phaseType).toBe(PhaseType.Development);
       expect(steps.find((s) => s.stepKey === LifecycleStepKey.Demo)?.phaseType).toBe(PhaseType.Demo);
-      expect(steps.find((s) => s.stepKey === LifecycleStepKey.Done)?.phaseType).toBe(PhaseType.Done);
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.PendingDeployment)?.phaseType).toBe(PhaseType.Done);
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.Deployed)?.phaseType).toBe(PhaseType.Done);
     });
 
     it('opens a Design PhaseAttempt(attemptNumber=1) and sets task.currentPhase=DESIGN', async () => {
