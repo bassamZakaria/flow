@@ -20,4 +20,7 @@ export const lifecycleApi = {
 
   updateStep: (stepUuid: string, body: { assigneeUuid?: string; estimatedMinutes?: number }) =>
     apiClient.patch<TaskLifecycleStep>(`/lifecycle-steps/${stepUuid}`, body),
+
+  markDeployed: (taskUuid: string, body: { version: string; deployedAt: string }) =>
+    apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/deploy`, body),
 };
