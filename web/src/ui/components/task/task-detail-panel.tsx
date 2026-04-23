@@ -46,6 +46,7 @@ import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
 import { PhaseSection } from './phase-section';
 import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
+import { MarkDeployedDialog } from './mark-deployed-dialog';
 import { DetailSection } from './detail-section';
 
 interface Props {
@@ -83,6 +84,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity'>('comments');
   const [showBounceDialog, setShowBounceDialog] = useState(false);
+  const [showDeployDialog, setShowDeployDialog] = useState(false);
   const [layout, setLayout] = useState<'stacked' | 'split'>(() => {
     if (typeof window === 'undefined') return 'split';
     // New default: split (lifecycle on the right). Honor an explicit override.
@@ -182,17 +184,35 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                   step={step}
                   taskUuid={task.uuid}
                   isPendingStep={(PENDING_STEPS as string[]).includes(step.stepKey)}
+                  deployedVersion={task.deployedVersion ?? null}
+                  deployedAt={task.deployedAt ?? null}
                 />
               )}
               onBounceClick={
                 phase.phaseType === PhaseType.Demo ? () => setShowBounceDialog(true) : undefined
               }
               footer={
-                flags.reviewRoundsEnabled &&
-                (phase.phaseType === PhaseType.Design ||
-                  phase.phaseType === PhaseType.Development) ? (
-                  <ReviewRoundsSection taskUuid={task.uuid} phaseType={phase.phaseType} />
-                ) : undefined
+                phase.phaseType === PhaseType.Done
+                  ? phase.steps.some(
+                      (s) => s.stepKey === LifecycleStepKey.PendingDeployment && s.status === LifecycleStepStatus.Active,
+                    )
+                    ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setShowDeployDialog(true)}
+                        className="whitespace-nowrap shrink-0"
+                        data-cy="mark-deployed-button"
+                      >
+                        Mark Deployed
+                      </Button>
+                    )
+                    : undefined
+                  : flags.reviewRoundsEnabled &&
+                    (phase.phaseType === PhaseType.Design ||
+                      phase.phaseType === PhaseType.Development) ? (
+                    <ReviewRoundsSection taskUuid={task.uuid} phaseType={phase.phaseType} />
+                  ) : undefined
               }
             />
           ))}
@@ -487,14 +507,23 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           onOpenChange={setShowBounceDialog}
         />
       )}
+      {task && (
+        <MarkDeployedDialog
+          taskUuid={task.uuid}
+          open={showDeployDialog}
+          onClose={() => setShowDeployDialog(false)}
+        />
+      )}
     </Dialog>
   );
 }
 
-function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
+function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, deployedAt }: {
   step: TaskLifecycleStep;
   taskUuid: string;
   isPendingStep: boolean;
+  deployedVersion?: string | null;
+  deployedAt?: string | null;
 }) {
   const transition = useLifecycleTransition();
   const updateStep = useUpdateLifecycleStep();
@@ -539,6 +568,12 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
           {humanizeStatus(step.stepKey)}
         </span>
+        {step.stepKey === LifecycleStepKey.Deployed && isDone && deployedVersion && (
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {deployedVersion}
+            {deployedAt ? ` · ${formatDate(deployedAt)}` : ''}
+          </div>
+        )}
       </div>
 
       {!isPendingStep && step.stepKey !== LifecycleStepKey.Deployed && (
@@ -596,17 +631,6 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
       )}
 
-      {step.stepKey === LifecycleStepKey.Deployed && !isDone && (
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => transition.mutate({ taskUuid, toStep: LifecycleStepKey.Deployed })}
-          disabled={transition.isPending}
-          className="shrink-0 whitespace-nowrap text-xs"
-        >
-          Mark Done
-        </Button>
-      )}
     </div>
   );
 }
