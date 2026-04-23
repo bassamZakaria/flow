@@ -1,21 +1,15 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { PhaseType, Task } from '@/core/types/domain';
+import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
-import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings, humanizeStatus, priorityColor } from '@/core/utils/formatters';
+import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
 import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Layers, Repeat, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
 import { useToast } from '@/ui/components/shared/toast';
-
-const PHASE_CHIP_TONE: Record<PhaseType, string> = {
-  [PhaseType.Design]: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-  [PhaseType.Development]: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  [PhaseType.Demo]: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  [PhaseType.Done]: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-};
+import { LifecycleChip } from '../task/lifecycle-chip';
 
 interface Props {
   task: Task;
@@ -168,11 +162,11 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
           </span>
           <Badge dot tone={displayStatus(task).color} className="shrink-0">{displayStatus(task).label}</Badge>
           {task.currentPhase && (
-            <Badge tone={PHASE_CHIP_TONE[task.currentPhase]} className="shrink-0">
-              {task.currentPhase === PhaseType.Development && task.currentDevAttempt > 1
-                ? `Dev #${task.currentDevAttempt}`
-                : humanizeStatus(task.currentPhase)}
-            </Badge>
+            <LifecycleChip
+              phase={task.currentPhase}
+              step={task.currentLifecycleStep}
+              size="sm"
+            />
           )}
           {getTaskWarnings(task).map((w) => (
             <span key={w.key} className="shrink-0" title={w.label}>

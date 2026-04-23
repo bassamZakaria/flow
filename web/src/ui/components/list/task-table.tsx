@@ -18,6 +18,7 @@ import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
 import { Spinner } from '@/ui/components/shared/spinner';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/components/shared/form-fields';
+import { LifecycleChip } from '../task/lifecycle-chip';
 import {
   CheckCircle2,
   ChevronDown,
@@ -42,6 +43,7 @@ const DEFAULT_WIDTHS: Record<string, number> = {
   title: 300,
   type: 96,
   status: 112,
+  lifecycle: 200,
   priority: 112,
   assignee: 112,
   estimate: 96,
@@ -141,7 +143,7 @@ function buildGroups(tasks: Task[], field: string): [string, Task[]][] {
   return Array.from(groups.entries());
 }
 
-const ALL_COLUMNS = new Set(['type', 'status', 'priority', 'assignee', 'estimate', 'due']);
+const ALL_COLUMNS = new Set(['type', 'status', 'lifecycle', 'priority', 'assignee', 'estimate', 'due']);
 
 const RENDER_BATCH = 50;
 
@@ -326,7 +328,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
   const groupLabel = groupBy ? getGroupLabel(groupBy) : '';
 
   // Visible column count for colSpan calculations
-  const visibleColCount = 4 /* checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
+  const visibleColCount = 4 /* checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('lifecycle') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
 
   function handleTableKeyDown(e: React.KeyboardEvent) {
     if (tasks.length === 0) return;
@@ -457,6 +459,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
           <col style={{ width: widths.title }} />
           {col('type') && <col style={{ width: widths.type }} />}
           {col('status') && <col style={{ width: widths.status }} />}
+          {col('lifecycle') && <col style={{ width: widths.lifecycle }} />}
           {col('priority') && <col style={{ width: widths.priority }} />}
           {col('assignee') && <col style={{ width: widths.assignee }} />}
           {col('estimate') && <col style={{ width: widths.estimate }} />}
@@ -478,6 +481,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
             <th className={`relative px-3 ${cellPy}`}>Title<ResizeHandle col="title" onMouseDown={startResize} /></th>
             {col('type') && <th className={`relative px-3 ${cellPy}`}>Type<ResizeHandle col="type" onMouseDown={startResize} /></th>}
             {col('status') && <th className={`relative px-3 ${cellPy}`}>Status<ResizeHandle col="status" onMouseDown={startResize} /></th>}
+            {col('lifecycle') && <th className={`relative px-3 ${cellPy}`}>Lifecycle<ResizeHandle col="lifecycle" onMouseDown={startResize} /></th>}
             {col('priority') && <th className={`relative px-3 ${cellPy}`}>Priority<ResizeHandle col="priority" onMouseDown={startResize} /></th>}
             {col('assignee') && <th className={`relative px-3 ${cellPy}`}>Assignee<ResizeHandle col="assignee" onMouseDown={startResize} /></th>}
             {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Est.<ResizeHandle col="estimate" onMouseDown={startResize} /></th>}
@@ -792,6 +796,21 @@ function TaskRow({
               </button>
               {showSpinnerFor('status') && <Spinner size="sm" />}
             </div>
+          )}
+        </td>
+        )}
+
+        {/* Lifecycle — read-only chip */}
+        {vc('lifecycle') && (
+        <td className={`px-3 ${cp}`}>
+          {task.currentPhase ? (
+            <LifecycleChip
+              phase={task.currentPhase}
+              step={task.currentLifecycleStep}
+              size="sm"
+            />
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
           )}
         </td>
         )}
