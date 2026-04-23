@@ -1007,7 +1007,7 @@ function TaskRow({
   const showSpinnerFor = (field: 'status' | 'priority' | 'assignee' | 'dueDate') =>
     isRowPending && pendingField === field;
 
-  const indentPx = depth * 20;
+  const indentPx = depth * 24;
   const dnd = shared.dnd;
   const dndEnabled = !!dnd?.enabled;
   const {
@@ -1090,9 +1090,17 @@ function TaskRow({
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <TaskTypeIcon type={task.type} size={13} />
-            <span className="truncate">{task.title}</span>
+          <div className="flex items-stretch">
+            {indentPx > 0 && (
+              <span
+                aria-hidden
+                style={{ width: indentPx }}
+                className="shrink-0 border-r border-slate-200 dark:border-slate-700"
+              />
+            )}
+            <div className={`flex flex-wrap items-center gap-1.5 ${depth > 0 ? 'pl-2' : ''}`}>
+              <TaskTypeIcon type={task.type} size={13} />
+              <span className="truncate">{task.title}</span>
             {hasSubtasks && (
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-brand-500">
                 <Layers size={12} /> {task.subtaskCount}
@@ -1101,6 +1109,7 @@ function TaskRow({
             {getTaskWarnings(task).map((w) => (
               <Badge key={w.key} tone={w.color}>{w.label}</Badge>
             ))}
+            </div>
           </div>
         </td>
         {vc('type') && (
