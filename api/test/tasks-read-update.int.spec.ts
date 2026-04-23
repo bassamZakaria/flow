@@ -206,6 +206,55 @@ describe('Tasks — Delete', () => {
   });
 });
 
+describe('Tasks — Move (reorder + reparent)', () => {
+  it('reparents and appends to target children in a single call', async () => {
+    const { project } = await seedProject('mvrep');
+    const parent = await tasks.create({ projectUuid: project.uuid, title: 'Parent' });
+    const loose = await tasks.create({ projectUuid: project.uuid, title: 'Loose' });
+    const moved = await tasks.move(loose.uuid, { parentTaskUuid: parent.uuid });
+    const children = await tasks.listSubtasks(parent.uuid);
+    expect(children.map((c) => c.uuid)).toContain(moved.uuid);
+    const refetched = await tasks.findHydrated(moved.uuid);
+    expect((refetched as { parentTaskId?: number | null }).parentTaskId).toBeTruthy();
+  });
+
+  it('unparents with parentTaskUuid = null', async () => {
+    const { project } = await seedProject('mvun');
+    const parent = await tasks.create({ projectUuid: project.uuid, title: 'Parent' });
+    const child = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'Child',
+      parentTaskUuid: parent.uuid,
+    });
+    const promoted = await tasks.move(child.uuid, { parentTaskUuid: null });
+    const refetched = await tasks.findHydrated(promoted.uuid);
+    expect((refetched as { parentTaskId?: number | null }).parentTaskId ?? null).toBeNull();
+  });
+
+  it('rejects circular nest (nesting parent under its own descendant)', async () => {
+    const { project } = await seedProject('mvcyc');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'B',
+      parentTaskUuid: a.uuid,
+    });
+    await expect(
+      tasks.move(a.uuid, { parentTaskUuid: b.uuid }),
+    ).rejects.toThrow();
+  });
+
+  it('move without boardColumnUuid keeps the current column', async () => {
+    const { project } = await seedProject('mvkeep');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    const before = await tasks.findHydrated(a.uuid);
+    const beforeCol = (before as { boardColumnId?: number | null }).boardColumnId ?? null;
+    const moved = await tasks.move(a.uuid, { afterUuid: b.uuid });
+    expect(moved.boardColumnId).toBe(beforeCol);
+  });
+});
+
 describe('Tasks — Lifecycle', () => {
   it('returns lifecycle steps for a TASK', async () => {
     const { project } = await seedProject('lc');

@@ -1,6 +1,7 @@
 import { LifecycleStepStatus, Task, TaskLifecycleStep, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
+import { TaskTypeIcon, taskTypeMeta } from '../shared/task-type-icon';
 import {
   displayStatus,
   formatDuration,
@@ -10,7 +11,7 @@ import {
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLifecycleSteps } from '@/core/hooks/use-lifecycle';
-import { useBulkUpdateTasks, useConvertToEpic, useCreateTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useBulkUpdateTasks, useConvertToEpic, useCreateTask, useMoveTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
@@ -23,10 +24,12 @@ import {
   ClipboardCopy,
   Copy,
   Flag,
+  GripVertical,
   Layers,
   Trash2,
   X,
 } from 'lucide-react';
+import { DropIndicator, nestClasses } from './drop-indicator';
 
 // ---------------------------------------------------------------------------
 // Column resize hook
@@ -101,6 +104,20 @@ interface Props {
   groupBy?: string;
   visibleColumns?: Set<string>;
   density?: 'comfortable' | 'compact';
+  /**
+   * If true, drag-reorder handles are shown and drop events are emitted.
+   * Typically disabled when a server sort is active (e.g., sort by priority),
+   * since reorder positions would be overridden on refetch.
+   */
+  dndEnabled?: boolean;
+  /** Sibling reorder: drop the dragged task before/after the target. */
+  onDropReorder?: (draggedUuid: string, targetUuid: string, where: 'before' | 'after') => void;
+  /** Make the dragged task a subtask of the target. */
+  onDropNest?: (draggedUuid: string, parentUuid: string) => void;
+  /** Promote the dragged task to top level. */
+  onDropUnparent?: (draggedUuid: string) => void;
+  /** Dropped onto a group header in a grouped view → mutate the group field. */
+  onDropGroup?: (draggedUuid: string, field: string, value: string) => void;
 }
 
 function getGroupKey(task: Task, field: string): string {
@@ -115,6 +132,20 @@ function getGroupKey(task: Task, field: string): string {
       return task.assignee ? `${task.assignee.firstName} ${task.assignee.lastName}` : 'Unassigned';
     default:
       return 'None';
+  }
+}
+
+/**
+ * Returns the *raw* group value (as it would be sent in a PATCH body) for the
+ * field/task pair. For assignee we use the UUID, not the display name.
+ */
+function rawGroupValue(task: Task, field: string): string {
+  switch (field) {
+    case 'overallStatus': return task.overallStatus ?? '';
+    case 'priority': return task.priority ?? '';
+    case 'type': return task.type ?? '';
+    case 'assignee': return task.assignee?.uuid ?? '';
+    default: return '';
   }
 }
 
@@ -143,7 +174,19 @@ const ALL_COLUMNS = new Set(['type', 'status', 'lifecycle', 'priority', 'assigne
 
 const RENDER_BATCH = 50;
 
-export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColumns = ALL_COLUMNS, density = 'comfortable' }: Props) {
+export function TaskTable({
+  tasks,
+  projectKey,
+  onRowClick,
+  groupBy,
+  visibleColumns = ALL_COLUMNS,
+  density = 'comfortable',
+  dndEnabled = false,
+  onDropReorder,
+  onDropNest,
+  onDropUnparent,
+  onDropGroup,
+}: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
@@ -165,10 +208,90 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
   // Context menu state
   const [contextMenu, setContextMenu] = useState<{ position: { x: number; y: number }; task: Task } | null>(null);
 
+  // DnD state — native HTML5 drag. Kept here so both grouped and flat renders
+  // share the same dragging task + hover zone so indicators are consistent.
+  const [draggingUuid, setDraggingUuid] = useState<string | null>(null);
+  const [hoverUuid, setHoverUuid] = useState<string | null>(null);
+  const [hoverZone, setHoverZone] = useState<'before' | 'after' | 'nest' | null>(null);
+
+  const dnd: DndRowProps = {
+    enabled: dndEnabled,
+    draggingUuid,
+    hoverUuid,
+    hoverZone,
+    onDragStart: (uuid) => {
+      setDraggingUuid(uuid);
+      setHoverUuid(null);
+      setHoverZone(null);
+    },
+    onDragOverRow: (uuid, e) => {
+      if (!draggingUuid || draggingUuid === uuid) return;
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect();
+      const y = e.clientY - rect.top;
+      const thirdA = rect.height * 0.25;
+      const thirdB = rect.height * 0.75;
+      const zone = y < thirdA ? 'before' : y > thirdB ? 'after' : 'nest';
+      if (uuid !== hoverUuid || zone !== hoverZone) {
+        setHoverUuid(uuid);
+        setHoverZone(zone);
+      }
+    },
+    onDragLeaveRow: (uuid) => {
+      if (hoverUuid === uuid) {
+        setHoverUuid(null);
+        setHoverZone(null);
+      }
+    },
+    onDropRow: (targetUuid) => {
+      if (!draggingUuid || draggingUuid === targetUuid || !hoverZone) {
+        setDraggingUuid(null);
+        setHoverUuid(null);
+        setHoverZone(null);
+        return;
+      }
+      if (hoverZone === 'nest') {
+        onDropNest?.(draggingUuid, targetUuid);
+      } else {
+        onDropReorder?.(draggingUuid, targetUuid, hoverZone);
+      }
+      setDraggingUuid(null);
+      setHoverUuid(null);
+      setHoverZone(null);
+    },
+    onDragEnd: () => {
+      setDraggingUuid(null);
+      setHoverUuid(null);
+      setHoverZone(null);
+    },
+  };
+
+  function handleGroupHeaderDragOver(e: React.DragEvent) {
+    if (!draggingUuid || !onDropGroup) return;
+    e.preventDefault();
+  }
+
+  function handleGroupHeaderDrop(groupValue: string) {
+    if (!draggingUuid || !groupBy || !onDropGroup) return;
+    onDropGroup(draggingUuid, groupBy, groupValue);
+    setDraggingUuid(null);
+    setHoverUuid(null);
+    setHoverZone(null);
+  }
+
+  function handleUnparentDrop() {
+    if (!draggingUuid) return;
+    onDropUnparent?.(draggingUuid);
+    setDraggingUuid(null);
+    setHoverUuid(null);
+    setHoverZone(null);
+  }
+
   const bulkUpdate = useBulkUpdateTasks();
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const convertToEpic = useConvertToEpic();
+  const moveTask = useMoveTask();
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
   const { success } = useToast();
@@ -281,6 +404,10 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
         divider: true,
         onClick: () => convertToEpic.mutate(task.uuid),
       }] : []),
+      ...(task.parentTaskId ? [{
+        label: 'Promote to top level',
+        onClick: () => moveTask.mutate({ uuid: task.uuid, parentTaskUuid: null }),
+      } as ContextMenuItem] : []),
       {
         label: 'Duplicate task',
         icon: <Copy size={14} />,
@@ -324,7 +451,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
   const groupLabel = groupBy ? getGroupLabel(groupBy) : '';
 
   // Visible column count for colSpan calculations
-  const visibleColCount = 4 /* checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('lifecycle') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
+  const visibleColCount = 5 /* drag + checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('lifecycle') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
 
   function handleTableKeyDown(e: React.KeyboardEvent) {
     if (tasks.length === 0) return;
@@ -463,6 +590,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
         </colgroup>
         <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_theme(colors.slate.200)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
           <tr>
+            <th className={`w-6 px-1 ${cellPy}`} aria-label="Drag" />
             <th className={`px-3 ${cellPy}`}>
               <input
                 type="checkbox"
@@ -486,26 +614,33 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
         </thead>
         <tbody>
           {groups ? (
-            groups.map(([groupName, groupTasks]) => (
-              <GroupSection
-                key={groupName}
-                label={groupLabel}
-                groupName={groupName}
-                tasks={groupTasks}
-                collapsed={collapsedGroups.has(groupName)}
-                onToggleGroup={() => toggleGroup(groupName)}
-                projectKey={projectKey}
-                expanded={expanded}
-                onToggleExpand={toggle}
-                onRowClick={onRowClick}
-                selected={selected}
-                onToggleSelect={toggleSelect}
-                onContextMenu={handleContextMenu}
-                visibleColumns={visibleColumns}
-                density={density}
-                colCount={visibleColCount}
-              />
-            ))
+            groups.map(([groupName, groupTasks]) => {
+              const rawValue = groupTasks[0] ? rawGroupValue(groupTasks[0], groupBy!) : '';
+              return (
+                <GroupSection
+                  key={groupName}
+                  label={groupLabel}
+                  groupName={groupName}
+                  tasks={groupTasks}
+                  collapsed={collapsedGroups.has(groupName)}
+                  onToggleGroup={() => toggleGroup(groupName)}
+                  onGroupDragOver={handleGroupHeaderDragOver}
+                  onGroupDrop={() => handleGroupHeaderDrop(rawValue)}
+                  isDragTarget={!!draggingUuid}
+                  projectKey={projectKey}
+                  expanded={expanded}
+                  onToggleExpand={toggle}
+                  onRowClick={onRowClick}
+                  selected={selected}
+                  onToggleSelect={toggleSelect}
+                  onContextMenu={handleContextMenu}
+                  visibleColumns={visibleColumns}
+                  density={density}
+                  colCount={visibleColCount}
+                  dnd={dndEnabled ? dnd : undefined}
+                />
+              );
+            })
           ) : (
             tasks.slice(0, renderLimit).map((task) => (
               <TaskRow
@@ -521,6 +656,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
                 visibleColumns={visibleColumns}
                 density={density}
                 colCount={visibleColCount}
+                dnd={dndEnabled ? dnd : undefined}
               />
             ))
           )}
@@ -540,6 +676,19 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
             <tr>
               <td colSpan={visibleColCount} className="px-6 py-10 text-center text-sm text-slate-500">
                 No tasks yet
+              </td>
+            </tr>
+          )}
+          {dndEnabled && draggingUuid && onDropUnparent && (
+            <tr
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={handleUnparentDrop}
+            >
+              <td
+                colSpan={visibleColCount}
+                className="border-t-2 border-dashed border-brand-300 bg-brand-50/40 px-6 py-4 text-center text-xs text-brand-600 dark:border-brand-700 dark:bg-brand-500/10 dark:text-brand-400"
+              >
+                Drop here to promote to top level
               </td>
             </tr>
           )}
@@ -564,6 +713,9 @@ function GroupSection({
   tasks,
   collapsed,
   onToggleGroup,
+  onGroupDragOver,
+  onGroupDrop,
+  isDragTarget,
   ...shared
 }: {
   label: string;
@@ -571,16 +723,24 @@ function GroupSection({
   tasks: Task[];
   collapsed: boolean;
   onToggleGroup: () => void;
+  onGroupDragOver?: (e: React.DragEvent) => void;
+  onGroupDrop?: () => void;
+  isDragTarget?: boolean;
 } & SharedRowProps) {
   const [groupLimit, setGroupLimit] = useState(RENDER_BATCH);
   const visible = tasks.slice(0, groupLimit);
   const hasMore = tasks.length > groupLimit;
+  const draggable = !!shared.dnd?.draggingUuid && !!onGroupDrop;
 
   return (
     <>
       <tr
-        className="cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-900/60"
+        className={`cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-900/60 ${
+          draggable && isDragTarget ? 'ring-2 ring-inset ring-brand-400' : ''
+        }`}
         onClick={onToggleGroup}
+        onDragOver={draggable ? onGroupDragOver : undefined}
+        onDrop={draggable ? onGroupDrop : undefined}
       >
         <td colSpan={shared.colCount} className="px-4 py-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
@@ -620,6 +780,19 @@ interface SharedRowProps {
   visibleColumns: Set<string>;
   density: 'comfortable' | 'compact';
   colCount: number;
+  dnd?: DndRowProps;
+}
+
+interface DndRowProps {
+  enabled: boolean;
+  draggingUuid: string | null;
+  hoverUuid: string | null;
+  hoverZone: 'before' | 'after' | 'nest' | null;
+  onDragStart: (uuid: string) => void;
+  onDragOverRow: (uuid: string, e: React.DragEvent<HTMLTableRowElement>) => void;
+  onDragLeaveRow: (uuid: string) => void;
+  onDropRow: (uuid: string) => void;
+  onDragEnd: () => void;
 }
 
 function TaskRow({
@@ -687,14 +860,37 @@ function TaskRow({
     isRowPending && pendingField === field;
 
   const indentPx = depth * 20;
+  const dnd = shared.dnd;
+  const isDragging = dnd?.draggingUuid === task.uuid;
+  const isHover = dnd?.hoverUuid === task.uuid;
+  const zone = isHover ? dnd?.hoverZone : null;
 
   return (
     <>
+      {isHover && zone === 'before' && (
+        <DropIndicator zone="before" indentPx={indentPx} colCount={colCount} />
+      )}
       <tr
-        className={`group cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
+        draggable={dnd?.enabled}
+        onDragStart={dnd?.enabled ? () => dnd.onDragStart(task.uuid) : undefined}
+        onDragOver={dnd?.enabled ? (e) => dnd.onDragOverRow(task.uuid, e) : undefined}
+        onDragLeave={dnd?.enabled ? () => dnd.onDragLeaveRow(task.uuid) : undefined}
+        onDrop={dnd?.enabled ? () => dnd.onDropRow(task.uuid) : undefined}
+        onDragEnd={dnd?.enabled ? dnd.onDragEnd : undefined}
+        className={`group cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''} ${nestClasses(zone === 'nest')} ${isDragging ? 'opacity-40' : ''}`}
         onClick={() => onRowClick?.(task)}
         onContextMenu={(e) => onContextMenu(e, task)}
       >
+        {/* Drag handle column — always present so columns align; only shows an icon when DnD is enabled. */}
+        <td className={`w-6 px-1 ${cp} text-slate-300 dark:text-slate-600`} onClick={(e) => e.stopPropagation()}>
+          {dnd?.enabled ? (
+            <GripVertical
+              size={12}
+              className="opacity-0 transition-opacity group-hover:opacity-100 cursor-grab"
+              aria-label="Drag to reorder"
+            />
+          ) : null}
+        </td>
         {/* Checkbox column */}
         <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           <input
@@ -733,6 +929,7 @@ function TaskRow({
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
           <div className="flex flex-wrap items-center gap-1.5">
+            <TaskTypeIcon type={task.type} size={13} />
             <span className="truncate">{task.title}</span>
             {hasSubtasks && (
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-brand-500">
@@ -744,7 +941,14 @@ function TaskRow({
             ))}
           </div>
         </td>
-        {vc('type') && <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>{task.type}</td>}
+        {vc('type') && (
+          <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>
+            <span className="inline-flex items-center gap-1.5">
+              <TaskTypeIcon type={task.type} size={12} />
+              {taskTypeMeta(task.type).label}
+            </span>
+          </td>
+        )}
 
         {/* Status — inline editable */}
         {vc('status') && (
@@ -887,6 +1091,9 @@ function TaskRow({
         </td>
         )}
       </tr>
+      {isHover && zone === 'after' && (
+        <DropIndicator zone="after" indentPx={indentPx} colCount={colCount} />
+      )}
 
       {/* Expanded with subtasks: render them as indented TaskRow siblings so they get the
           same columns, inline editing, and can themselves be expanded further. */}

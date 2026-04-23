@@ -92,11 +92,12 @@ export function useMoveTask() {
   const qc = useQueryClient();
   const { error } = useToast();
   return useMutation({
-    mutationFn: ({ uuid, ...body }: { uuid: string; boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
+    mutationFn: ({ uuid, ...body }: { uuid: string; boardColumnUuid?: string; beforeUuid?: string; afterUuid?: string; parentTaskUuid?: string | null }) =>
       tasksApi.move(uuid, body),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['subtasks'], refetchType: 'all' });
     },
     onError: (err) => error((err as Error).message),
   });

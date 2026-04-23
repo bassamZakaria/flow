@@ -770,8 +770,39 @@ export class TasksService {
     return this.dataSource.transaction(async (manager) => {
       const task = await manager.findOne(Task, { where: { uuid } });
       if (!task) ExceptionUtility.notFound('Task', uuid);
-      const column = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
-      if (!column) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
+
+      const prevColumnId = task!.boardColumnId ?? null;
+      const prevPosition = task!.position;
+      const prevParentId = task!.parentTaskId ?? null;
+
+      // Apply reparent first so sibling-scoped position math sees the new parent.
+      if (dto.parentTaskUuid !== undefined) {
+        if (dto.parentTaskUuid === null) {
+          task!.parentTaskId = null;
+        } else {
+          const parent = await manager.findOne(Task, { where: { uuid: dto.parentTaskUuid } });
+          if (!parent) ExceptionUtility.notFound('Parent Task', dto.parentTaskUuid);
+          if (parent!.id === task!.id) {
+            ExceptionUtility.badRequest('A task cannot be its own parent');
+          }
+          // Walk up from the prospective parent; if we hit the moving task, it's a cycle.
+          let cursor: Task | null = parent!;
+          while (cursor?.parentTaskId) {
+            if (cursor.parentTaskId === task!.id) {
+              ExceptionUtility.badRequest('Cannot nest a task under one of its subtasks');
+            }
+            cursor = await manager.findOne(Task, { where: { id: cursor.parentTaskId } });
+          }
+          task!.parentTaskId = parent!.id;
+        }
+      }
+
+      // Board column is optional; default to the task's current column.
+      if (dto.boardColumnUuid) {
+        const column = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
+        if (!column) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
+        task!.boardColumnId = column!.id;
+      }
 
       const beforeTask = dto.beforeUuid
         ? await manager.findOne(Task, { where: { uuid: dto.beforeUuid } })
@@ -780,34 +811,38 @@ export class TasksService {
         ? await manager.findOne(Task, { where: { uuid: dto.afterUuid } })
         : null;
 
-      const prevColumnId = task!.boardColumnId ?? null;
-      const prevPosition = task!.position;
-
       let newPos: number;
       if (!beforeTask && !afterTask) {
-        const max = await manager
+        const qb = manager
           .createQueryBuilder(Task, 't')
-          .select('MAX(t.position)', 'max')
-          .where('t.board_column_id = :id', { id: column!.id })
-          .getRawOne<{ max: number | null }>();
+          .select('MAX(t.position)', 'max');
+        if (task!.parentTaskId != null) {
+          qb.where('t.parent_task_id = :pid', { pid: task!.parentTaskId });
+        } else {
+          qb.where('t.parent_task_id IS NULL')
+            .andWhere('t.board_column_id = :id', { id: task!.boardColumnId });
+        }
+        const max = await qb.getRawOne<{ max: number | null }>();
         newPos = (max?.max ?? 0) + 1000;
       } else {
         newPos = computeNewPosition(beforeTask?.position, afterTask?.position);
       }
-
-      task!.boardColumnId = column!.id;
       task!.position = newPos;
+
       const saved = await manager.save(Task, task!);
 
-      // PR8: log moves (board column change and/or position change).
-      if (prevColumnId !== saved.boardColumnId || prevPosition !== saved.position) {
+      if (
+        prevColumnId !== saved.boardColumnId ||
+        prevPosition !== saved.position ||
+        prevParentId !== (saved.parentTaskId ?? null)
+      ) {
         await this.activityService.log({
           entityType: 'task',
           entityId: saved.id,
           action: ActivityAction.Moved,
           projectId: saved.projectId,
-          oldValue: { boardColumnId: prevColumnId, position: prevPosition },
-          newValue: { boardColumnId: saved.boardColumnId, position: saved.position },
+          oldValue: { boardColumnId: prevColumnId, position: prevPosition, parentTaskId: prevParentId },
+          newValue: { boardColumnId: saved.boardColumnId, position: saved.position, parentTaskId: saved.parentTaskId ?? null },
           metadata: { fromColumnId: prevColumnId, toColumnId: saved.boardColumnId },
         });
       }
