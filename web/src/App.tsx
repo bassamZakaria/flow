@@ -20,14 +20,13 @@ const StandupPage = lazy(() => import('@/pages/standup-page').then(m => ({ defau
 const ImportPage = lazy(() => import('@/pages/import-page').then(m => ({ default: m.ImportPage })));
 const SquadsPage = lazy(() => import('@/pages/squads-page').then(m => ({ default: m.SquadsPage })));
 const ProfilePage = lazy(() => import('@/pages/profile-page').then(m => ({ default: m.ProfilePage })));
-const LabelsPage = lazy(() => import('@/pages/labels-page').then(m => ({ default: m.LabelsPage })));
 const MembersPage = lazy(() => import('@/pages/members-page').then(m => ({ default: m.MembersPage })));
 const HrRequestsPage = lazy(() => import('@/pages/hr-requests-page').then(m => ({ default: m.HrRequestsPage })));
 const HrCalendarPage = lazy(() => import('@/pages/hr-calendar-page').then(m => ({ default: m.HrCalendarPage })));
 
 function NotFoundPage() {
   return (
-    <div className="flex h-64 flex-col items-center justify-center gap-4">
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
       <div className="text-6xl font-bold text-slate-200 dark:text-slate-700">404</div>
       <p className="text-sm text-slate-500 dark:text-slate-400">Page not found</p>
       <Link to="/dashboard">
@@ -67,7 +66,6 @@ export function App() {
         <Route path="/squads" element={<FeatureRoute flag="squadsEnabled"><ErrorBoundary><SquadsPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/workload" element={<FeatureRoute flag="workloadEnabled"><ErrorBoundary><WorkloadPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/standup" element={<FeatureRoute flag="standupEnabled"><ErrorBoundary><StandupPage /></ErrorBoundary></FeatureRoute>} />
-        <Route path="/labels" element={<ErrorBoundary><LabelsPage /></ErrorBoundary>} />
         <Route path="/members" element={<ErrorBoundary><MembersPage /></ErrorBoundary>} />
         <Route path="/import" element={<FeatureRoute flag="importEnabled"><ErrorBoundary><ImportPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />

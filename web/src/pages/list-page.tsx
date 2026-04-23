@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { AlignJustify, BarChart3, Calendar, Columns, Download, Plus, Star, Trello } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { AlignJustify, Columns, Download, Plus } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
-import { useFavorites } from '@/core/hooks/use-favorites';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskTable } from '@/ui/components/list/task-table';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
-import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { FilterBar, FilterState, useFilterState } from '@/ui/components/shared/filter-bar';
+import { PageHeader } from '@/ui/layouts/page-header';
+import { ViewSwitcher } from '@/ui/layouts/view-switcher';
 import { Pagination } from '@/ui/components/shared/pagination';
 import { Button } from '@/ui/primitives/button';
-import { Task, Label } from '@/core/types/domain';
-import { apiClient } from '@/core/api/client';
-import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { Task } from '@/core/types/domain';
 import { PageSpinner, Spinner } from '@/ui/components/shared/spinner';
 import { SkeletonTable } from '@/ui/components/shared/skeleton';
 import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
@@ -79,8 +75,6 @@ async function fetchAllFilteredTasks(
 export function ListPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
-  const { workspace: ws } = useCurrentWorkspace();
-  const flags = useFeatureFlags();
 
   const [page, setPage] = useState(1);
   const [filters, setFiltersRaw] = useFilterState();
@@ -99,18 +93,11 @@ export function ListPage() {
     priority: filters.priority || undefined,
     type: filters.type || undefined,
     phase: filters.phase || undefined,
-    labelUuid: filters.label || undefined,
     sort: filters.sort || undefined,
     order: filters.order || undefined,
   });
   const tasks = tasksData?.items ?? [];
   const total = tasksData?.meta?.total ?? 0;
-
-  const { data: labels } = useQuery({
-    queryKey: ['labels', ws?.uuid],
-    queryFn: () => apiClient.get<Label[]>(`/workspaces/${ws!.uuid}/labels`),
-    enabled: !!ws,
-  });
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -129,7 +116,6 @@ export function ListPage() {
         priority: filters.priority || undefined,
         type: filters.type || undefined,
         phase: filters.phase || undefined,
-        labelUuid: filters.label || undefined,
         sort: filters.sort || undefined,
         order: filters.order || undefined,
       };
@@ -200,9 +186,7 @@ export function ListPage() {
   }
 
   const { addRecent } = useRecents();
-  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
   const pagePath = `/list/${projectUuid}`;
-  const fav = isFavorite(pagePath);
 
   useEffect(() => {
     if (project) addRecent(`${project.name} / List`, pagePath);
@@ -211,90 +195,75 @@ export function ListPage() {
   if (!project) return <PageSpinner label="Loading list…" />;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <Breadcrumbs items={[
-            { label: 'Projects', href: '/projects' },
-            { label: project.key, href: `/list/${project.uuid}` },
-            { label: 'List' },
-          ]} />
-          <button
-            onClick={() => fav ? removeFavorite(pagePath) : addFavorite(`${project.name} / List`, pagePath)}
-            className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
-            aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/board/${project.uuid}`}>
-            <Button variant="secondary" size="sm"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
-          </Link>
-          {flags.ganttEnabled && (
-            <Link to={`/gantt/${project.uuid}`}>
-              <Button variant="ghost" size="sm"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
-            </Link>
-          )}
-          <Link to={`/calendar/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
-          </Link>
-          <div className="relative" ref={colDropdownRef}>
-            <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)}>
-              <Columns size={14} /> <span className="hidden sm:inline">Columns</span>
+    <div className="flex h-full flex-col space-y-4">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Projects', href: '/projects' },
+          { label: project.key, href: `/list/${project.uuid}` },
+          { label: 'List' },
+        ]}
+        favorite={{ path: pagePath, label: `${project.name} / List` }}
+        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="list" />}
+        tools={
+          <>
+            <div className="relative" ref={colDropdownRef}>
+              <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)}>
+                <Columns size={14} /> <span className="hidden sm:inline">Columns</span>
+              </Button>
+              {colDropdownOpen && (
+                <div className="absolute right-0 top-full z-30 mt-1 min-w-[180px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                  {TOGGLEABLE_COLUMNS.map((c) => (
+                    <label
+                      key={c.key}
+                      className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={visibleColumns.has(c.key)}
+                        onChange={() => toggleColumn(c.key)}
+                        className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
+                      />
+                      {c.label}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleDensity}
+              title={density === 'comfortable' ? 'Switch to compact' : 'Switch to comfortable'}
+            >
+              <AlignJustify size={14} /> <span className="hidden sm:inline">{density === 'compact' ? 'Compact' : 'Comfortable'}</span>
             </Button>
-            {colDropdownOpen && (
-              <div className="absolute right-0 top-full z-30 mt-1 min-w-[180px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                {TOGGLEABLE_COLUMNS.map((c) => (
-                  <label
-                    key={c.key}
-                    className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={visibleColumns.has(c.key)}
-                      onChange={() => toggleColumn(c.key)}
-                      className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
-                    />
-                    {c.label}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={toggleDensity}
-            title={density === 'comfortable' ? 'Switch to compact' : 'Switch to comfortable'}
-          >
-            <AlignJustify size={14} /> <span className="hidden sm:inline">{density === 'compact' ? 'Compact' : 'Comfortable'}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleExport}
-            disabled={exporting}
-            data-cy="export-csv-button"
-            aria-label="Export all filtered tasks to CSV"
-            className="whitespace-nowrap shrink-0"
-          >
-            {exporting ? <Spinner size="sm" /> : <Download size={14} />}
-            <span className="hidden sm:inline">
-              {exporting
-                ? exportProgress && exportProgress.total > 0
-                  ? `Exporting ${exportProgress.loaded}/${exportProgress.total}`
-                  : 'Exporting…'
-                : 'Export CSV'}
-            </span>
-          </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleExport}
+              disabled={exporting}
+              data-cy="export-csv-button"
+              aria-label="Export all filtered tasks to CSV"
+            >
+              {exporting ? <Spinner size="sm" /> : <Download size={14} />}
+              <span className="hidden sm:inline">
+                {exporting
+                  ? exportProgress && exportProgress.total > 0
+                    ? `Exporting ${exportProgress.loaded}/${exportProgress.total}`
+                    : 'Exporting…'
+                  : 'Export CSV'}
+              </span>
+            </Button>
+          </>
+        }
+        primaryAction={
           <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} projectUuid={projectUuid} />
+      <FilterBar value={filters} onChange={setFilters} projectUuid={projectUuid} />
 
       {tasksLoading ? (
         <SkeletonTable rows={8} />

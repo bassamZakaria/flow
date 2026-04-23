@@ -6,7 +6,6 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { Label } from '@/data-service/entities/label/label.entity';
 
 const fixture = {
   users: [
@@ -15,7 +14,6 @@ const fixture = {
   ],
   workspaces: [{ id: 'cu-ws', name: 'Imported WS', ownerId: 'cu-u1' }],
   projects: [{ id: 'cu-proj', workspaceId: 'cu-ws', name: 'Imported Proj', key: 'IMP' }],
-  labels: [{ id: 'cu-lab', workspaceId: 'cu-ws', name: 'frontend', color: '#3B82F6' }],
   tasks: [
     {
       id: 'cu-t1',
@@ -24,7 +22,6 @@ const fixture = {
       type: 'BUG',
       priority: 'HIGH',
       creatorId: 'cu-u1',
-      labelIds: ['cu-lab'],
     },
     {
       id: 'cu-t2',
@@ -74,14 +71,12 @@ describe('ClickUp Import (integration)', () => {
     expect(result.counts.users.created).toBe(2);
     expect(result.counts.workspaces.created).toBe(1);
     expect(result.counts.projects.created).toBe(1);
-    expect(result.counts.labels.created).toBe(1);
     expect(result.counts.tasks.created).toBe(2);
 
     // DB side-effects
     expect(await ds.getRepository(User).count()).toBe(2);
     expect(await ds.getRepository(Workspace).count()).toBe(1);
     expect(await ds.getRepository(Project).count()).toBe(1);
-    expect(await ds.getRepository(Label).count()).toBe(1);
     expect(await ds.getRepository(Task).count()).toBe(2);
   });
 

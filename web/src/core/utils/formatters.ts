@@ -61,30 +61,30 @@ export function formatTaskNumber(projectKey: string, taskNumber: number): string
 export function priorityColor(priority: string): string {
   switch (priority) {
     case 'URGENT':
-      return 'bg-red-100 text-red-700';
+      return 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300';
     case 'HIGH':
-      return 'bg-orange-100 text-orange-700';
+      return 'bg-orange-50 text-orange-700 dark:bg-orange-500/10 dark:text-orange-300';
     case 'MEDIUM':
-      return 'bg-yellow-100 text-yellow-700';
+      return 'bg-yellow-50 text-yellow-700 dark:bg-yellow-500/10 dark:text-yellow-300';
     case 'LOW':
-      return 'bg-blue-100 text-blue-700';
+      return 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300';
     default:
-      return 'bg-slate-100 text-slate-600';
+      return 'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300';
   }
 }
 
 export function statusColor(status: string): string {
   switch (status) {
     case 'TODO':
-      return 'bg-slate-100 text-slate-700';
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300';
     case 'ACTIVE':
-      return 'bg-blue-100 text-blue-700';
+      return 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300';
     case 'DONE':
-      return 'bg-green-100 text-green-700';
+      return 'bg-green-50 text-green-700 dark:bg-green-500/15 dark:text-green-300';
     case 'CANCELLED':
-      return 'bg-red-100 text-red-700';
+      return 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300';
     default:
-      return 'bg-slate-100 text-slate-700';
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-700/60 dark:text-slate-300';
   }
 }
 

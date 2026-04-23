@@ -13,7 +13,7 @@ export function isPendingStep(stepKey: LifecycleStepKey): boolean {
 }
 
 export function isLifecycleDone(lifecycleStatus?: LifecycleStepKey | null): boolean {
-  return lifecycleStatus === LifecycleStepKey.Done;
+  return lifecycleStatus === LifecycleStepKey.Deployed;
 }
 
 export function stepVisualState(status: LifecycleStepStatus): 'done' | 'active' | 'upcoming' | 'skipped' {

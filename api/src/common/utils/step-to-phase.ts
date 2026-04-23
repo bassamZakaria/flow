@@ -24,7 +24,8 @@ export const STEP_TO_PHASE: Record<LifecycleStepKey, PhaseType> = {
   [LifecycleStepKey.PendingDemo]: PhaseType.Demo,
   [LifecycleStepKey.Demo]: PhaseType.Demo,
 
-  [LifecycleStepKey.Done]: PhaseType.Done,
+  [LifecycleStepKey.PendingDeployment]: PhaseType.Done,
+  [LifecycleStepKey.Deployed]: PhaseType.Done,
 };
 
 export const DESIGN_PHASE_STEPS: LifecycleStepKey[] = [
@@ -51,6 +52,11 @@ export const DEMO_PHASE_STEPS: LifecycleStepKey[] = [
   LifecycleStepKey.Demo,
 ];
 
+export const DONE_PHASE_STEPS: LifecycleStepKey[] = [
+  LifecycleStepKey.PendingDeployment,
+  LifecycleStepKey.Deployed,
+];
+
 export function getStepsForPhase(phase: PhaseType): LifecycleStepKey[] {
   switch (phase) {
     case PhaseType.Design:
@@ -60,6 +66,6 @@ export function getStepsForPhase(phase: PhaseType): LifecycleStepKey[] {
     case PhaseType.Demo:
       return DEMO_PHASE_STEPS;
     case PhaseType.Done:
-      return [LifecycleStepKey.Done];
+      return DONE_PHASE_STEPS;
   }
 }

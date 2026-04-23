@@ -53,7 +53,7 @@ export function PreviousAttempts({ attempts }: Props) {
               )}
               <ul className="mt-2 space-y-0.5 border-t border-slate-200 pt-1.5 dark:border-slate-700" role="list">
                 {attempt.steps.map((s) => (
-                  <li key={s.uuid} className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <li key={s.uuid} className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>{humanizeStatus(s.stepKey)}</span>
                     <span className="font-mono">{s.status}</span>
                   </li>

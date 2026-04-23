@@ -68,7 +68,6 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 - **Boards + columns + reorder** — default board auto-created per project; column positions are reorderable; WIP limits supported.
 - **Kanban fractional indexing** — single-row `UPDATE` per drag; background rebalance on convergence.
 - **Auto task numbering** — per-project `PROJ-N` sequence, row-locked, never reused.
-- **Labels (workspace-scoped)** — M:M on tasks via `task_label`.
 - **Watchers, checklists, comments, attachments, activity log** — full task side-panel data model.
 - **Time tracking** — start/stop server-side timer, manual entries, optional phase-scoped entries, running-timer endpoint.
 - **Standup reports** — workspace-scoped summary entity.
@@ -104,7 +103,6 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 - **Standup page** — standup report composer.
 - **Squads page** — team/squad management.
 - **Members page** — workspace members add/remove/role UI.
-- **Labels page** — full CRUD with colour picker.
 - **Profile page** — user profile editor.
 - **Import page** — ClickUp import upload.
 - **Login page** — Google OAuth entry.
@@ -112,7 +110,7 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 
 ### Frontend — Task Detail
 
-- **Task side panel** — full-detail edit: title, description, priority, dates, assignees, labels, watchers, column.
+- **Task side panel** — full-detail edit: title, description, priority, dates, assignees, watchers, column.
 - **Phase step list** — per-phase step sub-cards with assignee + estimate inline edit.
 - **Comments** — markdown rendering, @mentions with suggestion popover, emoji reactions.
 - **Activity log** — timeline of mutations with old/new values.

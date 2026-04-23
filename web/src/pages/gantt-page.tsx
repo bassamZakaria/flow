@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Calendar, List, Play, Star, Trello, X } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { Play, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/core/api/client';
 import { useProject } from '@/core/hooks/use-projects';
 import { useRecents } from '@/core/hooks/use-recents';
-import { useFavorites } from '@/core/hooks/use-favorites';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
-import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Badge } from '@/ui/components/shared/badge';
 import { humanizeStatus } from '@/core/utils/formatters';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageHeader } from '@/ui/layouts/page-header';
+import { ViewSwitcher } from '@/ui/layouts/view-switcher';
 
 interface GanttStep {
   stepUuid: string;
@@ -65,10 +65,8 @@ export function GanttPage() {
   }, [runScheduling.data, bannerDismissed]);
 
   const { addRecent } = useRecents();
-  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
   const flags = useFeatureFlags();
   const pagePath = `/gantt/${projectUuid}`;
-  const fav = isFavorite(pagePath);
 
   useEffect(() => {
     if (project) addRecent(`${project.name} / Gantt`, pagePath);
@@ -103,38 +101,22 @@ export function GanttPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <Breadcrumbs items={[
-            { label: 'Projects', href: '/projects' },
-            { label: project.key, href: `/gantt/${project.uuid}` },
-            { label: 'Gantt' },
-          ]} />
-          <button
-            onClick={() => fav ? removeFavorite(pagePath) : addFavorite(`${project.name} / Gantt`, pagePath)}
-            className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
-            aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/board/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
-          </Link>
-          <Link to={`/list/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
-          </Link>
-          <Link to={`/calendar/${project.uuid}`}>
-            <Button variant="ghost" size="sm"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
-          </Link>
-          {flags.schedulerEnabled && (
-            <Button onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Projects', href: '/projects' },
+          { label: project.key, href: `/gantt/${project.uuid}` },
+          { label: 'Gantt' },
+        ]}
+        favorite={{ path: pagePath, label: `${project.name} / Gantt` }}
+        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="gantt" />}
+        primaryAction={
+          flags.schedulerEnabled ? (
+            <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
               <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
             </Button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {runScheduling.data && !bannerDismissed && (
         <div

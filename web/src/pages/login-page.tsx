@@ -98,6 +98,15 @@ export function LoginPage() {
 
         <div className="flex flex-col items-center gap-4">
           <div ref={btnRef} className="flex justify-center" />
+          {!flags.googleClientId && (
+            <div
+              data-cy="login-not-configured"
+              className="w-full rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
+            >
+              Google sign-in is not configured. Set <code>GOOGLE_CLIENT_ID</code> and
+              <code> FEATURE_AUTH_ENABLED=true</code> in <code>api/.env</code>, then restart the API.
+            </div>
+          )}
           {loading && (
             <p className="text-sm text-slate-500 dark:text-slate-400">Signing in...</p>
           )}

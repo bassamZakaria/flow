@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useUsers } from '@/core/hooks/use-users';
@@ -193,65 +194,47 @@ export function WorkloadPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-            <Users size={20} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Team Workload</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Capacity based on {HOURS_PER_DAY}h/day &middot; {capacityHours}h total
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-              Date range
-            </label>
-            <Select
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value as DateRange)}
-              className="w-full sm:w-44"
-              data-cy="workload-range-select"
-            >
-              <option value="week">This week (5 days)</option>
-              <option value="month">This month (22 days)</option>
-              <option value="custom">Custom range</option>
-            </Select>
-          </div>
-
-          {dateRange === 'custom' && (
+      <PageHeader
+        breadcrumbs={[{ label: 'Team Workload' }]}
+        subtitle={`Capacity based on ${HOURS_PER_DAY}h/day · ${capacityHours}h total`}
+        tools={
             <>
-              <div data-cy="workload-custom-from">
-                <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-                  From
-                </label>
-                <DateField
-                  value={customFrom}
-                  onChange={(next) => setCustomFrom(next ?? '')}
-                  placeholder="From date"
-                  ariaLabel="Custom range start date"
-                />
+              <div>
+                <Select
+                  value={dateRange}
+                  onChange={(e) => setDateRange(e.target.value as DateRange)}
+                  className="w-full sm:w-44"
+                  data-cy="workload-range-select"
+                  aria-label="Date range"
+                >
+                  <option value="week">This week (5 days)</option>
+                  <option value="month">This month (22 days)</option>
+                  <option value="custom">Custom range</option>
+                </Select>
               </div>
-              <div data-cy="workload-custom-to">
-                <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
-                  To
-                </label>
-                <DateField
-                  value={customTo}
-                  onChange={(next) => setCustomTo(next ?? '')}
-                  placeholder="To date"
-                  ariaLabel="Custom range end date"
-                />
-              </div>
+              {dateRange === 'custom' && (
+                <>
+                  <div data-cy="workload-custom-from">
+                    <DateField
+                      value={customFrom}
+                      onChange={(next) => setCustomFrom(next ?? '')}
+                      placeholder="From date"
+                      ariaLabel="Custom range start date"
+                    />
+                  </div>
+                  <div data-cy="workload-custom-to">
+                    <DateField
+                      value={customTo}
+                      onChange={(next) => setCustomTo(next ?? '')}
+                      placeholder="To date"
+                      ariaLabel="Custom range end date"
+                    />
+                  </div>
+                </>
+              )}
             </>
-          )}
-        </div>
-      </div>
+          }
+        />
 
       {customRangeInvalid && (
         <div className="text-sm text-red-600 dark:text-red-400" role="alert">
@@ -327,7 +310,7 @@ export function WorkloadPage() {
                         />
                       )}
                     </div>
-                    <div className="mt-1 flex justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                    <div className="mt-1 flex justify-between text-xs text-slate-400 dark:text-slate-500">
                       <span>{allocatedHours.toFixed(1)}h allocated</span>
                       <span>{capacityHours}h capacity</span>
                     </div>
@@ -372,7 +355,7 @@ export function WorkloadPage() {
                     style={{ width: `${Math.min(barWidth, 100)}%` }}
                   />
                 </div>
-                <div className="mt-1 flex justify-between text-[10px] text-slate-400 dark:text-slate-500">
+                <div className="mt-1 flex justify-between text-xs text-slate-400 dark:text-slate-500">
                   <span>{allocatedHours.toFixed(1)}h / {capacityHours}h</span>
                   <span>{wl.tasks.length} tasks</span>
                 </div>

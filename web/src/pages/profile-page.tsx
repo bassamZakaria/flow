@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Contrast, LogOut, Moon, Save, Sun, User } from 'lucide-react';
+import { CalendarDays, Contrast, LogOut, Moon, Save, Sun } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import {
   useConnectGoogleCalendar,
   useDisconnectGoogleCalendar,
@@ -87,13 +88,7 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-          <User size={20} />
-        </div>
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Profile & Preferences</h1>
-      </div>
+      <PageHeader breadcrumbs={[{ label: 'Profile & Preferences' }]} />
 
       {/* Profile Section */}
       <Card className="p-6">

@@ -46,6 +46,8 @@ import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
 import { PhaseSection } from './phase-section';
 import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
+import { MarkDeployedDialog } from './mark-deployed-dialog';
+import { DetailSection } from './detail-section';
 
 interface Props {
   task: Task | null;
@@ -82,6 +84,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity'>('comments');
   const [showBounceDialog, setShowBounceDialog] = useState(false);
+  const [showDeployDialog, setShowDeployDialog] = useState(false);
   const [layout, setLayout] = useState<'stacked' | 'split'>(() => {
     if (typeof window === 'undefined') return 'split';
     // New default: split (lifecycle on the right). Honor an explicit override.
@@ -181,17 +184,35 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                   step={step}
                   taskUuid={task.uuid}
                   isPendingStep={(PENDING_STEPS as string[]).includes(step.stepKey)}
+                  deployedVersion={task.deployedVersion ?? null}
+                  deployedAt={task.deployedAt ?? null}
                 />
               )}
               onBounceClick={
                 phase.phaseType === PhaseType.Demo ? () => setShowBounceDialog(true) : undefined
               }
               footer={
-                flags.reviewRoundsEnabled &&
-                (phase.phaseType === PhaseType.Design ||
-                  phase.phaseType === PhaseType.Development) ? (
-                  <ReviewRoundsSection taskUuid={task.uuid} phaseType={phase.phaseType} />
-                ) : undefined
+                phase.phaseType === PhaseType.Done
+                  ? phase.steps.some(
+                      (s) => s.stepKey === LifecycleStepKey.PendingDeployment && s.status === LifecycleStepStatus.Active,
+                    )
+                    ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setShowDeployDialog(true)}
+                        className="whitespace-nowrap shrink-0"
+                        data-cy="mark-deployed-button"
+                      >
+                        Mark Deployed
+                      </Button>
+                    )
+                    : undefined
+                  : flags.reviewRoundsEnabled &&
+                    (phase.phaseType === PhaseType.Design ||
+                      phase.phaseType === PhaseType.Development) ? (
+                    <ReviewRoundsSection taskUuid={task.uuid} phaseType={phase.phaseType} />
+                  ) : undefined
               }
             />
           ))}
@@ -210,9 +231,19 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
         <div className="flex items-center gap-2">
           <span
             data-cy="task-key"
-            className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+            className="rounded-md bg-brand-50 px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-brand-700 ring-1 ring-inset ring-brand-200/60 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-400/20"
           >
             {formatTaskNumber(projectKey, task.taskNumber)}
+          </span>
+          <span
+            data-cy="task-type"
+            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ring-1 ring-inset ${
+              isEpic
+                ? 'bg-purple-50 text-purple-700 ring-purple-200/60 dark:bg-purple-500/15 dark:text-purple-300 dark:ring-purple-400/20'
+                : 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-700/60 dark:text-slate-300 dark:ring-slate-600'
+            }`}
+          >
+            {isEpic ? 'Epic' : 'Task'}
           </span>
           <PriorityChip
             value={task.priority}
@@ -221,23 +252,11 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           />
         </div>
       }
-      headerRight={
-        <span
-          data-cy="task-type"
-          className={`rounded px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-            isEpic
-              ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-          }`}
-        >
-          {isEpic ? 'Epic' : 'Task'}
-        </span>
-      }
     >
       <div
         className={
           isSplit
-            ? 'grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_1px_minmax(0,1fr)]'
+            ? 'grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_1px_minmax(0,1fr)]'
             : 'space-y-4'
         }
       >
@@ -385,7 +404,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 <span data-cy="task-estimate-total" className="font-medium text-slate-700 dark:text-slate-200">
                   {formatDuration(displayedEstimate)}
                 </span>
-                <span className="ml-2 text-[10px] text-slate-400">(lifecycle sum)</span>
+                <span className="ml-2 text-xs text-slate-400">(lifecycle sum)</span>
               </FieldRow>
             </div>
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
@@ -398,7 +417,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 </span>
                 {displayedEstimate > 0 && loggedMinutes > 0 && (
                   <span
-                    className={`ml-2 text-[10px] ${
+                    className={`ml-2 text-xs ${
                       loggedMinutes > displayedEstimate ? 'text-red-500' : 'text-slate-400'
                     }`}
                   >
@@ -449,7 +468,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
 
         {/* ── Comments / Activity ── */}
         <div>
-          <div className="flex border-b border-slate-200 dark:border-slate-700">
+          <div className="flex gap-1 border-b border-slate-200 dark:border-slate-700">
             {([
               { key: 'comments' as const, label: 'Comments', icon: <MessageSquare size={14} /> },
               { key: 'activity' as const, label: 'Activity', icon: <Activity size={14} /> },
@@ -457,10 +476,10 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
                   activeTab === tab.key
                     ? 'border-brand-500 text-brand-600 dark:border-brand-400 dark:text-brand-400'
-                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-300'
+                    : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
                 }`}
               >
                 {tab.icon}
@@ -468,7 +487,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               </button>
             ))}
           </div>
-          <div className="pt-3">
+          <div className="pt-5">
             {activeTab === 'comments' && <CommentsSection taskUuid={task.uuid} />}
             {activeTab === 'activity' && <ActivitySection taskId={task.id} />}
           </div>
@@ -476,8 +495,8 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
         </div>
         {isSplit && (
           <>
-            <div className="hidden bg-slate-200 lg:block dark:bg-slate-700" aria-hidden />
-            <div className="min-w-0 lg:pl-2">{lifecycleBlock}</div>
+            <div className="hidden bg-slate-200 xl:block dark:bg-slate-700" aria-hidden />
+            <div className="min-w-0 xl:pl-2">{lifecycleBlock}</div>
           </>
         )}
       </div>
@@ -488,14 +507,23 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           onOpenChange={setShowBounceDialog}
         />
       )}
+      {task && (
+        <MarkDeployedDialog
+          taskUuid={task.uuid}
+          open={showDeployDialog}
+          onClose={() => setShowDeployDialog(false)}
+        />
+      )}
     </Dialog>
   );
 }
 
-function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
+function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, deployedAt }: {
   step: TaskLifecycleStep;
   taskUuid: string;
   isPendingStep: boolean;
+  deployedVersion?: string | null;
+  deployedAt?: string | null;
 }) {
   const transition = useLifecycleTransition();
   const updateStep = useUpdateLifecycleStep();
@@ -540,9 +568,15 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
           {humanizeStatus(step.stepKey)}
         </span>
+        {step.stepKey === LifecycleStepKey.Deployed && isDone && deployedVersion && (
+          <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            {deployedVersion}
+            {deployedAt ? ` · ${formatDate(deployedAt)}` : ''}
+          </div>
+        )}
       </div>
 
-      {!isPendingStep && step.stepKey !== LifecycleStepKey.Done && (
+      {!isPendingStep && step.stepKey !== LifecycleStepKey.Deployed && (
         editingEstimate ? (
           <Input
             data-cy="lifecycle-step-estimate-input"
@@ -583,7 +617,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} src={step.assignee.avatarUrl} size="sm" />
       )}
 
-      {!isActive && step.stepKey !== LifecycleStepKey.Done && (
+      {!isActive && step.stepKey !== LifecycleStepKey.Deployed && (
         <button
           onClick={() => transition.mutate({ taskUuid, toStep: step.stepKey })}
           disabled={transition.isPending}
@@ -593,21 +627,10 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         </button>
       )}
 
-      {isActive && step.stepKey !== LifecycleStepKey.Done && (
+      {isActive && step.stepKey !== LifecycleStepKey.Deployed && (
         <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
       )}
 
-      {step.stepKey === LifecycleStepKey.Done && !isDone && (
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={() => transition.mutate({ taskUuid, toStep: LifecycleStepKey.Done })}
-          disabled={transition.isPending}
-          className="shrink-0 whitespace-nowrap text-xs"
-        >
-          Mark Done
-        </Button>
-      )}
     </div>
   );
 }
@@ -638,23 +661,16 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
   };
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          <GitPullRequest size={12} />
-          Pull Requests
-          {prList.length > 0 && (
-            <span className="ml-1 font-normal">({prList.length})</span>
-          )}
-        </div>
-        <button
-          onClick={() => setShowAdd(!showAdd)}
-          className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700"
-        >
-          <Plus size={14} />
-        </button>
-      </div>
-
+    <DetailSection
+      icon={GitPullRequest}
+      title="Pull Requests"
+      count={prList.length}
+      action={
+        <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
+          <Plus size={14} /> Link
+        </Button>
+      }
+    >
       {showAdd && (
         <form onSubmit={handleAdd} className="mb-2 flex gap-2">
           <Input
@@ -701,7 +717,7 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
           ))}
         </ul>
       )}
-    </div>
+    </DetailSection>
   );
 }
 
@@ -741,22 +757,25 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
   const totalCount = (subtasks ?? []).length;
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <Layers size={16} />
-          Subtasks
+    <DetailSection
+      icon={Layers}
+      title="Subtasks"
+      count={totalCount}
+      action={
+        <div className="flex items-center gap-2">
           {totalCount > 0 && (
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {doneCount}/{totalCount} done
             </span>
           )}
+          <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
+            <Plus size={14} /> Add
+          </Button>
         </div>
-        <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
-          <Plus size={14} /> Add
-        </Button>
-      </div>
-
+      }
+      isEmpty={totalCount === 0 && !showAdd}
+      emptyLabel={<>No subtasks yet — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add</strong> to create one</>}
+    >
       {/* Progress bar */}
       {totalCount > 0 && (
         <div className="mb-3 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700">
@@ -787,50 +806,47 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
       )}
 
       {/* Subtask list */}
-      <div className="space-y-1">
-        {(subtasks ?? []).map((sub) => (
-          <div
-            key={sub.uuid}
-            className="flex items-center gap-3 rounded-md border border-slate-100 px-3 py-2 dark:border-slate-700"
-          >
-            {sub.overallStatus === 'DONE' ? (
-              <CheckCircle2 size={16} className="shrink-0 text-green-500" />
-            ) : (
-              <Circle size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
-            )}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                  {formatTaskNumber(projectKey, sub.taskNumber)}
-                </span>
-                <span className={`truncate text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
-                  {sub.title}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Badge tone={priorityColor(sub.priority)} className="text-[10px]">
-                {humanizeStatus(sub.priority)}
-              </Badge>
-              <Badge tone={statusColor(sub.overallStatus)} className="text-[10px]">
-                {humanizeStatus(sub.overallStatus)}
-              </Badge>
-              {sub.assignee && (
-                <Avatar
-                  name={`${sub.assignee.firstName} ${sub.assignee.lastName}`}
-                  size="sm"
-                />
+      {totalCount > 0 && (
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {(subtasks ?? []).map((sub) => (
+            <li
+              key={sub.uuid}
+              className="flex items-center gap-3 py-2"
+            >
+              {sub.overallStatus === 'DONE' ? (
+                <CheckCircle2 size={16} className="shrink-0 text-green-500" />
+              ) : (
+                <Circle size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
               )}
-            </div>
-          </div>
-        ))}
-        {(subtasks ?? []).length === 0 && !showAdd && (
-          <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500">
-            No subtasks yet — click <strong>Add</strong> to create one
-          </div>
-        )}
-      </div>
-    </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                    {formatTaskNumber(projectKey, sub.taskNumber)}
+                  </span>
+                  <span className={`truncate text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
+                    {sub.title}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Badge tone={priorityColor(sub.priority)} className="text-xs">
+                  {humanizeStatus(sub.priority)}
+                </Badge>
+                <Badge tone={statusColor(sub.overallStatus)} className="text-xs">
+                  {humanizeStatus(sub.overallStatus)}
+                </Badge>
+                {sub.assignee && (
+                  <Avatar
+                    name={`${sub.assignee.firstName} ${sub.assignee.lastName}`}
+                    size="sm"
+                  />
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </DetailSection>
   );
 }
 
@@ -849,21 +865,12 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
   );
 
   return (
-    <div>
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        <Eye size={12} />
-        Watchers
-        {watcherList.length > 0 && (
-          <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-600 dark:bg-slate-600 dark:text-slate-300">
-            {watcherList.length}
-          </span>
-        )}
-      </div>
+    <DetailSection icon={Eye} title="Watchers" count={watcherList.length}>
       <div className="flex flex-wrap items-center gap-2">
         {watcherList.map((u) => (
           <span
             key={u.uuid}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs dark:border-slate-600 dark:bg-slate-700"
+            className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs dark:border-slate-600 dark:bg-slate-700"
           >
             <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
             <span className="text-slate-700 dark:text-slate-300">
@@ -871,7 +878,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
             </span>
             <button
               onClick={() => removeWatcher.mutate({ taskUuid, userUuid: u.uuid })}
-              className="ml-0.5 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-600 dark:hover:text-red-400"
+              className="ml-0.5 rounded-full p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-500 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-slate-600 dark:hover:text-red-400"
               aria-label={`Remove watcher ${u.firstName}`}
             >
               <X size={12} />
@@ -896,7 +903,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
           ))}
         </Select>
       </div>
-    </div>
+    </DetailSection>
   );
 }
 

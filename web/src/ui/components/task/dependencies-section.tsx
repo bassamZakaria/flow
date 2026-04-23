@@ -6,6 +6,7 @@ import { Badge } from '../shared/badge';
 import { Button } from '@/ui/primitives/button';
 import { Select } from '@/ui/primitives/input';
 import { formatTaskNumber, humanizeStatus, statusColor } from '@/core/utils/formatters';
+import { DetailSection } from './detail-section';
 
 interface Props {
   taskUuid: string;
@@ -28,14 +29,10 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
   const [selectedTask, setSelectedTask] = useState('');
   const [depType, setDepType] = useState<string>('FINISH_TO_START');
 
-  // Load tasks from same project for the picker
   const { data: tasksData } = useTasksForProject(showAdd ? projectUuid : undefined, { pageSize: 100 });
 
   if (!dependencies) return null;
 
-  // Separate into predecessors (waiting on) and successors (blocking).
-  // If predecessorTask matches our task, we are the predecessor => the other task is our successor (we block it).
-  // If successorTask matches our task, we are the successor => the other task is our predecessor (we wait on it).
   const waitingOn: { dep: TaskDependency; task: Task }[] = [];
   const blocking: { dep: TaskDependency; task: Task }[] = [];
 
@@ -51,7 +48,6 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
     }
   }
 
-  // Filter out already-linked tasks
   const linkedUuids = new Set(dependencies.flatMap((d) => [
     d.predecessorTask?.uuid,
     d.successorTask?.uuid,
@@ -69,10 +65,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
 
   function renderDepRow(dep: TaskDependency, task: Task) {
     return (
-      <div
-        key={dep.uuid}
-        className="group flex items-center gap-3 rounded-md border border-slate-100 px-3 py-2 dark:border-slate-700"
-      >
+      <div key={dep.uuid} className="group flex items-center gap-3 py-2">
         <GitBranch size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
         <div className="flex-1 min-w-0">
           <span className="mr-2 font-mono text-xs text-slate-500 dark:text-slate-400">
@@ -80,7 +73,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
           </span>
           <span className="text-sm text-slate-900 dark:text-slate-100">{task.title}</span>
         </div>
-        <Badge tone={statusColor(task.overallStatus)} className="text-[10px]">
+        <Badge tone={statusColor(task.overallStatus)} className="text-xs">
           {humanizeStatus(task.overallStatus)}
         </Badge>
         <button
@@ -97,20 +90,18 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
   const totalCount = waitingOn.length + blocking.length;
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <GitBranch size={16} />
-          Dependencies
-          {totalCount > 0 && (
-            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{totalCount}</span>
-          )}
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
+    <DetailSection
+      icon={GitBranch}
+      title="Dependencies"
+      count={totalCount}
+      action={
+        <Button size="sm" variant="ghost" onClick={() => setShowAdd((v) => !v)}>
           <Plus size={14} /> Add
         </Button>
-      </div>
-
+      }
+      isEmpty={totalCount === 0 && !showAdd}
+      emptyLabel={<>No dependencies — click <strong className="font-medium text-slate-500 dark:text-slate-400">Add</strong> to set up task dependencies</>}
+    >
       {showAdd && (
         <div className="mb-3 space-y-2">
           <Select
@@ -152,28 +143,22 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
           <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Waiting on
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {waitingOn.map(({ dep, task }) => renderDepRow(dep, task))}
           </div>
         </div>
       )}
 
       {blocking.length > 0 && (
-        <div className="mb-3">
+        <div>
           <div className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Blocking
           </div>
-          <div className="space-y-1">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {blocking.map(({ dep, task }) => renderDepRow(dep, task))}
           </div>
         </div>
       )}
-
-      {totalCount === 0 && !showAdd && (
-        <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500">
-          No dependencies — click <strong>Add</strong> to set up task dependencies
-        </div>
-      )}
-    </div>
+    </DetailSection>
   );
 }

@@ -9,6 +9,7 @@ import {
 import { useUsers } from '@/core/hooks/use-users';
 import { Button } from '@/ui/primitives/button';
 import { Spinner } from '@/ui/components/shared/spinner';
+import { DetailSection } from './detail-section';
 
 interface Props {
   taskUuid: string;
@@ -107,20 +108,12 @@ export function AttachmentsSection({ taskUuid }: Props) {
   const list = attachments ?? [];
 
   return (
-    <div data-cy="attachments-section">
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          <Paperclip size={12} />
-          Attachments
-          {list.length > 0 && (
-            <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-600 dark:bg-slate-600 dark:text-slate-300">
-              {list.length}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Drop zone / choose file */}
+    <DetailSection
+      icon={Paperclip}
+      title="Attachments"
+      count={list.length}
+      dataCy="attachments-section"
+    >
       <div
         data-cy="attachments-dropzone"
         onDrop={onDrop}
@@ -171,11 +164,10 @@ export function AttachmentsSection({ taskUuid }: Props) {
         </div>
       )}
 
-      {/* List */}
       {isLoading ? (
         <div className="py-4"><Spinner size="sm" /></div>
       ) : list.length > 0 ? (
-        <ul className="space-y-1" data-cy="attachments-list">
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800" data-cy="attachments-list">
           {list.map((att) => (
             <AttachmentRow
               key={att.uuid}
@@ -186,11 +178,11 @@ export function AttachmentsSection({ taskUuid }: Props) {
           ))}
         </ul>
       ) : (
-        <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400 dark:border-slate-600 dark:text-slate-500">
+        <p className="py-2 text-center text-xs text-slate-400 dark:text-slate-500">
           No attachments yet
-        </div>
+        </p>
       )}
-    </div>
+    </DetailSection>
   );
 }
 
@@ -209,7 +201,7 @@ function AttachmentRow({
   return (
     <li
       data-cy="attachment-row"
-      className="group flex items-center gap-2 rounded-md border border-slate-100 px-2 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+      className="group flex items-center gap-2 py-2 text-sm"
     >
       <Paperclip size={14} className="shrink-0 text-slate-400" />
       <a

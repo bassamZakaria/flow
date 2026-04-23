@@ -18,6 +18,7 @@ import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
 import { Spinner } from '@/ui/components/shared/spinner';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/components/shared/form-fields';
+import { LifecycleChip } from '../task/lifecycle-chip';
 import {
   CheckCircle2,
   ChevronDown,
@@ -42,6 +43,7 @@ const DEFAULT_WIDTHS: Record<string, number> = {
   title: 300,
   type: 96,
   status: 112,
+  lifecycle: 200,
   priority: 112,
   assignee: 112,
   estimate: 96,
@@ -141,7 +143,7 @@ function buildGroups(tasks: Task[], field: string): [string, Task[]][] {
   return Array.from(groups.entries());
 }
 
-const ALL_COLUMNS = new Set(['type', 'status', 'priority', 'assignee', 'estimate', 'due']);
+const ALL_COLUMNS = new Set(['type', 'status', 'lifecycle', 'priority', 'assignee', 'estimate', 'due']);
 
 const RENDER_BATCH = 50;
 
@@ -326,7 +328,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
   const groupLabel = groupBy ? getGroupLabel(groupBy) : '';
 
   // Visible column count for colSpan calculations
-  const visibleColCount = 4 /* checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
+  const visibleColCount = 4 /* checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('lifecycle') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
 
   function handleTableKeyDown(e: React.KeyboardEvent) {
     if (tasks.length === 0) return;
@@ -457,12 +459,13 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
           <col style={{ width: widths.title }} />
           {col('type') && <col style={{ width: widths.type }} />}
           {col('status') && <col style={{ width: widths.status }} />}
+          {col('lifecycle') && <col style={{ width: widths.lifecycle }} />}
           {col('priority') && <col style={{ width: widths.priority }} />}
           {col('assignee') && <col style={{ width: widths.assignee }} />}
           {col('estimate') && <col style={{ width: widths.estimate }} />}
           {col('due') && <col style={{ width: widths.due }} />}
         </colgroup>
-        <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-900 dark:text-slate-400">
+        <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_theme(colors.slate.200)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
           <tr>
             <th className={`px-3 ${cellPy}`}>
               <input
@@ -478,6 +481,7 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
             <th className={`relative px-3 ${cellPy}`}>Title<ResizeHandle col="title" onMouseDown={startResize} /></th>
             {col('type') && <th className={`relative px-3 ${cellPy}`}>Type<ResizeHandle col="type" onMouseDown={startResize} /></th>}
             {col('status') && <th className={`relative px-3 ${cellPy}`}>Status<ResizeHandle col="status" onMouseDown={startResize} /></th>}
+            {col('lifecycle') && <th className={`relative px-3 ${cellPy}`}>Lifecycle<ResizeHandle col="lifecycle" onMouseDown={startResize} /></th>}
             {col('priority') && <th className={`relative px-3 ${cellPy}`}>Priority<ResizeHandle col="priority" onMouseDown={startResize} /></th>}
             {col('assignee') && <th className={`relative px-3 ${cellPy}`}>Assignee<ResizeHandle col="assignee" onMouseDown={startResize} /></th>}
             {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Est.<ResizeHandle col="estimate" onMouseDown={startResize} /></th>}
@@ -714,7 +718,7 @@ function TaskRow({
   return (
     <>
       <tr
-        className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 ${isSelected ? 'bg-brand-50 dark:bg-brand-900/20' : ''}`}
+        className={`group cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
         onClick={onClick}
         onContextMenu={(e) => onContextMenu?.(e, task)}
       >
@@ -782,11 +786,31 @@ function TaskRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5">
-              <div className="cursor-pointer" onClick={() => setEditingField('status')} title="Click to change status">
-                <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
-              </div>
+              <button
+                type="button"
+                className="cursor-pointer rounded transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                onClick={() => setEditingField('status')}
+                title="Click to change status"
+              >
+                <Badge dot tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+              </button>
               {showSpinnerFor('status') && <Spinner size="sm" />}
             </div>
+          )}
+        </td>
+        )}
+
+        {/* Lifecycle — read-only chip */}
+        {vc('lifecycle') && (
+        <td className={`px-3 ${cp}`}>
+          {task.currentPhase ? (
+            <LifecycleChip
+              phase={task.currentPhase}
+              step={task.currentLifecycleStep}
+              size="sm"
+            />
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
           )}
         </td>
         )}
@@ -811,14 +835,15 @@ function TaskRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5">
-              <div
-                className="flex cursor-pointer items-center gap-1.5"
+              <button
+                type="button"
+                className="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:hover:bg-slate-700/50"
                 onClick={() => setEditingField('priority')}
                 title="Click to change priority"
               >
                 <Flag size={12} className={priorityIconColor(task.priority)} />
                 <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{humanizeStatus(task.priority)}</span>
-              </div>
+              </button>
               {showSpinnerFor('priority') && <Spinner size="sm" />}
             </div>
           )}
@@ -844,16 +869,21 @@ function TaskRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5">
-              <div className="cursor-pointer" onClick={() => setEditingField('assignee')} title="Click to change assignee">
+              <button
+                type="button"
+                className="cursor-pointer rounded px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:hover:bg-slate-700/50"
+                onClick={() => setEditingField('assignee')}
+                title="Click to change assignee"
+              >
                 {task.assignee ? (
-                  <div className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5">
                     <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
                     <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
-                  </div>
+                  </span>
                 ) : (
                   <span className="text-xs text-slate-400">--</span>
                 )}
-              </div>
+              </button>
               {showSpinnerFor('assignee') && <Spinner size="sm" />}
             </div>
           )}

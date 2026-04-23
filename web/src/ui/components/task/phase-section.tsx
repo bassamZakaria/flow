@@ -72,11 +72,11 @@ export function PhaseSection({ phase, isCurrentPhase, renderStep, onBounceClick,
         <span className="font-medium text-slate-900 dark:text-white">
           {PHASE_LABELS[phase.phaseType]}
         </span>
-        <Badge tone={STATUS_TONE[phase.status]} className="text-[10px]">
+        <Badge tone={STATUS_TONE[phase.status]} className="text-xs">
           {phase.status}
         </Badge>
         {showAttemptBadge && (
-          <Badge tone="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" className="text-[10px]">
+          <Badge tone="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" className="text-xs">
             Attempt #{phase.currentAttempt}
           </Badge>
         )}

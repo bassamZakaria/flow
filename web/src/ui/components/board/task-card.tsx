@@ -1,21 +1,15 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { PhaseType, Task } from '@/core/types/domain';
+import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
-import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings, humanizeStatus, priorityColor } from '@/core/utils/formatters';
+import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
 import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Layers, Repeat, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
 import { useToast } from '@/ui/components/shared/toast';
-
-const PHASE_CHIP_TONE: Record<PhaseType, string> = {
-  [PhaseType.Design]: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-  [PhaseType.Development]: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-  [PhaseType.Demo]: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
-  [PhaseType.Done]: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-};
+import { LifecycleChip } from '../task/lifecycle-chip';
 
 interface Props {
   task: Task;
@@ -126,24 +120,32 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
       ref={setNodeRef}
       style={style}
       data-cy="task-card"
-      className={`group cursor-pointer overflow-hidden rounded-lg border bg-white shadow-sm transition-shadow hover:shadow-md dark:bg-slate-800 ${
-        task.priority === 'URGENT' ? 'border-l-[3px] border-l-red-500 border-slate-200 dark:border-slate-700' :
-        task.priority === 'HIGH' ? 'border-l-[3px] border-l-orange-500 border-slate-200 dark:border-slate-700' :
-        task.priority === 'MEDIUM' ? 'border-l-[3px] border-l-yellow-500 border-slate-200 dark:border-slate-700' :
-        task.priority === 'LOW' ? 'border-l-[3px] border-l-blue-400 border-slate-200 dark:border-slate-700' :
-        'border-slate-200 dark:border-slate-700'
-      }`}
+      className="group relative cursor-pointer overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm ring-1 ring-transparent transition-[box-shadow,border-color,transform] hover:-translate-y-px hover:border-slate-300 hover:shadow-md hover:ring-slate-200/70 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-slate-600 dark:hover:ring-slate-700/50"
       onClick={onClick}
       onContextMenu={handleContextMenu}
     >
-      <div className="px-3 py-2">
+      {/* Priority accent bar */}
+      {task.priority !== 'NONE' && task.priority != null && (
+        <span
+          className={`absolute inset-y-0 left-0 w-[3px] ${
+            task.priority === 'URGENT' ? 'bg-red-500' :
+            task.priority === 'HIGH'   ? 'bg-orange-500' :
+            task.priority === 'MEDIUM' ? 'bg-yellow-500' :
+            'bg-blue-400'
+          }`}
+          aria-hidden
+        />
+      )}
+      <div className="px-3 py-2.5 pl-[13px]">
         {/* Title row */}
-        <div className="flex items-start justify-between gap-1.5">
+        <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-medium leading-snug text-slate-900 dark:text-slate-100 line-clamp-2">{task.title}</div>
+            <div className="line-clamp-2 text-sm font-medium leading-snug text-slate-900 dark:text-slate-100">
+              {task.title}
+            </div>
           </div>
           <button
-            className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing"
+            className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 active:cursor-grabbing dark:text-slate-600"
             {...attributes}
             {...listeners}
             onClick={(e) => e.stopPropagation()}
@@ -154,16 +156,18 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         </div>
 
         {/* Metadata row */}
-        <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-          <span className="shrink-0 font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] font-medium text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
+            {formatTaskNumber(projectKey, task.taskNumber)}
+          </span>
+          <Badge dot tone={displayStatus(task).color} className="shrink-0">{displayStatus(task).label}</Badge>
           {task.currentPhase && (
-              <Badge tone={PHASE_CHIP_TONE[task.currentPhase]} className="shrink-0 text-[10px]">
-                {task.currentPhase === PhaseType.Development && task.currentDevAttempt > 1
-                  ? `Dev #${task.currentDevAttempt}`
-                  : task.currentPhase.charAt(0) + task.currentPhase.slice(1).toLowerCase()}
-              </Badge>
-            )}
-          <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+            <LifecycleChip
+              phase={task.currentPhase}
+              step={task.currentLifecycleStep}
+              size="sm"
+            />
+          )}
           {getTaskWarnings(task).map((w) => (
             <span key={w.key} className="shrink-0" title={w.label}>
               <AlertTriangle size={12} className="text-amber-500" />
@@ -172,20 +176,20 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         </div>
 
         {/* Footer row */}
-        <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
-          <div className="flex items-center gap-2.5">
+        <div className="mt-2 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
             {task.dueDate && (
-              <span className="flex items-center gap-1 shrink-0" title="Due date">
+              <span className="flex shrink-0 items-center gap-1" title="Due date">
                 <Calendar size={11} />{formatDate(task.dueDate)}
               </span>
             )}
             {(task.subtaskCount ?? 0) > 0 && (
-              <span className="flex items-center gap-1 shrink-0 text-brand-500" title="Subtasks">
+              <span className="flex shrink-0 items-center gap-1" title="Subtasks">
                 <Layers size={11} />{task.subtaskCount}
               </span>
             )}
             {task.recurrence && (
-              <span className="flex items-center gap-0.5 shrink-0 text-brand-500" title="Recurring task">
+              <span className="flex shrink-0 items-center" title="Recurring task">
                 <Repeat size={11} />
               </span>
             )}
@@ -193,10 +197,12 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
           {(task.assignees ?? (task.assignee ? [task.assignee] : [])).length > 0 && (
             <div className="flex -space-x-1.5">
               {(task.assignees ?? (task.assignee ? [task.assignee] : [])).slice(0, 3).map((u) => (
-                <Avatar key={u.uuid} name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                <div key={u.uuid} className="ring-2 ring-white dark:ring-slate-800 rounded-full">
+                  <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                </div>
               ))}
               {(task.assignees ?? []).length > 3 && (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[9px] font-medium text-slate-600 dark:bg-slate-600 dark:text-slate-300">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[10px] font-medium text-slate-600 ring-2 ring-white dark:bg-slate-600 dark:text-slate-300 dark:ring-slate-800">
                   +{(task.assignees ?? []).length - 3}
                 </span>
               )}

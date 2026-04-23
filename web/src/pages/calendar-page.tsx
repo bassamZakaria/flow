@@ -1,32 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useParams } from 'react-router-dom';
 import {
   AlertCircle,
-  BarChart3,
-  Calendar,
   ChevronLeft,
   ChevronRight,
-  List,
   Plus,
-  Star,
-  Trello,
 } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
-import { Breadcrumbs } from '@/ui/components/shared/breadcrumbs';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
-import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useRecents } from '@/core/hooks/use-recents';
-import { useFavorites } from '@/core/hooks/use-favorites';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
 import { FilterBar, useFilterState } from '@/ui/components/shared/filter-bar';
 import { Button } from '@/ui/primitives/button';
-import { Task, Label } from '@/core/types/domain';
-import { apiClient } from '@/core/api/client';
+import { Task } from '@/core/types/domain';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageHeader } from '@/ui/layouts/page-header';
+import { ViewSwitcher } from '@/ui/layouts/view-switcher';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -153,8 +144,6 @@ const MAX_VISIBLE_TASKS_MOBILE = 2;
 export function CalendarPage() {
   const { projectUuid } = useParams();
   const { data: project } = useProject(projectUuid);
-  const { workspace: ws } = useCurrentWorkspace();
-  const flags = useFeatureFlags();
 
   const now = new Date();
   const [currentYear, setCurrentYear] = useState(now.getFullYear());
@@ -189,24 +178,15 @@ export function CalendarPage() {
     priority: filters.priority || undefined,
     type: filters.type || undefined,
     phase: filters.phase || undefined,
-    labelUuid: filters.label || undefined,
   });
   const tasks = tasksData?.items ?? [];
-
-  const { data: labels } = useQuery({
-    queryKey: ['labels', ws?.uuid],
-    queryFn: () => apiClient.get<Label[]>(`/workspaces/${ws!.uuid}/labels`),
-    enabled: !!ws,
-  });
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
 
   const { addRecent } = useRecents();
-  const { isFavorite, addFavorite, removeFavorite } = useFavorites();
   const pagePath = `/calendar/${projectUuid}`;
-  const fav = isFavorite(pagePath);
 
   useEffect(() => {
     if (project) addRecent(`${project.name} / Calendar`, pagePath);
@@ -311,42 +291,22 @@ export function CalendarPage() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Header */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <Breadcrumbs items={[
-            { label: 'Projects', href: '/projects' },
-            { label: project.key, href: `/calendar/${project.uuid}` },
-            { label: 'Calendar' },
-          ]} />
-          <button
-            onClick={() => fav ? removeFavorite(pagePath) : addFavorite(`${project.name} / Calendar`, pagePath)}
-            className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
-            aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
-          </button>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to={`/board/${project.uuid}`}>
-            <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0"><Trello size={14} /> <span className="hidden sm:inline">Board</span></Button>
-          </Link>
-          <Link to={`/list/${project.uuid}`}>
-            <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0"><List size={14} /> <span className="hidden sm:inline">List</span></Button>
-          </Link>
-          {flags.ganttEnabled && (
-            <Link to={`/gantt/${project.uuid}`}>
-              <Button variant="ghost" size="sm" className="whitespace-nowrap shrink-0"><BarChart3 size={14} /> <span className="hidden sm:inline">Gantt</span></Button>
-            </Link>
-          )}
-          <Button variant="secondary" size="sm" className="whitespace-nowrap shrink-0"><Calendar size={14} /> <span className="hidden sm:inline">Calendar</span></Button>
-          <Button size="sm" onClick={() => setShowCreate(true)} className="whitespace-nowrap shrink-0">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Projects', href: '/projects' },
+          { label: project.key, href: `/calendar/${project.uuid}` },
+          { label: 'Calendar' },
+        ]}
+        favorite={{ path: pagePath, label: `${project.name} / Calendar` }}
+        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="calendar" />}
+        primaryAction={
+          <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
           </Button>
-        </div>
-      </div>
+        }
+      />
 
-      <FilterBar value={filters} onChange={setFilters} labels={labels ?? []} projectUuid={projectUuid} />
+      <FilterBar value={filters} onChange={setFilters} projectUuid={projectUuid} />
 
       {/* View-mode toggle + undated chip */}
       <div className="mt-3 flex flex-wrap items-center gap-2">

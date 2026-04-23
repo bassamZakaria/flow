@@ -178,7 +178,7 @@ export class TaskLifecycleService {
     await this.rotatePhaseAttempt(manager, task, newPhase);
     task.currentPhase = newPhase;
     task.lifecycleStatus = toStepKey;
-    task.overallStatus = toStepKey === LifecycleStepKey.Done
+    task.overallStatus = toStepKey === LifecycleStepKey.Deployed
       ? TaskOverallStatus.Done
       : TaskOverallStatus.Active;
     return manager.save(Task, task);
@@ -370,7 +370,12 @@ export class TaskLifecycleService {
       order: { attemptNumber: 'ASC' },
     });
 
-    const phaseOrder: PhaseType[] = [PhaseType.Design, PhaseType.Development, PhaseType.Demo];
+    const phaseOrder: PhaseType[] = [
+      PhaseType.Design,
+      PhaseType.Development,
+      PhaseType.Demo,
+      PhaseType.Done,
+    ];
     const phases: GroupedPhase[] = phaseOrder.map((phaseType) => {
       const currentAttempt =
         phaseType === PhaseType.Development ? task.currentDevAttempt : 1;
@@ -456,7 +461,7 @@ export class TaskLifecycleService {
       return manager.save(Task, task);
     }
 
-    if (task.lifecycleStatus === LifecycleStepKey.Done) {
+    if (task.lifecycleStatus === LifecycleStepKey.Deployed) {
       task.overallStatus = TaskOverallStatus.Done;
     } else if (task.lifecycleStatus) {
       task.overallStatus = TaskOverallStatus.Active;
@@ -548,5 +553,142 @@ export class TaskLifecycleService {
     openRound.status = targetPos > reviewPos ? ReviewRoundStatus.Approved : ReviewRoundStatus.ChangesRequested;
     openRound.completedAt = new Date();
     await manager.save(ReviewRound, openRound);
+  }
+
+  async markDeployed(
+    manager: EntityManager,
+    task: Task,
+    input: { version: string; deployedAt: Date | string },
+    actorId?: number | null,
+  ): Promise<Task> {
+    if (task.type === TaskType.Epic) {
+      ExceptionUtility.badRequest('Epics cannot be deployed');
+    }
+    const version = input.version?.trim();
+    if (!version) ExceptionUtility.badRequest('Version is required');
+    if (version.length > 64) ExceptionUtility.badRequest('Version must be 64 characters or fewer');
+
+    const deployedAt = input.deployedAt instanceof Date ? input.deployedAt : new Date(input.deployedAt);
+    if (isNaN(deployedAt.getTime())) ExceptionUtility.badRequest('deployedAt must be a valid date');
+    const now = new Date();
+    if (deployedAt.getTime() > now.getTime() + 24 * 60 * 60 * 1000) {
+      ExceptionUtility.badRequest('deployedAt cannot be more than 1 day in the future');
+    }
+
+    const steps = await manager.find(TaskLifecycleStep, {
+      where: { taskId: task.id },
+      order: { position: 'ASC' },
+    });
+    const pendingDeploy = steps.find(
+      (s) => s.stepKey === LifecycleStepKey.PendingDeployment && s.attemptNumber === 1,
+    );
+    const deployedStep = steps.find(
+      (s) => s.stepKey === LifecycleStepKey.Deployed && s.attemptNumber === 1,
+    );
+    if (!pendingDeploy || !deployedStep) {
+      ExceptionUtility.badRequest('Task is not ready to be deployed');
+    }
+
+    if (pendingDeploy!.status === LifecycleStepStatus.Active && pendingDeploy!.enteredAt) {
+      const duration = Math.max(
+        1,
+        Math.round((now.getTime() - new Date(pendingDeploy!.enteredAt).getTime()) / 60000),
+      );
+      pendingDeploy!.timeSpentMinutes += duration;
+    }
+    pendingDeploy!.status = LifecycleStepStatus.Done;
+    pendingDeploy!.completedAt = now;
+    await manager.save(TaskLifecycleStep, pendingDeploy!);
+
+    deployedStep!.status = LifecycleStepStatus.Done;
+    deployedStep!.enteredAt = deployedAt;
+    deployedStep!.completedAt = deployedAt;
+    await manager.save(TaskLifecycleStep, deployedStep!);
+
+    await this.rotatePhaseAttempt(manager, task, PhaseType.Done);
+    const doneAttempt = await manager.findOne(PhaseAttempt, {
+      where: { taskId: task.id, phaseType: PhaseType.Done, attemptNumber: 1 },
+    });
+    if (doneAttempt) {
+      doneAttempt.completedAt = now;
+      await manager.save(PhaseAttempt, doneAttempt);
+    }
+
+    await manager.save(
+      TaskStatusLog,
+      manager.create(TaskStatusLog, {
+        taskId: task.id,
+        fromStep: LifecycleStepKey.PendingDeployment,
+        toStep: LifecycleStepKey.Deployed,
+        durationMinutes: null,
+        actorId: actorId ?? null,
+        changedAt: now,
+      }),
+    );
+
+    task.currentPhase = PhaseType.Done;
+    task.lifecycleStatus = LifecycleStepKey.Deployed;
+    task.overallStatus = TaskOverallStatus.Done;
+    task.deployedVersion = version;
+    task.deployedAt = deployedAt;
+    return manager.save(Task, task);
+  }
+
+  async computeCurrentStep(
+    manager: EntityManager,
+    taskId: number,
+  ): Promise<{ stepKey: LifecycleStepKey; attemptNumber: number } | null> {
+    const steps = await manager.find(TaskLifecycleStep, {
+      where: { taskId },
+      order: { position: 'ASC' },
+    });
+    if (steps.length === 0) return null;
+
+    const active = steps.find((s) => s.status === LifecycleStepStatus.Active);
+    if (active) return { stepKey: active.stepKey, attemptNumber: active.attemptNumber };
+
+    const done = [...steps].reverse().find((s) => s.status === LifecycleStepStatus.Done);
+    if (done) return { stepKey: done.stepKey, attemptNumber: done.attemptNumber };
+
+    return { stepKey: steps[0].stepKey, attemptNumber: steps[0].attemptNumber };
+  }
+
+  async computeCurrentStepsBulk(
+    manager: EntityManager,
+    taskIds: number[],
+  ): Promise<Map<number, { stepKey: LifecycleStepKey; attemptNumber: number } | null>> {
+    const result = new Map<number, { stepKey: LifecycleStepKey; attemptNumber: number } | null>();
+    if (taskIds.length === 0) return result;
+    const steps = await manager
+      .createQueryBuilder(TaskLifecycleStep, 's')
+      .where('s.taskId IN (:...taskIds)', { taskIds })
+      .orderBy('s.taskId', 'ASC')
+      .addOrderBy('s.position', 'ASC')
+      .getMany();
+    const byTask = new Map<number, TaskLifecycleStep[]>();
+    for (const s of steps) {
+      if (!byTask.has(s.taskId)) byTask.set(s.taskId, []);
+      byTask.get(s.taskId)!.push(s);
+    }
+    for (const taskId of taskIds) {
+      const rows = byTask.get(taskId) ?? [];
+      if (rows.length === 0) {
+        result.set(taskId, null);
+        continue;
+      }
+      const active = rows.find((s) => s.status === LifecycleStepStatus.Active);
+      if (active) {
+        result.set(taskId, { stepKey: active.stepKey, attemptNumber: active.attemptNumber });
+        continue;
+      }
+      const done = [...rows].reverse().find((s) => s.status === LifecycleStepStatus.Done);
+      result.set(
+        taskId,
+        done
+          ? { stepKey: done.stepKey, attemptNumber: done.attemptNumber }
+          : { stepKey: rows[0].stepKey, attemptNumber: rows[0].attemptNumber },
+      );
+    }
+    return result;
   }
 }

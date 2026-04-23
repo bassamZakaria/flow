@@ -37,7 +37,8 @@ export enum LifecycleStepKey {
   FixReviewComments = 'FIX_REVIEW_COMMENTS',
   PendingDemo = 'PENDING_DEMO',
   Demo = 'DEMO',
-  Done = 'DONE',
+  PendingDeployment = 'PENDING_DEPLOYMENT',
+  Deployed = 'DEPLOYED',
 }
 
 export enum LifecycleStepStatus {
@@ -57,6 +58,7 @@ export const PENDING_STEPS: LifecycleStepKey[] = [
   LifecycleStepKey.PendingPrReview,
   LifecycleStepKey.PendingFixReviewComments,
   LifecycleStepKey.PendingDemo,
+  LifecycleStepKey.PendingDeployment,
 ];
 
 export enum PhaseType {
@@ -159,14 +161,6 @@ export interface Board {
   name: string;
   isDefault: boolean;
   columns?: BoardColumn[];
-}
-
-export interface Label {
-  id: number;
-  uuid: string;
-  name: string;
-  color: string;
-  workspaceId: number;
 }
 
 export interface ProjectList {
@@ -273,10 +267,12 @@ export interface Task {
   originalDueDate?: string | null;
   startDate?: string | null;
   originalStartDate?: string | null;
-  labels?: Label[];
   subtasks?: Task[];
   subtaskCount?: number;
   recurrence?: string | null;
+  deployedVersion?: string | null;
+  deployedAt?: string | null;
+  currentLifecycleStep?: { stepKey: LifecycleStepKey; attemptNumber: number } | null;
 }
 
 export interface TaskRecurrence {

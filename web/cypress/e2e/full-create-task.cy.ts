@@ -131,31 +131,6 @@ describe('Create Task Dialog — Full Coverage', () => {
     });
   });
 
-  describe('Label/tag toggles', () => {
-    it('renders label buttons when labels exist', () => {
-      cy.wait('@labels').then((interception) => {
-        const labels = interception.response?.body?.items ?? interception.response?.body ?? [];
-        if (labels.length > 0) {
-          cy.get('[role="dialog"]').contains('Tags').should('be.visible');
-          cy.get('[role="dialog"]').find('button.rounded-full').should('have.length.greaterThan', 0);
-        }
-      });
-    });
-
-    it('clicking a label toggles its ring highlight', () => {
-      cy.wait('@labels').then((interception) => {
-        const labels = interception.response?.body?.items ?? interception.response?.body ?? [];
-        if (labels.length > 0) {
-          cy.get('[role="dialog"]').find('button.rounded-full').first().click();
-          cy.get('[role="dialog"]').find('button.rounded-full').first().should('have.class', 'ring-2');
-          // Click again to deselect
-          cy.get('[role="dialog"]').find('button.rounded-full').first().click();
-          cy.get('[role="dialog"]').find('button.rounded-full').first().should('not.have.class', 'ring-2');
-        }
-      });
-    });
-  });
-
   describe('Submit button', () => {
     it('is disabled when isPending', () => {
       cy.get('[data-cy="create-task-submit"]').should('not.be.disabled');

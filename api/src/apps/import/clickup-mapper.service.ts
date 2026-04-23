@@ -4,9 +4,7 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { Space } from '@/data-service/entities/space.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
-import { Label } from '@/data-service/entities/label/label.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { TaskLabel } from '@/data-service/entities/task/task-label.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
@@ -19,7 +17,6 @@ import {
 import { TaskLifecycleService } from '../tasks/task-lifecycle.service';
 import {
   ClickUpImportComment,
-  ClickUpImportLabel,
   ClickUpImportPayload,
   ClickUpImportProject,
   ClickUpImportTask,
@@ -49,7 +46,6 @@ export class ClickUpMapperService {
         users: { created: 0, updated: 0 },
         workspaces: { created: 0, updated: 0 },
         projects: { created: 0, updated: 0 },
-        labels: { created: 0, updated: 0 },
         tasks: { created: 0, updated: 0 },
         comments: { created: 0, updated: 0 },
         timeEntries: { created: 0, updated: 0 },
@@ -61,7 +57,6 @@ export class ClickUpMapperService {
     const userMap = new Map<string, number>();
     const workspaceMap = new Map<string, number>();
     const projectMap = new Map<string, number>();
-    const labelMap = new Map<string, number>();
     const taskMap = new Map<string, number>();
 
     for (const u of payload.users ?? []) {
@@ -91,19 +86,10 @@ export class ClickUpMapperService {
       }
     }
 
-    for (const l of payload.labels ?? []) {
-      try {
-        const id = await this.upsertLabel(manager, l, workspaceMap, result);
-        labelMap.set(l.id, id);
-      } catch (err) {
-        result.errors.push({ entity: 'label', id: l.id, message: (err as Error).message });
-      }
-    }
-
     // Tasks first pass (no parent links), second pass to set parents.
     for (const t of payload.tasks ?? []) {
       try {
-        const id = await this.upsertTask(manager, t, projectMap, userMap, labelMap, result);
+        const id = await this.upsertTask(manager, t, projectMap, userMap, result);
         taskMap.set(t.id, id);
       } catch (err) {
         result.errors.push({ entity: 'task', id: t.id, message: (err as Error).message });
@@ -284,44 +270,11 @@ export class ClickUpMapperService {
     return savedProject.id;
   }
 
-  private async upsertLabel(
-    manager: EntityManager,
-    l: ClickUpImportLabel,
-    workspaceMap: Map<string, number>,
-    result: ImportResult,
-  ): Promise<number> {
-    const existing = await manager.findOne(Label, {
-      where: { externalSource: SRC, externalId: l.id },
-    });
-    if (existing) {
-      existing.name = l.name;
-      if (l.color) existing.color = l.color;
-      await manager.save(Label, existing);
-      result.counts.labels.updated++;
-      return existing.id;
-    }
-    const workspaceId = workspaceMap.get(l.workspaceId);
-    if (!workspaceId) throw new Error(`Label "${l.name}" references unknown workspace ${l.workspaceId}`);
-    const saved = await manager.save(
-      Label,
-      manager.create(Label, {
-        workspaceId,
-        name: l.name,
-        color: l.color ?? '#6366F1',
-        externalSource: SRC,
-        externalId: l.id,
-      }),
-    );
-    result.counts.labels.created++;
-    return saved.id;
-  }
-
   private async upsertTask(
     manager: EntityManager,
     t: ClickUpImportTask,
     projectMap: Map<string, number>,
     userMap: Map<string, number>,
-    labelMap: Map<string, number>,
     result: ImportResult,
   ): Promise<number> {
     const existing = await manager.findOne(Task, {
@@ -335,19 +288,6 @@ export class ClickUpMapperService {
       if (t.startDate) existing.startDate = new Date(t.startDate);
       await manager.save(Task, existing);
 
-      // Sync labels
-      if (t.labelIds) {
-        await manager.delete(TaskLabel, { taskId: existing.id });
-        for (const lid of t.labelIds) {
-          const internalLabelId = labelMap.get(lid);
-          if (internalLabelId) {
-            await manager.save(
-              TaskLabel,
-              manager.create(TaskLabel, { taskId: existing.id, labelId: internalLabelId }),
-            );
-          }
-        }
-      }
       result.counts.tasks.updated++;
       return existing.id;
     }
@@ -388,18 +328,6 @@ export class ClickUpMapperService {
       externalId: t.id,
     });
     const saved = await manager.save(Task, task);
-
-    if (t.labelIds) {
-      for (const lid of t.labelIds) {
-        const internalLabelId = labelMap.get(lid);
-        if (internalLabelId) {
-          await manager.save(
-            TaskLabel,
-            manager.create(TaskLabel, { taskId: saved.id, labelId: internalLabelId }),
-          );
-        }
-      }
-    }
 
     await this.lifecycle.initializeLifecycle(manager, saved);
 

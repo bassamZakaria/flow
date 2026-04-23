@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plane, Plus } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Select, Textarea } from '@/ui/primitives/input';
@@ -94,21 +95,16 @@ export function HrRequestsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-            <Plane size={20} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">My Time Off</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Request, track, and manage vacations.</p>
-          </div>
-        </div>
-        <Button onClick={() => setCreateOpen(true)} className="whitespace-nowrap shrink-0">
-          <Plus size={16} aria-hidden="true" /> New request
-        </Button>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'My Time Off' }]}
+        subtitle="Request, track, and manage vacations."
+        primaryAction={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus size={16} aria-hidden="true" /> New request
+          </Button>
+        }
+      />
 
       <div className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
         <TabBtn active={tab === 'mine'} onClick={() => setTab('mine')} label="My requests" />
@@ -146,7 +142,14 @@ export function HrRequestsPage() {
         <EmptyState
           icon={Plane}
           title={tab === 'approvals' ? 'No pending approvals' : 'No requests yet'}
-          description={tab === 'mine' ? 'Create your first time-off request above.' : undefined}
+          description={tab === 'mine' ? "You haven't submitted any time-off requests yet." : undefined}
+          action={
+            tab === 'mine' ? (
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus size={14} /> New request
+              </Button>
+            ) : undefined
+          }
         />
       )}
 
@@ -192,6 +195,28 @@ export function HrRequestsPage() {
           }
         }}
         title="Reject request"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setRejectTarget(null);
+                setRejectNote('');
+              }}
+              disabled={rejectMut.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={submitReject}
+              disabled={rejectMut.isPending}
+              data-cy="reject-submit"
+            >
+              {rejectMut.isPending ? 'Rejecting…' : 'Reject'}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4" data-cy="reject-dialog">
           <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -200,7 +225,7 @@ export function HrRequestsPage() {
           <div>
             <label
               htmlFor="reject-note"
-              className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400"
+              className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
             >
               Rejection note
             </label>
@@ -213,30 +238,6 @@ export function HrRequestsPage() {
               data-cy="reject-note"
             />
           </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setRejectTarget(null);
-                setRejectNote('');
-              }}
-              className="whitespace-nowrap shrink-0"
-              disabled={rejectMut.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={submitReject}
-              className="whitespace-nowrap shrink-0"
-              disabled={rejectMut.isPending}
-              data-cy="reject-submit"
-            >
-              {rejectMut.isPending ? 'Rejecting…' : 'Reject'}
-            </Button>
-          </div>
         </div>
       </Dialog>
 
@@ -246,32 +247,30 @@ export function HrRequestsPage() {
           if (!o) setCancelTarget(null);
         }}
         title="Cancel request"
-      >
-        <div className="space-y-4" data-cy="cancel-dialog">
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Are you sure you want to cancel this time-off request? This cannot be undone.
-          </p>
-          <div className="flex justify-end gap-2">
+        footer={
+          <>
             <Button
-              variant="secondary"
-              size="sm"
+              variant="ghost"
               onClick={() => setCancelTarget(null)}
-              className="whitespace-nowrap shrink-0"
               disabled={cancelMut.isPending}
             >
               Keep request
             </Button>
             <Button
               variant="danger"
-              size="sm"
               onClick={submitCancel}
-              className="whitespace-nowrap shrink-0"
               disabled={cancelMut.isPending}
               data-cy="cancel-confirm"
             >
               {cancelMut.isPending ? 'Cancelling…' : 'Confirm cancel'}
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="space-y-4" data-cy="cancel-dialog">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Are you sure you want to cancel this time-off request? This cannot be undone.
+          </p>
         </div>
       </Dialog>
     </div>

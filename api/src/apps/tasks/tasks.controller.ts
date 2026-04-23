@@ -14,6 +14,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
+import { DeployTaskDto } from './dtos/deploy-task.dto';
 import {
   AddWatcherDto,
   BounceFromDemoDto,
@@ -114,6 +115,11 @@ export class TasksController {
   @Post('tasks/:uuid/lifecycle/bounce-from-demo')
   bounceFromDemo(@Param('uuid') uuid: string, @Body() body: BounceFromDemoDto) {
     return this.tasksService.bounceFromDemo(uuid, body.feedback ?? null);
+  }
+
+  @Post('tasks/:uuid/lifecycle/deploy')
+  deploy(@Param('uuid') uuid: string, @Body() body: DeployTaskDto) {
+    return this.tasksService.deployTask(uuid, body);
   }
 
   @Get('tasks/:uuid/lifecycle/log')

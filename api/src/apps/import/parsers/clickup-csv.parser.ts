@@ -33,10 +33,6 @@ export class ClickUpCsvParser {
         status: r['status'] || undefined,
         dueDate: r['due date'] || undefined,
         startDate: r['start date'] || undefined,
-        labelIds: (r['tags'] ?? '')
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
       }));
 
     return { tasks };

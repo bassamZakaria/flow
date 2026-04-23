@@ -156,7 +156,6 @@ describe('App Shell Buttons', () => {
         { cy: 'nav-squads', path: '/squads' },
         { cy: 'nav-workload', path: '/workload' },
         { cy: 'nav-daily-standup', path: '/standup' },
-        { cy: 'nav-labels', path: '/labels' },
         { cy: 'nav-members', path: '/members' },
         { cy: 'nav-import-clickup', path: '/import' },
       ];

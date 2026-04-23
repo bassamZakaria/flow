@@ -6,7 +6,6 @@ import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { ProjectListsService } from '@/apps/projects/project-lists.service';
 import { BoardsService } from '@/apps/boards/boards.service';
-import { LabelsService } from '@/apps/labels/labels.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { FoldersService } from '@/apps/spaces/folders.service';
 import { SquadsService } from '@/apps/squads/squads.service';
@@ -29,7 +28,6 @@ describe('Infrastructure POST endpoints (integration)', () => {
   let projects: ProjectsService;
   let projectLists: ProjectListsService;
   let boards: BoardsService;
-  let labels: LabelsService;
   let spaces: SpacesService;
   let folders: FoldersService;
   let squads: SquadsService;
@@ -44,7 +42,6 @@ describe('Infrastructure POST endpoints (integration)', () => {
     projects = app.get(ProjectsService);
     projectLists = app.get(ProjectListsService);
     boards = app.get(BoardsService);
-    labels = app.get(LabelsService);
     spaces = app.get(SpacesService);
     folders = app.get(FoldersService);
     squads = app.get(SquadsService);
@@ -406,39 +403,6 @@ describe('Infrastructure POST endpoints (integration)', () => {
       expect(reversed[1].position).toBe(1);
       expect(reversed[2].name).toBe('Col A');
       expect(reversed[2].position).toBe(2);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Labels
-  // ---------------------------------------------------------------------------
-  describe('Labels', () => {
-    let workspaceUuid: string;
-
-    beforeAll(async () => {
-      const owner = await users.create({
-        email: 'label-owner@infra.test',
-        firstName: 'Label',
-        lastName: 'Owner',
-      });
-      const ws = await workspaces.create({ name: 'Label Workspace', ownerUuid: owner.uuid });
-      workspaceUuid = ws.uuid;
-    });
-
-    it('creates a label with name and color', async () => {
-      const label = await labels.create(workspaceUuid, { name: 'Bug', color: '#EF4444' });
-
-      expect(label.uuid).toBeDefined();
-      expect(label.name).toBe('Bug');
-      expect(label.color).toBe('#EF4444');
-    });
-
-    it('creates a label without color and gets a default', async () => {
-      const label = await labels.create(workspaceUuid, { name: 'Feature' });
-
-      expect(label.uuid).toBeDefined();
-      expect(label.name).toBe('Feature');
-      expect(label.color).toBeDefined();
     });
   });
 

@@ -36,6 +36,7 @@ import { Badge } from '@/ui/components/shared/badge';
 import { EmptyState } from '@/ui/components/shared/empty-state';
 import { Skeleton } from '@/ui/components/shared/skeleton';
 import { useToast } from '@/ui/components/shared/toast';
+import { PageHeader } from '@/ui/layouts/page-header';
 
 const SQUAD_COLORS = [
   '#6366F1', '#EC4899', '#F59E0B', '#10B981', '#3B82F6',
@@ -413,6 +414,19 @@ function SquadCard({
           open={true}
           onOpenChange={() => setMoveTarget(null)}
           title="Move Member"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setMoveTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => handleMoveMember(moveTarget.member)}
+                disabled={!moveToSquadUuid || removeMember.isPending || addMember.isPending}
+              >
+                {removeMember.isPending || addMember.isPending ? 'Moving...' : 'Move Member'}
+              </Button>
+            </>
+          }
         >
           <div className="space-y-4">
             <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
@@ -482,18 +496,6 @@ function SquadCard({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="secondary" size="sm" onClick={() => setMoveTarget(null)}>
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => handleMoveMember(moveTarget.member)}
-                disabled={!moveToSquadUuid || removeMember.isPending || addMember.isPending}
-              >
-                {removeMember.isPending || addMember.isPending ? 'Moving...' : 'Move Member'}
-              </Button>
-            </div>
           </div>
         </Dialog>
       )}
@@ -603,26 +605,16 @@ export function SquadsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400">
-            <Users2 size={20} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">
-              Squads &amp; Teams
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Organize your team into squads — move members easily between them
-            </p>
-          </div>
-        </div>
-        <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
-          <Plus size={14} /> New Squad
-        </Button>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Squads & Teams' }]}
+        subtitle="Organize your team into squads — move members easily between them"
+        primaryAction={
+          <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
+            <Plus size={14} /> New Squad
+          </Button>
+        }
+      />
 
       {/* Search bar (only if squads exist) */}
       {squads.length > 0 && (
@@ -709,7 +701,19 @@ export function SquadsPage() {
       )}
 
       {/* Create dialog */}
-      <Dialog open={showCreate} onOpenChange={setShowCreate} title="Create Squad">
+      <Dialog
+        open={showCreate}
+        onOpenChange={setShowCreate}
+        title="Create Squad"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setShowCreate(false)}>Cancel</Button>
+            <Button onClick={handleCreate} disabled={!formName.trim() || createSquad.isPending}>
+              {createSquad.isPending ? 'Creating...' : 'Create'}
+            </Button>
+          </>
+        }
+      >
         <div className="space-y-4">
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
@@ -780,18 +784,6 @@ export function SquadsPage() {
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" size="sm" onClick={() => setShowCreate(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleCreate}
-              disabled={!formName.trim() || createSquad.isPending}
-            >
-              {createSquad.isPending ? 'Creating...' : 'Create'}
-            </Button>
-          </div>
         </div>
       </Dialog>
 
@@ -800,6 +792,14 @@ export function SquadsPage() {
         open={!!editSquad}
         onOpenChange={(v) => !v && setEditSquad(null)}
         title="Edit Squad"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditSquad(null)}>Cancel</Button>
+            <Button onClick={handleUpdate} disabled={!formName.trim() || updateSquad.isPending}>
+              {updateSquad.isPending ? 'Saving...' : 'Save'}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4">
           <div>
@@ -843,18 +843,6 @@ export function SquadsPage() {
               ))}
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" size="sm" onClick={() => setEditSquad(null)}>
-              Cancel
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleUpdate}
-              disabled={!formName.trim() || updateSquad.isPending}
-            >
-              {updateSquad.isPending ? 'Saving...' : 'Save'}
-            </Button>
-          </div>
         </div>
       </Dialog>
 
@@ -863,6 +851,14 @@ export function SquadsPage() {
         open={!!deleteTarget}
         onOpenChange={(v) => !v && setDeleteTarget(null)}
         title="Delete Squad"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button variant="danger" onClick={handleDelete} disabled={deleteSquad.isPending}>
+              {deleteSquad.isPending ? 'Deleting...' : 'Delete Squad'}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4">
           <div className="flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800/50 dark:bg-red-900/10">
@@ -887,19 +883,6 @@ export function SquadsPage() {
             Are you sure you want to delete this squad? All member associations will be removed. This
             action cannot be undone.
           </p>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setDeleteTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={handleDelete}
-              disabled={deleteSquad.isPending}
-            >
-              {deleteSquad.isPending ? 'Deleting...' : 'Delete Squad'}
-            </Button>
-          </div>
         </div>
       </Dialog>
     </div>

@@ -50,6 +50,24 @@ export function useBounceFromDemo() {
   });
 }
 
+export function useMarkDeployed() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ taskUuid, version, deployedAt }: { taskUuid: string; version: string; deployedAt: string }) =>
+      lifecycleApi.markDeployed(taskUuid, { version, deployedAt }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['activity'], refetchType: 'all' });
+      success('Marked as deployed');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
 export function useLifecycleLog(taskUuid: string | undefined) {
   return useQuery({
     queryKey: ['lifecycle-log', taskUuid],

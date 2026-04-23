@@ -48,32 +48,32 @@ export function WorkspaceSwitcher() {
   }
 
   return (
-    <div ref={panelRef} className="relative">
+    <div ref={panelRef} className="relative w-full">
       <button
         data-cy="workspace-switcher"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-slate-100 dark:hover:bg-slate-800"
+        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-white/5"
         aria-label="Switch workspace"
         aria-expanded={open}
       >
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand text-[11px] font-bold text-white">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-brand-400 to-brand-600 text-xs font-bold text-white shadow-sm shadow-brand-900/30">
           {workspace ? initials(workspace.name) : 'F'}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="truncate text-sm font-semibold text-white">
             {workspace?.name ?? 'FlowPilot'}
           </div>
-          <div className="truncate text-[10px] text-slate-400 dark:text-slate-500">
+          <div className="truncate text-[10px] text-slate-400">
             {workspaces.length} workspace{workspaces.length === 1 ? '' : 's'}
           </div>
         </div>
-        <ChevronsUpDown size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
+        <ChevronsUpDown size={14} className="shrink-0 text-slate-500" aria-hidden="true" />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute left-2 right-2 top-full z-30 mt-1 overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800"
+          className="absolute left-2 right-2 top-full z-30 mt-1 overflow-hidden rounded-md border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-800"
         >
           <div className="max-h-64 overflow-y-auto py-1">
             {workspaces.map((ws) => {
@@ -89,13 +89,13 @@ export function WorkspaceSwitcher() {
                   className={clsx(
                     'flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-sm transition-colors',
                     selected
-                      ? 'bg-brand-500/10 text-brand-500'
+                      ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300'
                       : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700',
                   )}
                   role="menuitemradio"
                   aria-checked={selected}
                 >
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-slate-200 text-[10px] font-bold text-slate-700 dark:bg-slate-600 dark:text-slate-200">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-gradient-to-br from-brand-400 to-brand-600 text-[10px] font-bold text-white">
                     {initials(ws.name)}
                   </div>
                   <span className="truncate flex-1">{ws.name}</span>

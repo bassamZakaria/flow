@@ -15,7 +15,6 @@ import { WorkspacesModule } from '@/apps/workspaces/workspaces.module';
 import { ProjectsModule } from '@/apps/projects/projects.module';
 import { SpacesModule } from '@/apps/spaces/spaces.module';
 import { BoardsModule } from '@/apps/boards/boards.module';
-import { LabelsModule } from '@/apps/labels/labels.module';
 import { TasksModule } from '@/apps/tasks/tasks.module';
 import { PullRequestsModule } from '@/apps/pull-requests/pull-requests.module';
 import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
@@ -45,7 +44,6 @@ import { getEnv } from '@/environments';
     ProjectsModule,
     SpacesModule,
     BoardsModule,
-    LabelsModule,
     TasksModule,
     PullRequestsModule,
     TimeTrackingModule,

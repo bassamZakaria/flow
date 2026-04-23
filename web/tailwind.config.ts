@@ -3,6 +3,22 @@ import type { Config } from 'tailwindcss';
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   darkMode: 'class',
+  // Badge dots are derived at runtime from tone tokens (see Badge.extractDotColor),
+  // so the JIT scanner never sees the class literal. Safelist the -500 bg shades
+  // for every colour we actually use on tone tokens.
+  safelist: [
+    'bg-slate-400',
+    'bg-slate-500',
+    'bg-red-500',
+    'bg-orange-500',
+    'bg-amber-500',
+    'bg-yellow-500',
+    'bg-green-500',
+    'bg-blue-500',
+    'bg-purple-500',
+    'bg-pink-500',
+    'bg-indigo-500',
+  ],
   theme: {
     extend: {
       colors: {

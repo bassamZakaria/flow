@@ -60,9 +60,6 @@ export class CreateTaskDto {
   @UUIDField({ optional: true })
   parentTaskUuid?: string;
 
-  @UUIDField({ each: true, optional: true })
-  labelUuids?: string[];
-
   @DateField({ optional: true })
   dueDate?: Date;
 
@@ -97,9 +94,6 @@ export class UpdateTaskDto {
 
   @UUIDField({ optional: true, nullable: true })
   parentTaskUuid?: string | null;
-
-  @UUIDField({ each: true, optional: true })
-  labelUuids?: string[];
 
   @DateField({ optional: true })
   dueDate?: Date;
@@ -139,9 +133,6 @@ export class ListTasksDto extends PaginationDto {
 
   @EnumField(() => TaskPriority, { optional: true })
   priority?: TaskPriority;
-
-  @UUIDField({ optional: true })
-  labelUuid?: string;
 
   @UUIDField({ optional: true })
   assigneeUuid?: string;

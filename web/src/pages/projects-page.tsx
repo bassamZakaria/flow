@@ -30,6 +30,7 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Input, Select } from '@/ui/primitives/input';
 import { EmptyState } from '@/ui/components/shared/empty-state';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageHeader } from '@/ui/layouts/page-header';
 
 // ---------------------------------------------------------------------------
 // Main page
@@ -63,27 +64,28 @@ export function ProjectsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Projects</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {primaryWorkspace
-              ? `Workspace: ${primaryWorkspace.name}`
-              : 'Create a workspace to get started'}
-          </p>
-        </div>
-        {primaryWorkspace && (
-          <div className="flex gap-2">
+      <PageHeader
+        breadcrumbs={[{ label: 'Projects' }]}
+        subtitle={
+          primaryWorkspace
+            ? `Workspace: ${primaryWorkspace.name}`
+            : 'Create a workspace to get started'
+        }
+        tools={
+          primaryWorkspace ? (
             <Button variant="secondary" data-cy="new-space-button" onClick={() => setShowCreateSpace(true)}>
               <Layers size={16} /> New space
             </Button>
+          ) : undefined
+        }
+        primaryAction={
+          primaryWorkspace ? (
             <Button data-cy="new-project-button" onClick={() => setShowCreateProject({})}>
               <Plus size={16} /> New project
             </Button>
-          </div>
-        )}
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* No workspace */}
       {!primaryWorkspace && (
@@ -352,7 +354,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
       >
         {p.name}
       </Link>
-      <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{p.key}</span>
+      <span className="font-mono text-xs text-slate-400 dark:text-slate-500">{p.key}</span>
 
       {/* Quick-nav buttons */}
       <div className="ml-2 flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:transition-opacity">
@@ -503,15 +505,29 @@ function CreateWorkspaceDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Create workspace">
-      <form onSubmit={submit} className="space-y-4">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Create workspace"
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" form="create-workspace-form" disabled={createWorkspace.isPending || createUser.isPending}>
+            Create
+          </Button>
+        </>
+      }
+    >
+      <form id="create-workspace-form" onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+          <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Workspace name
           </label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="My team" autoFocus />
         </div>
-        <div className="text-xs font-medium uppercase text-slate-600 dark:text-slate-400">Owner</div>
+        <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Owner</div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">First name</label>
@@ -523,7 +539,7 @@ function CreateWorkspaceDialog({
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-xs text-slate-500">Email</label>
+          <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">Email</label>
           <Input
             type="email"
             value={email}
@@ -538,14 +554,6 @@ function CreateWorkspaceDialog({
               : 'Error creating workspace'}
           </div>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={createWorkspace.isPending || createUser.isPending}>
-            Create
-          </Button>
-        </div>
       </form>
     </Dialog>
   );
@@ -583,16 +591,30 @@ function CreateSpaceDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Create space">
-      <form onSubmit={submit} className="space-y-4">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Create space"
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" form="create-space-form" disabled={createSpace.isPending}>
+            {createSpace.isPending ? 'Creating...' : 'Create space'}
+          </Button>
+        </>
+      }
+    >
+      <form id="create-space-form" onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+          <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Space name
           </label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Engineering" autoFocus />
         </div>
         <div>
-          <label className="mb-1.5 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+          <label className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Color
           </label>
           <div className="flex gap-2">
@@ -615,14 +637,6 @@ function CreateSpaceDialog({
             {(createSpace.error as Error).message}
           </div>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={createSpace.isPending}>
-            {createSpace.isPending ? 'Creating...' : 'Create space'}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );
@@ -653,10 +667,24 @@ function CreateFolderDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Create folder">
-      <form onSubmit={submit} className="space-y-4">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Create folder"
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" form="create-folder-form" disabled={createFolder.isPending}>
+            {createFolder.isPending ? 'Creating...' : 'Create folder'}
+          </Button>
+        </>
+      }
+    >
+      <form id="create-folder-form" onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+          <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Folder name
           </label>
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sprint 1" autoFocus />
@@ -666,14 +694,6 @@ function CreateFolderDialog({
             {(createFolder.error as Error).message}
           </div>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={createFolder.isPending}>
-            {createFolder.isPending ? 'Creating...' : 'Create folder'}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );
@@ -726,10 +746,28 @@ function CreateProjectDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Create project">
-      <form onSubmit={submit} className="space-y-4">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Create project"
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="create-project-form"
+            disabled={!name.trim() || !key.trim() || !selectedSpaceUuid || createProject.isPending}
+          >
+            {createProject.isPending ? 'Creating...' : 'Create project'}
+          </Button>
+        </>
+      }
+    >
+      <form id="create-project-form" onSubmit={submit} className="space-y-4">
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+          <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Name
           </label>
           <Input
@@ -740,7 +778,7 @@ function CreateProjectDialog({
           />
         </div>
         <div>
-          <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+          <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Key
           </label>
           <Input
@@ -761,7 +799,7 @@ function CreateProjectDialog({
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Space
               </label>
               <Select
@@ -780,7 +818,7 @@ function CreateProjectDialog({
               </Select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium uppercase text-slate-600 dark:text-slate-400">
+              <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                 Folder
               </label>
               <Select
@@ -804,17 +842,6 @@ function CreateProjectDialog({
             {(createProject.error as Error).message}
           </div>
         )}
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            disabled={!name.trim() || !key.trim() || !selectedSpaceUuid || createProject.isPending}
-          >
-            {createProject.isPending ? 'Creating...' : 'Create project'}
-          </Button>
-        </div>
       </form>
     </Dialog>
   );

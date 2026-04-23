@@ -13,6 +13,7 @@ import {
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import { apiClient } from '@/core/api/client';
 import {
   EstimateVsActualItem,
@@ -201,15 +202,7 @@ export function TimesheetsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400">
-            <Clock size={20} />
-          </div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Timesheets</h1>
-        </div>
-      </div>
+      <PageHeader breadcrumbs={[{ label: 'Timesheets' }]} />
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
@@ -363,7 +356,7 @@ export function TimesheetsPage() {
                         today ? 'bg-brand-500/5' : ''
                       }`}
                     >
-                      <span className={`text-[10px] font-semibold tracking-wider ${
+                      <span className={`text-xs font-semibold tracking-wider ${
                         today ? 'text-brand-500' : 'text-slate-400 dark:text-slate-500'
                       }`}>
                         {dayName}
@@ -774,7 +767,25 @@ function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Log time">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Log time"
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={!canSubmit || isSubmitting}
+            data-cy="log-time-submit"
+          >
+            {isSubmitting ? 'Saving…' : 'Save entry'}
+          </Button>
+        </>
+      }
+    >
       <div className="space-y-3" data-cy="log-time-dialog">
         <div>
           <label htmlFor="log-time-project" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
@@ -871,20 +882,6 @@ function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit
             End time must be after start time.
           </div>
         )}
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} className="whitespace-nowrap shrink-0">
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={!canSubmit || isSubmitting}
-            data-cy="log-time-submit"
-            className="whitespace-nowrap shrink-0"
-          >
-            {isSubmitting ? 'Saving…' : 'Save entry'}
-          </Button>
-        </div>
       </div>
     </Dialog>
   );
@@ -971,7 +968,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
                         <span className="ml-2 text-xs text-slate-400">{entry.description}</span>
                       )}
                     </div>
-                    <span className={`ml-1 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    <span className={`ml-1 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${
                       entry.isManual
                         ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
                         : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'

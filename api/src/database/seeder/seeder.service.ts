@@ -8,9 +8,7 @@ import { Project } from '@/data-service/entities/project/project.entity';
 import { Space } from '@/data-service/entities/space.entity';
 import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
-import { Label } from '@/data-service/entities/label/label.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { TaskLabel } from '@/data-service/entities/task/task-label.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import {
@@ -54,10 +52,9 @@ export class SeederService {
       const project = await this.seedProject(manager, workspace, space, users.sara.id);
       const board = await this.seedBoard(manager, project.id);
       const columns = await this.seedColumns(manager, board.id);
-      const labels = await this.seedLabels(manager, workspace.id);
-      const tasks = await this.seedTasks(manager, project, columns, labels, users);
+      const tasks = await this.seedTasks(manager, project, columns, users);
       await this.seedTimeEntries(manager, tasks, users);
-      await this.seedLargeProject(manager, workspace, space, users, labels);
+      await this.seedLargeProject(manager, workspace, space, users);
       await this.seedStandupFixtures(manager, users);
 
       this.logger.log('Seed complete');
@@ -131,21 +128,10 @@ export class SeederService {
     ].map((c) => manager.create(BoardColumn, { boardId, ...c })));
   }
 
-  private async seedLabels(manager: EntityManager, workspaceId: number): Promise<Label[]> {
-    return manager.save(Label, [
-      { name: 'frontend', color: '#3B82F6' },
-      { name: 'backend', color: '#10B981' },
-    ].map((l) => manager.create(Label, {
-      workspaceId, name: l.name, color: l.color,
-      externalSource: SEED_SOURCE, externalId: `seed-label-${l.name}`,
-    })));
-  }
-
   private async seedTasks(
     manager: EntityManager,
     project: Project,
     columns: BoardColumn[],
-    labels: Label[],
     users: { sara: User; ahmed: User; khaled: User },
   ): Promise<Task[]> {
     const [backlog, inProgress, review, done] = columns;
@@ -164,8 +150,8 @@ export class SeederService {
       { external: 'seed-task-3', title: 'Fix double-submit on checkout', type: TaskType.Bug, priority: TaskPriority.Urgent, column: review, lifecycleStatus: LifecycleStepKey.DesignReview, overallStatus: TaskOverallStatus.Active },
       { external: 'seed-task-4', title: 'Build notification service', type: TaskType.Task, priority: TaskPriority.Medium, column: inProgress, lifecycleStatus: LifecycleStepKey.Development, overallStatus: TaskOverallStatus.Active },
       { external: 'seed-task-5', title: 'Add search to task list', type: TaskType.Task, priority: TaskPriority.High, column: review, lifecycleStatus: LifecycleStepKey.PrReview, overallStatus: TaskOverallStatus.Active },
-      { external: 'seed-task-6', title: 'Upgrade Node to 22 LTS', type: TaskType.Task, priority: TaskPriority.Low, column: done, lifecycleStatus: LifecycleStepKey.Done, overallStatus: TaskOverallStatus.Done },
-      { external: 'seed-task-7', title: 'Deploy v0.1 to staging', type: TaskType.Task, priority: TaskPriority.Medium, column: done, lifecycleStatus: LifecycleStepKey.Done, overallStatus: TaskOverallStatus.Done },
+      { external: 'seed-task-6', title: 'Upgrade Node to 22 LTS', type: TaskType.Task, priority: TaskPriority.Low, column: done, lifecycleStatus: LifecycleStepKey.Deployed, overallStatus: TaskOverallStatus.Done },
+      { external: 'seed-task-7', title: 'Deploy v0.1 to staging', type: TaskType.Task, priority: TaskPriority.Medium, column: done, lifecycleStatus: LifecycleStepKey.Deployed, overallStatus: TaskOverallStatus.Done },
       { external: 'seed-task-8', title: 'Billing module (epic)', type: TaskType.Epic, priority: TaskPriority.High, column: backlog, lifecycleStatus: null, overallStatus: TaskOverallStatus.Todo },
     ];
 
@@ -182,12 +168,6 @@ export class SeederService {
         overallStatus: spec.overallStatus, lifecycleStatus: spec.lifecycleStatus,
         externalSource: SEED_SOURCE, externalId: spec.external,
       }));
-
-      if (created.length % 2 === 0) {
-        await manager.save(TaskLabel, manager.create(TaskLabel, { taskId: task.id, labelId: labels[0].id }));
-      } else {
-        await manager.save(TaskLabel, manager.create(TaskLabel, { taskId: task.id, labelId: labels[1].id }));
-      }
 
       if (spec.type !== TaskType.Epic) {
         await this.lifecycle.initializeLifecycle(manager, task);
@@ -249,7 +229,6 @@ export class SeederService {
     workspace: Workspace,
     space: Space,
     users: { sara: User; ahmed: User; khaled: User },
-    labels: Label[],
   ) {
     const existing = await manager.findOne(Project, { where: { externalSource: SEED_SOURCE, externalId: 'seed-proj-large' } });
     if (existing) return;
@@ -275,7 +254,7 @@ export class SeederService {
     const allUsers = [users.sara, users.ahmed, users.khaled];
     const priorities = [TaskPriority.Urgent, TaskPriority.High, TaskPriority.Medium, TaskPriority.Low, TaskPriority.None];
     const types = [TaskType.Task, TaskType.Task, TaskType.Task, TaskType.Bug, TaskType.Task];
-    const lifecycleStatuses = [null, LifecycleStepKey.Design, LifecycleStepKey.Development, LifecycleStepKey.PrReview, LifecycleStepKey.Done];
+    const lifecycleStatuses = [null, LifecycleStepKey.Design, LifecycleStepKey.Development, LifecycleStepKey.PrReview, LifecycleStepKey.Deployed];
 
     const TASK_COUNT = 60;
     const taskTitles = [
@@ -311,7 +290,7 @@ export class SeederService {
 
       const colIdx = i % 4;
       const lcStatus = lifecycleStatuses[i % lifecycleStatuses.length];
-      const isDone = lcStatus === LifecycleStepKey.Done;
+      const isDone = lcStatus === LifecycleStepKey.Deployed;
       const isActive = lcStatus !== null && !isDone;
       const hasDueDate = i % 3 !== 2;
       const dueDate = hasDueDate ? new Date(now + ((i % 10) - 5) * DAY) : null;
@@ -330,10 +309,6 @@ export class SeederService {
         externalSource: SEED_SOURCE, externalId: `seed-large-task-${i + 1}`,
       }));
 
-      if (labels.length > 0) {
-        await manager.save(TaskLabel, manager.create(TaskLabel, { taskId: task.id, labelId: labels[i % labels.length].id }));
-      }
-
       if (types[i % types.length] !== TaskType.Epic) {
         await this.lifecycle.initializeLifecycle(manager, task);
 
@@ -346,7 +321,7 @@ export class SeederService {
               step.status = LifecycleStepStatus.Done;
               step.timeSpentMinutes = 30 + stepIdx * 10;
             } else if (stepIdx === targetIdx) {
-              step.status = lcStatus === LifecycleStepKey.Done ? LifecycleStepStatus.Done : LifecycleStepStatus.Active;
+              step.status = lcStatus === LifecycleStepKey.Deployed ? LifecycleStepStatus.Done : LifecycleStepStatus.Active;
               step.enteredAt = new Date(now - DAY);
             }
             await manager.save(TaskLifecycleStep, step);
@@ -366,19 +341,6 @@ export class SeederService {
           externalSource: SEED_SOURCE, externalId: `seed-large-time-${i + 1}`,
         }));
       }
-    }
-
-    const extraLabels = [
-      { name: 'urgent-fix', color: '#EF4444' }, { name: 'performance', color: '#F97316' },
-      { name: 'security', color: '#EAB308' }, { name: 'documentation', color: '#22C55E' },
-      { name: 'testing', color: '#06B6D4' }, { name: 'infrastructure', color: '#8B5CF6' },
-      { name: 'design', color: '#EC4899' }, { name: 'mobile', color: '#14B8A6' },
-    ];
-    for (const l of extraLabels) {
-      await manager.save(Label, manager.create(Label, {
-        workspaceId: workspace.id, name: l.name, color: l.color,
-        externalSource: SEED_SOURCE, externalId: `seed-label-${l.name}`,
-      }));
     }
 
     this.logger.log(`Seeded ${TASK_COUNT} tasks in PLAT project`);

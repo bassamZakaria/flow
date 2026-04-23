@@ -10,7 +10,6 @@ export interface ListTasksParams {
   type?: string;
   priority?: string;
   phase?: PhaseType | string;
-  labelUuid?: string;
   assigneeUuid?: string;
   parentTaskUuid?: string;
   projectUuid?: string;
@@ -22,7 +21,6 @@ export interface ListTasksParams {
 }
 
 export type UpdateTaskBody = Omit<Partial<Task>, 'recurrence'> & {
-  labelUuids?: string[];
   assigneeUuid?: string;
   assigneeUuids?: string[];
   projectListUuid?: string;
@@ -73,7 +71,6 @@ export const tasksApi = {
     projectListUuid?: string;
     creatorUuid?: string;
     parentTaskUuid?: string;
-    labelUuids?: string[];
   }) => apiClient.post<Task>('/tasks', body),
   update: (uuid: string, body: UpdateTaskBody) => apiClient.patch<Task>(`/tasks/${uuid}`, body),
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),

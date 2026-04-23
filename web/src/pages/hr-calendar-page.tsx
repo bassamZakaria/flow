@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Select } from '@/ui/primitives/input';
@@ -29,17 +30,10 @@ export function HrCalendarPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-            <CalendarDays size={20} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Team Calendar</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Approved time off across the team.</p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Team Calendar' }]}
+        subtitle="Approved time off across the team."
+      />
 
       <Card className="flex flex-wrap items-center gap-3 p-3">
         <Button
@@ -74,7 +68,7 @@ export function HrCalendarPage() {
 
         <div className="ml-auto flex min-w-0 items-end gap-2">
           <div className="min-w-0">
-            <label className="mb-1 block text-[11px] font-medium uppercase text-slate-500 dark:text-slate-400">Type</label>
+            <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Type</label>
             <Select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as VacationType | '')}
