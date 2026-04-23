@@ -195,7 +195,7 @@ export function ListPage() {
   if (!project) return <PageSpinner label="Loading list…" />;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-4">
+    <div className="flex h-full flex-col space-y-4">
       <PageHeader
         breadcrumbs={[
           { label: 'Projects', href: '/projects' },
