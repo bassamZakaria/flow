@@ -291,9 +291,15 @@ export class TasksService {
         assigneeMap.set(row.taskId, arr);
       }
 
+      const stepMap = await this.lifecycle.computeCurrentStepsBulk(
+        this.dataSource.manager,
+        ids,
+      );
+
       for (const item of items) {
         (item as unknown as Record<string, unknown>)['subtaskCount'] = countMap.get(item.id) ?? 0;
         (item as unknown as Record<string, unknown>)['assignees'] = assigneeMap.get(item.id) ?? [];
+        (item as unknown as Record<string, unknown>)['currentLifecycleStep'] = stepMap.get(item.id) ?? null;
       }
     }
 
@@ -391,6 +397,10 @@ export class TasksService {
       this.listRelationships(uuid),
       this.listWatchers(uuid),
     ]);
+    const currentLifecycleStep = await this.lifecycle.computeCurrentStep(
+      this.dataSource.manager,
+      task.id,
+    );
     return {
       ...task,
       comments,
@@ -406,6 +416,7 @@ export class TasksService {
       checklists,
       relationships,
       watchers,
+      currentLifecycleStep,
     };
   }
 
