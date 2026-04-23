@@ -66,17 +66,19 @@ export function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div>
-        <PageHeader breadcrumbs={[{ label: 'Dashboard' }]} />
-        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
-          {workspace ? `Workspace: ${workspace.name}` : 'No workspace'}
-          {currentUser && (
-            <span className="ml-2 text-slate-400 dark:text-slate-500">
-              | {currentUser.firstName} {currentUser.lastName}
-            </span>
-          )}
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard' }]}
+        subtitle={
+          <>
+            {workspace ? `Workspace: ${workspace.name}` : 'No workspace'}
+            {currentUser && (
+              <span className="ml-2 text-slate-400 dark:text-slate-500">
+                | {currentUser.firstName} {currentUser.lastName}
+              </span>
+            )}
+          </>
+        }
+      />
 
       {tasksLoading ? (
         <SkeletonDashboard />

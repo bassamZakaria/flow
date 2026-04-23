@@ -53,12 +53,10 @@ export function ImportPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <PageHeader breadcrumbs={[{ label: 'Import from ClickUp' }]} />
-        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Upload a ClickUp JSON export. Re-importing is safe — FlowPilot will update existing entities by their ClickUp ID.
-        </p>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Import from ClickUp' }]}
+        subtitle="Upload a ClickUp JSON export. Re-importing is safe — FlowPilot will update existing entities by their ClickUp ID."
+      />
 
       <Card className="p-6">
         <div className="flex items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 p-10 text-center dark:border-slate-600 dark:bg-slate-700/50">

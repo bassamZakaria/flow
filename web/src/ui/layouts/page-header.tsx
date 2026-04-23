@@ -5,6 +5,8 @@ import { useFavorites } from '@/core/hooks/use-favorites';
 
 interface Props {
   breadcrumbs: BreadcrumbItem[];
+  /** Optional short descriptor rendered below the title in a muted tone. */
+  subtitle?: ReactNode;
   /** Path + label used for the star toggle. Omit to hide the favorite control. */
   favorite?: { path: string; label: string };
   /** View switcher — always renders in the leftmost action slot. */
@@ -26,6 +28,7 @@ interface Props {
  */
 export function PageHeader({
   breadcrumbs,
+  subtitle,
   favorite,
   viewSwitcher,
   tools,
@@ -47,19 +50,26 @@ export function PageHeader({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-xl font-semibold text-slate-900 dark:text-white">
-            {title}
-          </h1>
-          {favorite && (
-            <button
-              onClick={() => (fav ? removeFavorite(favorite.path) : addFavorite(favorite.label, favorite.path))}
-              className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:text-amber-500 dark:hover:text-amber-400"
-              aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
-              title={fav ? 'Remove from favorites' : 'Add to favorites'}
-            >
-              <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
-            </button>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-xl font-semibold text-slate-900 dark:text-white">
+              {title}
+            </h1>
+            {favorite && (
+              <button
+                onClick={() => (fav ? removeFavorite(favorite.path) : addFavorite(favorite.label, favorite.path))}
+                className="shrink-0 rounded p-1 text-slate-400 transition-colors hover:text-amber-500 dark:hover:text-amber-400"
+                aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
+                title={fav ? 'Remove from favorites' : 'Add to favorites'}
+              >
+                <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
+              </button>
+            )}
+          </div>
+          {subtitle && (
+            <p className="truncate text-sm text-slate-500 dark:text-slate-400">
+              {subtitle}
+            </p>
           )}
         </div>
         {hasSlotActions ? (

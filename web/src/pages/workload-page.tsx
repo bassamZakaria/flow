@@ -194,10 +194,10 @@ export function WorkloadPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <PageHeader
-          breadcrumbs={[{ label: 'Team Workload' }]}
-          tools={
+      <PageHeader
+        breadcrumbs={[{ label: 'Team Workload' }]}
+        subtitle={`Capacity based on ${HOURS_PER_DAY}h/day · ${capacityHours}h total`}
+        tools={
             <>
               <div>
                 <Select
@@ -235,10 +235,6 @@ export function WorkloadPage() {
             </>
           }
         />
-        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Capacity based on {HOURS_PER_DAY}h/day &middot; {capacityHours}h total
-        </p>
-      </div>
 
       {customRangeInvalid && (
         <div className="text-sm text-red-600 dark:text-red-400" role="alert">

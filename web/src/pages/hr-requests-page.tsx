@@ -95,18 +95,16 @@ export function HrRequestsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <PageHeader
-          breadcrumbs={[{ label: 'My Time Off' }]}
-          primaryAction={
-            <Button onClick={() => setCreateOpen(true)} className="whitespace-nowrap shrink-0">
-              <Plus size={16} aria-hidden="true" /> New request
-            </Button>
-          }
-        />
-        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">Request, track, and manage vacations.</p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'My Time Off' }]}
+        subtitle="Request, track, and manage vacations."
+        primaryAction={
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus size={16} aria-hidden="true" /> New request
+          </Button>
+        }
+      />
 
       <div className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
         <TabBtn active={tab === 'mine'} onClick={() => setTab('mine')} label="My requests" />

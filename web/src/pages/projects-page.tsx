@@ -64,30 +64,28 @@ export function ProjectsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <PageHeader
-          breadcrumbs={[{ label: 'Projects' }]}
-          tools={
-            primaryWorkspace ? (
-              <Button variant="secondary" data-cy="new-space-button" onClick={() => setShowCreateSpace(true)}>
-                <Layers size={16} /> New space
-              </Button>
-            ) : undefined
-          }
-          primaryAction={
-            primaryWorkspace ? (
-              <Button data-cy="new-project-button" onClick={() => setShowCreateProject({})}>
-                <Plus size={16} /> New project
-              </Button>
-            ) : undefined
-          }
-        />
-        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
-          {primaryWorkspace
+      <PageHeader
+        breadcrumbs={[{ label: 'Projects' }]}
+        subtitle={
+          primaryWorkspace
             ? `Workspace: ${primaryWorkspace.name}`
-            : 'Create a workspace to get started'}
-        </p>
-      </div>
+            : 'Create a workspace to get started'
+        }
+        tools={
+          primaryWorkspace ? (
+            <Button variant="secondary" data-cy="new-space-button" onClick={() => setShowCreateSpace(true)}>
+              <Layers size={16} /> New space
+            </Button>
+          ) : undefined
+        }
+        primaryAction={
+          primaryWorkspace ? (
+            <Button data-cy="new-project-button" onClick={() => setShowCreateProject({})}>
+              <Plus size={16} /> New project
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* No workspace */}
       {!primaryWorkspace && (

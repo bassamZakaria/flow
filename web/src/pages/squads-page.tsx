@@ -605,20 +605,16 @@ export function SquadsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <PageHeader
-          breadcrumbs={[{ label: 'Squads & Teams' }]}
-          primaryAction={
-            <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
-              <Plus size={14} /> New Squad
-            </Button>
-          }
-        />
-        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Organize your team into squads — move members easily between them
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Squads & Teams' }]}
+        subtitle="Organize your team into squads — move members easily between them"
+        primaryAction={
+          <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
+            <Plus size={14} /> New Squad
+          </Button>
+        }
+      />
 
       {/* Search bar (only if squads exist) */}
       {squads.length > 0 && (

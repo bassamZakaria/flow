@@ -30,10 +30,10 @@ export function HrCalendarPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div>
-        <PageHeader breadcrumbs={[{ label: 'Team Calendar' }]} />
-        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">Approved time off across the team.</p>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Team Calendar' }]}
+        subtitle="Approved time off across the team."
+      />
 
       <Card className="flex flex-wrap items-center gap-3 p-3">
         <Button
