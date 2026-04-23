@@ -7,6 +7,8 @@ const TYPES = [
   'ASSIGNED_TO_ME',
   'STATUS_CHANGED_ON_WATCHED',
   'WATCHER_ADDED',
+  'TASK_REMINDER',
+  'TIMER_POMODORO_BREAK',
 ] as const;
 
 export class ListNotificationsDto extends PaginationDto {
