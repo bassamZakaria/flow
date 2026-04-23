@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { GroupedPhase, LifecycleStepKey, PhaseType, TaskLifecycleStep } from '@/core/types/domain';
 import { Button } from '@/ui/primitives/button';
 import { Badge } from '../shared/badge';
+import { useResetCurrentAttempt } from '@/core/hooks/use-lifecycle';
 
 const PHASE_LABELS: Record<PhaseType, string> = {
   [PhaseType.Design]: 'Design',
@@ -34,13 +35,21 @@ interface Props {
   footer?: React.ReactNode;
 }
 
-export function PhaseSection({ phase, isCurrentPhase, renderStep, onBounceClick, footer }: Props) {
+export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBounceClick, footer }: Props) {
   const [expanded, setExpanded] = useState(isCurrentPhase);
+  const resetAttempt = useResetCurrentAttempt();
   const doneCount = phase.steps.filter(
     (s) => s.status === 'DONE' || s.status === 'SKIPPED',
   ).length;
 
   const showAttemptBadge = phase.currentAttempt > 1;
+  const canResetAttempt = phase.phaseType === PhaseType.Development && phase.currentAttempt > 1;
+
+  function handleResetAttempt(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!window.confirm('Undo the last bounce and return to the Demo step? This discards any work in the current attempt.')) return;
+    resetAttempt.mutate({ taskUuid });
+  }
   const activeDemoStep = phase.steps.find(
     (s) => s.stepKey === LifecycleStepKey.Demo && s.status === 'ACTIVE',
   );
@@ -78,6 +87,19 @@ export function PhaseSection({ phase, isCurrentPhase, renderStep, onBounceClick,
           <Badge tone="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400" className="text-xs">
             Attempt #{phase.currentAttempt}
           </Badge>
+        )}
+        {canResetAttempt && (
+          <button
+            type="button"
+            data-cy="phase-reset-attempt"
+            onClick={handleResetAttempt}
+            disabled={resetAttempt.isPending}
+            className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+            title="Undo the last bounce"
+          >
+            <RotateCcw size={11} />
+            {resetAttempt.isPending ? 'Resetting…' : 'Reset'}
+          </button>
         )}
         <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
           {doneCount}/{phase.steps.length}
