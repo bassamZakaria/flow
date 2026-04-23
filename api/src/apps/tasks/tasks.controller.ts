@@ -87,6 +87,16 @@ export class TasksController {
     return null;
   }
 
+  @Post('tasks/:uuid/restore')
+  async restore(@Param('uuid') uuid: string) {
+    return this.tasksService.restore(uuid);
+  }
+
+  @Get('projects/:projectUuid/trash')
+  listTrash(@Param('projectUuid') projectUuid: string) {
+    return this.tasksService.listRecentlyDeleted(projectUuid);
+  }
+
   @Get('tasks/:uuid/subtasks')
   listSubtasks(@Param('uuid') uuid: string) {
     return this.tasksService.listSubtasks(uuid);

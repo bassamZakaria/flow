@@ -216,6 +216,46 @@ describe('Tasks — Delete', () => {
   });
 });
 
+describe('Tasks — Search + Trash/Restore', () => {
+  it('globalSearch returns comment-body matches', async () => {
+    const { project } = await seedProject('srchc');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'hello' });
+    await tasks.addComment(task.uuid, { content: 'unique-needle-string-abc' });
+    const res = await tasks.globalSearch('unique-needle');
+    expect(res.comments.length).toBeGreaterThanOrEqual(1);
+    expect(res.comments[0].taskUuid).toBe(task.uuid);
+  });
+
+  it('globalSearch resolves PRJ-N task keys', async () => {
+    const { project } = await seedProject('srchk');
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'keyed' });
+    const q = `${project.key}-${task.taskNumber}`;
+    const res = await tasks.globalSearch(q);
+    const uuids = res.tasks.map((t) => t.uuid);
+    expect(uuids).toContain(task.uuid);
+  });
+
+  it('listRecentlyDeleted only includes soft-deleted tasks', async () => {
+    const { project } = await seedProject('trash1');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    await tasks.remove(a.uuid);
+    const trash = await tasks.listRecentlyDeleted(project.uuid);
+    expect(trash.map((t) => t.uuid)).toContain(a.uuid);
+    expect(trash.map((t) => t.uuid)).not.toContain(b.uuid);
+  });
+
+  it('restore clears deletedAt and task reappears in findHydrated', async () => {
+    const { project } = await seedProject('rest1');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'R' });
+    await tasks.remove(a.uuid);
+    await expect(tasks.findHydrated(a.uuid)).rejects.toThrow();
+    await tasks.restore(a.uuid);
+    const back = await tasks.findHydrated(a.uuid);
+    expect(back).toBeTruthy();
+  });
+});
+
 describe('Tasks — Relationships (typed kind)', () => {
   it('addRelationship defaults kind to RELATES_TO', async () => {
     const { project } = await seedProject('relk1');

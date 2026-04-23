@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, In, Repository } from 'typeorm';
+import { Brackets, DataSource, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
 import { TaskAttachment } from '@/data-service/entities/task/task-attachment.entity';
@@ -315,11 +315,18 @@ export class TasksService {
   async globalSearch(q: string): Promise<{
     tasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; projectUuid: string; type: string; overallStatus: string; priority: string }>;
     projects: Array<{ uuid: string; name: string; key: string }>;
+    comments: Array<{ uuid: string; excerpt: string; taskUuid: string; taskTitle: string; taskNumber: number; projectKey: string; projectUuid: string; createdAt: string }>;
   }> {
-    if (!q || q.trim().length < 2) return { tasks: [], projects: [] };
-    const like = `%${q.trim()}%`;
+    const empty = { tasks: [], projects: [], comments: [] };
+    if (!q || q.trim().length < 2) return empty;
+    const trimmed = q.trim();
+    const like = `%${trimmed}%`;
 
-    const tasks = await this.taskRepo
+    // Match PRJ-123 style task keys — precise resolver.
+    const keyMatch = trimmed.match(/^([A-Za-z][A-Za-z0-9_]*)-(\d+)$/);
+    const numericMatch = /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+
+    const tasksQb = this.taskRepo
       .createQueryBuilder('t')
       .leftJoin('t.project', 'p')
       .select([
@@ -335,11 +342,18 @@ export class TasksService {
       .where(new Brackets((b) => {
         b.where('t.title LIKE :q', { q: like })
           .orWhere('t.description LIKE :q', { q: like });
+        if (numericMatch !== null) b.orWhere('t.task_number = :n', { n: numericMatch });
+        if (keyMatch) {
+          b.orWhere(new Brackets((bb) =>
+            bb.where('p.key = :k', { k: keyMatch[1].toUpperCase() })
+              .andWhere('t.task_number = :n2', { n2: Number(keyMatch[2]) }),
+          ));
+        }
       }))
       .andWhere('t.deleted_at IS NULL')
       .orderBy('t.updatedAt', 'DESC')
-      .limit(15)
-      .getRawMany();
+      .limit(15);
+    const tasks = await tasksQb.getRawMany();
 
     const projects = await this.dataSource
       .getRepository(Project)
@@ -352,7 +366,67 @@ export class TasksService {
       .limit(5)
       .getRawMany();
 
-    return { tasks, projects };
+    const commentsRows = await this.commentRepo
+      .createQueryBuilder('c')
+      .leftJoin('c.task', 't')
+      .leftJoin('t.project', 'p')
+      .select([
+        'c.uuid AS uuid',
+        'c.content AS content',
+        'c.created_at AS createdAt',
+        't.uuid AS taskUuid',
+        't.title AS taskTitle',
+        't.taskNumber AS taskNumber',
+        'p.key AS projectKey',
+        'p.uuid AS projectUuid',
+      ])
+      .where('c.content LIKE :q', { q: like })
+      .andWhere('c.deleted_at IS NULL')
+      .andWhere('t.deleted_at IS NULL')
+      .orderBy('c.created_at', 'DESC')
+      .limit(10)
+      .getRawMany();
+    const comments = commentsRows.map((r) => ({
+      uuid: r.uuid,
+      excerpt: String(r.content ?? '').slice(0, 200),
+      taskUuid: r.taskUuid,
+      taskTitle: r.taskTitle,
+      taskNumber: r.taskNumber,
+      projectKey: r.projectKey,
+      projectUuid: r.projectUuid,
+      createdAt: r.createdAt,
+    }));
+
+    return { tasks, projects, comments };
+  }
+
+  async listRecentlyDeleted(projectUuid: string, limit = 50): Promise<Task[]> {
+    const project = await this.projectsService.findByUuid(projectUuid);
+    return this.taskRepo.find({
+      where: { projectId: project.id, deletedAt: Not(IsNull()) } as FindOptionsWhere<Task>,
+      order: { deletedAt: 'DESC' },
+      take: Math.min(Math.max(limit, 1), 200),
+      withDeleted: true,
+    });
+  }
+
+  async restore(uuid: string): Promise<Task> {
+    const task = await this.taskRepo.findOne({ where: { uuid }, withDeleted: true });
+    if (!task) ExceptionUtility.notFound('Task', uuid);
+    if (!task!.deletedAt) ExceptionUtility.badRequest('Task is not deleted');
+    await this.taskRepo.recover(task!);
+    const restored = await this.taskRepo.findOne({ where: { uuid } });
+    if (!restored) ExceptionUtility.notFound('Task', uuid);
+    await this.activityService.log({
+      entityType: 'task',
+      entityId: restored!.id,
+      action: ActivityAction.Updated,
+      projectId: restored!.projectId,
+      oldValue: { deletedAt: task!.deletedAt },
+      newValue: { deletedAt: null },
+      metadata: { action: 'restore' },
+    });
+    return restored!;
   }
 
   async findByUuid(uuid: string): Promise<Task> {
