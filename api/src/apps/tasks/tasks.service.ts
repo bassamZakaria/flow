@@ -24,6 +24,7 @@ import { parseMentions } from './utils/parse-mentions';
 import { ProjectsService } from '../projects/projects.service';
 import { UsersService } from '../users/users.service';
 import {
+  BulkMoveTasksDto,
   BulkUpdateTasksDto,
   CreateChecklistDto,
   CreateChecklistItemDto,
@@ -978,6 +979,26 @@ export class TasksService {
       await this.remove(task.uuid);
     }
     return tasks.length;
+  }
+
+  async bulkMove(dto: BulkMoveTasksDto): Promise<number> {
+    if (dto.uuids.length === 0) return 0;
+    const tasks = await this.taskRepo.find({ where: { uuid: In(dto.uuids) } });
+    for (const task of tasks) {
+      // Reuse the single-task move which handles reparent + position + cycle
+      // guard + activity log atomically.
+      await this.move(task.uuid, { parentTaskUuid: dto.parentTaskUuid ?? null });
+    }
+    return tasks.length;
+  }
+
+  async removePermanently(uuid: string): Promise<void> {
+    const task = await this.taskRepo.findOne({ where: { uuid }, withDeleted: true });
+    if (!task) ExceptionUtility.notFound('Task', uuid);
+    if (!task!.deletedAt) {
+      ExceptionUtility.badRequest('Task must be soft-deleted before permanent removal');
+    }
+    await this.taskRepo.delete({ id: task!.id });
   }
 
   // -----------------------------------------------------------------------

@@ -216,6 +216,47 @@ describe('Tasks — Delete', () => {
   });
 });
 
+describe('Tasks — Bulk move + permanent delete', () => {
+  it('bulkMove reparents every uuid under the target', async () => {
+    const { project } = await seedProject('bm1');
+    const parent = await tasks.create({ projectUuid: project.uuid, title: 'parent' });
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    const count = await tasks.bulkMove({ uuids: [a.uuid, b.uuid], parentTaskUuid: parent.uuid });
+    expect(count).toBe(2);
+    const children = await tasks.listSubtasks(parent.uuid);
+    expect(children.map((c) => c.uuid).sort()).toEqual([a.uuid, b.uuid].sort());
+  });
+
+  it('bulkMove with parentTaskUuid=null promotes all to top level', async () => {
+    const { project } = await seedProject('bm2');
+    const parent = await tasks.create({ projectUuid: project.uuid, title: 'parent' });
+    const child = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'child',
+      parentTaskUuid: parent.uuid,
+    });
+    await tasks.bulkMove({ uuids: [child.uuid], parentTaskUuid: null });
+    const refetched = await tasks.findHydrated(child.uuid);
+    expect((refetched as { parentTaskId?: number | null }).parentTaskId ?? null).toBeNull();
+  });
+
+  it('removePermanently hard-deletes a soft-deleted task; row cannot be restored', async () => {
+    const { project } = await seedProject('pd1');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'gone' });
+    await tasks.remove(a.uuid);
+    await tasks.removePermanently(a.uuid);
+    // restore now fails because the row is gone.
+    await expect(tasks.restore(a.uuid)).rejects.toThrow();
+  });
+
+  it('removePermanently rejects a task that has not been soft-deleted', async () => {
+    const { project } = await seedProject('pd2');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'alive' });
+    await expect(tasks.removePermanently(a.uuid)).rejects.toThrow();
+  });
+});
+
 describe('Tasks — Search + Trash/Restore', () => {
   it('globalSearch returns comment-body matches', async () => {
     const { project } = await seedProject('srchc');
