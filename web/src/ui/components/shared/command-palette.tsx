@@ -188,7 +188,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
           title: p.name,
           subtitle: p.key,
           section: 'projects',
-          onSelect: () => navigate(`/board/${p.uuid}`),
+          onSelect: () => navigate(`/list/${p.uuid}`),
         });
       }
 
