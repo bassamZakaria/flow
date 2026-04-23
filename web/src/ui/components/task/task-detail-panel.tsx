@@ -846,7 +846,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
         {watcherList.map((u) => (
           <span
             key={u.uuid}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs dark:border-slate-600 dark:bg-slate-700"
+            className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 py-1 pl-1 pr-2.5 text-xs dark:border-slate-600 dark:bg-slate-700"
           >
             <Avatar name={`${u.firstName} ${u.lastName}`} size="sm" />
             <span className="text-slate-700 dark:text-slate-300">
@@ -854,7 +854,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
             </span>
             <button
               onClick={() => removeWatcher.mutate({ taskUuid, userUuid: u.uuid })}
-              className="ml-0.5 rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-500 dark:hover:bg-slate-600 dark:hover:text-red-400"
+              className="ml-0.5 rounded-full p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-500 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-slate-600 dark:hover:text-red-400"
               aria-label={`Remove watcher ${u.firstName}`}
             >
               <X size={12} />

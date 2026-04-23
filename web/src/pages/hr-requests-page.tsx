@@ -144,7 +144,14 @@ export function HrRequestsPage() {
         <EmptyState
           icon={Plane}
           title={tab === 'approvals' ? 'No pending approvals' : 'No requests yet'}
-          description={tab === 'mine' ? 'Create your first time-off request above.' : undefined}
+          description={tab === 'mine' ? "You haven't submitted any time-off requests yet." : undefined}
+          action={
+            tab === 'mine' ? (
+              <Button onClick={() => setCreateOpen(true)}>
+                <Plus size={14} /> New request
+              </Button>
+            ) : undefined
+          }
         />
       )}
 

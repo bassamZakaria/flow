@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Plus, Shield, Trash2 } from 'lucide-react';
+import { Plus, Shield, Trash2, Users } from 'lucide-react';
 import { PageHeader } from '@/ui/layouts/page-header';
+import { EmptyState } from '@/ui/components/shared/empty-state';
 import {
   useWorkspaceMembers,
   useAddWorkspaceMember,
@@ -125,9 +126,16 @@ export function MembersPage() {
       )}
 
       {!isLoading && (members ?? []).length === 0 && (
-        <Card className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
-          No members yet.
-        </Card>
+        <EmptyState
+          icon={Users}
+          title="No members yet"
+          description="Invite teammates to collaborate on this workspace."
+          action={
+            <Button onClick={() => setShowAdd(true)}>
+              <Plus size={14} /> Add first member
+            </Button>
+          }
+        />
       )}
 
       <div className="space-y-2">
