@@ -17,6 +17,7 @@ import {
   Plus,
   FileText,
   CornerDownLeft,
+  MessageSquare,
   Users,
   Kanban,
   User,
@@ -32,7 +33,7 @@ interface PaletteItem {
   icon: React.ReactNode;
   title: string;
   subtitle?: string;
-  section: 'tasks' | 'projects' | 'navigation' | 'actions';
+  section: 'tasks' | 'projects' | 'comments' | 'navigation' | 'actions';
   onSelect: () => void;
 }
 
@@ -192,6 +193,17 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         });
       }
 
+      for (const c of result.comments ?? []) {
+        items.push({
+          id: `comment-${c.uuid}`,
+          icon: <MessageSquare size={16} />,
+          title: c.excerpt,
+          subtitle: `${c.projectKey}-${c.taskNumber} · ${c.taskTitle}`,
+          section: 'comments',
+          onSelect: () => navigate(`/list/${c.projectUuid}?taskUuid=${c.taskUuid}`),
+        });
+      }
+
       setSearchResults(items);
       setSearching(false);
     }).catch(() => {
@@ -224,11 +236,13 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     const grouped: { label: string; items: PaletteItem[] }[] = [];
     const taskItems = allItems.filter((i) => i.section === 'tasks');
     const projectItems = allItems.filter((i) => i.section === 'projects');
+    const commentItems = allItems.filter((i) => i.section === 'comments');
     const navItems = allItems.filter((i) => i.section === 'navigation');
     const actionItems = allItems.filter((i) => i.section === 'actions');
 
     if (taskItems.length > 0) grouped.push({ label: 'Tasks', items: taskItems });
     if (projectItems.length > 0) grouped.push({ label: 'Projects', items: projectItems });
+    if (commentItems.length > 0) grouped.push({ label: 'Comments', items: commentItems });
     if (navItems.length > 0) grouped.push({ label: 'Navigation', items: navItems });
     if (actionItems.length > 0) grouped.push({ label: 'Actions', items: actionItems });
 
