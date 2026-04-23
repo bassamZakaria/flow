@@ -4,7 +4,6 @@ import clsx from 'clsx';
 import { GroupedPhase, LifecycleStepKey, PhaseType, TaskLifecycleStep } from '@/core/types/domain';
 import { Button } from '@/ui/primitives/button';
 import { Badge } from '../shared/badge';
-import { PreviousAttempts } from './previous-attempts';
 
 const PHASE_LABELS: Record<PhaseType, string> = {
   [PhaseType.Design]: 'Design',
@@ -104,10 +103,6 @@ export function PhaseSection({ phase, isCurrentPhase, renderStep, onBounceClick,
                 <RotateCcw size={12} /> Send back to Dev
               </Button>
             </div>
-          )}
-
-          {phase.phaseType === PhaseType.Development && phase.previousAttempts && (
-            <PreviousAttempts attempts={phase.previousAttempts} />
           )}
 
           {footer && (
