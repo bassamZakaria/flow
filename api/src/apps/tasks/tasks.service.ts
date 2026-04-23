@@ -896,6 +896,16 @@ export class TasksService {
     return tasks.length;
   }
 
+  async bulkRemove(uuids: string[]): Promise<number> {
+    if (uuids.length === 0) return 0;
+    const tasks = await this.taskRepo.find({ where: { uuid: In(uuids) } });
+    for (const task of tasks) {
+      // Reuse per-row remove so soft-delete + activity log stay consistent.
+      await this.remove(task.uuid);
+    }
+    return tasks.length;
+  }
+
   // -----------------------------------------------------------------------
   // Comments
   // -----------------------------------------------------------------------
@@ -1216,7 +1226,7 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Relationships (linked tasks — bidirectional, non-blocking)
   // -----------------------------------------------------------------------
-  async listRelationships(taskUuid: string): Promise<Array<{ uuid: string; label: string | null; task: Task }>> {
+  async listRelationships(taskUuid: string): Promise<Array<{ uuid: string; kind: 'RELATES_TO' | 'DUPLICATES'; label: string | null; task: Task }>> {
     const task = await this.findByUuid(taskUuid);
     const [asSource, asTarget] = await Promise.all([
       this.relationshipRepo.find({
@@ -1229,8 +1239,8 @@ export class TasksService {
       }),
     ]);
     return [
-      ...asSource.map((r) => ({ uuid: r.uuid, label: r.label ?? null, task: r.targetTask })),
-      ...asTarget.map((r) => ({ uuid: r.uuid, label: r.label ?? null, task: r.sourceTask })),
+      ...asSource.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.targetTask })),
+      ...asTarget.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.sourceTask })),
     ];
   }
 
@@ -1241,9 +1251,10 @@ export class TasksService {
 
     // Normalize: always store smaller id as source to avoid duplicate pairs
     const [sId, tId] = source.id < target.id ? [source.id, target.id] : [target.id, source.id];
+    const kind = dto.kind ?? 'RELATES_TO';
 
     const existing = await this.relationshipRepo.findOne({
-      where: { sourceTaskId: sId, targetTaskId: tId },
+      where: { sourceTaskId: sId, targetTaskId: tId, kind },
     });
     if (existing) return existing;
 
@@ -1251,6 +1262,7 @@ export class TasksService {
       this.relationshipRepo.create({
         sourceTaskId: sId,
         targetTaskId: tId,
+        kind,
         label: dto.label ?? null,
       }),
     );

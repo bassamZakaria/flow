@@ -217,8 +217,17 @@ export class CreateRelationshipDto {
   @UUIDField()
   targetTaskUuid!: string;
 
+  @IsIn(['RELATES_TO', 'DUPLICATES'])
+  @IsOptional()
+  kind?: 'RELATES_TO' | 'DUPLICATES';
+
   @StringField({ optional: true, maxLength: 64 })
   label?: string;
+}
+
+export class BulkRemoveTasksDto {
+  @IsUUID('4', { each: true })
+  uuids!: string[];
 }
 
 export class CreateDependencyDto {
