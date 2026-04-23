@@ -108,15 +108,13 @@ export function GanttPage() {
           { label: 'Gantt' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Gantt` }}
-        actions={
-          <>
-            <ViewSwitcher projectUuid={project.uuid} current="gantt" />
-            {flags.schedulerEnabled && (
-              <Button onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending} className="whitespace-nowrap shrink-0">
-                <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
-              </Button>
-            )}
-          </>
+        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="gantt" />}
+        primaryAction={
+          flags.schedulerEnabled ? (
+            <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
+              <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+            </Button>
+          ) : undefined
         }
       />
 

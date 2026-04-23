@@ -59,13 +59,11 @@ export function BoardPage() {
           { label: 'Board' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Board` }}
-        actions={
-          <>
-            <ViewSwitcher projectUuid={project.uuid} current="board" />
-            <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)} className="whitespace-nowrap shrink-0">
-              <Plus size={14} /> New task
-            </Button>
-          </>
+        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="board" />}
+        primaryAction={
+          <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
+            <Plus size={14} /> New task
+          </Button>
         }
       />
 

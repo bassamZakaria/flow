@@ -203,11 +203,11 @@ export function ListPage() {
           { label: 'List' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / List` }}
-        actions={
+        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="list" />}
+        tools={
           <>
-            <ViewSwitcher projectUuid={project.uuid} current="list" />
             <div className="relative" ref={colDropdownRef}>
-              <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)} className="whitespace-nowrap shrink-0">
+              <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)}>
                 <Columns size={14} /> <span className="hidden sm:inline">Columns</span>
               </Button>
               {colDropdownOpen && (
@@ -234,7 +234,6 @@ export function ListPage() {
               size="sm"
               onClick={toggleDensity}
               title={density === 'comfortable' ? 'Switch to compact' : 'Switch to comfortable'}
-              className="whitespace-nowrap shrink-0"
             >
               <AlignJustify size={14} /> <span className="hidden sm:inline">{density === 'compact' ? 'Compact' : 'Comfortable'}</span>
             </Button>
@@ -245,7 +244,6 @@ export function ListPage() {
               disabled={exporting}
               data-cy="export-csv-button"
               aria-label="Export all filtered tasks to CSV"
-              className="whitespace-nowrap shrink-0"
             >
               {exporting ? <Spinner size="sm" /> : <Download size={14} />}
               <span className="hidden sm:inline">
@@ -256,10 +254,12 @@ export function ListPage() {
                   : 'Export CSV'}
               </span>
             </Button>
-            <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)} className="whitespace-nowrap shrink-0">
-              <Plus size={14} /> New task
-            </Button>
           </>
+        }
+        primaryAction={
+          <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
+            <Plus size={14} /> New task
+          </Button>
         }
       />
 

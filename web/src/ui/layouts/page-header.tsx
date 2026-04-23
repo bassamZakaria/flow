@@ -7,21 +7,37 @@ interface Props {
   breadcrumbs: BreadcrumbItem[];
   /** Path + label used for the star toggle. Omit to hide the favorite control. */
   favorite?: { path: string; label: string };
-  /** Right-hand action cluster (view switcher, export, New task, etc). */
+  /** View switcher — always renders in the leftmost action slot. */
+  viewSwitcher?: ReactNode;
+  /** View-specific tool buttons (Columns, Density, Export, etc). Renders between the view switcher and the primary action. */
+  tools?: ReactNode;
+  /** The main page action (e.g. New task, Run scheduler). Always docks right-most with a divider before it. */
+  primaryAction?: ReactNode;
+  /** Free-form actions slot — use only when none of the specific slots apply. */
   actions?: ReactNode;
 }
 
 /**
- * Standard page header: a two-row block with breadcrumbs on top (small
- * grey trail) and the current page title below it in a larger weight,
- * flanked by a favorite star and the right-hand action cluster.
- * Matches ClickUp's view-header aesthetic.
+ * Standard page header with fixed action-slot positions so switching between
+ * views (Board → List → Calendar → Gantt) keeps the view switcher and primary
+ * action button visually pinned to the same positions. View-specific tools
+ * sit in the middle and can grow or shrink without pushing the New-task
+ * button around.
  */
-export function PageHeader({ breadcrumbs, favorite, actions }: Props) {
+export function PageHeader({
+  breadcrumbs,
+  favorite,
+  viewSwitcher,
+  tools,
+  primaryAction,
+  actions,
+}: Props) {
   const { isFavorite, addFavorite, removeFavorite } = useFavorites();
   const fav = favorite ? isFavorite(favorite.path) : false;
   const title = breadcrumbs[breadcrumbs.length - 1]?.label ?? '';
   const trail = breadcrumbs.slice(0, -1);
+
+  const hasSlotActions = viewSwitcher || tools || primaryAction;
 
   return (
     <div className="mb-4 border-b border-slate-200 pb-3 dark:border-slate-800">
@@ -46,7 +62,26 @@ export function PageHeader({ breadcrumbs, favorite, actions }: Props) {
             </button>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {hasSlotActions ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {viewSwitcher}
+            {tools && (
+              <div className="flex flex-wrap items-center gap-1">
+                {tools}
+              </div>
+            )}
+            {primaryAction && (
+              <>
+                {(viewSwitcher || tools) && (
+                  <span className="mx-1 hidden h-6 w-px bg-slate-200 sm:block dark:bg-slate-700" aria-hidden />
+                )}
+                {primaryAction}
+              </>
+            )}
+          </div>
+        ) : (
+          actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        )}
       </div>
     </div>
   );

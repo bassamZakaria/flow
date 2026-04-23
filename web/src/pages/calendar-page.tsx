@@ -298,13 +298,11 @@ export function CalendarPage() {
           { label: 'Calendar' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Calendar` }}
-        actions={
-          <>
-            <ViewSwitcher projectUuid={project.uuid} current="calendar" />
-            <Button size="sm" onClick={() => setShowCreate(true)} className="whitespace-nowrap shrink-0">
-              <Plus size={14} /> New task
-            </Button>
-          </>
+        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="calendar" />}
+        primaryAction={
+          <Button size="sm" onClick={() => setShowCreate(true)}>
+            <Plus size={14} /> New task
+          </Button>
         }
       />
 
