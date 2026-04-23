@@ -1,10 +1,11 @@
-import { useState, useRef, ReactNode } from 'react';
+import { useState, useRef } from 'react';
 import { MessageSquare, Send, Trash2, SmilePlus } from 'lucide-react';
 import { useComments, useAddComment, useRemoveComment } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useReactions } from '@/core/hooks/use-reactions';
 import { Avatar } from '../shared/avatar';
 import { MentionInput } from '../shared/mention-input';
+import { renderCommentBody } from '../shared/render-comment-body';
 import { Button } from '@/ui/primitives/button';
 import clsx from 'clsx';
 
@@ -24,32 +25,7 @@ function timeAgo(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString();
 }
 
-/** Parse comment text and render @mentions as styled spans. */
-function renderCommentContent(content: string): ReactNode[] {
-  const parts: ReactNode[] = [];
-  const regex = /@(\w+\s\w+)/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(content)) !== null) {
-    // Text before the mention
-    if (match.index > lastIndex) {
-      parts.push(content.slice(lastIndex, match.index));
-    }
-    // The mention itself
-    parts.push(
-      <span key={match.index} className="font-semibold text-brand-600 dark:text-brand-400">
-        @{match[1]}
-      </span>,
-    );
-    lastIndex = regex.lastIndex;
-  }
-  // Remaining text
-  if (lastIndex < content.length) {
-    parts.push(content.slice(lastIndex));
-  }
-  return parts;
-}
+const renderCommentContent = renderCommentBody;
 
 const REACTION_EMOJIS = ['\u{1F44D}', '\u{1F44E}', '\u{2764}\u{FE0F}', '\u{1F389}', '\u{1F604}', '\u{1F914}', '\u{1F440}', '\u{1F680}'];
 

@@ -19,6 +19,8 @@ import {
 } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '../activity/activity.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { parseMentions } from './utils/parse-mentions';
 import { ProjectsService } from '../projects/projects.service';
 import { UsersService } from '../users/users.service';
 import {
@@ -64,6 +66,7 @@ export class TasksService {
     private readonly usersService: UsersService,
     private readonly lifecycle: TaskLifecycleService,
     private readonly activityService: ActivityService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -428,8 +431,10 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
     const task = await this.findByUuid(uuid);
+    const prevAssigneeId = task.assigneeId ?? null;
+    const prevOverallStatus = task.overallStatus;
     const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
-    return this.dataSource.transaction(async (manager) => {
+    const saved = await this.dataSource.transaction(async (manager) => {
       if (dto.boardColumnUuid !== undefined) {
         const col = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
         if (!col) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
@@ -508,6 +513,37 @@ export class TasksService {
 
       return saved;
     });
+
+    // Notifications (post-commit so notification rows are never orphaned):
+    //   - Assignee flipped to a new non-null user → ASSIGNED_TO_ME.
+    //   - overallStatus changed → STATUS_CHANGED_ON_WATCHED to each watcher.
+    // actorId is currently unknown at this layer; the controller doesn't
+    // forward @CurrentUser through update(). That leaves these as system
+    // notifications, which is still useful — the recipient sees the what.
+    if (saved.assigneeId && saved.assigneeId !== prevAssigneeId) {
+      await this.notifications.notifyMany([saved.assigneeId], 'ASSIGNED_TO_ME', {
+        entityType: 'task',
+        entityId: saved.id,
+        entityUuid: saved.uuid,
+        projectId: saved.projectId,
+        payload: { title: saved.title },
+      });
+    }
+    if (dto.overallStatus !== undefined && saved.overallStatus !== prevOverallStatus) {
+      const watchers = await this.listWatchers(saved.uuid);
+      const watcherIds = watchers.map((w) => w.id);
+      if (watcherIds.length) {
+        await this.notifications.notifyMany(watcherIds, 'STATUS_CHANGED_ON_WATCHED', {
+          entityType: 'task',
+          entityId: saved.id,
+          entityUuid: saved.uuid,
+          projectId: saved.projectId,
+          payload: { oldStatus: prevOverallStatus, newStatus: saved.overallStatus, title: saved.title },
+        });
+      }
+    }
+
+    return saved;
   }
 
   private async spawnRecurrence(
@@ -877,8 +913,8 @@ export class TasksService {
     const author = dto.authorUuid ? await this.usersService.findByUuid(dto.authorUuid) : null;
     // PR5+PR8: persist the comment and the activity row inside a single tx so a
     // crashed log call can't leave a comment with no matching audit entry.
-    return this.dataSource.transaction(async (manager) => {
-      const saved = await manager.save(
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const row = await manager.save(
         TaskComment,
         manager.create(TaskComment, {
           taskId: task.id,
@@ -888,15 +924,51 @@ export class TasksService {
       );
       await this.activityService.log({
         entityType: 'task_comment',
-        entityId: saved.id,
+        entityId: row.id,
         action: ActivityAction.Commented,
         actorId: author?.id ?? null,
         projectId: task.projectId,
-        newValue: { taskUuid, content: saved.content },
+        newValue: { taskUuid, content: row.content },
         metadata: { taskId: task.id },
       });
-      return saved;
+      return row;
     });
+
+    // Notifications: mentions fan out to each referenced user; watchers of the
+    // task also learn that a new comment landed. Dedup so a mentioned watcher
+    // gets a MENTION (the stronger signal) and not a duplicate COMMENT_ON_WATCHED.
+    const mentionUuids = parseMentions(saved.content);
+    const mentionedUsers = mentionUuids.length
+      ? await this.usersService.findByUuids(mentionUuids)
+      : [];
+    const mentionedIds = mentionedUsers.map((u) => u.id);
+    if (mentionedIds.length) {
+      await this.notifications.notifyMany(mentionedIds, 'MENTION', {
+        actorId: author?.id ?? null,
+        entityType: 'task',
+        entityId: task.id,
+        entityUuid: task.uuid,
+        projectId: task.projectId,
+        payload: { commentUuid: saved.uuid, excerpt: saved.content.slice(0, 200) },
+      });
+    }
+
+    const watchers = await this.listWatchers(task.uuid);
+    const watcherIds = watchers
+      .map((w) => w.id)
+      .filter((id) => !mentionedIds.includes(id));
+    if (watcherIds.length) {
+      await this.notifications.notifyMany(watcherIds, 'COMMENT_ON_WATCHED', {
+        actorId: author?.id ?? null,
+        entityType: 'task',
+        entityId: task.id,
+        entityUuid: task.uuid,
+        projectId: task.projectId,
+        payload: { commentUuid: saved.uuid, excerpt: saved.content.slice(0, 200) },
+      });
+    }
+
+    return saved;
   }
 
   async updateComment(uuid: string, dto: UpdateCommentDto): Promise<TaskComment> {

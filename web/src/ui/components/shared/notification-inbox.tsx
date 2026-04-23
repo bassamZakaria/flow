@@ -1,99 +1,62 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
-  ArrowRightLeft,
+  AtSign,
   Bell,
   CheckCircle2,
-  Edit3,
+  Eye,
   MessageSquare,
-  Plus,
-  Tag,
   UserPlus,
 } from 'lucide-react';
-import { activityApi, ActivityEntry } from '@/core/api/endpoints/activity.api';
+import {
+  useMarkAllNotificationsRead,
+  useMarkNotificationRead,
+  useNotifications,
+  useUnreadCount,
+} from '@/core/hooks/use-notifications';
+import type { Notification, NotificationType } from '@/core/api/endpoints/notifications.api';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
-import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
-import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { Avatar } from './avatar';
 
-const LAST_READ_KEY = 'fp-notifications-last-read';
-
-function getLastRead(): number {
-  try {
-    return parseInt(localStorage.getItem(LAST_READ_KEY) || '0', 10) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function actionIcon(action: string) {
-  switch (action) {
-    case 'CREATED':
-      return <Plus size={14} className="text-green-500" />;
-    case 'STATUS_CHANGED':
-      return <ArrowRightLeft size={14} className="text-blue-500" />;
-    case 'ASSIGNED':
-    case 'UNASSIGNED':
-      return <UserPlus size={14} className="text-purple-500" />;
-    case 'COMMENTED':
+function typeIcon(type: NotificationType) {
+  switch (type) {
+    case 'MENTION':
+      return <AtSign size={14} className="text-brand-500" />;
+    case 'COMMENT_ON_WATCHED':
       return <MessageSquare size={14} className="text-amber-500" />;
-    case 'COMPLETED':
+    case 'ASSIGNED_TO_ME':
+      return <UserPlus size={14} className="text-purple-500" />;
+    case 'STATUS_CHANGED_ON_WATCHED':
       return <CheckCircle2 size={14} className="text-green-500" />;
-    case 'UPDATED':
-    case 'FIELD_CHANGED':
-      return <Edit3 size={14} className="text-slate-500" />;
-    case 'TAGGED':
-    case 'LABEL_ADDED':
-    case 'LABEL_REMOVED':
-      return <Tag size={14} className="text-pink-500" />;
+    case 'WATCHER_ADDED':
+      return <Eye size={14} className="text-slate-500" />;
     default:
       return <Activity size={14} className="text-slate-400" />;
   }
 }
 
-function humanize(s: string): string {
-  return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function describeAction(
-  action: string,
-  oldValue?: string | null,
-  newValue?: string | null,
-  metadata?: Record<string, unknown> | null,
-): string {
-  switch (action) {
-    case 'CREATED':
-      return 'created a task';
-    case 'STATUS_CHANGED':
-      if (oldValue && newValue) return `changed status from ${humanize(oldValue)} to ${humanize(newValue)}`;
-      if (newValue) return `set status to ${humanize(newValue)}`;
-      return 'changed the status';
-    case 'ASSIGNED':
-      return newValue ? `assigned to ${newValue}` : 'assigned a user';
-    case 'UNASSIGNED':
-      return oldValue ? `unassigned ${oldValue}` : 'removed an assignee';
-    case 'COMMENTED':
-      return 'added a comment';
-    case 'COMPLETED':
-      return 'marked as completed';
-    case 'UPDATED':
-    case 'FIELD_CHANGED': {
-      const field = metadata?.field as string | undefined;
-      if (field) {
-        if (oldValue && newValue) return `changed ${humanize(field)} from "${oldValue}" to "${newValue}"`;
-        if (newValue) return `set ${humanize(field)} to "${newValue}"`;
-        return `updated ${humanize(field)}`;
+function describe(entry: Notification): string {
+  let payload: Record<string, unknown> = {};
+  try {
+    payload = entry.payload ? JSON.parse(entry.payload) : {};
+  } catch { /* ignore */ }
+  switch (entry.type) {
+    case 'MENTION':
+      return `mentioned you in a comment${payload.excerpt ? `: "${String(payload.excerpt).slice(0, 80)}"` : ''}`;
+    case 'COMMENT_ON_WATCHED':
+      return 'commented on a task you watch';
+    case 'ASSIGNED_TO_ME':
+      return payload.title ? `assigned you to "${payload.title}"` : 'assigned a task to you';
+    case 'STATUS_CHANGED_ON_WATCHED':
+      if (payload.oldStatus && payload.newStatus) {
+        return `moved ${payload.title ?? 'a task'} from ${payload.oldStatus} → ${payload.newStatus}`;
       }
-      return 'updated a task';
-    }
-    case 'LABEL_ADDED':
-      return newValue ? `added label "${newValue}"` : 'added a label';
-    case 'LABEL_REMOVED':
-      return oldValue ? `removed label "${oldValue}"` : 'removed a label';
+      return 'changed status on a task you watch';
+    case 'WATCHER_ADDED':
+      return 'added you as a watcher';
     default:
-      return humanize(action).toLowerCase();
+      return entry.type;
   }
 }
 
@@ -111,51 +74,24 @@ function timeAgo(dateStr: string): string {
 
 export function NotificationInbox() {
   const [open, setOpen] = useState(false);
-  const [lastRead, setLastRead] = useState(getLastRead);
-
   const close = useCallback(() => setOpen(false), []);
   const panelRef = useClickOutside<HTMLDivElement>(close, open);
 
-  const { data, refetch, isFetching } = useQuery({
-    queryKey: ['notifications'],
-    queryFn: () => activityApi.list({ pageSize: 20 }),
-    refetchInterval: 10_000,
-  });
+  const { data, refetch, isFetching } = useNotifications({ pageSize: 20 });
+  const { data: unread } = useUnreadCount();
+  const markRead = useMarkNotificationRead();
+  const markAllRead = useMarkAllNotificationsRead();
 
-  // Resolve projectUuid from cached projects when the backend doesn't send it.
-  const { workspace } = useCurrentWorkspace();
-  const { data: projectsData } = useProjectsForWorkspace(workspace?.uuid);
-  const projectIdToUuid = useMemo(() => {
-    const map = new Map<number, string>();
-    for (const p of projectsData?.items ?? []) map.set(p.id, p.uuid);
-    return map;
-  }, [projectsData]);
+  const items: Notification[] = data?.items ?? [];
+  const unreadCount = unread?.count ?? 0;
 
-  const items: ActivityEntry[] = data?.items ?? [];
-  const unreadCount = items.filter((i) => new Date(i.createdAt).getTime() > lastRead).length;
-
-  function markAllRead() {
-    if (unreadCount === 0) return;
-    const now = Date.now();
-    localStorage.setItem(LAST_READ_KEY, String(now));
-    setLastRead(now);
-  }
-
-  function resolveLink(entry: ActivityEntry): string | null {
-    if (entry.entityType !== 'TASK') return null;
-    const projectUuid =
-      entry.projectUuid ??
-      (entry.projectId != null ? projectIdToUuid.get(entry.projectId) : undefined);
-    if (!projectUuid) return null;
-    const taskUuid = entry.entityUuid;
-    return taskUuid
-      ? `/list/${projectUuid}?taskUuid=${taskUuid}`
-      : `/list/${projectUuid}`;
+  function resolveLink(entry: Notification): string | null {
+    if (entry.entityType !== 'task' || !entry.projectUuid || !entry.entityUuid) return null;
+    return `/list/${entry.projectUuid}?taskUuid=${entry.entityUuid}`;
   }
 
   return (
     <div className="relative" ref={panelRef}>
-      {/* Bell button */}
       <button
         onClick={() => setOpen((v) => !v)}
         className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
@@ -169,13 +105,18 @@ export function NotificationInbox() {
         )}
       </button>
 
-      {/* Dropdown panel */}
       {open && (
         <div className="fixed inset-x-4 top-14 z-50 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 w-auto sm:w-[380px] rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900">
-          {/* Header */}
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-slate-700">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Notifications</h3>
             <div className="flex items-center gap-2">
+              <Link
+                to="/inbox"
+                onClick={close}
+                className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              >
+                Open inbox →
+              </Link>
               <button
                 onClick={() => refetch()}
                 disabled={isFetching}
@@ -187,18 +128,16 @@ export function NotificationInbox() {
                 <Activity size={14} className={isFetching ? 'animate-pulse' : undefined} />
               </button>
               <button
-                onClick={markAllRead}
-                disabled={unreadCount === 0}
-                aria-disabled={unreadCount === 0}
+                onClick={() => markAllRead.mutate()}
+                disabled={unreadCount === 0 || markAllRead.isPending}
                 data-cy="notifications-mark-all-read"
-                className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:text-slate-400 dark:text-brand-400 dark:hover:text-brand-300 dark:disabled:text-slate-500"
+                className="text-xs font-medium text-brand-600 hover:text-brand-700 disabled:cursor-not-allowed disabled:text-slate-400 dark:text-brand-400 dark:hover:text-brand-300 dark:disabled:text-slate-500"
               >
                 Mark all read
               </button>
             </div>
           </div>
 
-          {/* List */}
           <div className="max-h-[480px] overflow-y-auto">
             {items.length === 0 && (
               <div className="flex flex-col items-center gap-2 px-4 py-10">
@@ -208,7 +147,7 @@ export function NotificationInbox() {
             )}
 
             {items.map((entry) => {
-              const isUnread = new Date(entry.createdAt).getTime() > lastRead;
+              const isUnread = !entry.readAt;
               const actorName = entry.actor
                 ? `${entry.actor.firstName} ${entry.actor.lastName}`
                 : 'System';
@@ -216,28 +155,21 @@ export function NotificationInbox() {
 
               const rowContent = (
                 <>
-                  {/* Unread dot */}
                   <div className="flex w-2 shrink-0 items-start pt-2">
-                    {isUnread && (
-                      <span className="h-2 w-2 rounded-full bg-brand-500" />
-                    )}
+                    {isUnread && <span className="h-2 w-2 rounded-full bg-brand-500" />}
                   </div>
-
-                  {/* Action icon */}
                   <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800">
-                    {actionIcon(entry.action)}
+                    {typeIcon(entry.type)}
                   </div>
-
-                  {/* Content */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <Avatar name={actorName} size="sm" />
+                      <Avatar name={actorName} src={entry.actor?.avatarUrl ?? undefined} size="sm" />
                       <span className="text-xs font-medium text-slate-900 dark:text-slate-100">
                         {actorName}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                      {describeAction(entry.action, entry.oldValue, entry.newValue, entry.metadata)}
+                      {describe(entry)}
                     </p>
                     <span className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
                       {timeAgo(entry.createdAt)}
@@ -246,15 +178,22 @@ export function NotificationInbox() {
                 </>
               );
 
+              const onClick = () => {
+                if (isUnread) markRead.mutate(entry.uuid);
+                setOpen(false);
+              };
+
               if (href) {
                 return (
                   <Link
                     key={entry.uuid}
                     to={href}
-                    onClick={() => setOpen(false)}
+                    onClick={onClick}
                     data-cy="notification-row"
                     data-notification-link="true"
-                    className="flex gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none dark:border-slate-800 dark:hover:bg-slate-800/50 dark:focus:bg-slate-800"
+                    className={`flex gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none dark:border-slate-800 dark:hover:bg-slate-800/50 dark:focus:bg-slate-800 ${
+                      isUnread ? '' : 'opacity-70'
+                    }`}
                   >
                     {rowContent}
                   </Link>
@@ -264,7 +203,10 @@ export function NotificationInbox() {
                 <div
                   key={entry.uuid}
                   data-cy="notification-row"
-                  className="flex cursor-default gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-slate-800"
+                  className={`flex cursor-default gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0 dark:border-slate-800 ${
+                    isUnread ? '' : 'opacity-70'
+                  }`}
+                  onClick={onClick}
                 >
                   {rowContent}
                 </div>

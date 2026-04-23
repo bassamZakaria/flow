@@ -130,12 +130,14 @@ export function MentionInput({ value, onChange, placeholder, className, onSubmit
       const atIdx = before.lastIndexOf('@');
       if (atIdx === -1) return;
 
-      const mention = `@${user.firstName} ${user.lastName} `;
+      // Canonical token form so the backend parseMentions util detects this
+      // as a real user mention and fans out a notification.
+      const displayName = `${user.firstName} ${user.lastName}`.trim();
+      const mention = `@[${displayName}](${user.uuid}) `;
       const newValue = value.slice(0, atIdx) + mention + value.slice(cursorPos);
       onChange(newValue);
       setMentionQuery(null);
 
-      // Restore focus and cursor position
       requestAnimationFrame(() => {
         textarea.focus();
         const newPos = atIdx + mention.length;

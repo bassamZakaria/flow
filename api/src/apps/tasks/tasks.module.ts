@@ -18,6 +18,7 @@ import { TasksService } from './tasks.service';
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { ProjectsModule } from '../projects/projects.module';
 import { UsersModule } from '../users/users.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { UsersModule } from '../users/users.module';
     ]),
     ProjectsModule,
     UsersModule,
+    NotificationsModule,
   ],
   controllers: [TasksController],
   providers: [TasksService, TaskLifecycleService],
