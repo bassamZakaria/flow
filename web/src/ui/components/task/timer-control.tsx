@@ -167,7 +167,7 @@ export function TimerControl({
               >
                 <option value="">Select a target...</option>
                 {LIFECYCLE_STEP_ORDER.filter(
-                  (s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Done,
+                  (s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Deployed,
                 ).map((k) => (
                   <option key={k} value={`step:${k}`}>
                     {humanizeStatus(k)}

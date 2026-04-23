@@ -541,7 +541,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         </span>
       </div>
 
-      {!isPendingStep && step.stepKey !== LifecycleStepKey.Done && (
+      {!isPendingStep && step.stepKey !== LifecycleStepKey.Deployed && (
         editingEstimate ? (
           <Input
             data-cy="lifecycle-step-estimate-input"
@@ -582,7 +582,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} src={step.assignee.avatarUrl} size="sm" />
       )}
 
-      {!isActive && step.stepKey !== LifecycleStepKey.Done && (
+      {!isActive && step.stepKey !== LifecycleStepKey.Deployed && (
         <button
           onClick={() => transition.mutate({ taskUuid, toStep: step.stepKey })}
           disabled={transition.isPending}
@@ -592,15 +592,15 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep }: {
         </button>
       )}
 
-      {isActive && step.stepKey !== LifecycleStepKey.Done && (
+      {isActive && step.stepKey !== LifecycleStepKey.Deployed && (
         <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
       )}
 
-      {step.stepKey === LifecycleStepKey.Done && !isDone && (
+      {step.stepKey === LifecycleStepKey.Deployed && !isDone && (
         <Button
           size="sm"
           variant="primary"
-          onClick={() => transition.mutate({ taskUuid, toStep: LifecycleStepKey.Done })}
+          onClick={() => transition.mutate({ taskUuid, toStep: LifecycleStepKey.Deployed })}
           disabled={transition.isPending}
           className="shrink-0 whitespace-nowrap text-xs"
         >

@@ -37,7 +37,8 @@ export enum LifecycleStepKey {
   FixReviewComments = 'FIX_REVIEW_COMMENTS',
   PendingDemo = 'PENDING_DEMO',
   Demo = 'DEMO',
-  Done = 'DONE',
+  PendingDeployment = 'PENDING_DEPLOYMENT',
+  Deployed = 'DEPLOYED',
 }
 
 export enum LifecycleStepStatus {
@@ -57,6 +58,7 @@ export const PENDING_STEPS: LifecycleStepKey[] = [
   LifecycleStepKey.PendingPrReview,
   LifecycleStepKey.PendingFixReviewComments,
   LifecycleStepKey.PendingDemo,
+  LifecycleStepKey.PendingDeployment,
 ];
 
 export enum PhaseType {
@@ -268,6 +270,9 @@ export interface Task {
   subtasks?: Task[];
   subtaskCount?: number;
   recurrence?: string | null;
+  deployedVersion?: string | null;
+  deployedAt?: string | null;
+  currentLifecycleStep?: { stepKey: LifecycleStepKey; attemptNumber: number } | null;
 }
 
 export interface TaskRecurrence {
