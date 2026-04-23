@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { importApi, ImportResult } from '@/core/api/endpoints/import.api';
+import { PageHeader } from '@/ui/layouts/page-header';
 
 const MAX_UPLOAD_MB = 25;
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
@@ -53,8 +54,8 @@ export function ImportPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Import from ClickUp</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        <PageHeader breadcrumbs={[{ label: 'Import from ClickUp' }]} />
+        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
           Upload a ClickUp JSON export. Re-importing is safe — FlowPilot will update existing entities by their ClickUp ID.
         </p>
       </div>

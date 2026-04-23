@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plane, Plus } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Select, Textarea } from '@/ui/primitives/input';
@@ -95,19 +96,16 @@ export function HrRequestsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-            <Plane size={20} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">My Time Off</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Request, track, and manage vacations.</p>
-          </div>
-        </div>
-        <Button onClick={() => setCreateOpen(true)} className="whitespace-nowrap shrink-0">
-          <Plus size={16} aria-hidden="true" /> New request
-        </Button>
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'My Time Off' }]}
+          primaryAction={
+            <Button onClick={() => setCreateOpen(true)} className="whitespace-nowrap shrink-0">
+              <Plus size={16} aria-hidden="true" /> New request
+            </Button>
+          }
+        />
+        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">Request, track, and manage vacations.</p>
       </div>
 
       <div className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">

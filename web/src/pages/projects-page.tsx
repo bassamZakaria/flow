@@ -30,6 +30,7 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Input, Select } from '@/ui/primitives/input';
 import { EmptyState } from '@/ui/components/shared/empty-state';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageHeader } from '@/ui/layouts/page-header';
 
 // ---------------------------------------------------------------------------
 // Main page
@@ -63,26 +64,29 @@ export function ProjectsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Projects</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {primaryWorkspace
-              ? `Workspace: ${primaryWorkspace.name}`
-              : 'Create a workspace to get started'}
-          </p>
-        </div>
-        {primaryWorkspace && (
-          <div className="flex gap-2">
-            <Button variant="secondary" data-cy="new-space-button" onClick={() => setShowCreateSpace(true)}>
-              <Layers size={16} /> New space
-            </Button>
-            <Button data-cy="new-project-button" onClick={() => setShowCreateProject({})}>
-              <Plus size={16} /> New project
-            </Button>
-          </div>
-        )}
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Projects' }]}
+          tools={
+            primaryWorkspace ? (
+              <Button variant="secondary" data-cy="new-space-button" onClick={() => setShowCreateSpace(true)}>
+                <Layers size={16} /> New space
+              </Button>
+            ) : undefined
+          }
+          primaryAction={
+            primaryWorkspace ? (
+              <Button data-cy="new-project-button" onClick={() => setShowCreateProject({})}>
+                <Plus size={16} /> New project
+              </Button>
+            ) : undefined
+          }
+        />
+        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
+          {primaryWorkspace
+            ? `Workspace: ${primaryWorkspace.name}`
+            : 'Create a workspace to get started'}
+        </p>
       </div>
 
       {/* No workspace */}

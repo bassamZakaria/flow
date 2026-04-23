@@ -36,6 +36,7 @@ import { Badge } from '@/ui/components/shared/badge';
 import { EmptyState } from '@/ui/components/shared/empty-state';
 import { Skeleton } from '@/ui/components/shared/skeleton';
 import { useToast } from '@/ui/components/shared/toast';
+import { PageHeader } from '@/ui/layouts/page-header';
 
 const SQUAD_COLORS = [
   '#6366F1', '#EC4899', '#F59E0B', '#10B981', '#3B82F6',
@@ -605,24 +606,18 @@ export function SquadsPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400">
-            <Users2 size={20} />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">
-              Squads &amp; Teams
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Organize your team into squads — move members easily between them
-            </p>
-          </div>
-        </div>
-        <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
-          <Plus size={14} /> New Squad
-        </Button>
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Squads & Teams' }]}
+          primaryAction={
+            <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
+              <Plus size={14} /> New Squad
+            </Button>
+          }
+        />
+        <p className="-mt-2 text-sm text-slate-500 dark:text-slate-400">
+          Organize your team into squads — move members easily between them
+        </p>
       </div>
 
       {/* Search bar (only if squads exist) */}

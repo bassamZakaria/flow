@@ -13,6 +13,7 @@ import {
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import { apiClient } from '@/core/api/client';
 import {
   EstimateVsActualItem,
@@ -201,15 +202,7 @@ export function TimesheetsPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-5">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-500/10 text-brand-400">
-            <Clock size={20} />
-          </div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Timesheets</h1>
-        </div>
-      </div>
+      <PageHeader breadcrumbs={[{ label: 'Timesheets' }]} />
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">

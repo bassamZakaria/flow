@@ -8,6 +8,7 @@ import { Button } from '@/ui/primitives/button';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { DateField } from '@/ui/components/shared/form-fields';
 import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageHeader } from '@/ui/layouts/page-header';
 import { formatDuration } from '@/core/utils/formatters';
 
 interface AutoNarrative {
@@ -136,9 +137,23 @@ export function StandupPage() {
       </aside>
 
       <div className="space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Daily Standup Summary' }]}
+        primaryAction={
+          <Button
+            onClick={() => {
+              setViewingReport(null);
+              void qc.invalidateQueries({ queryKey: ['standup-generate', ws.uuid, reportDate] });
+            }}
+            disabled={generateQuery.isFetching}
+            className="whitespace-nowrap shrink-0"
+          >
+            {generateQuery.isFetching ? 'Regenerating…' : 'Regenerate'}
+          </Button>
+        }
+      />
       <Card className="p-6">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Daily Standup Summary</h1>
-        <div className="mt-1 flex items-center gap-2 text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
           <CalendarClock size={16} />
           <span>{report?.fullDate ?? new Date(reportDate).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
         </div>
@@ -156,16 +171,6 @@ export function StandupPage() {
               ariaLabel="Report date"
             />
           </div>
-          <Button
-            onClick={() => {
-              setViewingReport(null);
-              void qc.invalidateQueries({ queryKey: ['standup-generate', ws.uuid, reportDate] });
-            }}
-            disabled={generateQuery.isFetching}
-            className="whitespace-nowrap shrink-0"
-          >
-            {generateQuery.isFetching ? 'Regenerating…' : 'Regenerate'}
-          </Button>
         </div>
       </Card>
 

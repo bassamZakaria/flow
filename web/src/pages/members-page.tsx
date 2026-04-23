@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Plus, Shield, Trash2, Users } from 'lucide-react';
+import { Plus, Shield, Trash2 } from 'lucide-react';
+import { PageHeader } from '@/ui/layouts/page-header';
 import {
   useWorkspaceMembers,
   useAddWorkspaceMember,
@@ -61,18 +62,14 @@ export function MembersPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-            <Users size={20} />
-          </div>
-          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Workspace Members</h1>
-          <span className="text-sm text-slate-500 dark:text-slate-400">({(members ?? []).length})</span>
-        </div>
-        <Button size="sm" onClick={() => setShowAdd(true)}>
-          <Plus size={14} /> Add member
-        </Button>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: `Workspace Members (${(members ?? []).length})` }]}
+        primaryAction={
+          <Button size="sm" onClick={() => setShowAdd(true)}>
+            <Plus size={14} /> Add member
+          </Button>
+        }
+      />
 
       {(members ?? []).length > 5 && (
         <Input
