@@ -13,6 +13,28 @@ export function useViewsForProject(projectUuid: string | undefined) {
   });
 }
 
+export function useViewsForWorkspace(workspaceUuid: string | undefined) {
+  return useQuery({
+    queryKey: ['views', 'workspace', workspaceUuid],
+    queryFn: () => viewsApi.listForWorkspace(workspaceUuid!),
+    enabled: !!workspaceUuid,
+  });
+}
+
+export function useCreateWorkspaceView() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ workspaceUuid, ...body }: CreateViewBody & { workspaceUuid: string }) =>
+      viewsApi.createForWorkspace(workspaceUuid, body),
+    onSuccess: (data) => {
+      void qc.invalidateQueries({ queryKey: ['views'], refetchType: 'all' });
+      success(`Workspace view "${data.name}" created`);
+    },
+    onError: (e: Error) => error(e.message),
+  });
+}
+
 export function useView(uuid: string | undefined) {
   return useQuery({
     queryKey: ['views', 'single', uuid],

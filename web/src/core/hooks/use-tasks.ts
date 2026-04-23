@@ -13,6 +13,14 @@ export function useTasksForProject(projectUuid: string | undefined, params?: Lis
   });
 }
 
+export function useTasksForWorkspace(workspaceUuid: string | undefined, params?: ListTasksParams) {
+  return useQuery({
+    queryKey: ['tasks', 'workspace', workspaceUuid, params],
+    queryFn: () => tasksApi.listForWorkspace(workspaceUuid!, params),
+    enabled: !!workspaceUuid,
+  });
+}
+
 export function useTask(taskUuid: string | undefined) {
   return useQuery({
     queryKey: ['task', taskUuid],

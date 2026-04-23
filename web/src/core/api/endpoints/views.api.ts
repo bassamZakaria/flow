@@ -34,6 +34,13 @@ export const viewsApi = {
   create: async (projectUuid: string, body: CreateViewBody): Promise<SavedView> => {
     return parse(await apiClient.post<RawSavedView>(`/projects/${projectUuid}/views`, body));
   },
+  listForWorkspace: async (workspaceUuid: string): Promise<SavedView[]> => {
+    const raw = await apiClient.get<RawSavedView[]>(`/workspaces/${workspaceUuid}/views`);
+    return raw.map(parse);
+  },
+  createForWorkspace: async (workspaceUuid: string, body: CreateViewBody): Promise<SavedView> => {
+    return parse(await apiClient.post<RawSavedView>(`/workspaces/${workspaceUuid}/views`, body));
+  },
   update: async (uuid: string, body: UpdateViewBody): Promise<SavedView> => {
     return parse(await apiClient.patch<RawSavedView>(`/views/${uuid}`, body));
   },
