@@ -140,6 +140,9 @@ export class ListTasksDto extends PaginationDto {
   @UUIDField({ optional: true })
   parentTaskUuid?: string;
 
+  @BooleanField({ optional: true })
+  topLevelOnly?: boolean;
+
   @EnumField(() => PhaseType, { optional: true })
   phase?: PhaseType;
 

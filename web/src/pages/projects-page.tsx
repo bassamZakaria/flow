@@ -333,8 +333,8 @@ function FolderNode({
 
 function ProjectRow({ project: p, indent }: { project: Project; indent: number }) {
   const { isFavorite, addFavorite, removeFavorite } = useFavorites();
-  const boardPath = `/board/${p.uuid}`;
-  const fav = isFavorite(boardPath);
+  const projectPath = `/list/${p.uuid}`;
+  const fav = isFavorite(projectPath);
 
   const paddingLeft = indent === 1 ? 'pl-6 sm:pl-10' : 'pl-10 sm:pl-20';
 
@@ -349,7 +349,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
         aria-hidden
       />
       <Link
-        to={boardPath}
+        to={projectPath}
         className="flex-1 truncate text-sm text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
       >
         {p.name}
@@ -388,7 +388,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
         </Link>
         <button
           onClick={() =>
-            fav ? removeFavorite(boardPath) : addFavorite(`${p.name} / Board`, boardPath)
+            fav ? removeFavorite(projectPath) : addFavorite(`${p.name} / List`, projectPath)
           }
           className="rounded p-1.5 sm:p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
           aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
@@ -417,8 +417,8 @@ function ProjectCard({
   const taskCount = tasksData?.meta?.total ?? 0;
 
   const { isFavorite, addFavorite, removeFavorite } = useFavorites();
-  const boardPath = `/board/${p.uuid}`;
-  const fav = isFavorite(boardPath);
+  const projectPath = `/list/${p.uuid}`;
+  const fav = isFavorite(projectPath);
 
   return (
     <Card className="p-4 transition-shadow hover:shadow-md">
@@ -432,7 +432,7 @@ function ProjectCard({
         <div className="flex items-center gap-1.5">
           <button
             onClick={() =>
-              fav ? removeFavorite(boardPath) : addFavorite(`${p.name} / Board`, boardPath)
+              fav ? removeFavorite(projectPath) : addFavorite(`${p.name} / List`, projectPath)
             }
             className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
             aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}

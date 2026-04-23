@@ -12,6 +12,7 @@ export interface ListTasksParams {
   phase?: PhaseType | string;
   assigneeUuid?: string;
   parentTaskUuid?: string;
+  topLevelOnly?: boolean;
   projectUuid?: string;
   q?: string;
   page?: number;

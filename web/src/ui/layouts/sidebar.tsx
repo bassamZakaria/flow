@@ -360,12 +360,12 @@ function SidebarProjectItem({
   currentPath: string;
   indent: number;
 }) {
-  const href = `/board/${project.uuid}`;
+  const href = `/list/${project.uuid}`;
   const active =
-    currentPath === href ||
-    currentPath === `/list/${project.uuid}` ||
-    currentPath === `/gantt/${project.uuid}` ||
-    currentPath === `/calendar/${project.uuid}`;
+    currentPath.startsWith(`/list/${project.uuid}`) ||
+    currentPath.startsWith(`/board/${project.uuid}`) ||
+    currentPath.startsWith(`/gantt/${project.uuid}`) ||
+    currentPath.startsWith(`/calendar/${project.uuid}`);
 
   return (
     <li data-cy={`sidebar-project-${project.uuid}`}>

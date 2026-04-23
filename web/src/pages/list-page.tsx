@@ -95,6 +95,9 @@ export function ListPage() {
     phase: filters.phase || undefined,
     sort: filters.sort || undefined,
     order: filters.order || undefined,
+    // Hide subtasks from the top level — they surface when expanding a parent row.
+    // When searching, fall back to flat results so matching subtasks remain findable.
+    topLevelOnly: debouncedSearch ? undefined : true,
   });
   const tasks = tasksData?.items ?? [];
   const total = tasksData?.meta?.total ?? 0;

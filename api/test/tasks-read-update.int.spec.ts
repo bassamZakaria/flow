@@ -101,6 +101,26 @@ describe('Tasks — Read', () => {
     expect(result.items.every((t) => t.type === TaskType.Epic)).toBe(true);
   });
 
+  it('listForProject with topLevelOnly excludes subtasks', async () => {
+    const { project } = await seedProject('tlo');
+    const parent = await tasks.create({ projectUuid: project.uuid, title: 'Parent epic', type: TaskType.Epic });
+    await tasks.create({ projectUuid: project.uuid, title: 'Child A', parentTaskUuid: parent.uuid });
+    await tasks.create({ projectUuid: project.uuid, title: 'Child B', parentTaskUuid: parent.uuid });
+    await tasks.create({ projectUuid: project.uuid, title: 'Sibling top-level' });
+
+    const flat = await tasks.listForProject(project.uuid, {
+      page: 1, pageSize: 20, skip: 0, take: 20,
+    } as Parameters<TasksService['listForProject']>[1]);
+    expect(flat.items).toHaveLength(4);
+
+    const topOnly = await tasks.listForProject(project.uuid, {
+      topLevelOnly: true,
+      page: 1, pageSize: 20, skip: 0, take: 20,
+    } as Parameters<TasksService['listForProject']>[1]);
+    expect(topOnly.items).toHaveLength(2);
+    expect(topOnly.items.map((t) => t.title).sort()).toEqual(['Parent epic', 'Sibling top-level']);
+  });
+
   it('listForWorkspace returns tasks across every project in the workspace', async () => {
     const { user, ws } = await seedProject('ws-scope');
     const wsSpaces = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
