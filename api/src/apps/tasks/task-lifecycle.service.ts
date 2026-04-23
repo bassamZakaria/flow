@@ -635,17 +635,24 @@ export class TaskLifecycleService {
   }
 
   /**
-   * Undo the most recent review round on the task. If the previous round is
-   * complete it is re-opened (back to IN_REVIEW); the task is moved back to
-   * the review step so the reviewer can re-decide.
+   * Override the review round count on the task to `targetCount`. Deletes any
+   * rounds above the target on the review step that currently has the most
+   * rounds; the round at `targetCount` is reopened (IN_REVIEW, completedAt
+   * cleared) and the task is parked on the review step.
    *
-   * Preconditions: task has at least one review step with ≥2 rounds.
+   * Accepts 1 ≤ targetCount ≤ current round count. Setting to the current
+   * count is a no-op.
    */
-  async resetLastReviewRound(
+  async setReviewRoundCount(
     manager: EntityManager,
     task: Task,
+    targetCount: number,
     actorId?: number | null,
-  ): Promise<{ stepKey: LifecycleStepKey; removedRoundNumber: number }> {
+  ): Promise<{ stepKey: LifecycleStepKey; previousCount: number; newCount: number }> {
+    if (!Number.isInteger(targetCount) || targetCount < 1) {
+      ExceptionUtility.badRequest('Round count must be an integer ≥ 1');
+    }
+
     const steps = await manager.find(TaskLifecycleStep, {
       where: { taskId: task.id },
       order: { position: 'ASC' },
@@ -657,7 +664,7 @@ export class TaskLifecycleService {
     for (const step of reviewSteps) {
       const rounds = await manager.find(ReviewRound, {
         where: { taskLifecycleStepId: step.id },
-        order: { roundNumber: 'DESC' },
+        order: { roundNumber: 'ASC' },
       });
       if (rounds.length > bestRounds.length) {
         bestStep = step;
@@ -665,18 +672,26 @@ export class TaskLifecycleService {
       }
     }
 
-    if (!bestStep || bestRounds.length < 2) {
-      ExceptionUtility.badRequest('No review round to reset');
+    const previousCount = bestRounds.length;
+    if (!bestStep || previousCount === 0) {
+      ExceptionUtility.badRequest('Task has no review rounds');
+    }
+    if (targetCount > previousCount) {
+      ExceptionUtility.badRequest(
+        `Cannot set round count to ${targetCount} — only ${previousCount} exist`,
+      );
+    }
+    if (targetCount === previousCount) {
+      return { stepKey: bestStep!.stepKey, previousCount, newCount: previousCount };
     }
 
-    const latest = bestRounds[0];
-    const previous = bestRounds[1];
+    const toRemove = bestRounds.slice(targetCount);
+    await manager.remove(ReviewRound, toRemove);
 
-    await manager.remove(ReviewRound, latest!);
-
-    previous.status = ReviewRoundStatus.InReview;
-    previous.completedAt = null;
-    await manager.save(ReviewRound, previous);
+    const surviving = bestRounds[targetCount - 1];
+    surviving.status = ReviewRoundStatus.InReview;
+    surviving.completedAt = null;
+    await manager.save(ReviewRound, surviving);
 
     const now = new Date();
     const activeStep = steps.find((s) => s.status === LifecycleStepStatus.Active);
@@ -708,46 +723,54 @@ export class TaskLifecycleService {
       }),
     );
 
-    return { stepKey: bestStep!.stepKey, removedRoundNumber: latest!.roundNumber };
+    return { stepKey: bestStep!.stepKey, previousCount, newCount: targetCount };
   }
 
   /**
-   * Undo the most recent demo bounce: delete the current Development attempt's
-   * steps + PhaseAttempt, reopen the previous Demo attempt, and put the task
-   * back on the Demo step. Only applies when `task.currentDevAttempt > 1`.
+   * Override the Development attempt counter to `targetAttempt`. Deletes
+   * lifecycle steps + PhaseAttempt rows for every Dev attempt > target, reopens
+   * the Demo phase, and parks the task on the Demo step (the state it was in
+   * right before the first bounce that created target+1).
+   *
+   * Accepts 1 ≤ targetAttempt ≤ current. Setting to current is a no-op.
    */
-  async resetCurrentAttempt(
+  async setCurrentDevAttempt(
     manager: EntityManager,
     task: Task,
+    targetAttempt: number,
     actorId?: number | null,
-  ): Promise<{ restoredDevAttempt: number }> {
-    if (task.currentDevAttempt <= 1) {
-      ExceptionUtility.badRequest('No attempt to reset — task is on first attempt');
+  ): Promise<{ previousAttempt: number; newAttempt: number }> {
+    if (!Number.isInteger(targetAttempt) || targetAttempt < 1) {
+      ExceptionUtility.badRequest('Attempt number must be an integer ≥ 1');
+    }
+    if (targetAttempt > task.currentDevAttempt) {
+      ExceptionUtility.badRequest(
+        `Cannot set attempt to ${targetAttempt} — current attempt is ${task.currentDevAttempt}`,
+      );
+    }
+    const previousAttempt = task.currentDevAttempt;
+    if (targetAttempt === previousAttempt) {
+      return { previousAttempt, newAttempt: previousAttempt };
     }
 
-    const currentAttempt = task.currentDevAttempt;
-    const previousAttempt = currentAttempt - 1;
-
-    const currentAttemptSteps = await manager.find(TaskLifecycleStep, {
-      where: {
-        taskId: task.id,
-        phaseType: PhaseType.Development,
-        attemptNumber: currentAttempt,
-      },
-    });
-    if (currentAttemptSteps.length > 0) {
-      await manager.remove(TaskLifecycleStep, currentAttemptSteps);
+    const stepsToDelete = await manager
+      .createQueryBuilder(TaskLifecycleStep, 'st')
+      .where('st.taskId = :taskId', { taskId: task.id })
+      .andWhere('st.phaseType = :phaseType', { phaseType: PhaseType.Development })
+      .andWhere('st.attemptNumber > :target', { target: targetAttempt })
+      .getMany();
+    if (stepsToDelete.length > 0) {
+      await manager.remove(TaskLifecycleStep, stepsToDelete);
     }
 
-    const currentAttemptRow = await manager.findOne(PhaseAttempt, {
-      where: {
-        taskId: task.id,
-        phaseType: PhaseType.Development,
-        attemptNumber: currentAttempt,
-      },
-    });
-    if (currentAttemptRow) {
-      await manager.remove(PhaseAttempt, currentAttemptRow);
+    const attemptsToDelete = await manager
+      .createQueryBuilder(PhaseAttempt, 'pa')
+      .where('pa.taskId = :taskId', { taskId: task.id })
+      .andWhere('pa.phaseType = :phaseType', { phaseType: PhaseType.Development })
+      .andWhere('pa.attemptNumber > :target', { target: targetAttempt })
+      .getMany();
+    if (attemptsToDelete.length > 0) {
+      await manager.remove(PhaseAttempt, attemptsToDelete);
     }
 
     const demoAttempt = await manager.findOne(PhaseAttempt, {
@@ -776,7 +799,7 @@ export class TaskLifecycleService {
       await manager.save(TaskLifecycleStep, step);
     }
 
-    task.currentDevAttempt = previousAttempt;
+    task.currentDevAttempt = targetAttempt;
     task.currentPhase = PhaseType.Demo;
     task.lifecycleStatus = LifecycleStepKey.Demo;
     task.overallStatus = TaskOverallStatus.Active;
@@ -796,7 +819,7 @@ export class TaskLifecycleService {
 
     await this.recomputeTaskEstimate(manager, task.id);
 
-    return { restoredDevAttempt: previousAttempt };
+    return { previousAttempt, newAttempt: targetAttempt };
   }
 
   async computeCurrentStep(

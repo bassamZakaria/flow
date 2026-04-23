@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
-import { RotateCcw, ShieldCheck } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Pencil, ShieldCheck } from 'lucide-react';
 import { LifecycleStepKey, PhaseType } from '@/core/types/domain';
 import { useReviewRounds } from '@/core/hooks/use-review-rounds';
-import { useResetLastReviewRound } from '@/core/hooks/use-lifecycle';
+import { useSetReviewRoundCount } from '@/core/hooks/use-lifecycle';
 import { Skeleton } from '../shared/skeleton';
 
 interface Props {
@@ -23,7 +23,9 @@ const PHASE_STEP_KEYS: Record<PhaseType, LifecycleStepKey[]> = {
 
 export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
   const { data: rounds, isLoading } = useReviewRounds(taskUuid);
-  const reset = useResetLastReviewRound();
+  const setCount = useSetReviewRoundCount();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
 
   const allowedKeys = phaseType ? PHASE_STEP_KEYS[phaseType] : null;
   const count = useMemo(() => {
@@ -38,9 +40,26 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
   if (allowedKeys && allowedKeys.length === 0) return null;
   if (!isLoading && count < 2) return null;
 
-  function handleReset() {
-    if (!window.confirm('Delete the most recent review round? This cannot be undone.')) return;
-    reset.mutate({ taskUuid });
+  function startEdit() {
+    setDraft(String(count));
+    setEditing(true);
+  }
+
+  function commit() {
+    const parsed = parseInt(draft, 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > count) {
+      setEditing(false);
+      return;
+    }
+    if (parsed === count) {
+      setEditing(false);
+      return;
+    }
+    if (!window.confirm(`Override review rounds to ${parsed}? This deletes ${count - parsed} round(s) and cannot be undone.`)) {
+      setEditing(false);
+      return;
+    }
+    setCount.mutate({ taskUuid, count: parsed }, { onSettled: () => setEditing(false) });
   }
 
   return (
@@ -52,26 +71,35 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
       <span>Review Rounds</span>
       {isLoading ? (
         <Skeleton className="h-4 w-6" />
+      ) : editing ? (
+        <input
+          type="number"
+          data-cy="review-rounds-input"
+          min={1}
+          max={count}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit();
+            if (e.key === 'Escape') setEditing(false);
+          }}
+          disabled={setCount.isPending}
+          autoFocus
+          className="h-5 w-14 rounded border border-slate-300 bg-white px-1 text-xs font-semibold text-slate-700 focus:border-brand-400 focus:outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-slate-200"
+          aria-label="Override review round count"
+        />
       ) : (
-        <>
-          <span
-            data-cy="review-rounds-count"
-            className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-600 dark:bg-slate-600 dark:text-slate-300"
-          >
-            {count}
-          </span>
-          <button
-            type="button"
-            data-cy="review-rounds-reset"
-            onClick={handleReset}
-            disabled={reset.isPending}
-            className="ml-auto inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium normal-case text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-            title="Undo the most recent review round"
-          >
-            <RotateCcw size={11} />
-            {reset.isPending ? 'Resetting…' : 'Reset last round'}
-          </button>
-        </>
+        <button
+          type="button"
+          data-cy="review-rounds-count"
+          onClick={startEdit}
+          className="group inline-flex items-center gap-1 rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-600 hover:bg-slate-300 dark:bg-slate-600 dark:text-slate-300 dark:hover:bg-slate-500"
+          title="Click to override round count"
+        >
+          {count}
+          <Pencil size={9} className="opacity-0 transition-opacity group-hover:opacity-60" />
+        </button>
       )}
     </div>
   );

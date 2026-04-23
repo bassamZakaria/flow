@@ -337,25 +337,28 @@ describe('TaskLifecycleService', () => {
     });
   });
 
-  describe('resetLastReviewRound', () => {
+  describe('setReviewRoundCount', () => {
     beforeEach(async () => {
       await service.initializeLifecycle(manager, task);
       await service.transitionTo(manager, task, LifecycleStepKey.PrReview);
       await service.transitionTo(manager, task, LifecycleStepKey.FixReviewComments);
       await service.transitionTo(manager, task, LifecycleStepKey.PrReview);
+      await service.transitionTo(manager, task, LifecycleStepKey.FixReviewComments);
+      await service.transitionTo(manager, task, LifecycleStepKey.PrReview);
     });
 
-    it('deletes the latest round and reopens the previous', async () => {
+    it('trims rounds above the target and reopens the surviving one', async () => {
       const stepRow = await manager.findOneOrFail(TaskLifecycleStep, {
         where: { taskId: task.id, stepKey: LifecycleStepKey.PrReview, attemptNumber: 1 },
       });
       const before = await manager.find(ReviewRound, {
         where: { taskLifecycleStepId: stepRow.id },
       });
-      expect(before.length).toBe(2);
+      expect(before.length).toBe(3);
 
-      const result = await service.resetLastReviewRound(manager, task);
-      expect(result.removedRoundNumber).toBe(2);
+      const result = await service.setReviewRoundCount(manager, task, 1);
+      expect(result.previousCount).toBe(3);
+      expect(result.newCount).toBe(1);
       expect(result.stepKey).toBe(LifecycleStepKey.PrReview);
 
       const after = await manager.find(ReviewRound, {
@@ -367,59 +370,78 @@ describe('TaskLifecycleService', () => {
       expect(after[0].completedAt).toBeNull();
     });
 
-    it('puts the task back on the review step', async () => {
-      await service.resetLastReviewRound(manager, task);
+    it('puts the task back on the review step after trimming', async () => {
+      await service.setReviewRoundCount(manager, task, 2);
       const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
       expect(refreshed.lifecycleStatus).toBe(LifecycleStepKey.PrReview);
       expect(refreshed.overallStatus).toBe(TaskOverallStatus.Active);
     });
 
-    it('rejects when fewer than 2 rounds exist', async () => {
-      const fresh = await manager.save(Task, manager.create(Task, {
-        uuid: 't-fresh', projectId: task.projectId, taskNumber: 99, title: 'Fresh',
-        type: TaskType.Task, overallStatus: TaskOverallStatus.Todo, priority: TaskPriority.None,
-      }));
-      await service.initializeLifecycle(manager, fresh);
-      await service.transitionTo(manager, fresh, LifecycleStepKey.PrReview);
-      await expect(service.resetLastReviewRound(manager, fresh)).rejects.toThrow();
+    it('setting count equal to current count is a no-op', async () => {
+      const result = await service.setReviewRoundCount(manager, task, 3);
+      expect(result.previousCount).toBe(3);
+      expect(result.newCount).toBe(3);
+    });
+
+    it('rejects target greater than current count', async () => {
+      await expect(service.setReviewRoundCount(manager, task, 5)).rejects.toThrow();
+    });
+
+    it('rejects zero or negative target', async () => {
+      await expect(service.setReviewRoundCount(manager, task, 0)).rejects.toThrow();
+      await expect(service.setReviewRoundCount(manager, task, -1)).rejects.toThrow();
     });
   });
 
-  describe('resetCurrentAttempt', () => {
+  describe('setCurrentDevAttempt', () => {
     beforeEach(async () => {
       await service.initializeLifecycle(manager, task);
       await service.transitionTo(manager, task, LifecycleStepKey.Demo);
-      await service.bounceFromDemo(manager, task, 'oops');
+      await service.bounceFromDemo(manager, task, 'first bounce');
+      await service.transitionTo(manager, task, LifecycleStepKey.Demo);
+      await service.bounceFromDemo(manager, task, 'second bounce');
     });
 
-    it('decrements currentDevAttempt and puts the task back on DEMO', async () => {
-      const result = await service.resetCurrentAttempt(manager, task);
-      expect(result.restoredDevAttempt).toBe(1);
+    it('trims all attempts above the target and parks on DEMO', async () => {
+      const result = await service.setCurrentDevAttempt(manager, task, 1);
+      expect(result.previousAttempt).toBe(3);
+      expect(result.newAttempt).toBe(1);
       const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
       expect(refreshed.currentDevAttempt).toBe(1);
       expect(refreshed.currentPhase).toBe(PhaseType.Demo);
       expect(refreshed.lifecycleStatus).toBe(LifecycleStepKey.Demo);
     });
 
-    it('removes attempt-2 Development steps and PhaseAttempt', async () => {
-      await service.resetCurrentAttempt(manager, task);
+    it('removes higher-attempt Development steps and PhaseAttempt rows', async () => {
+      await service.setCurrentDevAttempt(manager, task, 1);
       const devAttempts = await manager.find(PhaseAttempt, {
         where: { taskId: task.id, phaseType: PhaseType.Development },
       });
       expect(devAttempts.every((a) => a.attemptNumber === 1)).toBe(true);
-      const attempt2Steps = await manager.find(TaskLifecycleStep, {
-        where: { taskId: task.id, phaseType: PhaseType.Development, attemptNumber: 2 },
+      const higherSteps = await manager.find(TaskLifecycleStep, {
+        where: { taskId: task.id, phaseType: PhaseType.Development },
       });
-      expect(attempt2Steps.length).toBe(0);
+      expect(higherSteps.every((s) => s.attemptNumber === 1)).toBe(true);
     });
 
-    it('rejects when task is on first attempt', async () => {
-      const fresh = await manager.save(Task, manager.create(Task, {
-        uuid: 't-fresh2', projectId: task.projectId, taskNumber: 98, title: 'Fresh',
-        type: TaskType.Task, overallStatus: TaskOverallStatus.Todo, priority: TaskPriority.None,
-      }));
-      await service.initializeLifecycle(manager, fresh);
-      await expect(service.resetCurrentAttempt(manager, fresh)).rejects.toThrow();
+    it('can trim to an intermediate value', async () => {
+      const result = await service.setCurrentDevAttempt(manager, task, 2);
+      expect(result.newAttempt).toBe(2);
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentDevAttempt).toBe(2);
+      const attempts = await manager.find(PhaseAttempt, {
+        where: { taskId: task.id, phaseType: PhaseType.Development },
+      });
+      expect(attempts.map((a) => a.attemptNumber).sort()).toEqual([1, 2]);
+    });
+
+    it('rejects target greater than current', async () => {
+      await expect(service.setCurrentDevAttempt(manager, task, 5)).rejects.toThrow();
+    });
+
+    it('rejects zero or negative target', async () => {
+      await expect(service.setCurrentDevAttempt(manager, task, 0)).rejects.toThrow();
+      await expect(service.setCurrentDevAttempt(manager, task, -1)).rejects.toThrow();
     });
   });
 

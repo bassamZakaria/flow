@@ -68,14 +68,14 @@ export function useMarkDeployed() {
   });
 }
 
-function useLifecycleReset(
-  mutationFn: (taskUuid: string) => Promise<GroupedLifecycle>,
+function useLifecycleOverride<TVars extends { taskUuid: string }>(
+  mutationFn: (vars: TVars) => Promise<GroupedLifecycle>,
   successMessage: string,
 ) {
   const qc = useQueryClient();
   const { success, error } = useToast();
   return useMutation({
-    mutationFn: ({ taskUuid }: { taskUuid: string }) => mutationFn(taskUuid),
+    mutationFn,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
@@ -89,17 +89,17 @@ function useLifecycleReset(
   });
 }
 
-export function useResetLastReviewRound() {
-  return useLifecycleReset(
-    (taskUuid) => lifecycleApi.resetLastReviewRound(taskUuid),
-    'Last review round reset',
+export function useSetReviewRoundCount() {
+  return useLifecycleOverride<{ taskUuid: string; count: number }>(
+    ({ taskUuid, count }) => lifecycleApi.setReviewRoundCount(taskUuid, count),
+    'Review rounds updated',
   );
 }
 
-export function useResetCurrentAttempt() {
-  return useLifecycleReset(
-    (taskUuid) => lifecycleApi.resetCurrentAttempt(taskUuid),
-    'Attempt reset',
+export function useSetCurrentDevAttempt() {
+  return useLifecycleOverride<{ taskUuid: string; attempt: number }>(
+    ({ taskUuid, attempt }) => lifecycleApi.setCurrentDevAttempt(taskUuid, attempt),
+    'Attempt updated',
   );
 }
 

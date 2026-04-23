@@ -141,14 +141,14 @@ export class TasksController {
     return this.tasksService.deployTask(uuid, body);
   }
 
-  @Post('tasks/:uuid/lifecycle/reset-review-round')
-  resetLastReviewRound(@Param('uuid') uuid: string) {
-    return this.tasksService.resetLastReviewRound(uuid);
+  @Post('tasks/:uuid/lifecycle/review-round-count')
+  setReviewRoundCount(@Param('uuid') uuid: string, @Body() body: { count: number }) {
+    return this.tasksService.setReviewRoundCount(uuid, body.count);
   }
 
-  @Post('tasks/:uuid/lifecycle/reset-attempt')
-  resetCurrentAttempt(@Param('uuid') uuid: string) {
-    return this.tasksService.resetCurrentAttempt(uuid);
+  @Post('tasks/:uuid/lifecycle/dev-attempt')
+  setCurrentDevAttempt(@Param('uuid') uuid: string, @Body() body: { attempt: number }) {
+    return this.tasksService.setCurrentDevAttempt(uuid, body.attempt);
   }
 
   @Get('tasks/:uuid/lifecycle/log')
