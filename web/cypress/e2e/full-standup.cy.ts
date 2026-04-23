@@ -9,12 +9,12 @@ describe('Standup Page — Full Coverage', () => {
   });
 
   it('renders the page title', () => {
-    cy.contains('Daily Standup Summary').should('be.visible');
+    cy.contains('Daily Standup').should('be.visible');
   });
 
   it('shows the current date', () => {
     const today = new Date();
-    cy.contains(today.toLocaleDateString('en-US', { weekday: 'long' })).should('exist');
+    cy.contains(today.toLocaleDateString(undefined, { weekday: 'long' })).should('exist');
   });
 
   describe('Date input', () => {
@@ -28,46 +28,38 @@ describe('Standup Page — Full Coverage', () => {
     });
   });
 
-  describe('Generate Report button', () => {
+  describe('Regenerate button', () => {
     it('is visible', () => {
-      cy.contains('button', 'Generate Report').should('be.visible');
+      cy.contains('button', 'Regenerate').should('be.visible');
     });
 
     it('clicking fires standup generation API', () => {
-      cy.contains('button', 'Generate Report').click();
+      cy.contains('button', 'Regenerate').click();
       cy.wait('@generateStandup');
-    });
-
-    it('shows "Generating…" while pending', () => {
-      cy.intercept('POST', '/api/v1/workspaces/*/standup/generate*', {
-        delay: 500,
-        body: { reportDate: '2026-04-19', dayName: 'Saturday', fullDate: 'Saturday, April 19, 2026', members: [], totalMinutes: 0, totalMembers: 0, totalOverdue: 0, totalTasksCompleted: 0 },
-      }).as('slowGenerate');
-      cy.contains('button', 'Generate Report').click();
-      cy.contains('Generating').should('exist');
-    });
-
-    it('displays report after generation', () => {
-      cy.intercept('POST', '/api/v1/workspaces/*/standup/generate*', {
-        body: { reportDate: '2026-04-19', dayName: 'Saturday', fullDate: 'Saturday, April 19, 2026', members: [], totalMinutes: 0, totalMembers: 0, totalOverdue: 0, totalTasksCompleted: 0 },
-      }).as('quickGenerate');
-      cy.contains('button', 'Generate Report').click();
-      cy.wait('@quickGenerate');
-      cy.contains('Action items').should('be.visible');
     });
   });
 
-  describe('History toggle button', () => {
-    it('button toggles history section', () => {
-      cy.contains('button', 'History').click();
-      cy.contains('Report History').should('be.visible');
+  describe('View switcher', () => {
+    it('renders all view tabs', () => {
+      cy.get('[role="tab"][aria-label="Team view"]').should('be.visible');
+      cy.get('[role="tab"][aria-label="Focus view"]').should('be.visible');
+      cy.get('[role="tab"][aria-label="Blockers view"]').should('be.visible');
+      cy.get('[role="tab"][aria-label="Timeline view"]').should('be.visible');
+      cy.get('[role="tab"][aria-label="Compare view"]').should('be.visible');
     });
 
-    it('clicking again hides history', () => {
+    it('clicking a tab activates it', () => {
+      cy.get('[role="tab"][aria-label="Blockers view"]').click();
+      cy.get('[role="tab"][aria-label="Blockers view"]').should('have.attr', 'aria-selected', 'true');
+    });
+  });
+
+  describe('History drawer', () => {
+    it('toggle button opens and closes the drawer', () => {
       cy.contains('button', 'History').click();
-      cy.contains('Report History').should('be.visible');
-      cy.contains('button', 'History').click();
-      cy.contains('Report History').should('not.exist');
+      cy.contains('Report history').should('be.visible');
+      cy.get('[aria-label="Close history"]').click();
+      cy.contains('Report history').should('not.be.visible');
     });
 
     it('shows empty state when no history', () => {
@@ -78,21 +70,15 @@ describe('Standup Page — Full Coverage', () => {
       cy.contains('button', 'History').click();
       cy.contains('No saved reports yet').should('be.visible');
     });
-
-    it('clicking a history item loads that report', () => {
-      cy.wait('@standupHistory').then((interception) => {
-        const history = interception.response?.body ?? [];
-        if (history.length > 0) {
-          cy.contains('button', 'History').click();
-          cy.contains(history[0].reportDate).click();
-        }
-      });
-    });
   });
 
-  describe('Empty state', () => {
-    it('shows prompt to generate when no report loaded', () => {
-      cy.contains('Generate Report').should('be.visible');
+  describe('Copy / Export actions', () => {
+    it('Copy button is rendered', () => {
+      cy.contains('button', 'Copy').should('exist');
+    });
+
+    it('Export button is rendered', () => {
+      cy.contains('button', 'Export').should('exist');
     });
   });
 });

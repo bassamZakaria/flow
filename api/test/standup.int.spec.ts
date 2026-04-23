@@ -65,4 +65,19 @@ describe('Standup — auto-generated suggestions', () => {
     expect(me!.suggestions.blockers).toContain('Overdue work');
     expect(me!.suggestions.today).toContain('Due today task');
   });
+
+  it('getHistoryBatch returns saved reports with per-member summaries', async () => {
+    const { owner, ws, project } = await seedWorkspaceWithUsers('batch');
+    await tasks.create({ projectUuid: project.uuid, title: 'Task A', assigneeUuid: owner.uuid });
+    const today = new Date().toISOString().slice(0, 10);
+    const generated = await standup.generate(ws.uuid, today);
+    await standup.saveReport(ws.uuid, today, generated);
+
+    const batch = await standup.getHistoryBatch(ws.uuid, 14);
+    expect(batch.length).toBeGreaterThan(0);
+    const item = batch.find((b) => b.reportDate === today);
+    expect(item).toBeTruthy();
+    expect(item!.perMember.some((p) => p.userUuid === owner.uuid)).toBe(true);
+    expect(item!.totalMembers).toBeGreaterThanOrEqual(1);
+  });
 });
