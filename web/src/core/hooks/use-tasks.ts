@@ -349,6 +349,28 @@ export function useBulkRemoveTasks() {
   });
 }
 
+export function useTrash(projectUuid: string | undefined) {
+  return useQuery({
+    queryKey: ['trash', projectUuid],
+    queryFn: () => tasksApi.listTrash(projectUuid!),
+    enabled: !!projectUuid,
+  });
+}
+
+export function useRestoreTask() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: (uuid: string) => tasksApi.restore(uuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['trash'], refetchType: 'all' });
+      success('Task restored');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
 export function useWatchers(taskUuid: string | undefined) {
   return useQuery({
     queryKey: ['watchers', taskUuid],

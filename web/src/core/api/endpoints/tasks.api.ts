@@ -45,6 +45,16 @@ export interface GlobalSearchResult {
     name: string;
     key: string;
   }>;
+  comments: Array<{
+    uuid: string;
+    excerpt: string;
+    taskUuid: string;
+    taskTitle: string;
+    taskNumber: number;
+    projectKey: string;
+    projectUuid: string;
+    createdAt: string;
+  }>;
 }
 
 export const tasksApi = {
@@ -75,6 +85,9 @@ export const tasksApi = {
   }) => apiClient.post<Task>('/tasks', body),
   update: (uuid: string, body: UpdateTaskBody) => apiClient.patch<Task>(`/tasks/${uuid}`, body),
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),
+  restore: (uuid: string) => apiClient.post<Task>(`/tasks/${uuid}/restore`, {}),
+  listTrash: (projectUuid: string) =>
+    apiClient.get<Task[]>(`/projects/${projectUuid}/trash`),
   move: (uuid: string, body: { boardColumnUuid?: string; beforeUuid?: string; afterUuid?: string; parentTaskUuid?: string | null }) =>
     apiClient.post<Task>(`/tasks/${uuid}/move`, body),
   convertToEpic: (uuid: string) =>
