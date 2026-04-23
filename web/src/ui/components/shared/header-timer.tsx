@@ -6,6 +6,7 @@ import { useAuth } from '@/core/hooks/use-auth';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { useUsers } from '@/core/hooks/use-users';
 
 function elapsedLabel(startIso: string): string {
   const start = new Date(startIso).getTime();
@@ -20,7 +21,9 @@ function elapsedLabel(startIso: string): string {
 
 export function HeaderTimer() {
   const { user } = useAuth();
-  const userUuid = (user as any)?.uuid as string | undefined;
+  const authUuid = (user as any)?.uuid as string | undefined;
+  const { data: usersData } = useUsers();
+  const userUuid = authUuid ?? usersData?.items?.[0]?.uuid;
   const { data: running } = useRunningTimer(userUuid);
   const stopTimer = useStopTimer();
 

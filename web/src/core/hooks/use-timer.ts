@@ -7,7 +7,9 @@ export function useRunningTimer(userUuid: string | undefined) {
     queryKey: ['running-timer', userUuid],
     queryFn: () => timeTrackingApi.running(userUuid!),
     enabled: !!userUuid,
-    refetchInterval: 30_000,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
+    refetchOnMount: 'always',
   });
 }
 
