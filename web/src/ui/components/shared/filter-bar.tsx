@@ -639,24 +639,32 @@ function SortControl({
 
   return (
     <div className="relative" ref={ref}>
-      <button
-        type="button"
-        data-cy="filter-sort-order"
-        data-active={active}
-        onClick={() => setOpen((v) => !v)}
-        className={`${toolbarBtnBase} ${active ? toolbarBtnActive : toolbarBtnIdle}`}
-        aria-pressed={active}
-      >
-        <ArrowUpDown size={12} />
-        {active ? `Sort: ${current.label}` : 'Sort'}
-        {active &&
-          (order === 'ASC' ? (
-            <ArrowUp size={11} className="text-slate-400" />
-          ) : (
-            <ArrowDown size={11} className="text-slate-400" />
-          ))}
-        <ChevronDown size={11} className="text-slate-400" />
-      </button>
+      <div className={`inline-flex h-7 shrink-0 items-stretch overflow-hidden rounded-md ${active ? 'bg-brand-500/10 dark:bg-brand-400/10' : ''}`}>
+        <button
+          type="button"
+          data-active={active}
+          onClick={() => setOpen((v) => !v)}
+          className={`${toolbarBtnBase} !rounded-none ${active ? toolbarBtnActive + ' hover:bg-brand-500/15' : toolbarBtnIdle}`}
+          aria-pressed={active}
+          aria-label="Sort"
+        >
+          <ArrowUpDown size={12} />
+          {active ? `Sort: ${current.label}` : 'Sort'}
+          <ChevronDown size={11} className="text-slate-400" />
+        </button>
+        {active && (
+          <button
+            type="button"
+            data-cy="filter-sort-order"
+            onClick={() => onOrderChange(order === 'ASC' ? 'DESC' : 'ASC')}
+            aria-label={`Toggle sort direction (currently ${order === 'ASC' ? 'ascending' : 'descending'})`}
+            title={order === 'ASC' ? 'Sorting ascending — click for descending' : 'Sorting descending — click for ascending'}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center border-l border-brand-500/20 text-brand-700 transition-colors hover:bg-brand-500/15 dark:border-brand-400/20 dark:text-brand-300"
+          >
+            {order === 'ASC' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+          </button>
+        )}
+      </div>
       {open && (
         <div className="absolute right-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
           <ul className="py-1">
@@ -664,7 +672,10 @@ function SortControl({
               <li key={s.value || 'position'}>
                 <button
                   type="button"
-                  onClick={() => onFieldChange(s.value)}
+                  onClick={() => {
+                    onFieldChange(s.value);
+                    setOpen(false);
+                  }}
                   aria-selected={field === s.value}
                   className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60 ${
                     field === s.value
