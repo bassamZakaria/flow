@@ -1,43 +1,65 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Not, Repository } from 'typeorm';
+import { FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 import { SavedView } from '@/data-service/entities/saved-view.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ProjectsService } from '../projects/projects.service';
-import { CreateSavedViewDto, UpdateSavedViewDto } from './dtos/saved-view.dto';
+import { UsersService } from '../users/users.service';
+import { CreateSavedViewDto, ReorderSavedViewsDto, UpdateSavedViewDto } from './dtos/saved-view.dto';
+import { EMPTY_CONFIG, ViewConfigDto } from './dtos/view-config.dto';
 
 @Injectable()
 export class SavedViewsService {
   constructor(
     @InjectRepository(SavedView) private readonly viewRepo: Repository<SavedView>,
     private readonly projectsService: ProjectsService,
+    private readonly usersService: UsersService,
   ) {}
 
-  async create(projectUuid: string, dto: CreateSavedViewDto): Promise<SavedView> {
+  async create(projectUuid: string, dto: CreateSavedViewDto, ownerUuid?: string): Promise<SavedView> {
     const project = await this.projectsService.findByUuid(projectUuid);
+    const ownerId = ownerUuid ? (await this.usersService.findByUuid(ownerUuid)).id : null;
+    const visibility = dto.visibility ?? 'shared';
+    if (visibility === 'private' && !ownerId) {
+      ExceptionUtility.badRequest('Private views require an authenticated owner');
+    }
 
     if (dto.isDefault) {
-      await this.unsetDefaultForProject(project.id);
+      await this.unsetDefaultFor(project.id, visibility, visibility === 'private' ? ownerId : null);
     }
+
+    const maxPos = await this.viewRepo.maximum('position', { projectId: project.id });
 
     return this.viewRepo.save(
       this.viewRepo.create({
         projectId: project.id,
+        ownerId: visibility === 'private' ? ownerId : null,
         name: dto.name,
-        filters: dto.filters,
+        viewType: dto.viewType,
+        config: JSON.stringify(dto.config ?? EMPTY_CONFIG),
+        visibility,
         description: dto.description ?? null,
         icon: dto.icon ?? null,
         color: dto.color ?? null,
+        isPinned: dto.isPinned ?? true,
         isDefault: dto.isDefault ?? false,
+        position: (maxPos ?? -1) + 1,
       }),
     );
   }
 
-  async listForProject(projectUuid: string): Promise<SavedView[]> {
+  async listVisibleForProject(projectUuid: string, callerUuid?: string): Promise<SavedView[]> {
     const project = await this.projectsService.findByUuid(projectUuid);
+    const callerId = callerUuid ? (await this.usersService.findByUuid(callerUuid)).id : null;
+
     return this.viewRepo.find({
-      where: { projectId: project.id } as FindOptionsWhere<SavedView>,
-      order: { isDefault: 'DESC', name: 'ASC' },
+      where: [
+        { projectId: project.id, visibility: 'shared' } as FindOptionsWhere<SavedView>,
+        ...(callerId
+          ? [{ projectId: project.id, visibility: 'private', ownerId: callerId } as FindOptionsWhere<SavedView>]
+          : []),
+      ],
+      order: { isPinned: 'DESC', position: 'ASC', name: 'ASC' },
     });
   }
 
@@ -50,21 +72,114 @@ export class SavedViewsService {
   async update(uuid: string, dto: UpdateSavedViewDto): Promise<SavedView> {
     const view = await this.findByUuid(uuid);
 
-    if (dto.isDefault) {
-      await this.unsetDefaultForProject(view.projectId, view.id);
+    if (dto.viewType && dto.viewType !== view.viewType) {
+      const current: ViewConfigDto = JSON.parse(view.config);
+      const preserved: ViewConfigDto = {
+        filters: current.filters,
+        sort: current.sort,
+        groupBy: current.groupBy,
+      };
+      view.config = JSON.stringify(preserved);
+      view.viewType = dto.viewType;
     }
 
-    Object.assign(view, dto);
+    if (dto.isDefault) {
+      await this.unsetDefaultFor(view.projectId, view.visibility, view.ownerId ?? null, view.id);
+    }
+
+    if (dto.name !== undefined) view.name = dto.name;
+    if (dto.description !== undefined) view.description = dto.description ?? null;
+    if (dto.icon !== undefined) view.icon = dto.icon ?? null;
+    if (dto.color !== undefined) view.color = dto.color ?? null;
+    if (dto.visibility !== undefined) view.visibility = dto.visibility;
+    if (dto.isPinned !== undefined) view.isPinned = dto.isPinned;
+    if (dto.isDefault !== undefined) view.isDefault = dto.isDefault;
+    if (dto.config !== undefined) view.config = JSON.stringify(dto.config);
+
     return this.viewRepo.save(view);
+  }
+
+  async duplicate(uuid: string, ownerUuid?: string): Promise<SavedView> {
+    const source = await this.findByUuid(uuid);
+    const ownerId = ownerUuid ? (await this.usersService.findByUuid(ownerUuid)).id : null;
+    const maxPos = await this.viewRepo.maximum('position', { projectId: source.projectId });
+
+    return this.viewRepo.save(
+      this.viewRepo.create({
+        projectId: source.projectId,
+        ownerId,
+        name: `${source.name} (copy)`,
+        viewType: source.viewType,
+        config: source.config,
+        visibility: 'private',
+        description: source.description,
+        icon: source.icon,
+        color: source.color,
+        isPinned: true,
+        isDefault: false,
+        position: (maxPos ?? -1) + 1,
+      }),
+    );
   }
 
   async remove(uuid: string): Promise<void> {
     const view = await this.findByUuid(uuid);
+    const { projectId, visibility, ownerId, isDefault } = view;
     await this.viewRepo.remove(view);
+
+    if (isDefault) {
+      const where: FindOptionsWhere<SavedView> = {
+        projectId,
+        visibility,
+        isPinned: true,
+      } as FindOptionsWhere<SavedView>;
+      if (ownerId == null) {
+        (where as Record<string, unknown>).ownerId = IsNull();
+      } else {
+        (where as Record<string, unknown>).ownerId = ownerId;
+      }
+      const candidate = await this.viewRepo.findOne({
+        where,
+        order: { position: 'ASC' },
+      });
+      if (candidate) {
+        candidate.isDefault = true;
+        await this.viewRepo.save(candidate);
+      }
+    }
   }
 
-  private async unsetDefaultForProject(projectId: number, excludeId?: number): Promise<void> {
-    const where: FindOptionsWhere<SavedView> = { projectId, isDefault: true } as FindOptionsWhere<SavedView>;
+  async reorder(projectUuid: string, dto: ReorderSavedViewsDto): Promise<void> {
+    const project = await this.projectsService.findByUuid(projectUuid);
+    const rows = await this.viewRepo.find({
+      where: { projectId: project.id, uuid: In(dto.orderedUuids) } as FindOptionsWhere<SavedView>,
+    });
+    const byUuid = new Map(rows.map((r) => [r.uuid, r]));
+    for (let i = 0; i < dto.orderedUuids.length; i++) {
+      const row = byUuid.get(dto.orderedUuids[i]);
+      if (row) {
+        row.position = i;
+        await this.viewRepo.save(row);
+      }
+    }
+  }
+
+  private async unsetDefaultFor(
+    projectId: number,
+    visibility: 'private' | 'shared',
+    ownerId: number | null,
+    excludeId?: number,
+  ): Promise<void> {
+    const where: FindOptionsWhere<SavedView> = {
+      projectId,
+      visibility,
+      isDefault: true,
+    } as FindOptionsWhere<SavedView>;
+    if (ownerId == null) {
+      (where as Record<string, unknown>).ownerId = IsNull();
+    } else {
+      (where as Record<string, unknown>).ownerId = ownerId;
+    }
     if (excludeId) {
       (where as Record<string, unknown>).id = Not(excludeId);
     }

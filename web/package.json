@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "echo 'no lint'",
-    "postinstall": "node scripts/patch-cypress-macos26.js",
+    "postinstall": "node scripts/patch-cypress-macos26.cjs",
     "cy:open": "cypress open --browser chrome",
     "cy:run": "cypress run --browser chrome",
     "cy:run:headed": "cypress run --browser chrome --headed"

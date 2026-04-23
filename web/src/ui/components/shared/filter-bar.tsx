@@ -1,53 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
 import { Input, Select } from '@/ui/primitives/input';
-import { ArrowDown, ArrowUp, Bookmark, ChevronDown, Flag, Plus, Save, Search, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Flag, Search, UserCircle2, X } from 'lucide-react';
 import { useUsers } from '@/core/hooks/use-users';
-import { useViewsForProject, useCreateView, useDeleteView } from '@/core/hooks/use-views';
+import { useAuth } from '@/core/hooks/use-auth';
 import { priorityIconColor } from '@/ui/components/shared/form-fields';
 import { Avatar } from '@/ui/components/shared/avatar';
-
-export interface FilterState {
-  q: string;
-  status: string;
-  priority: string;
-  type: string;
-  phase: string;
-  assignee: string;
-  sort: string;
-  order: string;
-  groupBy: string;
-}
-
-const EMPTY: FilterState = { q: '', status: '', priority: '', type: '', phase: '', assignee: '', sort: '', order: 'ASC', groupBy: '' };
+import type { GroupBy, SortOrder, ViewConfig, ViewFilters } from '@/core/types/view';
 
 interface Props {
-  value: FilterState;
-  onChange: (f: FilterState) => void;
-  projectUuid?: string;
+  config: ViewConfig;
+  onChange: (next: ViewConfig) => void;
 }
 
-export function FilterBar({ value, onChange, projectUuid }: Props) {
+export function FilterBar({ config, onChange }: Props) {
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
+  const { user: currentUser } = useAuth();
+
+  const f = config.filters;
+  const setFilters = (patch: Partial<ViewFilters>) => onChange({ ...config, filters: { ...f, ...patch } });
+  const setSortField = (field: string) => onChange({ ...config, sort: { ...config.sort, field } });
+  const setSortOrder = (order: SortOrder) => onChange({ ...config, sort: { ...config.sort, order } });
+  const setGroupBy = (groupBy: GroupBy) => onChange({ ...config, groupBy });
 
   const activeFilterCount =
-    (value.q !== '' ? 1 : 0) +
-    (value.status !== '' ? 1 : 0) +
-    (value.priority !== '' ? 1 : 0) +
-    (value.type !== '' ? 1 : 0) +
-    (value.phase !== '' ? 1 : 0) +
-    (value.assignee !== '' ? 1 : 0) +
-    (value.groupBy !== '' ? 1 : 0);
-  const sortActive = value.sort !== '' || value.order !== 'ASC';
+    (f.q ? 1 : 0) + (f.status ? 1 : 0) + (f.priority ? 1 : 0) +
+    (f.type ? 1 : 0) + (f.phase ? 1 : 0) + (f.assignee ? 1 : 0) +
+    (f.meMode ? 1 : 0) + (config.groupBy ? 1 : 0);
+  const sortActive = !!config.sort.field || config.sort.order !== 'ASC';
   const hasFilters = activeFilterCount > 0 || sortActive;
 
-  // Saved views state
-  const [viewsOpen, setViewsOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [viewName, setViewName] = useState('');
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Assignee filter dropdown state (single-select with avatars)
   const [assigneeOpen, setAssigneeOpen] = useState(false);
   const assigneeRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -60,152 +42,53 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [assigneeOpen]);
-  const selectedAssignee = users.find((u) => u.uuid === value.assignee);
+  const selectedAssignee = users.find((u) => u.uuid === f.assignee);
 
-  const { data: views } = useViewsForProject(projectUuid);
-  const createView = useCreateView();
-  const deleteView = useDeleteView();
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    if (!viewsOpen) return;
-    function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setViewsOpen(false);
-        setSaving(false);
-        setViewName('');
-      }
-    }
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [viewsOpen]);
-
-  function applyView(filtersJson: string) {
-    try {
-      const parsed = JSON.parse(filtersJson) as FilterState;
-      onChange({ ...EMPTY, ...parsed });
-    } catch {
-      // ignore invalid JSON
-    }
-    setViewsOpen(false);
+  function clearAll() {
+    onChange({
+      ...config,
+      filters: {},
+      sort: { field: '', order: 'ASC' },
+      groupBy: '',
+    });
   }
 
-  function handleSaveView() {
-    if (!viewName.trim() || !projectUuid) return;
-    createView.mutate(
-      { projectUuid, name: viewName.trim(), filters: JSON.stringify(value) },
-      {
-        onSuccess: () => {
-          setViewName('');
-          setSaving(false);
-        },
-      },
-    );
-  }
-
-  function handleDeleteView(uuid: string) {
-    deleteView.mutate(uuid);
+  function toggleMeMode() {
+    if (!currentUser) return;
+    setFilters({
+      meMode: !f.meMode,
+      assignee: !f.meMode ? currentUser.uuid : '',
+    });
   }
 
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
-      {/* Saved Views dropdown */}
-      {projectUuid && (
-        <div className="relative" ref={dropdownRef}>
-          <button
-            onClick={() => { setViewsOpen(!viewsOpen); setSaving(false); setViewName(''); }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
-            title="Saved views"
-          >
-            <Bookmark size={14} />
-            Views
-          </button>
-
-          {viewsOpen && (
-            <div className="absolute left-0 top-full z-50 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
-              <div className="max-h-60 overflow-y-auto p-1">
-                {(!views || views.length === 0) && !saving && (
-                  <div className="px-3 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
-                    No saved views yet
-                  </div>
-                )}
-                {views?.map((v) => (
-                  <div
-                    key={v.uuid}
-                    className="group flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer"
-                  >
-                    <button
-                      className="flex flex-1 items-center gap-2 text-left"
-                      onClick={() => applyView(v.filters)}
-                    >
-                      {v.icon ? (
-                        <span className="text-xs">{v.icon}</span>
-                      ) : (
-                        <Bookmark size={12} className="shrink-0 text-slate-400" style={v.color ? { color: v.color } : undefined} />
-                      )}
-                      <span className="truncate text-slate-700 dark:text-slate-300">{v.name}</span>
-                      {v.isDefault && (
-                        <span className="ml-auto shrink-0 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-medium text-brand-600 dark:bg-brand-900/30 dark:text-brand-400">
-                          default
-                        </span>
-                      )}
-                    </button>
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDeleteView(v.uuid); }}
-                      className="shrink-0 rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-red-900/30"
-                      title="Delete view"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="border-t border-slate-200 p-2 dark:border-slate-700">
-                {saving ? (
-                  <div className="flex items-center gap-1.5">
-                    <Input
-                      placeholder="View name…"
-                      value={viewName}
-                      onChange={(e) => setViewName(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') handleSaveView(); if (e.key === 'Escape') { setSaving(false); setViewName(''); } }}
-                      className="h-7 flex-1 text-xs"
-                      autoFocus
-                    />
-                    <button
-                      onClick={handleSaveView}
-                      disabled={!viewName.trim() || createView.isPending}
-                      className="inline-flex h-7 items-center gap-1 rounded-md bg-brand-600 px-2 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-50"
-                    >
-                      <Save size={12} />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setSaving(true)}
-                    className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-700/50"
-                  >
-                    <Plus size={12} /> Save current view
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
       <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px]">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
         <Input
           data-search-input
           placeholder="Search tasks…"
-          value={value.q}
-          onChange={(e) => onChange({ ...value, q: e.target.value })}
+          value={f.q ?? ''}
+          onChange={(e) => setFilters({ q: e.target.value })}
           className="pl-9 h-8 text-xs"
         />
       </div>
 
-      <Select value={value.status} onChange={(e) => onChange({ ...value, status: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
+      <button
+        type="button"
+        onClick={toggleMeMode}
+        aria-pressed={!!f.meMode}
+        className={
+          f.meMode
+            ? 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-brand-500/10 px-2.5 text-xs font-medium text-brand-600 ring-1 ring-inset ring-brand-400 dark:text-brand-400'
+            : 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-slate-50 px-2.5 text-xs font-medium text-slate-600 shadow-[inset_0_0_0_1px_rgb(226_232_240)] hover:bg-white dark:bg-slate-800/60 dark:text-slate-400 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] dark:hover:bg-slate-800'
+        }
+        title="Me mode"
+      >
+        <UserCircle2 size={12} /> Me
+      </button>
+
+      <Select value={f.status ?? ''} onChange={(e) => setFilters({ status: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
         <option value="">All statuses</option>
         <option value="TODO">To Do</option>
         <option value="ACTIVE">Active</option>
@@ -213,16 +96,15 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
         <option value="CANCELLED">Cancelled</option>
       </Select>
 
-      {/* Kept as native <Select> styled like PriorityChip so the filter can include an "Any" state that PriorityChip doesn't support. */}
       <label className="relative inline-flex h-8 w-full items-center gap-1.5 rounded-md bg-slate-50 px-2 text-xs text-slate-700 shadow-[inset_0_0_0_1px_rgb(226_232_240)] dark:bg-slate-800/60 dark:text-slate-200 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] sm:w-32">
-        <Flag size={12} className={value.priority ? priorityIconColor(value.priority) : 'text-slate-400'} />
+        <Flag size={12} className={f.priority ? priorityIconColor(f.priority) : 'text-slate-400'} />
         <span className="truncate font-medium">
-          {value.priority ? value.priority.charAt(0) + value.priority.slice(1).toLowerCase() : 'Any priority'}
+          {f.priority ? f.priority.charAt(0) + f.priority.slice(1).toLowerCase() : 'Any priority'}
         </span>
         <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
         <Select
-          value={value.priority}
-          onChange={(e) => onChange({ ...value, priority: e.target.value })}
+          value={f.priority ?? ''}
+          onChange={(e) => setFilters({ priority: e.target.value })}
           aria-label="Priority filter"
           className="absolute inset-0 cursor-pointer border-0 bg-transparent opacity-0"
         >
@@ -235,14 +117,14 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
         </Select>
       </label>
 
-      <Select value={value.type} onChange={(e) => onChange({ ...value, type: e.target.value })} className="h-8 w-full sm:w-24 text-xs">
+      <Select value={f.type ?? ''} onChange={(e) => setFilters({ type: e.target.value })} className="h-8 w-full sm:w-24 text-xs">
         <option value="">All types</option>
         <option value="TASK">Task</option>
         <option value="BUG">Bug</option>
         <option value="EPIC">Epic</option>
       </Select>
 
-      <Select value={value.phase} onChange={(e) => onChange({ ...value, phase: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
+      <Select value={f.phase ?? ''} onChange={(e) => setFilters({ phase: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
         <option value="">All phases</option>
         <option value="DESIGN">Design</option>
         <option value="DEVELOPMENT">Development</option>
@@ -250,7 +132,6 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
         <option value="DONE">Done</option>
       </Select>
 
-      {/* Single-select assignee filter rendered as a custom dropdown so options can show avatars (native <option> can't embed components). */}
       <div className="relative w-full sm:w-40" ref={assigneeRef}>
         <button
           type="button"
@@ -281,7 +162,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
               <li>
                 <button
                   type="button"
-                  onClick={() => { onChange({ ...value, assignee: '' }); setAssigneeOpen(false); }}
+                  onClick={() => { setFilters({ assignee: '', meMode: false }); setAssigneeOpen(false); }}
                   className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60"
                 >
                   <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 dark:border-slate-600">
@@ -294,8 +175,8 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
                 <li key={u.uuid}>
                   <button
                     type="button"
-                    onClick={() => { onChange({ ...value, assignee: u.uuid }); setAssigneeOpen(false); }}
-                    aria-selected={value.assignee === u.uuid}
+                    onClick={() => { setFilters({ assignee: u.uuid, meMode: u.uuid === currentUser?.uuid }); setAssigneeOpen(false); }}
+                    aria-selected={f.assignee === u.uuid}
                     className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
                   >
                     <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
@@ -312,7 +193,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
 
       <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-600" />
 
-      <Select value={value.sort} onChange={(e) => onChange({ ...value, sort: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
+      <Select value={config.sort.field} onChange={(e) => setSortField(e.target.value)} className="h-8 w-full sm:w-32 text-xs">
         <option value="">Sort: Position</option>
         <option value="title">Title</option>
         <option value="priority">Priority</option>
@@ -323,7 +204,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
       </Select>
 
       <button
-        onClick={() => onChange({ ...value, order: value.order === 'ASC' ? 'DESC' : 'ASC' })}
+        onClick={() => setSortOrder(config.sort.order === 'ASC' ? 'DESC' : 'ASC')}
         data-cy="filter-sort-order"
         data-active={sortActive}
         aria-pressed={sortActive}
@@ -332,12 +213,12 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
             ? 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-500/10 text-brand-600 ring-1 ring-inset ring-brand-400 dark:text-brand-400'
             : 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-50 text-slate-500 shadow-[inset_0_0_0_1px_rgb(226_232_240)] hover:bg-white hover:text-slate-700 dark:bg-slate-800/60 dark:text-slate-400 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] dark:hover:bg-slate-800 dark:hover:text-slate-200'
         }
-        title={`Sort ${value.order === 'ASC' ? 'ascending' : 'descending'}${sortActive ? ' (active)' : ''}`}
+        title={`Sort ${config.sort.order === 'ASC' ? 'ascending' : 'descending'}${sortActive ? ' (active)' : ''}`}
       >
-        {value.order === 'ASC' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
+        {config.sort.order === 'ASC' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
       </button>
 
-      <Select value={value.groupBy} onChange={(e) => onChange({ ...value, groupBy: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
+      <Select value={config.groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-8 w-full sm:w-32 text-xs">
         <option value="">Group: None</option>
         <option value="overallStatus">Status</option>
         <option value="priority">Priority</option>
@@ -357,7 +238,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
             </span>
           )}
           <button
-            onClick={() => onChange(EMPTY)}
+            onClick={clearAll}
             data-cy="filter-clear"
             className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-red-400"
           >
@@ -367,9 +248,4 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
       )}
     </div>
   );
-}
-
-export function useFilterState(): [FilterState, (f: FilterState) => void] {
-  const [state, setState] = useState<FilterState>(EMPTY);
-  return [state, setState];
 }

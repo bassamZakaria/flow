@@ -1,38 +1,62 @@
-import { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useBoardsForProject, useBoard } from '@/core/hooks/use-boards';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { KanbanBoard } from '@/ui/components/board/kanban-board';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
-import { FilterBar, useFilterState } from '@/ui/components/shared/filter-bar';
+import { FilterBar } from '@/ui/components/shared/filter-bar';
+import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
+import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
 import { Button } from '@/ui/primitives/button';
 import { Task } from '@/core/types/domain';
+import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { ViewSwitcher } from '@/ui/layouts/view-switcher';
 
 export function BoardPage() {
-  const { projectUuid } = useParams();
+  const { projectUuid, viewUuid } = useParams();
+  const navigate = useNavigate();
   const { data: project } = useProject(projectUuid);
   const { data: boards } = useBoardsForProject(projectUuid);
   const defaultBoard = boards?.find((b) => b.isDefault) ?? boards?.[0];
   const { data: board } = useBoard(defaultBoard?.uuid);
 
-  const [filters, setFilters] = useFilterState();
-  const debouncedSearch = useDebounce(filters.q, 300);
+  const { data: allViews } = useViewsForProject(projectUuid);
+  const { view: activeView, views } = useActiveView(projectUuid, viewUuid);
+  const createView = useCreateView();
+  const updateView = useUpdateView();
+
+  const [localConfig, setLocalConfig] = useState<ViewConfig>(EMPTY_VIEW_CONFIG);
+  useEffect(() => {
+    if (activeView) setLocalConfig(activeView.config);
+  }, [activeView?.uuid, activeView?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (activeView && !viewUuid && projectUuid) {
+      navigate(`/board/${projectUuid}/v/${activeView.uuid}`, { replace: true });
+    }
+  }, [activeView?.uuid, viewUuid, projectUuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isDirty = useMemo(
+    () => !!activeView && JSON.stringify(localConfig) !== JSON.stringify(activeView.config),
+    [localConfig, activeView?.config],
+  );
+
+  const debouncedSearch = useDebounce(localConfig.filters.q ?? '', 300);
   const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(projectUuid, {
     boardUuid: defaultBoard?.uuid,
     pageSize: 100,
     q: debouncedSearch || undefined,
-    status: filters.status || undefined,
-    priority: filters.priority || undefined,
-    type: filters.type || undefined,
-    phase: filters.phase || undefined,
+    status: localConfig.filters.status || undefined,
+    priority: localConfig.filters.priority || undefined,
+    type: localConfig.filters.type || undefined,
+    phase: localConfig.filters.phase || undefined,
   });
   const tasks = tasksData?.items ?? [];
 
@@ -46,8 +70,29 @@ export function BoardPage() {
     if (project) addRecent(`${project.name} / Board`, pagePath);
   }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!project || !board || tasksLoading) {
+  if (!project || !board || tasksLoading || !allViews) {
     return <PageSpinner label="Loading board…" />;
+  }
+
+  function handleSave() {
+    if (!activeView) return;
+    updateView.mutate({ uuid: activeView.uuid, config: localConfig });
+  }
+
+  async function handleSaveAsNew() {
+    if (!projectUuid) return;
+    const created = await createView.mutateAsync({
+      projectUuid,
+      name: `${activeView?.name ?? 'View'} copy`,
+      viewType: 'board',
+      config: localConfig,
+      visibility: 'private',
+    });
+    navigate(`/board/${projectUuid}/v/${created.uuid}`);
+  }
+
+  function handleReset() {
+    if (activeView) setLocalConfig(activeView.config);
   }
 
   return (
@@ -59,7 +104,16 @@ export function BoardPage() {
           { label: 'Board' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Board` }}
-        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="board" />}
+        viewSwitcher={
+          projectUuid && views ? (
+            <ViewTabBar
+              projectUuid={projectUuid}
+              views={views}
+              activeUuid={activeView?.uuid}
+              isDirty={isDirty}
+            />
+          ) : null
+        }
         primaryAction={
           <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
@@ -67,7 +121,15 @@ export function BoardPage() {
         }
       />
 
-      <FilterBar value={filters} onChange={setFilters} projectUuid={projectUuid} />
+      <FilterBar config={localConfig} onChange={setLocalConfig} />
+      {isDirty && (
+        <ViewChangesBanner
+          onSave={handleSave}
+          onSaveAsNew={handleSaveAsNew}
+          onReset={handleReset}
+          saving={updateView.isPending || createView.isPending}
+        />
+      )}
 
       <div className="mt-3 flex-1 overflow-hidden">
         <KanbanBoard

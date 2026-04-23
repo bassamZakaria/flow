@@ -483,3 +483,5 @@ export interface GoogleCalendarStatus {
   accountEmail?: string | null;
   scope?: string | null;
 }
+
+export * from './view';

@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { AlignJustify, Columns, Download, Plus } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { TaskTable } from '@/ui/components/list/task-table';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
-import { FilterBar, FilterState, useFilterState } from '@/ui/components/shared/filter-bar';
+import { FilterBar } from '@/ui/components/shared/filter-bar';
+import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
+import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { ViewSwitcher } from '@/ui/layouts/view-switcher';
 import { Pagination } from '@/ui/components/shared/pagination';
 import { Button } from '@/ui/primitives/button';
 import { Task } from '@/core/types/domain';
+import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageSpinner, Spinner } from '@/ui/components/shared/spinner';
 import { SkeletonTable } from '@/ui/components/shared/skeleton';
 import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
@@ -67,23 +70,45 @@ async function fetchAllFilteredTasks(
     onProgress?.(all.length, total);
     if (res.items.length < EXPORT_PAGE_SIZE) break;
     page += 1;
-    if (page > 100) break; // safety cap
+    if (page > 100) break;
   }
   return all;
 }
 
 export function ListPage() {
-  const { projectUuid } = useParams();
+  const { projectUuid, viewUuid } = useParams();
+  const navigate = useNavigate();
   const { data: project } = useProject(projectUuid);
 
-  const [page, setPage] = useState(1);
-  const [filters, setFiltersRaw] = useFilterState();
-  const setFilters = useCallback((f: FilterState) => {
-    setFiltersRaw(f);
-    setPage(1);
-  }, [setFiltersRaw]);
+  const { data: allViews } = useViewsForProject(projectUuid);
+  const { view: activeView, views } = useActiveView(projectUuid, viewUuid);
+  const createView = useCreateView();
+  const updateView = useUpdateView();
 
-  const debouncedSearch = useDebounce(filters.q, 300);
+  const [localConfig, setLocalConfig] = useState<ViewConfig>(EMPTY_VIEW_CONFIG);
+  useEffect(() => {
+    if (activeView) setLocalConfig(activeView.config);
+  }, [activeView?.uuid, activeView?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (activeView && !viewUuid && projectUuid) {
+      navigate(`/list/${projectUuid}/v/${activeView.uuid}`, { replace: true });
+    }
+  }, [activeView?.uuid, viewUuid, projectUuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isDirty = useMemo(
+    () => !!activeView && JSON.stringify(localConfig) !== JSON.stringify(activeView.config),
+    [localConfig, activeView?.config],
+  );
+
+  const [page, setPage] = useState(1);
+  const setConfigAndResetPage = useCallback((next: ViewConfig) => {
+    setLocalConfig(next);
+    setPage(1);
+  }, []);
+
+  const filters = localConfig.filters;
+  const debouncedSearch = useDebounce(filters.q ?? '', 300);
 
   const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(projectUuid, {
     page,
@@ -93,10 +118,8 @@ export function ListPage() {
     priority: filters.priority || undefined,
     type: filters.type || undefined,
     phase: filters.phase || undefined,
-    sort: filters.sort || undefined,
-    order: filters.order || undefined,
-    // Hide subtasks from the top level — they surface when expanding a parent row.
-    // When searching, fall back to flat results so matching subtasks remain findable.
+    sort: localConfig.sort.field || undefined,
+    order: localConfig.sort.order || undefined,
     topLevelOnly: debouncedSearch ? undefined : true,
   });
   const tasks = tasksData?.items ?? [];
@@ -119,8 +142,8 @@ export function ListPage() {
         priority: filters.priority || undefined,
         type: filters.type || undefined,
         phase: filters.phase || undefined,
-        sort: filters.sort || undefined,
-        order: filters.order || undefined,
+        sort: localConfig.sort.field || undefined,
+        order: localConfig.sort.order || undefined,
       };
       const allTasks = await fetchAllFilteredTasks(projectUuid, filterParams, (loaded, total) => {
         setExportProgress({ loaded, total });
@@ -195,7 +218,7 @@ export function ListPage() {
     if (project) addRecent(`${project.name} / List`, pagePath);
   }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!project) return <PageSpinner label="Loading list…" />;
+  if (!project || !allViews) return <PageSpinner label="Loading list…" />;
 
   return (
     <div className="flex h-full flex-col space-y-4">
@@ -206,7 +229,16 @@ export function ListPage() {
           { label: 'List' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / List` }}
-        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="list" />}
+        viewSwitcher={
+          projectUuid && views ? (
+            <ViewTabBar
+              projectUuid={projectUuid}
+              views={views}
+              activeUuid={activeView?.uuid}
+              isDirty={isDirty}
+            />
+          ) : null
+        }
         tools={
           <>
             <div className="relative" ref={colDropdownRef}>
@@ -266,12 +298,30 @@ export function ListPage() {
         }
       />
 
-      <FilterBar value={filters} onChange={setFilters} projectUuid={projectUuid} />
+      <FilterBar config={localConfig} onChange={setConfigAndResetPage} />
+      {isDirty && (
+        <ViewChangesBanner
+          onSave={() => activeView && updateView.mutate({ uuid: activeView.uuid, config: localConfig })}
+          onSaveAsNew={async () => {
+            if (!projectUuid) return;
+            const created = await createView.mutateAsync({
+              projectUuid,
+              name: `${activeView?.name ?? 'View'} copy`,
+              viewType: 'list',
+              config: localConfig,
+              visibility: 'private',
+            });
+            navigate(`/list/${projectUuid}/v/${created.uuid}`);
+          }}
+          onReset={() => activeView && setLocalConfig(activeView.config)}
+          saving={updateView.isPending || createView.isPending}
+        />
+      )}
 
       {tasksLoading ? (
         <SkeletonTable rows={8} />
       ) : (
-        <TaskTable tasks={tasks} projectKey={project.key} onRowClick={setSelected} groupBy={filters.groupBy || undefined} visibleColumns={visibleColumns} density={density} />
+        <TaskTable tasks={tasks} projectKey={project.key} onRowClick={setSelected} groupBy={localConfig.groupBy || undefined} visibleColumns={visibleColumns} density={density} />
       )}
 
       <Pagination page={page} pageSize={25} total={total} onPageChange={setPage} />

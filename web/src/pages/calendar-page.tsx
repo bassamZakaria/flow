@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ChevronLeft,
@@ -10,14 +10,17 @@ import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
-import { FilterBar, useFilterState } from '@/ui/components/shared/filter-bar';
+import { FilterBar } from '@/ui/components/shared/filter-bar';
+import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
+import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
 import { Button } from '@/ui/primitives/button';
 import { Task } from '@/core/types/domain';
+import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { ViewSwitcher } from '@/ui/layouts/view-switcher';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -142,7 +145,28 @@ const MAX_VISIBLE_TASKS = 3;
 const MAX_VISIBLE_TASKS_MOBILE = 2;
 
 export function CalendarPage() {
-  const { projectUuid } = useParams();
+  const { projectUuid, viewUuid } = useParams();
+  const navigate = useNavigate();
+  const { data: allViews } = useViewsForProject(projectUuid);
+  const { view: activeView, views } = useActiveView(projectUuid, viewUuid);
+  const createView = useCreateView();
+  const updateView = useUpdateView();
+
+  const [localConfig, setLocalConfig] = useState<ViewConfig>(EMPTY_VIEW_CONFIG);
+  useEffect(() => {
+    if (activeView) setLocalConfig(activeView.config);
+  }, [activeView?.uuid, activeView?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (activeView && !viewUuid && projectUuid) {
+      navigate(`/calendar/${projectUuid}/v/${activeView.uuid}`, { replace: true });
+    }
+  }, [activeView?.uuid, viewUuid, projectUuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isDirty = useMemo(
+    () => !!activeView && JSON.stringify(localConfig) !== JSON.stringify(activeView.config),
+    [localConfig, activeView?.config],
+  );
   const { data: project } = useProject(projectUuid);
 
   const now = new Date();
@@ -169,8 +193,8 @@ export function CalendarPage() {
     return () => ro.disconnect();
   }, []);
 
-  const [filters, setFilters] = useFilterState();
-  const debouncedSearch = useDebounce(filters.q, 300);
+  const filters = localConfig.filters;
+  const debouncedSearch = useDebounce(filters.q ?? '', 300);
   const { data: tasksData } = useTasksForProject(projectUuid, {
     pageSize: 200,
     q: debouncedSearch || undefined,
@@ -287,7 +311,7 @@ export function CalendarPage() {
     return singleDay.date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   }
 
-  if (!project) return <PageSpinner label="Loading calendar..." />;
+  if (!project || !allViews) return <PageSpinner label="Loading calendar..." />;
 
   return (
     <div className="flex h-full flex-col">
@@ -298,7 +322,16 @@ export function CalendarPage() {
           { label: 'Calendar' },
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Calendar` }}
-        viewSwitcher={<ViewSwitcher projectUuid={project.uuid} current="calendar" />}
+        viewSwitcher={
+          projectUuid && views ? (
+            <ViewTabBar
+              projectUuid={projectUuid}
+              views={views}
+              activeUuid={activeView?.uuid}
+              isDirty={isDirty}
+            />
+          ) : null
+        }
         primaryAction={
           <Button size="sm" onClick={() => setShowCreate(true)}>
             <Plus size={14} /> New task
@@ -306,7 +339,25 @@ export function CalendarPage() {
         }
       />
 
-      <FilterBar value={filters} onChange={setFilters} projectUuid={projectUuid} />
+      <FilterBar config={localConfig} onChange={setLocalConfig} />
+      {isDirty && (
+        <ViewChangesBanner
+          onSave={() => activeView && updateView.mutate({ uuid: activeView.uuid, config: localConfig })}
+          onSaveAsNew={async () => {
+            if (!projectUuid) return;
+            const created = await createView.mutateAsync({
+              projectUuid,
+              name: `${activeView?.name ?? 'View'} copy`,
+              viewType: 'calendar',
+              config: localConfig,
+              visibility: 'private',
+            });
+            navigate(`/calendar/${projectUuid}/v/${created.uuid}`);
+          }}
+          onReset={() => activeView && setLocalConfig(activeView.config)}
+          saving={updateView.isPending || createView.isPending}
+        />
+      )}
 
       {/* View-mode toggle + undated chip */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
