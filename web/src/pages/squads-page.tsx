@@ -6,6 +6,8 @@ import {
   Crown,
   Edit2,
   GripVertical,
+  List as ListIcon,
+  Network,
   Plus,
   Search,
   Shield,
@@ -14,6 +16,7 @@ import {
   UserPlus,
   Users2,
 } from 'lucide-react';
+import { SquadTreeView } from '@/ui/components/squads/squad-tree-view';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
 import {
@@ -525,6 +528,7 @@ export function SquadsPage() {
   const [editSquad, setEditSquad] = useState<Squad | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Squad | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'list' | 'mindmap'>('list');
 
   // Form state
   const [formName, setFormName] = useState('');
@@ -616,8 +620,37 @@ export function SquadsPage() {
         }
       />
 
-      {/* Search bar (only if squads exist) */}
+      {/* View toggle */}
       {squads.length > 0 && (
+        <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-800 w-fit">
+          <button
+            onClick={() => setViewMode('list')}
+            className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              viewMode === 'list'
+                ? 'bg-slate-100 text-slate-900 dark:bg-slate-700 dark:text-white'
+                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+            aria-pressed={viewMode === 'list'}
+          >
+            <ListIcon size={13} /> List
+          </button>
+          <button
+            onClick={() => setViewMode('mindmap')}
+            className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+              viewMode === 'mindmap'
+                ? 'bg-slate-100 text-slate-900 dark:bg-slate-700 dark:text-white'
+                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+            aria-pressed={viewMode === 'mindmap'}
+            data-cy="squads-mindmap-toggle"
+          >
+            <Network size={13} /> Mindmap
+          </button>
+        </div>
+      )}
+
+      {/* Search bar (only if squads exist and list view) */}
+      {squads.length > 0 && viewMode === 'list' && (
         <div className="relative">
           <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
@@ -663,8 +696,16 @@ export function SquadsPage() {
         />
       )}
 
+      {/* Mindmap view */}
+      {!isLoading && squads.length > 0 && viewMode === 'mindmap' && workspace && (
+        <SquadTreeView
+          workspaceUuid={workspace.uuid}
+          workspaceName={workspace.name ?? 'Workspace'}
+        />
+      )}
+
       {/* No search results */}
-      {!isLoading && squads.length > 0 && filteredSquads.length === 0 && (
+      {!isLoading && squads.length > 0 && viewMode === 'list' && filteredSquads.length === 0 && (
         <div className="text-center py-10">
           <Search size={32} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
           <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -680,6 +721,7 @@ export function SquadsPage() {
       )}
 
       {/* Squad list */}
+      {viewMode === 'list' && (
       <div className="space-y-3">
         {filteredSquads.map((squad) => (
           <SquadCard
@@ -692,6 +734,7 @@ export function SquadsPage() {
           />
         ))}
       </div>
+      )}
 
       {/* Squad count footer */}
       {squads.length > 0 && (

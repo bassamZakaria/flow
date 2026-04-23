@@ -25,4 +25,7 @@ export class SquadMember extends BaseUuidEntity {
 
   @Column({ type: 'varchar', length: 16, default: SquadRole.Member })
   role!: SquadRole;
+
+  @Column({ name: 'capacity_percent', type: 'int', default: 100 })
+  capacityPercent!: number;
 }

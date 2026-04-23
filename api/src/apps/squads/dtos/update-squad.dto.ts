@@ -1,4 +1,4 @@
-import { StringField } from '@/common/decorators/field.decorators';
+import { StringField, UUIDField } from '@/common/decorators/field.decorators';
 
 export class UpdateSquadDto {
   @StringField({ optional: true, maxLength: 120 })
@@ -9,4 +9,7 @@ export class UpdateSquadDto {
 
   @StringField({ optional: true, maxLength: 16 })
   color?: string;
+
+  @UUIDField({ optional: true })
+  parentUuid?: string | null;
 }

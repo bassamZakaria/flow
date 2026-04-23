@@ -20,4 +20,12 @@ export class Squad extends BaseDeletableEntity {
   @Index()
   @Column({ name: 'workspace_id', type: 'int' })
   workspaceId!: number;
+
+  @ManyToOne(() => Squad, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'parent_id' })
+  parent?: Squad | null;
+
+  @Index()
+  @Column({ name: 'parent_id', type: 'int', nullable: true })
+  parentId?: number | null;
 }

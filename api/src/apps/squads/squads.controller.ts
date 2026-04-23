@@ -20,6 +20,16 @@ export class SquadsController {
     return this.squadsService.findAllForWorkspace(workspaceUuid);
   }
 
+  @Get('tree')
+  findTree(@Query('workspaceUuid') workspaceUuid: string) {
+    return this.squadsService.findTreeForWorkspace(workspaceUuid);
+  }
+
+  @Get('for-user/:userUuid')
+  listForUser(@Param('userUuid') userUuid: string) {
+    return this.squadsService.listSquadsForUser(userUuid);
+  }
+
   @Get(':uuid')
   findOne(@Param('uuid') uuid: string) {
     return this.squadsService.findByUuid(uuid);
