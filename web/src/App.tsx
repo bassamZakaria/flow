@@ -10,6 +10,8 @@ import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 
 const DashboardPage = lazy(() => import('@/pages/dashboard-page').then(m => ({ default: m.DashboardPage })));
 const InboxPage = lazy(() => import('@/pages/inbox-page').then(m => ({ default: m.InboxPage })));
+const SearchPage = lazy(() => import('@/pages/search-page').then(m => ({ default: m.SearchPage })));
+const TrashPage = lazy(() => import('@/pages/trash-page').then(m => ({ default: m.TrashPage })));
 const ProjectsPage = lazy(() => import('@/pages/projects-page').then(m => ({ default: m.ProjectsPage })));
 const BoardPage = lazy(() => import('@/pages/board-page').then(m => ({ default: m.BoardPage })));
 const ListPage = lazy(() => import('@/pages/list-page').then(m => ({ default: m.ListPage })));
@@ -59,6 +61,8 @@ export function App() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
         <Route path="/inbox" element={<ErrorBoundary><InboxPage /></ErrorBoundary>} />
+        <Route path="/search" element={<ErrorBoundary><SearchPage /></ErrorBoundary>} />
+        <Route path="/trash" element={<ErrorBoundary><TrashPage /></ErrorBoundary>} />
         <Route path="/projects" element={<ErrorBoundary><ProjectsPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid/v/:viewUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
