@@ -13,7 +13,7 @@ import {
   TaskPriority,
   TaskType,
 } from '@/common/enums/domain.enums';
-import { IsIn, IsInt, IsOptional, Max, Min, ValidateNested } from 'class-validator';
+import { IsIn, IsInt, IsOptional, IsUUID, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class TaskRecurrenceDto {
@@ -108,14 +108,24 @@ export class UpdateTaskDto {
 }
 
 export class MoveTaskDto {
-  @UUIDField()
-  boardColumnUuid!: string;
+  @UUIDField({ optional: true })
+  boardColumnUuid?: string;
 
   @UUIDField({ optional: true })
   beforeUuid?: string;
 
   @UUIDField({ optional: true })
   afterUuid?: string;
+
+  /**
+   * Atomic reparent: when provided, sets the task's parent before computing
+   * position among target siblings. Explicit `null` unparents (promotes to
+   * top level). `undefined` leaves the parent untouched.
+   */
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsUUID('4')
+  parentTaskUuid?: string | null;
 }
 
 export class ListTasksDto extends PaginationDto {
