@@ -366,6 +366,7 @@ export function ListPage() {
         <TaskTable
           tasks={tasks}
           projectKey={project.key}
+          projectUuid={projectUuid}
           onRowClick={setSelected}
           groupBy={localConfig.groupBy || undefined}
           visibleColumns={visibleColumns}

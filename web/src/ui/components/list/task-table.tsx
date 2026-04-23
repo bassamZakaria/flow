@@ -11,7 +11,7 @@ import {
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLifecycleSteps } from '@/core/hooks/use-lifecycle';
-import { useBulkRemoveTasks, useBulkUpdateTasks, useConvertToEpic, useCreateTask, useMoveTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useBulkMoveTasks, useBulkRemoveTasks, useBulkUpdateTasks, useConvertToEpic, useCreateTask, useMoveTask, useSubtasks, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
@@ -100,6 +100,8 @@ function ResizeHandle({ col, onMouseDown }: { col: string; onMouseDown: (col: st
 interface Props {
   tasks: Task[];
   projectKey: string;
+  /** Project UUID — required for the bulk-move task picker. */
+  projectUuid?: string;
   onRowClick?: (task: Task) => void;
   groupBy?: string;
   visibleColumns?: Set<string>;
@@ -177,6 +179,7 @@ const RENDER_BATCH = 50;
 export function TaskTable({
   tasks,
   projectKey,
+  projectUuid,
   onRowClick,
   groupBy,
   visibleColumns = ALL_COLUMNS,
@@ -203,7 +206,16 @@ export function TaskTable({
   const lastClickedRef = useRef<string | null>(null);
 
   // Bulk action dropdown state
-  const [bulkDropdown, setBulkDropdown] = useState<'status' | 'priority' | 'assignee' | 'type' | null>(null);
+  const [bulkDropdown, setBulkDropdown] = useState<'status' | 'priority' | 'assignee' | 'type' | 'move' | null>(null);
+  // Candidate tasks for the bulk-move parent picker; only fetched while the
+  // picker is open and a projectUuid is available.
+  const { data: moveCandidatesData } = useTasksForProject(
+    bulkDropdown === 'move' ? projectUuid : undefined,
+    { pageSize: 100 },
+  );
+  const moveCandidates = (moveCandidatesData?.items ?? []).filter(
+    (t) => !selected.has(t.uuid),
+  );
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   // Context menu state
@@ -290,6 +302,7 @@ export function TaskTable({
 
   const bulkUpdate = useBulkUpdateTasks();
   const bulkRemove = useBulkRemoveTasks();
+  const bulkMove = useBulkMoveTasks();
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const convertToEpic = useConvertToEpic();
@@ -587,6 +600,52 @@ export function TaskTable({
                 </div>
               )}
             </div>
+            {/* Move / reparent */}
+            {projectUuid && (
+              <div className="relative">
+                <button
+                  data-cy="bulk-action-move"
+                  onClick={() => setBulkDropdown(bulkDropdown === 'move' ? null : 'move')}
+                  className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
+                >
+                  Move
+                </button>
+                {bulkDropdown === 'move' && (
+                  <div className="absolute right-0 top-full mt-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                    <button
+                      className="block w-full px-3 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                      onClick={() => {
+                        const uuids = Array.from(selected);
+                        bulkMove.mutate({ uuids, parentTaskUuid: null });
+                        setBulkDropdown(null);
+                      }}
+                    >
+                      ← Promote to top level
+                    </button>
+                    <div className="my-1 border-t border-slate-200 dark:border-slate-700" />
+                    {moveCandidates.length === 0 && (
+                      <p className="px-3 py-2 text-xs text-slate-400 dark:text-slate-500">No tasks to nest under.</p>
+                    )}
+                    {moveCandidates.slice(0, 50).map((t) => (
+                      <button
+                        key={t.uuid}
+                        className="block w-full truncate px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                        onClick={() => {
+                          const uuids = Array.from(selected);
+                          bulkMove.mutate({ uuids, parentTaskUuid: t.uuid });
+                          setBulkDropdown(null);
+                        }}
+                      >
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                          {formatTaskNumber(projectKey, t.taskNumber)}
+                        </span>{' '}
+                        {t.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {/* Cancel (soft cancel via overallStatus) */}
             <button
               onClick={() => handleBulkAction({ overallStatus: 'CANCELLED' })}

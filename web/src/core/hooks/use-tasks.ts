@@ -13,6 +13,14 @@ export function useTasksForProject(projectUuid: string | undefined, params?: Lis
   });
 }
 
+export function useTasksForWorkspace(workspaceUuid: string | undefined, params?: ListTasksParams) {
+  return useQuery({
+    queryKey: ['tasks', 'workspace', workspaceUuid, params],
+    queryFn: () => tasksApi.listForWorkspace(workspaceUuid!, params),
+    enabled: !!workspaceUuid,
+  });
+}
+
 export function useTask(taskUuid: string | undefined) {
   return useQuery({
     queryKey: ['task', taskUuid],
@@ -344,6 +352,39 @@ export function useBulkRemoveTasks() {
     onSuccess: (_, uuids) => {
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
       success(`${uuids.length} task${uuids.length === 1 ? '' : 's'} deleted`);
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
+export function useBulkMoveTasks() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ uuids, parentTaskUuid }: { uuids: string[]; parentTaskUuid: string | null }) =>
+      apiClient.post<{ moved: number }>('/tasks/bulk/move', { uuids, parentTaskUuid }),
+    onSuccess: (_, { uuids, parentTaskUuid }) => {
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['subtasks'], refetchType: 'all' });
+      success(
+        parentTaskUuid
+          ? `Moved ${uuids.length} task${uuids.length === 1 ? '' : 's'} under target`
+          : `Promoted ${uuids.length} task${uuids.length === 1 ? '' : 's'} to top level`,
+      );
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
+export function usePermanentlyDeleteTask() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}/permanent`),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['trash'], refetchType: 'all' });
+      success('Task permanently deleted');
     },
     onError: (err) => error((err as Error).message),
   });

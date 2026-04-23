@@ -18,6 +18,7 @@ import { DeployTaskDto } from './dtos/deploy-task.dto';
 import {
   AddWatcherDto,
   BounceFromDemoDto,
+  BulkMoveTasksDto,
   BulkRemoveTasksDto,
   BulkUpdateTasksDto,
   CreateChecklistDto,
@@ -97,6 +98,13 @@ export class TasksController {
     return this.tasksService.listRecentlyDeleted(projectUuid);
   }
 
+  @Delete('tasks/:uuid/permanent')
+  @HttpCode(204)
+  async removePermanently(@Param('uuid') uuid: string) {
+    await this.tasksService.removePermanently(uuid);
+    return null;
+  }
+
   @Get('tasks/:uuid/subtasks')
   listSubtasks(@Param('uuid') uuid: string) {
     return this.tasksService.listSubtasks(uuid);
@@ -157,6 +165,12 @@ export class TasksController {
   async bulkRemove(@Body() dto: BulkRemoveTasksDto) {
     const count = await this.tasksService.bulkRemove(dto.uuids);
     return { removed: count };
+  }
+
+  @Post('tasks/bulk/move')
+  async bulkMove(@Body() dto: BulkMoveTasksDto) {
+    const count = await this.tasksService.bulkMove(dto);
+    return { moved: count };
   }
 
   // ---------- Comments ----------

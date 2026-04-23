@@ -27,10 +27,14 @@ export interface ViewConfig {
   calendarDateField?: string;
 }
 
+export type ViewScope = 'project' | 'workspace';
+
 export interface SavedView {
   id: number;
   uuid: string;
-  projectId: number;
+  scope: ViewScope;
+  projectId?: number | null;
+  workspaceId?: number | null;
   ownerId?: number | null;
   name: string;
   description?: string | null;

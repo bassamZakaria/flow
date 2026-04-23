@@ -230,6 +230,17 @@ export class BulkRemoveTasksDto {
   uuids!: string[];
 }
 
+export class BulkMoveTasksDto {
+  @IsUUID('4', { each: true })
+  uuids!: string[];
+
+  /** New parent task UUID, or explicit null to promote all to top level. */
+  @IsOptional()
+  @ValidateIf((_o, v) => v !== null)
+  @IsUUID('4')
+  parentTaskUuid?: string | null;
+}
+
 export class CreateDependencyDto {
   @UUIDField()
   successorUuid!: string;

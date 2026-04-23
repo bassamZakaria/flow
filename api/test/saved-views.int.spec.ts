@@ -202,3 +202,45 @@ describe('SavedViews', () => {
     expect(list).toEqual([]);
   });
 });
+
+describe('SavedViews — workspace scope', () => {
+  it('createForWorkspace creates a shared workspace-scoped view', async () => {
+    const { ws } = await seedProject('svwkc');
+    const view = await savedViews.createForWorkspace(ws.uuid, {
+      name: 'Everything',
+      viewType: 'list',
+    });
+    expect(view.scope).toBe('workspace');
+    expect(view.workspaceId).toBeTruthy();
+    expect(view.projectId ?? null).toBeNull();
+  });
+
+  it('workspace views are not returned by listVisibleForProject (and vice versa)', async () => {
+    const { ws, project } = await seedProject('svwkiso');
+    await savedViews.createForWorkspace(ws.uuid, { name: 'WS', viewType: 'list' });
+    await savedViews.create(project.uuid, { name: 'Proj', viewType: 'list' });
+    const projList = await savedViews.listVisibleForProject(project.uuid);
+    expect(projList.map((v) => v.name)).toEqual(['Proj']);
+    const wsList = await savedViews.listVisibleForWorkspace(ws.uuid);
+    expect(wsList.map((v) => v.name)).toEqual(['WS']);
+  });
+
+  it('createForWorkspace rejects non-list view types in v1', async () => {
+    const { ws } = await seedProject('svwkbad');
+    await expect(
+      savedViews.createForWorkspace(ws.uuid, { name: 'x', viewType: 'board' }),
+    ).rejects.toThrow();
+  });
+
+  it('workspace shared default and project shared default do not collide', async () => {
+    const { ws, project } = await seedProject('svwkdef');
+    const wsDef = await savedViews.createForWorkspace(ws.uuid, {
+      name: 'WS default', viewType: 'list', isDefault: true,
+    });
+    const projDef = await savedViews.create(project.uuid, {
+      name: 'Proj default', viewType: 'list', isDefault: true,
+    });
+    expect(wsDef.isDefault).toBe(true);
+    expect(projDef.isDefault).toBe(true);
+  });
+});
