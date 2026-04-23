@@ -797,10 +797,10 @@ export class TasksService {
     });
   }
 
-  async resetLastReviewRound(taskUuid: string) {
+  async setReviewRoundCount(taskUuid: string, count: number) {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.transaction(async (manager) => {
-      const result = await this.lifecycle.resetLastReviewRound(manager, task);
+      const result = await this.lifecycle.setReviewRoundCount(manager, task, count);
       await this.activityService.log({
         entityType: 'task',
         entityId: task.id,
@@ -812,10 +812,10 @@ export class TasksService {
     });
   }
 
-  async resetCurrentAttempt(taskUuid: string) {
+  async setCurrentDevAttempt(taskUuid: string, attempt: number) {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.transaction(async (manager) => {
-      const result = await this.lifecycle.resetCurrentAttempt(manager, task);
+      const result = await this.lifecycle.setCurrentDevAttempt(manager, task, attempt);
       await this.activityService.log({
         entityType: 'task',
         entityId: task.id,
