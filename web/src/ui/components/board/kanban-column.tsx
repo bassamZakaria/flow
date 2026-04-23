@@ -1,7 +1,7 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical } from 'lucide-react';
+import { GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import { BoardColumn, Task } from '@/core/types/domain';
 import { TaskCard } from './task-card';
 
@@ -37,47 +37,60 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
     opacity: isDragging ? 0.4 : 1,
   };
 
-  return (
-    <div ref={setSortableRef} style={style} data-cy="kanban-column" className="flex h-full w-72 shrink-0 flex-col">
-      {(() => {
-        const overWip = column.wipLimit != null && tasks.length > column.wipLimit;
-        return (
-          <div className={`group flex items-center justify-between rounded-t-md border border-b-0 px-3 py-2 transition-colors ${
-            overWip
-              ? 'border-red-200 bg-red-50 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-900/20 dark:hover:bg-red-900/30'
-              : 'border-slate-200 bg-slate-50 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-800/60'
-          }`}>
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-slate-500 active:cursor-grabbing dark:text-slate-500 dark:hover:text-slate-300"
-                {...attributes}
-                {...listeners}
-                aria-label={`Drag column ${column.name}`}
-              >
-                <GripVertical size={14} />
-              </button>
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ background: column.color }}
-              />
-              <span className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{column.name}</span>
-              <span className="shrink-0 rounded bg-slate-200/80 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-400">{tasks.length}</span>
-            </div>
-            {column.wipLimit != null && (
-              <span
-                className={`shrink-0 text-xs font-medium ${overWip ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}
-                title={overWip ? `Over WIP limit (${column.wipLimit})` : `WIP limit ${column.wipLimit}`}
-              >
-                WIP {tasks.length}/{column.wipLimit}
-              </span>
-            )}
-          </div>
-        );
-      })()}
+  const overWip = column.wipLimit != null && tasks.length > column.wipLimit;
 
+  return (
+    <div
+      ref={setSortableRef}
+      style={style}
+      data-cy="kanban-column"
+      className="flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-lg bg-slate-100/70 ring-1 ring-slate-200 dark:bg-slate-800/40 dark:ring-slate-700"
+    >
+      {/* Colored accent bar */}
+      <div
+        className="h-1 shrink-0"
+        style={{ background: column.color }}
+        aria-hidden
+      />
+
+      {/* Header */}
+      <div className={`group flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-2 ${overWip ? 'bg-red-50/60 dark:bg-red-900/10' : ''}`}>
+        <button
+          className="shrink-0 cursor-grab text-slate-300 opacity-0 transition-opacity group-hover:opacity-100 hover:text-slate-500 active:cursor-grabbing dark:text-slate-500 dark:hover:text-slate-300"
+          {...attributes}
+          {...listeners}
+          aria-label={`Drag column ${column.name}`}
+        >
+          <GripVertical size={14} />
+        </button>
+        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+          {column.name}
+        </span>
+        <span
+          className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-medium tabular-nums ${
+            overWip
+              ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+              : 'bg-slate-200/70 text-slate-600 dark:bg-slate-700 dark:text-slate-400'
+          }`}
+        >
+          {tasks.length}
+          {column.wipLimit != null && <span className="text-slate-400">/{column.wipLimit}</span>}
+        </span>
+        <button
+          className="shrink-0 rounded p-1 text-slate-400 opacity-0 transition hover:bg-white hover:text-slate-700 group-hover:opacity-100 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+          aria-label="Column options"
+          title="Column options"
+        >
+          <MoreHorizontal size={14} />
+        </button>
+      </div>
+
+      {/* Body */}
       <div
         ref={setDropRef}
-        className={`flex-1 overflow-y-auto rounded-b-md border border-slate-200 p-2 transition-colors dark:border-slate-700 ${isOver ? 'bg-brand-50 dark:bg-brand-500/10' : 'bg-white dark:bg-slate-900'}`}
+        className={`flex-1 overflow-y-auto px-2 pb-2 transition-colors ${
+          isOver ? 'bg-brand-500/5 dark:bg-brand-400/10' : ''
+        }`}
       >
         <SortableContext items={tasks.map((t) => t.uuid)} strategy={verticalListSortingStrategy}>
           <div className="space-y-2">
@@ -89,14 +102,23 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
                 onClick={() => onTaskClick(t)}
               />
             ))}
-            {tasks.length === 0 && (
-              <div className="py-6 text-center text-xs text-slate-400 dark:text-slate-500">
-                No tasks
-              </div>
-            )}
           </div>
         </SortableContext>
+        {tasks.length === 0 && (
+          <div className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+            No tasks
+          </div>
+        )}
       </div>
+
+      {/* Footer: add-task button */}
+      <button
+        className="flex shrink-0 items-center justify-center gap-1 border-t border-slate-200/70 py-2 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-brand-600 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-brand-400"
+        aria-label={`Add task to ${column.name}`}
+      >
+        <Plus size={13} />
+        Add task
+      </button>
     </div>
   );
 }
