@@ -12,4 +12,7 @@ export class CreateSquadDto {
 
   @UUIDField()
   workspaceUuid!: string;
+
+  @UUIDField({ optional: true })
+  parentUuid?: string | null;
 }

@@ -424,6 +424,12 @@ export interface Squad {
   description?: string | null;
   color: string;
   workspaceId: number;
+  parentId?: number | null;
+  parent?: Squad | null;
+}
+
+export interface SquadTreeNode extends Squad {
+  memberCount: number;
 }
 
 export interface SquadMember {
@@ -432,7 +438,14 @@ export interface SquadMember {
   squadId: number;
   userId: number;
   role: SquadRole;
+  capacityPercent: number;
   user: User;
+}
+
+export interface UserSquadLink {
+  squad: Squad;
+  role: SquadRole;
+  capacityPercent: number;
 }
 
 // -----------------------------------------------------------------------------

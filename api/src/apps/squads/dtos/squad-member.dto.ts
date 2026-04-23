@@ -1,4 +1,4 @@
-import { EnumField, UUIDField } from '@/common/decorators/field.decorators';
+import { EnumField, NumberField, UUIDField } from '@/common/decorators/field.decorators';
 import { SquadRole } from '@/common/enums/domain.enums';
 
 export class AddSquadMemberDto {
@@ -7,9 +7,15 @@ export class AddSquadMemberDto {
 
   @EnumField(() => SquadRole, { optional: true })
   role?: SquadRole;
+
+  @NumberField({ optional: true, int: true, min: 0, max: 100 })
+  capacityPercent?: number;
 }
 
 export class UpdateSquadMemberRoleDto {
-  @EnumField(() => SquadRole)
-  role!: SquadRole;
+  @EnumField(() => SquadRole, { optional: true })
+  role?: SquadRole;
+
+  @NumberField({ optional: true, int: true, min: 0, max: 100 })
+  capacityPercent?: number;
 }
