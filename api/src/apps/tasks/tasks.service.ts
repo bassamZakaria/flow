@@ -797,6 +797,36 @@ export class TasksService {
     });
   }
 
+  async resetLastReviewRound(taskUuid: string) {
+    const task = await this.findByUuid(taskUuid);
+    return this.dataSource.transaction(async (manager) => {
+      const result = await this.lifecycle.resetLastReviewRound(manager, task);
+      await this.activityService.log({
+        entityType: 'task',
+        entityId: task.id,
+        action: ActivityAction.LifecycleReset,
+        projectId: task.projectId,
+        metadata: { scope: 'review_round', ...result },
+      });
+      return this.lifecycle.getGroupedLifecycle(manager, task.id);
+    });
+  }
+
+  async resetCurrentAttempt(taskUuid: string) {
+    const task = await this.findByUuid(taskUuid);
+    return this.dataSource.transaction(async (manager) => {
+      const result = await this.lifecycle.resetCurrentAttempt(manager, task);
+      await this.activityService.log({
+        entityType: 'task',
+        entityId: task.id,
+        action: ActivityAction.LifecycleReset,
+        projectId: task.projectId,
+        metadata: { scope: 'phase_attempt', ...result },
+      });
+      return this.lifecycle.getGroupedLifecycle(manager, task.id);
+    });
+  }
+
   async listReviewRounds(taskUuid: string): Promise<ReviewRound[]> {
     const task = await this.findByUuid(taskUuid);
     const stepRepo = this.dataSource.getRepository(TaskLifecycleStep);

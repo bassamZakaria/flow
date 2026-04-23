@@ -141,6 +141,16 @@ export class TasksController {
     return this.tasksService.deployTask(uuid, body);
   }
 
+  @Post('tasks/:uuid/lifecycle/reset-review-round')
+  resetLastReviewRound(@Param('uuid') uuid: string) {
+    return this.tasksService.resetLastReviewRound(uuid);
+  }
+
+  @Post('tasks/:uuid/lifecycle/reset-attempt')
+  resetCurrentAttempt(@Param('uuid') uuid: string) {
+    return this.tasksService.resetCurrentAttempt(uuid);
+  }
+
   @Get('tasks/:uuid/lifecycle/log')
   getLifecycleLog(@Param('uuid') uuid: string) {
     return this.tasksService.getLifecycleLog(uuid);

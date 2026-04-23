@@ -634,6 +634,171 @@ export class TaskLifecycleService {
     return manager.save(Task, task);
   }
 
+  /**
+   * Undo the most recent review round on the task. If the previous round is
+   * complete it is re-opened (back to IN_REVIEW); the task is moved back to
+   * the review step so the reviewer can re-decide.
+   *
+   * Preconditions: task has at least one review step with ≥2 rounds.
+   */
+  async resetLastReviewRound(
+    manager: EntityManager,
+    task: Task,
+    actorId?: number | null,
+  ): Promise<{ stepKey: LifecycleStepKey; removedRoundNumber: number }> {
+    const steps = await manager.find(TaskLifecycleStep, {
+      where: { taskId: task.id },
+      order: { position: 'ASC' },
+    });
+    const reviewSteps = steps.filter((s) => REVIEW_STEPS.includes(s.stepKey));
+
+    let bestStep: TaskLifecycleStep | null = null;
+    let bestRounds: ReviewRound[] = [];
+    for (const step of reviewSteps) {
+      const rounds = await manager.find(ReviewRound, {
+        where: { taskLifecycleStepId: step.id },
+        order: { roundNumber: 'DESC' },
+      });
+      if (rounds.length > bestRounds.length) {
+        bestStep = step;
+        bestRounds = rounds;
+      }
+    }
+
+    if (!bestStep || bestRounds.length < 2) {
+      ExceptionUtility.badRequest('No review round to reset');
+    }
+
+    const latest = bestRounds[0];
+    const previous = bestRounds[1];
+
+    await manager.remove(ReviewRound, latest!);
+
+    previous.status = ReviewRoundStatus.InReview;
+    previous.completedAt = null;
+    await manager.save(ReviewRound, previous);
+
+    const now = new Date();
+    const activeStep = steps.find((s) => s.status === LifecycleStepStatus.Active);
+    if (activeStep && activeStep.id !== bestStep!.id) {
+      activeStep.status = LifecycleStepStatus.Todo;
+      activeStep.enteredAt = null;
+      await manager.save(TaskLifecycleStep, activeStep);
+    }
+
+    bestStep!.status = LifecycleStepStatus.Active;
+    bestStep!.enteredAt = now;
+    bestStep!.completedAt = null;
+    await manager.save(TaskLifecycleStep, bestStep!);
+
+    task.currentPhase = STEP_TO_PHASE[bestStep!.stepKey];
+    task.lifecycleStatus = bestStep!.stepKey;
+    task.overallStatus = TaskOverallStatus.Active;
+    await manager.save(Task, task);
+
+    await manager.save(
+      TaskStatusLog,
+      manager.create(TaskStatusLog, {
+        taskId: task.id,
+        fromStep: activeStep?.stepKey ?? null,
+        toStep: bestStep!.stepKey,
+        durationMinutes: null,
+        actorId: actorId ?? null,
+        changedAt: now,
+      }),
+    );
+
+    return { stepKey: bestStep!.stepKey, removedRoundNumber: latest!.roundNumber };
+  }
+
+  /**
+   * Undo the most recent demo bounce: delete the current Development attempt's
+   * steps + PhaseAttempt, reopen the previous Demo attempt, and put the task
+   * back on the Demo step. Only applies when `task.currentDevAttempt > 1`.
+   */
+  async resetCurrentAttempt(
+    manager: EntityManager,
+    task: Task,
+    actorId?: number | null,
+  ): Promise<{ restoredDevAttempt: number }> {
+    if (task.currentDevAttempt <= 1) {
+      ExceptionUtility.badRequest('No attempt to reset — task is on first attempt');
+    }
+
+    const currentAttempt = task.currentDevAttempt;
+    const previousAttempt = currentAttempt - 1;
+
+    const currentAttemptSteps = await manager.find(TaskLifecycleStep, {
+      where: {
+        taskId: task.id,
+        phaseType: PhaseType.Development,
+        attemptNumber: currentAttempt,
+      },
+    });
+    if (currentAttemptSteps.length > 0) {
+      await manager.remove(TaskLifecycleStep, currentAttemptSteps);
+    }
+
+    const currentAttemptRow = await manager.findOne(PhaseAttempt, {
+      where: {
+        taskId: task.id,
+        phaseType: PhaseType.Development,
+        attemptNumber: currentAttempt,
+      },
+    });
+    if (currentAttemptRow) {
+      await manager.remove(PhaseAttempt, currentAttemptRow);
+    }
+
+    const demoAttempt = await manager.findOne(PhaseAttempt, {
+      where: { taskId: task.id, phaseType: PhaseType.Demo, attemptNumber: 1 },
+    });
+    if (demoAttempt) {
+      demoAttempt.completedAt = null;
+      await manager.save(PhaseAttempt, demoAttempt);
+    }
+
+    const now = new Date();
+    const demoSteps = await manager.find(TaskLifecycleStep, {
+      where: { taskId: task.id, phaseType: PhaseType.Demo, attemptNumber: 1 },
+      order: { position: 'ASC' },
+    });
+    const demoStep = demoSteps.find((s) => s.stepKey === LifecycleStepKey.Demo);
+    for (const step of demoSteps) {
+      if (step.id === demoStep?.id) {
+        step.status = LifecycleStepStatus.Active;
+        step.enteredAt = now;
+        step.completedAt = null;
+      } else {
+        step.status = LifecycleStepStatus.Done;
+        step.completedAt = step.completedAt ?? now;
+      }
+      await manager.save(TaskLifecycleStep, step);
+    }
+
+    task.currentDevAttempt = previousAttempt;
+    task.currentPhase = PhaseType.Demo;
+    task.lifecycleStatus = LifecycleStepKey.Demo;
+    task.overallStatus = TaskOverallStatus.Active;
+    await manager.save(Task, task);
+
+    await manager.save(
+      TaskStatusLog,
+      manager.create(TaskStatusLog, {
+        taskId: task.id,
+        fromStep: LifecycleStepKey.PendingDevelopment,
+        toStep: LifecycleStepKey.Demo,
+        durationMinutes: null,
+        actorId: actorId ?? null,
+        changedAt: now,
+      }),
+    );
+
+    await this.recomputeTaskEstimate(manager, task.id);
+
+    return { restoredDevAttempt: previousAttempt };
+  }
+
   async computeCurrentStep(
     manager: EntityManager,
     taskId: number,

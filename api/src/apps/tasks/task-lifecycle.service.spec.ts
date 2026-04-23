@@ -337,6 +337,92 @@ describe('TaskLifecycleService', () => {
     });
   });
 
+  describe('resetLastReviewRound', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+      await service.transitionTo(manager, task, LifecycleStepKey.PrReview);
+      await service.transitionTo(manager, task, LifecycleStepKey.FixReviewComments);
+      await service.transitionTo(manager, task, LifecycleStepKey.PrReview);
+    });
+
+    it('deletes the latest round and reopens the previous', async () => {
+      const stepRow = await manager.findOneOrFail(TaskLifecycleStep, {
+        where: { taskId: task.id, stepKey: LifecycleStepKey.PrReview, attemptNumber: 1 },
+      });
+      const before = await manager.find(ReviewRound, {
+        where: { taskLifecycleStepId: stepRow.id },
+      });
+      expect(before.length).toBe(2);
+
+      const result = await service.resetLastReviewRound(manager, task);
+      expect(result.removedRoundNumber).toBe(2);
+      expect(result.stepKey).toBe(LifecycleStepKey.PrReview);
+
+      const after = await manager.find(ReviewRound, {
+        where: { taskLifecycleStepId: stepRow.id },
+        order: { roundNumber: 'ASC' },
+      });
+      expect(after.length).toBe(1);
+      expect(after[0].roundNumber).toBe(1);
+      expect(after[0].completedAt).toBeNull();
+    });
+
+    it('puts the task back on the review step', async () => {
+      await service.resetLastReviewRound(manager, task);
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.lifecycleStatus).toBe(LifecycleStepKey.PrReview);
+      expect(refreshed.overallStatus).toBe(TaskOverallStatus.Active);
+    });
+
+    it('rejects when fewer than 2 rounds exist', async () => {
+      const fresh = await manager.save(Task, manager.create(Task, {
+        uuid: 't-fresh', projectId: task.projectId, taskNumber: 99, title: 'Fresh',
+        type: TaskType.Task, overallStatus: TaskOverallStatus.Todo, priority: TaskPriority.None,
+      }));
+      await service.initializeLifecycle(manager, fresh);
+      await service.transitionTo(manager, fresh, LifecycleStepKey.PrReview);
+      await expect(service.resetLastReviewRound(manager, fresh)).rejects.toThrow();
+    });
+  });
+
+  describe('resetCurrentAttempt', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+      await service.transitionTo(manager, task, LifecycleStepKey.Demo);
+      await service.bounceFromDemo(manager, task, 'oops');
+    });
+
+    it('decrements currentDevAttempt and puts the task back on DEMO', async () => {
+      const result = await service.resetCurrentAttempt(manager, task);
+      expect(result.restoredDevAttempt).toBe(1);
+      const refreshed = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(refreshed.currentDevAttempt).toBe(1);
+      expect(refreshed.currentPhase).toBe(PhaseType.Demo);
+      expect(refreshed.lifecycleStatus).toBe(LifecycleStepKey.Demo);
+    });
+
+    it('removes attempt-2 Development steps and PhaseAttempt', async () => {
+      await service.resetCurrentAttempt(manager, task);
+      const devAttempts = await manager.find(PhaseAttempt, {
+        where: { taskId: task.id, phaseType: PhaseType.Development },
+      });
+      expect(devAttempts.every((a) => a.attemptNumber === 1)).toBe(true);
+      const attempt2Steps = await manager.find(TaskLifecycleStep, {
+        where: { taskId: task.id, phaseType: PhaseType.Development, attemptNumber: 2 },
+      });
+      expect(attempt2Steps.length).toBe(0);
+    });
+
+    it('rejects when task is on first attempt', async () => {
+      const fresh = await manager.save(Task, manager.create(Task, {
+        uuid: 't-fresh2', projectId: task.projectId, taskNumber: 98, title: 'Fresh',
+        type: TaskType.Task, overallStatus: TaskOverallStatus.Todo, priority: TaskPriority.None,
+      }));
+      await service.initializeLifecycle(manager, fresh);
+      await expect(service.resetCurrentAttempt(manager, fresh)).rejects.toThrow();
+    });
+  });
+
   describe('computeCurrentStep', () => {
     beforeEach(async () => {
       await service.initializeLifecycle(manager, task);

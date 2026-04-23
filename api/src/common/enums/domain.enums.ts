@@ -166,4 +166,5 @@ export enum ActivityAction {
   Moved = 'MOVED',
   Imported = 'IMPORTED',
   Deployed = 'DEPLOYED',
+  LifecycleReset = 'LIFECYCLE_RESET',
 }

@@ -23,4 +23,10 @@ export const lifecycleApi = {
 
   markDeployed: (taskUuid: string, body: { version: string; deployedAt: string }) =>
     apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/deploy`, body),
+
+  resetLastReviewRound: (taskUuid: string) =>
+    apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/reset-review-round`, {}),
+
+  resetCurrentAttempt: (taskUuid: string) =>
+    apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/reset-attempt`, {}),
 };
