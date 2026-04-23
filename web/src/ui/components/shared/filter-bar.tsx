@@ -11,7 +11,6 @@ import {
   Flag,
   Group,
   Layers,
-  Plus,
   Search,
   Tag,
   UserCircle2,
@@ -167,24 +166,16 @@ export function FilterBar({ config, onChange }: Props) {
         <AssigneeControl
           users={users}
           selected={selectedAssignee}
+          meMode={!!f.meMode}
+          currentUserId={currentUser?.uuid}
           onSelect={(uuid) =>
             setFilters({ assignee: uuid, meMode: uuid === currentUser?.uuid })
           }
+          onToggleMe={toggleMeMode}
           onClear={() => setFilters({ assignee: '', meMode: false })}
         />
 
-        <button
-          type="button"
-          onClick={toggleMeMode}
-          aria-pressed={!!f.meMode}
-          className={`${toolbarBtnBase} ${f.meMode ? toolbarBtnActive : toolbarBtnIdle}`}
-        >
-          <UserCircle2 size={12} /> Me
-        </button>
-
         <AddFilterControl filters={f} onChange={setFilters} />
-
-        <div className="mx-0.5 hidden h-4 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
 
         <GroupByControl value={config.groupBy} onChange={setGroupBy} />
 
@@ -196,30 +187,26 @@ export function FilterBar({ config, onChange }: Props) {
           active={sortActive}
         />
 
-        <div className="ml-auto flex items-center gap-1.5">
-          {activeFilterCount > 0 && (
-            <span
-              data-cy="filter-active-count"
-              className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-[10px] font-semibold text-brand-700 dark:bg-brand-400/10 dark:text-brand-300"
-              aria-label={`${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}`}
-            >
-              {activeFilterCount}
-            </span>
-          )}
-          {hasAnyActive && (
-            <button
-              onClick={clearAll}
-              data-cy="filter-clear"
-              className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-red-400"
-            >
-              <X size={12} /> Clear
-            </button>
-          )}
-        </div>
+        {hasAnyActive && (
+          <button
+            onClick={clearAll}
+            data-cy="filter-clear"
+            className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-red-400"
+          >
+            <X size={12} /> Clear all
+          </button>
+        )}
       </div>
 
       {activeFilterCount > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            data-cy="filter-active-count"
+            className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-[10px] font-semibold text-brand-700 dark:bg-brand-400/10 dark:text-brand-300"
+            aria-label={`${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}`}
+          >
+            {activeFilterCount}
+          </span>
           {f.status && (
             <FilterChip
               icon={<CheckCircle2 size={11} />}
@@ -345,16 +332,24 @@ type UserItem = {
 function AssigneeControl({
   users,
   selected,
+  meMode,
+  currentUserId,
   onSelect,
+  onToggleMe,
   onClear,
 }: {
   users: UserItem[];
   selected: UserItem | undefined;
+  meMode: boolean;
+  currentUserId: string | undefined;
   onSelect: (uuid: string) => void;
+  onToggleMe: () => void;
   onClear: () => void;
 }) {
   const { open, setOpen, ref } = usePopover();
   const preview = users.slice(0, 3);
+  const active = !!selected || meMode;
+  const meLabel = meMode && !selected ? 'Me' : null;
 
   return (
     <div className="relative" ref={ref}>
@@ -362,8 +357,8 @@ function AssigneeControl({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Assignee filter"
-        aria-pressed={!!selected}
-        className={`${toolbarBtnBase} ${selected ? toolbarBtnActive : toolbarBtnIdle}`}
+        aria-pressed={active}
+        className={`${toolbarBtnBase} ${active ? toolbarBtnActive : toolbarBtnIdle}`}
       >
         {selected ? (
           <>
@@ -376,6 +371,11 @@ function AssigneeControl({
             <span className="max-w-[8rem] truncate">
               {selected.firstName} {selected.lastName}
             </span>
+          </>
+        ) : meLabel ? (
+          <>
+            <UserCircle2 size={12} />
+            <span>{meLabel}</span>
           </>
         ) : (
           <>
@@ -417,6 +417,29 @@ function AssigneeControl({
                 <span className="font-medium">All assignees</span>
               </button>
             </li>
+            {currentUserId && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onToggleMe();
+                    setOpen(false);
+                  }}
+                  aria-selected={meMode}
+                  className={`flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60 ${
+                    meMode
+                      ? 'text-brand-700 dark:text-brand-300'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500/10 text-brand-600 dark:bg-brand-400/10 dark:text-brand-300">
+                    <UserCircle2 size={12} />
+                  </span>
+                  <span className="font-medium">Me</span>
+                  {meMode && <CheckCircle2 size={12} className="ml-auto" />}
+                </button>
+              </li>
+            )}
             {users.map((u) => (
               <li key={u.uuid}>
                 <button
@@ -471,7 +494,6 @@ function AddFilterControl({
         aria-label="Add filter"
       >
         <Filter size={12} /> Filter
-        <Plus size={11} className="text-slate-400" />
       </button>
       {open && (
         <div className="absolute left-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
