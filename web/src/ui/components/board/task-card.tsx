@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Task } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
+import { TaskTypeIcon } from '../shared/task-type-icon';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
 import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Layers, Repeat, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
@@ -157,6 +158,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
 
         {/* Metadata row */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <TaskTypeIcon type={task.type} size={13} />
           <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] font-medium text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
             {formatTaskNumber(projectKey, task.taskNumber)}
           </span>

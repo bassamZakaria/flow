@@ -1,6 +1,7 @@
 import { LifecycleStepStatus, Task, TaskLifecycleStep, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
+import { TaskTypeIcon, taskTypeMeta } from '../shared/task-type-icon';
 import {
   displayStatus,
   formatDuration,
@@ -733,6 +734,7 @@ function TaskRow({
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
           <div className="flex flex-wrap items-center gap-1.5">
+            <TaskTypeIcon type={task.type} size={13} />
             <span className="truncate">{task.title}</span>
             {hasSubtasks && (
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-brand-500">
@@ -744,7 +746,14 @@ function TaskRow({
             ))}
           </div>
         </td>
-        {vc('type') && <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>{task.type}</td>}
+        {vc('type') && (
+          <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>
+            <span className="inline-flex items-center gap-1.5">
+              <TaskTypeIcon type={task.type} size={12} />
+              {taskTypeMeta(task.type).label}
+            </span>
+          </td>
+        )}
 
         {/* Status — inline editable */}
         {vc('status') && (

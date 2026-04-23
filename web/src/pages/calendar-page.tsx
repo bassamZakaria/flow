@@ -14,6 +14,7 @@ import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from 
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
 import { FilterBar } from '@/ui/components/shared/filter-bar';
+import { TaskTypeIcon } from '@/ui/components/shared/task-type-icon';
 import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
 import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
 import { Button } from '@/ui/primitives/button';
@@ -433,6 +434,7 @@ export function CalendarPage() {
                         className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-slate-100 dark:hover:bg-slate-700"
                       >
                         <span className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${priorityDotColor(t.priority)}`} />
+                        <TaskTypeIcon type={t.type} size={11} />
                         <span className="truncate text-slate-700 dark:text-slate-300">{t.title}</span>
                       </button>
                     </li>
@@ -589,6 +591,7 @@ function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onTas
                     <span
                       className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${priorityDotColor(task.priority)}`}
                     />
+                    <TaskTypeIcon type={task.type} size={11} />
                     <span className="truncate text-slate-700 dark:text-slate-300">
                       {task.title}
                     </span>
@@ -659,6 +662,7 @@ function WeekAgenda({ days, tasksByDate, onTaskClick }: WeekAgendaProps) {
                     title={task.title}
                   >
                     <span className={`inline-block h-2 w-2 flex-shrink-0 rounded-full ${priorityDotColor(task.priority)}`} />
+                    <TaskTypeIcon type={task.type} size={12} />
                     <span className="truncate text-slate-700 dark:text-slate-300">{task.title}</span>
                   </button>
                 ))
@@ -703,6 +707,7 @@ function DayAgenda({ day, tasks, onTaskClick }: DayAgendaProps) {
                 onClick={() => onTaskClick(task)}
               >
                 <span className={`inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full ${priorityDotColor(task.priority)}`} />
+                <TaskTypeIcon type={task.type} size={13} />
                 <span className="truncate text-slate-700 dark:text-slate-300">{task.title}</span>
               </button>
             </li>
