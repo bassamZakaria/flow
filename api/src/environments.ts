@@ -97,7 +97,7 @@ export class Environment {
 
   // --- Feature flags ---
   @IsBoolean()
-  FEATURE_AUTH_ENABLED: boolean = true;
+  FEATURE_AUTH_ENABLED: boolean = false;
 
   @IsBoolean()
   FEATURE_WATCHERS_ENABLED: boolean = true;
