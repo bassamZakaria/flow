@@ -657,6 +657,21 @@ export class TasksService {
     });
   }
 
+  async deployTask(taskUuid: string, input: { version: string; deployedAt: Date | string }) {
+    const task = await this.findByUuid(taskUuid);
+    return this.dataSource.transaction(async (manager) => {
+      const saved = await this.lifecycle.markDeployed(manager, task, input);
+      await this.activityService.log({
+        entityType: 'task',
+        entityId: saved.id,
+        action: ActivityAction.Deployed,
+        projectId: saved.projectId,
+        newValue: { version: saved.deployedVersion, deployedAt: saved.deployedAt },
+      });
+      return this.lifecycle.getGroupedLifecycle(manager, saved.id);
+    });
+  }
+
   async listReviewRounds(taskUuid: string): Promise<ReviewRound[]> {
     const task = await this.findByUuid(taskUuid);
     const stepRepo = this.dataSource.getRepository(TaskLifecycleStep);
