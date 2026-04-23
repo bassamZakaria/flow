@@ -18,6 +18,20 @@ export class SavedViewsController {
     return this.savedViewsService.listVisibleForProject(projectUuid, user?.sub);
   }
 
+  @Get('workspaces/:workspaceUuid/views')
+  listWorkspace(@Param('workspaceUuid') workspaceUuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.savedViewsService.listVisibleForWorkspace(workspaceUuid, user?.sub);
+  }
+
+  @Post('workspaces/:workspaceUuid/views')
+  createForWorkspace(
+    @Param('workspaceUuid') workspaceUuid: string,
+    @Body() dto: CreateSavedViewDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.savedViewsService.createForWorkspace(workspaceUuid, dto, user?.sub);
+  }
+
   @Get('views/:uuid')
   get(@Param('uuid') uuid: string) {
     return this.savedViewsService.findByUuid(uuid);

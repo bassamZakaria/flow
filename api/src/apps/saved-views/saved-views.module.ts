@@ -5,9 +5,10 @@ import { SavedViewsController } from './saved-views.controller';
 import { SavedViewsService } from './saved-views.service';
 import { ProjectsModule } from '../projects/projects.module';
 import { UsersModule } from '../users/users.module';
+import { WorkspacesModule } from '../workspaces/workspaces.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([SavedView]), ProjectsModule, UsersModule],
+  imports: [TypeOrmModule.forFeature([SavedView]), ProjectsModule, UsersModule, WorkspacesModule],
   controllers: [SavedViewsController],
   providers: [SavedViewsService],
   exports: [SavedViewsService],
