@@ -782,9 +782,14 @@ function TaskRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5">
-              <div className="cursor-pointer" onClick={() => setEditingField('status')} title="Click to change status">
+              <button
+                type="button"
+                className="cursor-pointer rounded transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                onClick={() => setEditingField('status')}
+                title="Click to change status"
+              >
                 <Badge dot tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
-              </div>
+              </button>
               {showSpinnerFor('status') && <Spinner size="sm" />}
             </div>
           )}
@@ -811,14 +816,15 @@ function TaskRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5">
-              <div
-                className="flex cursor-pointer items-center gap-1.5"
+              <button
+                type="button"
+                className="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:hover:bg-slate-700/50"
                 onClick={() => setEditingField('priority')}
                 title="Click to change priority"
               >
                 <Flag size={12} className={priorityIconColor(task.priority)} />
                 <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{humanizeStatus(task.priority)}</span>
-              </div>
+              </button>
               {showSpinnerFor('priority') && <Spinner size="sm" />}
             </div>
           )}
@@ -844,16 +850,21 @@ function TaskRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5">
-              <div className="cursor-pointer" onClick={() => setEditingField('assignee')} title="Click to change assignee">
+              <button
+                type="button"
+                className="cursor-pointer rounded px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:hover:bg-slate-700/50"
+                onClick={() => setEditingField('assignee')}
+                title="Click to change assignee"
+              >
                 {task.assignee ? (
-                  <div className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5">
                     <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
                     <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
-                  </div>
+                  </span>
                 ) : (
                   <span className="text-xs text-slate-400">--</span>
                 )}
-              </div>
+              </button>
               {showSpinnerFor('assignee') && <Spinner size="sm" />}
             </div>
           )}

@@ -236,7 +236,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
       <div
         className={
           isSplit
-            ? 'grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_1px_minmax(0,1fr)]'
+            ? 'grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_1px_minmax(0,1fr)]'
             : 'space-y-4'
         }
       >
@@ -475,8 +475,8 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
         </div>
         {isSplit && (
           <>
-            <div className="hidden bg-slate-200 lg:block dark:bg-slate-700" aria-hidden />
-            <div className="min-w-0 lg:pl-2">{lifecycleBlock}</div>
+            <div className="hidden bg-slate-200 xl:block dark:bg-slate-700" aria-hidden />
+            <div className="min-w-0 xl:pl-2">{lifecycleBlock}</div>
           </>
         )}
       </div>
