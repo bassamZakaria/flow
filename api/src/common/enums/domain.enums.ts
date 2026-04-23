@@ -99,7 +99,8 @@ export enum LifecycleStepKey {
   FixReviewComments = 'FIX_REVIEW_COMMENTS',
   PendingDemo = 'PENDING_DEMO',
   Demo = 'DEMO',
-  Done = 'DONE',
+  PendingDeployment = 'PENDING_DEPLOYMENT',
+  Deployed = 'DEPLOYED',
 }
 
 export enum LifecycleStepStatus {
@@ -124,6 +125,7 @@ export const PENDING_STEPS: LifecycleStepKey[] = [
   LifecycleStepKey.PendingPrReview,
   LifecycleStepKey.PendingFixReviewComments,
   LifecycleStepKey.PendingDemo,
+  LifecycleStepKey.PendingDeployment,
 ];
 
 export enum ReviewRoundStatus {
@@ -163,4 +165,5 @@ export enum ActivityAction {
   TimerStopped = 'TIMER_STOPPED',
   Moved = 'MOVED',
   Imported = 'IMPORTED',
+  Deployed = 'DEPLOYED',
 }

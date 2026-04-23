@@ -121,4 +121,10 @@ export class Task extends BaseDeletableEntity {
   //   { freq: 'DAILY' | 'WEEKLY' | 'MONTHLY', interval: number }
   @Column({ type: 'text', nullable: true })
   recurrence?: string | null;
+
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  deployedVersion?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  deployedAt?: Date | null;
 }
