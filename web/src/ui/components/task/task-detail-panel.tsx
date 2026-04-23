@@ -211,9 +211,19 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
         <div className="flex items-center gap-2">
           <span
             data-cy="task-key"
-            className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+            className="rounded-md bg-brand-50 px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-brand-700 ring-1 ring-inset ring-brand-200/60 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-400/20"
           >
             {formatTaskNumber(projectKey, task.taskNumber)}
+          </span>
+          <span
+            data-cy="task-type"
+            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ring-1 ring-inset ${
+              isEpic
+                ? 'bg-purple-50 text-purple-700 ring-purple-200/60 dark:bg-purple-500/15 dark:text-purple-300 dark:ring-purple-400/20'
+                : 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-700/60 dark:text-slate-300 dark:ring-slate-600'
+            }`}
+          >
+            {isEpic ? 'Epic' : 'Task'}
           </span>
           <PriorityChip
             value={task.priority}
@@ -221,18 +231,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             onChange={(next) => updateTask.mutate({ uuid: task.uuid, patch: { priority: next } })}
           />
         </div>
-      }
-      headerRight={
-        <span
-          data-cy="task-type"
-          className={`rounded px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${
-            isEpic
-              ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-          }`}
-        >
-          {isEpic ? 'Epic' : 'Task'}
-        </span>
       }
     >
       <div

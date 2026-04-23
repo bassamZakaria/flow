@@ -714,7 +714,7 @@ function TaskRow({
   return (
     <>
       <tr
-        className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 ${isSelected ? 'bg-brand-50 dark:bg-brand-900/20' : ''}`}
+        className={`group cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
         onClick={onClick}
         onContextMenu={(e) => onContextMenu?.(e, task)}
       >
@@ -783,7 +783,7 @@ function TaskRow({
           ) : (
             <div className="flex items-center gap-1.5">
               <div className="cursor-pointer" onClick={() => setEditingField('status')} title="Click to change status">
-                <Badge tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+                <Badge dot tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
               </div>
               {showSpinnerFor('status') && <Spinner size="sm" />}
             </div>

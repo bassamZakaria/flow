@@ -8,13 +8,13 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 // Lightweight dot extractor — matches the "text-<name>-<shade>" token used
-// in our tone strings and emits a same-colour filled circle. Falls back to
-// slate-400 if the tone string doesn't carry a text-* class.
+// in our tone strings and emits a saturated -500 filled circle of the same
+// hue. -500 reads well against both light (-100) and dark (-900/20) fills.
 function extractDotColor(tone: string | undefined): string {
   if (!tone) return 'bg-slate-400';
-  const m = tone.match(/text-([a-z]+)-(\d{3})/);
+  const m = tone.match(/text-([a-z]+)-\d{3}/);
   if (!m) return 'bg-slate-400';
-  return `bg-${m[1]}-${m[2]}`;
+  return `bg-${m[1]}-500`;
 }
 
 export function Badge({ className, tone, dot, children, ...props }: BadgeProps) {

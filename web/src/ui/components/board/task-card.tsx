@@ -166,7 +166,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
           <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] font-medium text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
             {formatTaskNumber(projectKey, task.taskNumber)}
           </span>
-          <Badge tone={displayStatus(task).color} className="shrink-0">{displayStatus(task).label}</Badge>
+          <Badge dot tone={displayStatus(task).color} className="shrink-0">{displayStatus(task).label}</Badge>
           {task.currentPhase && (
             <Badge tone={PHASE_CHIP_TONE[task.currentPhase]} className="shrink-0">
               {task.currentPhase === PhaseType.Development && task.currentDevAttempt > 1
