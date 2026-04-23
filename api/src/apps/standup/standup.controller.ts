@@ -29,6 +29,16 @@ export class StandupController {
     return this.standupService.getHistory(workspaceUuid);
   }
 
+  @Get('workspaces/:workspaceUuid/standup/history/batch')
+  historyBatch(
+    @Param('workspaceUuid') workspaceUuid: string,
+    @Query('days') days?: string,
+  ) {
+    const parsed = days ? Number.parseInt(days, 10) : 14;
+    const n = Number.isFinite(parsed) && parsed > 0 ? parsed : 14;
+    return this.standupService.getHistoryBatch(workspaceUuid, n);
+  }
+
   @Get('standup/reports/:uuid')
   getReport(@Param('uuid') uuid: string) {
     return this.standupService.getReport(uuid);

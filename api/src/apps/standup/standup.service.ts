@@ -39,6 +39,23 @@ export interface StandupData {
   totalTasksCompleted: number;
 }
 
+export interface StandupHistoryBatchItem {
+  uuid: string;
+  reportDate: string;
+  totalMembers: number;
+  totalMinutesLogged: number;
+  totalTasksCompleted: number;
+  totalOverdue: number;
+  perMember: Array<{
+    userUuid: string;
+    firstName: string;
+    lastName: string;
+    totalMinutes: number;
+    overdueCount: number;
+    completedCount: number;
+  }>;
+}
+
 @Injectable()
 export class StandupService {
   constructor(
@@ -259,6 +276,48 @@ export class StandupService {
       where: { workspaceId: workspace!.id },
       order: { reportDate: 'DESC' },
       take: limit,
+    });
+  }
+
+  async getHistoryBatch(
+    workspaceUuid: string,
+    days = 14,
+  ): Promise<StandupHistoryBatchItem[]> {
+    const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
+    if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
+
+    const reports = await this.reportRepo.find({
+      where: { workspaceId: workspace!.id },
+      order: { reportDate: 'DESC' },
+      take: Math.min(Math.max(days, 1), 60),
+    });
+
+    return reports.map((r) => {
+      let parsed: StandupData | null = null;
+      try {
+        parsed = JSON.parse(r.content) as StandupData;
+      } catch {
+        parsed = null;
+      }
+
+      const perMember = (parsed?.members ?? []).map((m) => ({
+        userUuid: m.user.uuid,
+        firstName: m.user.firstName,
+        lastName: m.user.lastName,
+        totalMinutes: m.totalMinutes,
+        overdueCount: m.overdueTasks?.length ?? 0,
+        completedCount: (m.entries ?? []).length,
+      }));
+
+      return {
+        uuid: r.uuid,
+        reportDate: r.reportDate,
+        totalMembers: r.totalMembers,
+        totalMinutesLogged: r.totalMinutesLogged,
+        totalTasksCompleted: r.totalTasksCompleted,
+        totalOverdue: r.totalOverdue,
+        perMember,
+      };
     });
   }
 
