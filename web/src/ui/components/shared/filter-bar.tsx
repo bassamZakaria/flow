@@ -1,6 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Input, Select } from '@/ui/primitives/input';
-import { ArrowDown, ArrowUp, ChevronDown, Flag, Search, UserCircle2, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  CheckCircle2,
+  ChevronDown,
+  Circle,
+  Filter,
+  Flag,
+  Group,
+  Layers,
+  Plus,
+  Search,
+  Tag,
+  UserCircle2,
+  Users,
+  X,
+} from 'lucide-react';
+import { Input } from '@/ui/primitives/input';
 import { useUsers } from '@/core/hooks/use-users';
 import { useAuth } from '@/core/hooks/use-auth';
 import { priorityIconColor } from '@/ui/components/shared/form-fields';
@@ -12,37 +30,115 @@ interface Props {
   onChange: (next: ViewConfig) => void;
 }
 
+type FilterFieldKey = 'status' | 'priority' | 'type' | 'phase';
+
+const STATUS_OPTIONS = [
+  { value: 'TODO', label: 'To Do' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'DONE', label: 'Done' },
+  { value: 'CANCELLED', label: 'Cancelled' },
+];
+const PRIORITY_OPTIONS = [
+  { value: 'URGENT', label: 'Urgent' },
+  { value: 'HIGH', label: 'High' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'LOW', label: 'Low' },
+  { value: 'NONE', label: 'None' },
+];
+const TYPE_OPTIONS = [
+  { value: 'TASK', label: 'Task' },
+  { value: 'BUG', label: 'Bug' },
+  { value: 'EPIC', label: 'Epic' },
+];
+const PHASE_OPTIONS = [
+  { value: 'DESIGN', label: 'Design' },
+  { value: 'DEVELOPMENT', label: 'Development' },
+  { value: 'DEMO', label: 'Demo' },
+  { value: 'DONE', label: 'Done' },
+];
+
+type FieldMeta = {
+  label: string;
+  icon: typeof Flag;
+  options: { value: string; label: string }[];
+};
+const FIELD_OPTIONS: Record<FilterFieldKey, FieldMeta> = {
+  status: { label: 'Status', icon: CheckCircle2, options: STATUS_OPTIONS },
+  priority: { label: 'Priority', icon: Flag, options: PRIORITY_OPTIONS },
+  type: { label: 'Type', icon: Tag, options: TYPE_OPTIONS },
+  phase: { label: 'Phase', icon: Layers, options: PHASE_OPTIONS },
+};
+
+const SORT_FIELDS = [
+  { value: '', label: 'Position' },
+  { value: 'title', label: 'Title' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'overallStatus', label: 'Status' },
+  { value: 'dueDate', label: 'Due Date' },
+  { value: 'estimatedTotalMinutes', label: 'Estimate' },
+  { value: 'createdAt', label: 'Created' },
+];
+const GROUP_FIELDS: { value: GroupBy; label: string }[] = [
+  { value: '', label: 'None' },
+  { value: 'overallStatus', label: 'Status' },
+  { value: 'priority', label: 'Priority' },
+  { value: 'type', label: 'Type' },
+  { value: 'assignee', label: 'Assignee' },
+];
+
+function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function onDocMouseDown(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onDocMouseDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocMouseDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+const toolbarBtnBase =
+  'inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium transition-colors';
+const toolbarBtnIdle =
+  'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700/60';
+const toolbarBtnActive =
+  'bg-brand-500/10 text-brand-700 hover:bg-brand-500/15 dark:bg-brand-400/10 dark:text-brand-300';
+
 export function FilterBar({ config, onChange }: Props) {
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
   const { user: currentUser } = useAuth();
 
   const f = config.filters;
-  const setFilters = (patch: Partial<ViewFilters>) => onChange({ ...config, filters: { ...f, ...patch } });
-  const setSortField = (field: string) => onChange({ ...config, sort: { ...config.sort, field } });
-  const setSortOrder = (order: SortOrder) => onChange({ ...config, sort: { ...config.sort, order } });
+  const setFilters = (patch: Partial<ViewFilters>) =>
+    onChange({ ...config, filters: { ...f, ...patch } });
+  const setSortField = (field: string) =>
+    onChange({ ...config, sort: { ...config.sort, field } });
+  const setSortOrder = (order: SortOrder) =>
+    onChange({ ...config, sort: { ...config.sort, order } });
   const setGroupBy = (groupBy: GroupBy) => onChange({ ...config, groupBy });
 
   const activeFilterCount =
-    (f.q ? 1 : 0) + (f.status ? 1 : 0) + (f.priority ? 1 : 0) +
-    (f.type ? 1 : 0) + (f.phase ? 1 : 0) + (f.assignee ? 1 : 0) +
-    (f.meMode ? 1 : 0) + (config.groupBy ? 1 : 0);
+    (f.status ? 1 : 0) +
+    (f.priority ? 1 : 0) +
+    (f.type ? 1 : 0) +
+    (f.phase ? 1 : 0) +
+    (f.assignee ? 1 : 0) +
+    (f.meMode ? 1 : 0);
   const sortActive = !!config.sort.field || config.sort.order !== 'ASC';
-  const hasFilters = activeFilterCount > 0 || sortActive;
-
-  const [assigneeOpen, setAssigneeOpen] = useState(false);
-  const assigneeRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!assigneeOpen) return;
-    function handleClick(e: MouseEvent) {
-      if (assigneeRef.current && !assigneeRef.current.contains(e.target as Node)) {
-        setAssigneeOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [assigneeOpen]);
-  const selectedAssignee = users.find((u) => u.uuid === f.assignee);
+  const searchActive = !!f.q;
+  const hasAnyActive =
+    activeFilterCount > 0 || sortActive || searchActive || !!config.groupBy;
 
   function clearAll() {
     onChange({
@@ -61,191 +157,561 @@ export function FilterBar({ config, onChange }: Props) {
     });
   }
 
+  const selectedAssignee = users.find((u) => u.uuid === f.assignee);
+
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800">
-      <div className="relative w-full sm:w-auto sm:flex-1 sm:min-w-[200px]">
-        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <Input
-          data-search-input
-          placeholder="Search tasks…"
-          value={f.q ?? ''}
-          onChange={(e) => setFilters({ q: e.target.value })}
-          className="pl-9 h-8 text-xs"
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-2 dark:border-slate-700">
+        <SearchControl value={f.q ?? ''} onChange={(q) => setFilters({ q })} />
+
+        <AssigneeControl
+          users={users}
+          selected={selectedAssignee}
+          onSelect={(uuid) =>
+            setFilters({ assignee: uuid, meMode: uuid === currentUser?.uuid })
+          }
+          onClear={() => setFilters({ assignee: '', meMode: false })}
         />
-      </div>
 
-      <button
-        type="button"
-        onClick={toggleMeMode}
-        aria-pressed={!!f.meMode}
-        className={
-          f.meMode
-            ? 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-brand-500/10 px-2.5 text-xs font-medium text-brand-600 ring-1 ring-inset ring-brand-400 dark:text-brand-400'
-            : 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-slate-50 px-2.5 text-xs font-medium text-slate-600 shadow-[inset_0_0_0_1px_rgb(226_232_240)] hover:bg-white dark:bg-slate-800/60 dark:text-slate-400 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] dark:hover:bg-slate-800'
-        }
-        title="Me mode"
-      >
-        <UserCircle2 size={12} /> Me
-      </button>
-
-      <Select value={f.status ?? ''} onChange={(e) => setFilters({ status: e.target.value })} className="h-8 w-full sm:w-32 text-xs">
-        <option value="">All statuses</option>
-        <option value="TODO">To Do</option>
-        <option value="ACTIVE">Active</option>
-        <option value="DONE">Done</option>
-        <option value="CANCELLED">Cancelled</option>
-      </Select>
-
-      <label className="relative inline-flex h-8 w-full items-center gap-1.5 rounded-md bg-slate-50 px-2 text-xs text-slate-700 shadow-[inset_0_0_0_1px_rgb(226_232_240)] dark:bg-slate-800/60 dark:text-slate-200 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] sm:w-32">
-        <Flag size={12} className={f.priority ? priorityIconColor(f.priority) : 'text-slate-400'} />
-        <span className="truncate font-medium">
-          {f.priority ? f.priority.charAt(0) + f.priority.slice(1).toLowerCase() : 'Any priority'}
-        </span>
-        <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
-        <Select
-          value={f.priority ?? ''}
-          onChange={(e) => setFilters({ priority: e.target.value })}
-          aria-label="Priority filter"
-          className="absolute inset-0 cursor-pointer border-0 bg-transparent opacity-0"
-        >
-          <option value="">Any priority</option>
-          <option value="URGENT">Urgent</option>
-          <option value="HIGH">High</option>
-          <option value="MEDIUM">Medium</option>
-          <option value="LOW">Low</option>
-          <option value="NONE">None</option>
-        </Select>
-      </label>
-
-      <Select value={f.type ?? ''} onChange={(e) => setFilters({ type: e.target.value })} className="h-8 w-full sm:w-24 text-xs">
-        <option value="">All types</option>
-        <option value="TASK">Task</option>
-        <option value="BUG">Bug</option>
-        <option value="EPIC">Epic</option>
-      </Select>
-
-      <Select value={f.phase ?? ''} onChange={(e) => setFilters({ phase: e.target.value })} className="h-8 w-full sm:w-28 text-xs">
-        <option value="">All phases</option>
-        <option value="DESIGN">Design</option>
-        <option value="DEVELOPMENT">Development</option>
-        <option value="DEMO">Demo</option>
-        <option value="DONE">Done</option>
-      </Select>
-
-      <div className="relative w-full sm:w-40" ref={assigneeRef}>
         <button
           type="button"
-          onClick={() => setAssigneeOpen((v) => !v)}
-          aria-label="Assignee filter"
-          className="inline-flex h-8 w-full items-center gap-1.5 rounded-md bg-slate-50 px-2 text-xs text-slate-700 shadow-[inset_0_0_0_1px_rgb(226_232_240)] transition-colors hover:bg-white dark:bg-slate-800/60 dark:text-slate-200 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] dark:hover:bg-slate-800"
+          onClick={toggleMeMode}
+          aria-pressed={!!f.meMode}
+          className={`${toolbarBtnBase} ${f.meMode ? toolbarBtnActive : toolbarBtnIdle}`}
         >
-          {selectedAssignee ? (
-            <>
-              <Avatar
-                name={`${selectedAssignee.firstName} ${selectedAssignee.lastName}`}
-                src={selectedAssignee.avatarUrl}
-                size="sm"
-                className="h-5 w-5 text-[9px]"
-              />
-              <span className="truncate font-medium">
-                {selectedAssignee.firstName} {selectedAssignee.lastName}
-              </span>
-            </>
-          ) : (
-            <span className="truncate text-slate-500 dark:text-slate-400">All assignees</span>
-          )}
-          <ChevronDown size={12} className="ml-auto shrink-0 text-slate-400" />
+          <UserCircle2 size={12} /> Me
         </button>
-        {assigneeOpen && (
-          <div className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
-            <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
-              <li>
-                <button
-                  type="button"
-                  onClick={() => { setFilters({ assignee: '', meMode: false }); setAssigneeOpen(false); }}
-                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60"
-                >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 dark:border-slate-600">
-                    <X size={10} />
-                  </span>
-                  <span className="font-medium">All assignees</span>
-                </button>
-              </li>
-              {users.map((u) => (
-                <li key={u.uuid}>
-                  <button
-                    type="button"
-                    onClick={() => { setFilters({ assignee: u.uuid, meMode: u.uuid === currentUser?.uuid }); setAssigneeOpen(false); }}
-                    aria-selected={f.assignee === u.uuid}
-                    className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
-                  >
-                    <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
-                    <span className="truncate text-slate-900 dark:text-white">
-                      {u.firstName} {u.lastName}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
 
-      <div className="hidden sm:block h-5 w-px bg-slate-200 dark:bg-slate-600" />
+        <AddFilterControl filters={f} onChange={setFilters} />
 
-      <Select value={config.sort.field} onChange={(e) => setSortField(e.target.value)} className="h-8 w-full sm:w-32 text-xs">
-        <option value="">Sort: Position</option>
-        <option value="title">Title</option>
-        <option value="priority">Priority</option>
-        <option value="overallStatus">Status</option>
-        <option value="dueDate">Due Date</option>
-        <option value="estimatedTotalMinutes">Estimate</option>
-        <option value="createdAt">Created</option>
-      </Select>
+        <div className="mx-0.5 hidden h-4 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
 
-      <button
-        onClick={() => setSortOrder(config.sort.order === 'ASC' ? 'DESC' : 'ASC')}
-        data-cy="filter-sort-order"
-        data-active={sortActive}
-        aria-pressed={sortActive}
-        className={
-          sortActive
-            ? 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-500/10 text-brand-600 ring-1 ring-inset ring-brand-400 dark:text-brand-400'
-            : 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-50 text-slate-500 shadow-[inset_0_0_0_1px_rgb(226_232_240)] hover:bg-white hover:text-slate-700 dark:bg-slate-800/60 dark:text-slate-400 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] dark:hover:bg-slate-800 dark:hover:text-slate-200'
-        }
-        title={`Sort ${config.sort.order === 'ASC' ? 'ascending' : 'descending'}${sortActive ? ' (active)' : ''}`}
-      >
-        {config.sort.order === 'ASC' ? <ArrowUp size={14} /> : <ArrowDown size={14} />}
-      </button>
+        <GroupByControl value={config.groupBy} onChange={setGroupBy} />
 
-      <Select value={config.groupBy} onChange={(e) => setGroupBy(e.target.value as GroupBy)} className="h-8 w-full sm:w-32 text-xs">
-        <option value="">Group: None</option>
-        <option value="overallStatus">Status</option>
-        <option value="priority">Priority</option>
-        <option value="type">Type</option>
-        <option value="assignee">Assignee</option>
-      </Select>
+        <SortControl
+          field={config.sort.field}
+          order={config.sort.order}
+          onFieldChange={setSortField}
+          onOrderChange={setSortOrder}
+          active={sortActive}
+        />
 
-      {hasFilters && (
-        <div className="flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5">
           {activeFilterCount > 0 && (
             <span
               data-cy="filter-active-count"
-              className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-xs font-semibold text-brand-600 dark:bg-brand-400/10 dark:text-brand-400"
+              className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-[10px] font-semibold text-brand-700 dark:bg-brand-400/10 dark:text-brand-300"
               aria-label={`${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}`}
             >
               {activeFilterCount}
             </span>
           )}
-          <button
-            onClick={clearAll}
-            data-cy="filter-clear"
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-red-400"
-          >
-            <X size={12} /> Clear
-          </button>
+          {hasAnyActive && (
+            <button
+              onClick={clearAll}
+              data-cy="filter-clear"
+              className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-red-400"
+            >
+              <X size={12} /> Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      {activeFilterCount > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {f.status && (
+            <FilterChip
+              icon={<CheckCircle2 size={11} />}
+              label="Status"
+              value={labelFor('status', f.status)}
+              onRemove={() => setFilters({ status: '' })}
+            />
+          )}
+          {f.priority && (
+            <FilterChip
+              icon={<Flag size={11} className={priorityIconColor(f.priority)} />}
+              label="Priority"
+              value={labelFor('priority', f.priority)}
+              onRemove={() => setFilters({ priority: '' })}
+            />
+          )}
+          {f.type && (
+            <FilterChip
+              icon={<Tag size={11} />}
+              label="Type"
+              value={labelFor('type', f.type)}
+              onRemove={() => setFilters({ type: '' })}
+            />
+          )}
+          {f.phase && (
+            <FilterChip
+              icon={<Layers size={11} />}
+              label="Phase"
+              value={labelFor('phase', f.phase)}
+              onRemove={() => setFilters({ phase: '' })}
+            />
+          )}
+          {f.assignee && selectedAssignee && (
+            <FilterChip
+              icon={<Circle size={11} />}
+              label="Assignee"
+              value={`${selectedAssignee.firstName} ${selectedAssignee.lastName}`}
+              onRemove={() => setFilters({ assignee: '', meMode: false })}
+            />
+          )}
+          {f.meMode && !f.assignee && (
+            <FilterChip
+              icon={<UserCircle2 size={11} />}
+              label="Assigned"
+              value="Me"
+              onRemove={() => setFilters({ meMode: false })}
+            />
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+function labelFor(field: FilterFieldKey, value: string) {
+  return FIELD_OPTIONS[field].options.find((o) => o.value === value)?.label ?? value;
+}
+
+// ---- Search: icon collapses to input; expands on click or when value set ----
+
+function SearchControl({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [expanded, setExpanded] = useState(!!value);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (value) setExpanded(true);
+  }, [value]);
+
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setExpanded(true);
+          queueMicrotask(() => inputRef.current?.focus());
+        }}
+        className={`${toolbarBtnBase} ${toolbarBtnIdle}`}
+        aria-label="Search"
+      >
+        <Search size={12} /> Search
+      </button>
+    );
+  }
+
+  return (
+    <div className="relative h-7 w-44 shrink-0">
+      <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      <Input
+        ref={inputRef}
+        data-search-input
+        autoFocus
+        placeholder="Search tasks…"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => {
+          if (!value) setExpanded(false);
+        }}
+        className="h-7 pl-7 pr-7 text-xs"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700"
+          aria-label="Clear search"
+        >
+          <X size={11} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---- Assignee: avatar-stack trigger, popover list ---------------------------
+
+type UserItem = {
+  uuid: string;
+  firstName: string;
+  lastName: string;
+  avatarUrl?: string | null;
+};
+
+function AssigneeControl({
+  users,
+  selected,
+  onSelect,
+  onClear,
+}: {
+  users: UserItem[];
+  selected: UserItem | undefined;
+  onSelect: (uuid: string) => void;
+  onClear: () => void;
+}) {
+  const { open, setOpen, ref } = usePopover();
+  const preview = users.slice(0, 3);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Assignee filter"
+        aria-pressed={!!selected}
+        className={`${toolbarBtnBase} ${selected ? toolbarBtnActive : toolbarBtnIdle}`}
+      >
+        {selected ? (
+          <>
+            <Avatar
+              name={`${selected.firstName} ${selected.lastName}`}
+              src={selected.avatarUrl}
+              size="sm"
+              className="h-4 w-4 text-[8px]"
+            />
+            <span className="max-w-[8rem] truncate">
+              {selected.firstName} {selected.lastName}
+            </span>
+          </>
+        ) : (
+          <>
+            {preview.length > 0 ? (
+              <span className="flex -space-x-1">
+                {preview.map((u) => (
+                  <Avatar
+                    key={u.uuid}
+                    name={`${u.firstName} ${u.lastName}`}
+                    src={u.avatarUrl}
+                    size="sm"
+                    className="h-4 w-4 text-[8px] ring-1 ring-white dark:ring-slate-900"
+                  />
+                ))}
+              </span>
+            ) : (
+              <Users size={12} />
+            )}
+            Assignee
+          </>
+        )}
+        <ChevronDown size={11} className="text-slate-400" />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+          <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onClear();
+                  setOpen(false);
+                }}
+                className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 dark:border-slate-600">
+                  <X size={10} />
+                </span>
+                <span className="font-medium">All assignees</span>
+              </button>
+            </li>
+            {users.map((u) => (
+              <li key={u.uuid}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(u.uuid);
+                    setOpen(false);
+                  }}
+                  aria-selected={selected?.uuid === u.uuid}
+                  className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                >
+                  <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                  <span className="truncate text-slate-900 dark:text-white">
+                    {u.firstName} {u.lastName}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- Add filter: two-step popover (field → value) ---------------------------
+
+function AddFilterControl({
+  filters,
+  onChange,
+}: {
+  filters: ViewFilters;
+  onChange: (patch: Partial<ViewFilters>) => void;
+}) {
+  const { open, setOpen, ref } = usePopover();
+  const [field, setField] = useState<FilterFieldKey | null>(null);
+
+  useEffect(() => {
+    if (!open) setField(null);
+  }, [open]);
+
+  const availableFields = (Object.keys(FIELD_OPTIONS) as FilterFieldKey[]).filter(
+    (k) => !filters[k],
+  );
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`${toolbarBtnBase} ${toolbarBtnIdle}`}
+        aria-label="Add filter"
+      >
+        <Filter size={12} /> Filter
+        <Plus size={11} className="text-slate-400" />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+          {field === null ? (
+            <>
+              <div className="border-b border-slate-100 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                Filter by
+              </div>
+              <ul className="py-1">
+                {availableFields.length === 0 && (
+                  <li className="px-2.5 py-2 text-xs text-slate-500 dark:text-slate-400">
+                    All fields are already filtered.
+                  </li>
+                )}
+                {availableFields.map((k) => {
+                  const Icon = FIELD_OPTIONS[k].icon;
+                  return (
+                    <li key={k}>
+                      <button
+                        type="button"
+                        onClick={() => setField(k)}
+                        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                      >
+                        <Icon size={12} className="text-slate-400" />
+                        <span className="text-slate-900 dark:text-white">
+                          {FIELD_OPTIONS[k].label}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setField(null)}
+                className="flex w-full items-center gap-1.5 border-b border-slate-100 px-2.5 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/60"
+              >
+                ← {FIELD_OPTIONS[field].label}
+              </button>
+              <ul className="max-h-64 overflow-y-auto py-1">
+                {FIELD_OPTIONS[field].options.map((o) => (
+                  <li key={o.value}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChange({ [field]: o.value } as Partial<ViewFilters>);
+                        setOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                    >
+                      {field === 'priority' ? (
+                        <Flag size={12} className={priorityIconColor(o.value)} />
+                      ) : (
+                        <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
+                      )}
+                      <span className="text-slate-900 dark:text-white">{o.label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- Group by popover -------------------------------------------------------
+
+function GroupByControl({
+  value,
+  onChange,
+}: {
+  value: GroupBy;
+  onChange: (v: GroupBy) => void;
+}) {
+  const { open, setOpen, ref } = usePopover();
+  const current = GROUP_FIELDS.find((g) => g.value === value) ?? GROUP_FIELDS[0];
+  const active = !!value;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`${toolbarBtnBase} ${active ? toolbarBtnActive : toolbarBtnIdle}`}
+        aria-pressed={active}
+      >
+        <Group size={12} /> {active ? `Group: ${current.label}` : 'Group'}
+        <ChevronDown size={11} className="text-slate-400" />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-40 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+          <ul className="py-1">
+            {GROUP_FIELDS.map((g) => (
+              <li key={g.value || 'none'}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(g.value);
+                    setOpen(false);
+                  }}
+                  aria-selected={value === g.value}
+                  className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60 ${
+                    value === g.value
+                      ? 'text-brand-700 dark:text-brand-300'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  <span>{g.label}</span>
+                  {value === g.value && <CheckCircle2 size={12} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- Sort popover -----------------------------------------------------------
+
+function SortControl({
+  field,
+  order,
+  onFieldChange,
+  onOrderChange,
+  active,
+}: {
+  field: string;
+  order: SortOrder;
+  onFieldChange: (f: string) => void;
+  onOrderChange: (o: SortOrder) => void;
+  active: boolean;
+}) {
+  const { open, setOpen, ref } = usePopover();
+  const current = SORT_FIELDS.find((s) => s.value === field) ?? SORT_FIELDS[0];
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        data-cy="filter-sort-order"
+        data-active={active}
+        onClick={() => setOpen((v) => !v)}
+        className={`${toolbarBtnBase} ${active ? toolbarBtnActive : toolbarBtnIdle}`}
+        aria-pressed={active}
+      >
+        <ArrowUpDown size={12} />
+        {active ? `Sort: ${current.label}` : 'Sort'}
+        {active &&
+          (order === 'ASC' ? (
+            <ArrowUp size={11} className="text-slate-400" />
+          ) : (
+            <ArrowDown size={11} className="text-slate-400" />
+          ))}
+        <ChevronDown size={11} className="text-slate-400" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+          <ul className="py-1">
+            {SORT_FIELDS.map((s) => (
+              <li key={s.value || 'position'}>
+                <button
+                  type="button"
+                  onClick={() => onFieldChange(s.value)}
+                  aria-selected={field === s.value}
+                  className={`flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60 ${
+                    field === s.value
+                      ? 'text-brand-700 dark:text-brand-300'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
+                  <span>{s.label}</span>
+                  {field === s.value && <CheckCircle2 size={12} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-1 border-t border-slate-100 p-1 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => onOrderChange('ASC')}
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs ${
+                order === 'ASC'
+                  ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-400/10 dark:text-brand-300'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700/60'
+              }`}
+            >
+              <ArrowUp size={11} /> Ascending
+            </button>
+            <button
+              type="button"
+              onClick={() => onOrderChange('DESC')}
+              className={`flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 text-xs ${
+                order === 'DESC'
+                  ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-400/10 dark:text-brand-300'
+                  : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700/60'
+              }`}
+            >
+              <ArrowDown size={11} /> Descending
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---- Chip -------------------------------------------------------------------
+
+function FilterChip({
+  icon,
+  label,
+  value,
+  onRemove,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  onRemove: () => void;
+}) {
+  return (
+    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 pl-2 pr-1 text-xs text-slate-700 dark:bg-slate-700/60 dark:text-slate-200">
+      <span className="text-slate-500 dark:text-slate-400">{icon}</span>
+      <span className="font-medium text-slate-500 dark:text-slate-400">{label}:</span>
+      <span className="max-w-[10rem] truncate">{value}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${label} filter`}
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-white"
+      >
+        <X size={10} />
+      </button>
+    </span>
   );
 }
