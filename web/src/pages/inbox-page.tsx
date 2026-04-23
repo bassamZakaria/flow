@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
+  AlarmClock,
   AtSign,
   Bell,
   CheckCircle2,
+  Coffee,
   Eye,
   MessageSquare,
   UserPlus,
@@ -21,11 +23,12 @@ import { Button } from '@/ui/primitives/button';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 
-const TABS: Array<{ id: 'all' | 'mentions' | 'assigned' | 'watching'; label: string; type?: NotificationType }> = [
+const TABS: Array<{ id: 'all' | 'mentions' | 'assigned' | 'watching' | 'reminders'; label: string; type?: NotificationType }> = [
   { id: 'all', label: 'All' },
   { id: 'mentions', label: 'Mentions', type: 'MENTION' },
   { id: 'assigned', label: 'Assigned to me', type: 'ASSIGNED_TO_ME' },
   { id: 'watching', label: 'Watching', type: 'COMMENT_ON_WATCHED' },
+  { id: 'reminders', label: 'Reminders', type: 'TASK_REMINDER' },
 ];
 
 function typeIcon(type: NotificationType) {
@@ -35,6 +38,8 @@ function typeIcon(type: NotificationType) {
     case 'ASSIGNED_TO_ME': return <UserPlus size={14} className="text-purple-500" />;
     case 'STATUS_CHANGED_ON_WATCHED': return <CheckCircle2 size={14} className="text-green-500" />;
     case 'WATCHER_ADDED': return <Eye size={14} className="text-slate-500" />;
+    case 'TASK_REMINDER': return <AlarmClock size={14} className="text-rose-500" />;
+    case 'TIMER_POMODORO_BREAK': return <Coffee size={14} className="text-orange-500" />;
     default: return <Activity size={14} className="text-slate-400" />;
   }
 }
@@ -56,6 +61,14 @@ function describe(entry: Notification): string {
       return 'changed status on a task you watch';
     case 'WATCHER_ADDED':
       return 'added you as a watcher';
+    case 'TASK_REMINDER':
+      return payload.note
+        ? `reminder: ${String(payload.note).slice(0, 120)}`
+        : `reminder for "${payload.taskTitle ?? 'a task'}"`;
+    case 'TIMER_POMODORO_BREAK':
+      return payload.phase === 'break'
+        ? 'break time — step away from the keyboard'
+        : 'back to work — focus session starting';
     default:
       return entry.type;
   }

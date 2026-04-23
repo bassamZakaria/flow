@@ -5,7 +5,9 @@ export type NotificationType =
   | 'COMMENT_ON_WATCHED'
   | 'ASSIGNED_TO_ME'
   | 'STATUS_CHANGED_ON_WATCHED'
-  | 'WATCHER_ADDED';
+  | 'WATCHER_ADDED'
+  | 'TASK_REMINDER'
+  | 'TIMER_POMODORO_BREAK';
 
 export interface Notification {
   id: number;
