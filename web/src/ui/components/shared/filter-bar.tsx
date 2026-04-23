@@ -214,7 +214,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
       </Select>
 
       {/* Kept as native <Select> styled like PriorityChip so the filter can include an "Any" state that PriorityChip doesn't support. */}
-      <label className="relative inline-flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 sm:w-32">
+      <label className="relative inline-flex h-8 w-full items-center gap-1.5 rounded-md bg-slate-50 px-2 text-xs text-slate-700 shadow-[inset_0_0_0_1px_rgb(226_232_240)] dark:bg-slate-800/60 dark:text-slate-200 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] sm:w-32">
         <Flag size={12} className={value.priority ? priorityIconColor(value.priority) : 'text-slate-400'} />
         <span className="truncate font-medium">
           {value.priority ? value.priority.charAt(0) + value.priority.slice(1).toLowerCase() : 'Any priority'}
@@ -256,7 +256,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
           type="button"
           onClick={() => setAssigneeOpen((v) => !v)}
           aria-label="Assignee filter"
-          className="inline-flex h-8 w-full items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          className="inline-flex h-8 w-full items-center gap-1.5 rounded-md bg-slate-50 px-2 text-xs text-slate-700 shadow-[inset_0_0_0_1px_rgb(226_232_240)] transition-colors hover:bg-white dark:bg-slate-800/60 dark:text-slate-200 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] dark:hover:bg-slate-800"
         >
           {selectedAssignee ? (
             <>
@@ -329,8 +329,8 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
         aria-pressed={sortActive}
         className={
           sortActive
-            ? 'inline-flex h-8 w-8 items-center justify-center rounded-md border border-brand-400 bg-brand-500/10 text-brand-600 dark:border-brand-500 dark:text-brand-400'
-            : 'inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700'
+            ? 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-brand-500/10 text-brand-600 ring-1 ring-inset ring-brand-400 dark:text-brand-400'
+            : 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-slate-50 text-slate-500 shadow-[inset_0_0_0_1px_rgb(226_232_240)] hover:bg-white hover:text-slate-700 dark:bg-slate-800/60 dark:text-slate-400 dark:shadow-[inset_0_0_0_1px_rgb(51_65_85)] dark:hover:bg-slate-800 dark:hover:text-slate-200'
         }
         title={`Sort ${value.order === 'ASC' ? 'ascending' : 'descending'}${sortActive ? ' (active)' : ''}`}
       >
@@ -359,7 +359,7 @@ export function FilterBar({ value, onChange, projectUuid }: Props) {
           <button
             onClick={() => onChange(EMPTY)}
             data-cy="filter-clear"
-            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700"
+            className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-red-400"
           >
             <X size={12} /> Clear
           </button>
