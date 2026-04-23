@@ -34,6 +34,8 @@ async function seedProject(prefix: string) {
   return { user, ws, project };
 }
 
+const BASE_CONFIG = { filters: {}, sort: { field: 'position', order: 'ASC' as const }, groupBy: '' as const };
+
 beforeAll(async () => {
   app = await createTestApp();
   users = app.get(UsersService);
@@ -48,41 +50,67 @@ afterAll(async () => {
 });
 
 describe('SavedViews', () => {
-  it('creates a saved view for a project', async () => {
+  it('creates a shared saved view with viewType and config', async () => {
     const { project } = await seedProject('sv');
     const view = await savedViews.create(project.uuid, {
       name: 'My View',
-      filters: JSON.stringify({ status: 'TODO' }),
-      icon: '🔍',
+      viewType: 'board',
+      config: BASE_CONFIG,
+      icon: 'sparkles',
       color: '#ff00aa',
     });
     expect(view.uuid).toBeTruthy();
     expect(view.name).toBe('My View');
+    expect(view.viewType).toBe('board');
+    expect(view.visibility).toBe('shared');
+    expect(view.isPinned).toBe(true);
     expect(view.projectId).toBe(project.id);
+    expect(JSON.parse(view.config)).toMatchObject({ filters: {}, groupBy: '' });
   });
 
-  it('lists saved views by project', async () => {
-    const { project } = await seedProject('svlist');
-    await savedViews.create(project.uuid, { name: 'A', filters: '{}' });
-    await savedViews.create(project.uuid, { name: 'B', filters: '{}' });
-    const list = await savedViews.listForProject(project.uuid);
-    expect(list.length).toBe(2);
+  it('creates a private view owned by the caller', async () => {
+    const { user, project } = await seedProject('svpriv');
+    const view = await savedViews.create(project.uuid, {
+      name: 'Mine',
+      viewType: 'list',
+      visibility: 'private',
+    }, user.uuid);
+    expect(view.visibility).toBe('private');
+    expect(view.ownerId).toBe(user.id);
   });
 
-  it('only one view per project can be the default', async () => {
+  it('rejects creating a private view without a caller', async () => {
+    const { project } = await seedProject('svprivfail');
+    await expect(
+      savedViews.create(project.uuid, { name: 'x', viewType: 'list', visibility: 'private' }),
+    ).rejects.toThrow();
+  });
+
+  it('listVisibleForProject returns shared + own private only', async () => {
+    const { user: u1, project } = await seedProject('svlist');
+    const u2 = await users.create({ email: ue('svlist-other'), firstName: 'O', lastName: 'U' });
+
+    await savedViews.create(project.uuid, { name: 'Shared', viewType: 'list' });
+    await savedViews.create(project.uuid, { name: 'U1 private', viewType: 'list', visibility: 'private' }, u1.uuid);
+    await savedViews.create(project.uuid, { name: 'U2 private', viewType: 'list', visibility: 'private' }, u2.uuid);
+
+    const forU1 = await savedViews.listVisibleForProject(project.uuid, u1.uuid);
+    expect(forU1.map((v) => v.name).sort()).toEqual(['Shared', 'U1 private']);
+
+    const anon = await savedViews.listVisibleForProject(project.uuid);
+    expect(anon.map((v) => v.name)).toEqual(['Shared']);
+  });
+
+  it('only one shared default per project', async () => {
     const { project } = await seedProject('svdef');
     const v1 = await savedViews.create(project.uuid, {
-      name: 'First',
-      filters: '{}',
-      isDefault: true,
+      name: 'First', viewType: 'list', isDefault: true,
     });
     const v2 = await savedViews.create(project.uuid, {
-      name: 'Second',
-      filters: '{}',
-      isDefault: true,
+      name: 'Second', viewType: 'list', isDefault: true,
     });
 
-    const list = await savedViews.listForProject(project.uuid);
+    const list = await savedViews.listVisibleForProject(project.uuid);
     const defaults = list.filter((v) => v.isDefault);
     expect(defaults).toHaveLength(1);
     expect(defaults[0].uuid).toBe(v2.uuid);
@@ -91,18 +119,69 @@ describe('SavedViews', () => {
     expect(reloadedV1.isDefault).toBe(false);
   });
 
-  it('updates a saved view', async () => {
+  it('shared and private defaults do not conflict', async () => {
+    const { user, project } = await seedProject('svdefmix');
+    const sharedDefault = await savedViews.create(project.uuid, {
+      name: 'SharedDefault', viewType: 'list', isDefault: true,
+    });
+    const privateDefault = await savedViews.create(project.uuid, {
+      name: 'MyDefault', viewType: 'list', visibility: 'private', isDefault: true,
+    }, user.uuid);
+
+    const list = await savedViews.listVisibleForProject(project.uuid, user.uuid);
+    const defaults = list.filter((v) => v.isDefault).map((v) => v.uuid).sort();
+    expect(defaults).toEqual([sharedDefault.uuid, privateDefault.uuid].sort());
+  });
+
+  it('update changes name', async () => {
     const { project } = await seedProject('svup');
-    const view = await savedViews.create(project.uuid, { name: 'N', filters: '{}' });
+    const view = await savedViews.create(project.uuid, { name: 'N', viewType: 'list' });
     const updated = await savedViews.update(view.uuid, { name: 'Renamed' });
     expect(updated.name).toBe('Renamed');
   });
 
-  it('removes a saved view', async () => {
-    const { project } = await seedProject('svdel');
-    const view = await savedViews.create(project.uuid, { name: 'X', filters: '{}' });
-    await savedViews.remove(view.uuid);
-    await expect(savedViews.findByUuid(view.uuid)).rejects.toThrow();
+  it('update viewType preserves filters/sort/groupBy but strips columns', async () => {
+    const { project } = await seedProject('svtype');
+    const view = await savedViews.create(project.uuid, {
+      name: 'X',
+      viewType: 'list',
+      config: { ...BASE_CONFIG, columns: ['title', 'status'] },
+    });
+    const updated = await savedViews.update(view.uuid, { viewType: 'board' });
+    expect(updated.viewType).toBe('board');
+    expect(JSON.parse(updated.config).columns).toBeUndefined();
+    expect(JSON.parse(updated.config).filters).toEqual({});
+  });
+
+  it('duplicate copies as private owned by caller', async () => {
+    const { user, project } = await seedProject('svdup');
+    const source = await savedViews.create(project.uuid, { name: 'Source', viewType: 'board' });
+    const copy = await savedViews.duplicate(source.uuid, user.uuid);
+    expect(copy.name).toBe('Source (copy)');
+    expect(copy.visibility).toBe('private');
+    expect(copy.ownerId).toBe(user.id);
+    expect(copy.uuid).not.toBe(source.uuid);
+  });
+
+  it('reorder sets positions in given order', async () => {
+    const { project } = await seedProject('svorder');
+    const a = await savedViews.create(project.uuid, { name: 'A', viewType: 'list' });
+    const b = await savedViews.create(project.uuid, { name: 'B', viewType: 'list' });
+    const c = await savedViews.create(project.uuid, { name: 'C', viewType: 'list' });
+
+    await savedViews.reorder(project.uuid, { orderedUuids: [c.uuid, a.uuid, b.uuid] });
+
+    const list = await savedViews.listVisibleForProject(project.uuid);
+    expect(list.map((v) => v.name)).toEqual(['C', 'A', 'B']);
+  });
+
+  it('removing default promotes next pinned view to default', async () => {
+    const { project } = await seedProject('svpromote');
+    const def = await savedViews.create(project.uuid, { name: 'Def', viewType: 'list', isDefault: true });
+    const next = await savedViews.create(project.uuid, { name: 'Next', viewType: 'list' });
+    await savedViews.remove(def.uuid);
+    const reloaded = await savedViews.findByUuid(next.uuid);
+    expect(reloaded.isDefault).toBe(true);
   });
 
   it('findByUuid throws NotFound on unknown uuid', async () => {
@@ -113,15 +192,13 @@ describe('SavedViews', () => {
 
   it('create rejects when project does not exist', async () => {
     await expect(
-      savedViews.create('00000000-0000-0000-0000-000000000000', {
-        name: 'X',
-        filters: '{}',
-      }),
+      savedViews.create('00000000-0000-0000-0000-000000000000', { name: 'X', viewType: 'list' }),
     ).rejects.toThrow();
   });
 
-  it('listForProject returns empty array for a brand new project', async () => {
+  it('listVisibleForProject returns empty array for a brand new project', async () => {
     const { project } = await seedProject('svempty');
-    expect(await savedViews.listForProject(project.uuid)).toEqual([]);
+    const list = await savedViews.listVisibleForProject(project.uuid);
+    expect(list).toEqual([]);
   });
 });
