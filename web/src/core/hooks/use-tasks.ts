@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListTasksParams, tasksApi } from '@/core/api/endpoints/tasks.api';
 import { apiClient } from '@/core/api/client';
 import { useToast } from '@/core/toast/toast-context';
@@ -10,6 +10,7 @@ export function useTasksForProject(projectUuid: string | undefined, params?: Lis
     queryKey: ['tasks', projectUuid, params],
     queryFn: () => tasksApi.listForProject(projectUuid!, params),
     enabled: !!projectUuid,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -18,6 +19,7 @@ export function useTasksForWorkspace(workspaceUuid: string | undefined, params?:
     queryKey: ['tasks', 'workspace', workspaceUuid, params],
     queryFn: () => tasksApi.listForWorkspace(workspaceUuid!, params),
     enabled: !!workspaceUuid,
+    placeholderData: keepPreviousData,
   });
 }
 

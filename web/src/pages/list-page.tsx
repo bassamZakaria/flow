@@ -20,6 +20,7 @@ import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageSpinner, Spinner } from '@/ui/components/shared/spinner';
 import { SkeletonTable } from '@/ui/components/shared/skeleton';
 import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
+import { sortTasksBy } from '@/core/utils/task-sort';
 import { useToast } from '@/ui/components/shared/toast';
 
 function tasksToCsv(tasks: Task[], projectKey: string): string {
@@ -122,7 +123,11 @@ export function ListPage() {
     order: localConfig.sort.order || undefined,
     topLevelOnly: debouncedSearch ? undefined : true,
   });
-  const tasks = tasksData?.items ?? [];
+  const rawTasks = tasksData?.items ?? [];
+  const tasks = useMemo(
+    () => sortTasksBy(rawTasks, localConfig.sort.field, localConfig.sort.order),
+    [rawTasks, localConfig.sort.field, localConfig.sort.order],
+  );
   const total = tasksData?.meta?.total ?? 0;
 
   const moveTask = useMoveTask();
