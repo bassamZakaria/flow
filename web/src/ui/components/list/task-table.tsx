@@ -11,7 +11,7 @@ import {
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLifecycleSteps } from '@/core/hooks/use-lifecycle';
-import { useBulkUpdateTasks, useConvertToEpic, useCreateTask, useMoveTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useBulkRemoveTasks, useBulkUpdateTasks, useConvertToEpic, useCreateTask, useMoveTask, useSubtasks, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
@@ -203,7 +203,8 @@ export function TaskTable({
   const lastClickedRef = useRef<string | null>(null);
 
   // Bulk action dropdown state
-  const [bulkDropdown, setBulkDropdown] = useState<'status' | 'priority' | 'assignee' | null>(null);
+  const [bulkDropdown, setBulkDropdown] = useState<'status' | 'priority' | 'assignee' | 'type' | null>(null);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
 
   // Context menu state
   const [contextMenu, setContextMenu] = useState<{ position: { x: number; y: number }; task: Task } | null>(null);
@@ -288,6 +289,7 @@ export function TaskTable({
   }
 
   const bulkUpdate = useBulkUpdateTasks();
+  const bulkRemove = useBulkRemoveTasks();
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const convertToEpic = useConvertToEpic();
@@ -562,14 +564,76 @@ export function TaskTable({
                 </div>
               )}
             </div>
-            {/* Delete */}
+            {/* Type */}
+            <div className="relative">
+              <button
+                data-cy="bulk-action-type"
+                onClick={() => setBulkDropdown(bulkDropdown === 'type' ? null : 'type')}
+                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
+              >
+                Set Type
+              </button>
+              {bulkDropdown === 'type' && (
+                <div className="absolute right-0 top-full mt-1 min-w-[160px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+                  {(['EPIC', 'TASK', 'BUG'] as const).map((t) => (
+                    <button
+                      key={t}
+                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+                      onClick={() => { handleBulkAction({ type: t }); setBulkDropdown(null); }}
+                    >
+                      {t.charAt(0) + t.slice(1).toLowerCase()}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {/* Cancel (soft cancel via overallStatus) */}
             <button
               onClick={() => handleBulkAction({ overallStatus: 'CANCELLED' })}
+              className="rounded bg-slate-700 px-3 py-1 text-xs font-medium hover:bg-slate-800"
+            >
+              Cancel
+            </button>
+            {/* Delete */}
+            <button
+              data-cy="bulk-action-delete"
+              onClick={() => setConfirmBulkDelete(true)}
               className="rounded bg-red-600 px-3 py-1 text-xs font-medium hover:bg-red-700"
             >
               <Trash2 size={14} className="inline mr-1" />
               Delete
             </button>
+          </div>
+        </div>
+      )}
+
+      {confirmBulkDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Delete {selected.size} task{selected.size === 1 ? '' : 's'}?</h3>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              This removes the tasks from all views. Subtasks will remain but lose their parent.
+            </p>
+            <div className="mt-3 flex items-center justify-end gap-2">
+              <button
+                onClick={() => setConfirmBulkDelete(false)}
+                className="inline-flex h-7 items-center rounded px-2.5 text-xs text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  const uuids = Array.from(selected);
+                  setConfirmBulkDelete(false);
+                  await bulkRemove.mutateAsync(uuids);
+                  clearSelection();
+                }}
+                disabled={bulkRemove.isPending}
+                className="inline-flex h-7 items-center gap-1 rounded bg-red-600 px-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+              >
+                <Trash2 size={12} /> Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

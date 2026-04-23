@@ -97,8 +97,16 @@ export const tasksApi = {
   // Relationships (linked tasks)
   listRelationships: (taskUuid: string) =>
     apiClient.get<TaskRelationship[]>(`/tasks/${taskUuid}/relationships`),
-  addRelationship: (taskUuid: string, targetTaskUuid: string, label?: string) =>
-    apiClient.post<TaskRelationship>(`/tasks/${taskUuid}/relationships`, { targetTaskUuid, label }),
+  addRelationship: (
+    taskUuid: string,
+    targetTaskUuid: string,
+    opts?: { kind?: 'RELATES_TO' | 'DUPLICATES'; label?: string },
+  ) =>
+    apiClient.post<TaskRelationship>(`/tasks/${taskUuid}/relationships`, {
+      targetTaskUuid,
+      kind: opts?.kind,
+      label: opts?.label,
+    }),
   removeRelationship: (uuid: string) =>
     apiClient.delete<void>(`/relationships/${uuid}`),
   // Dependencies
