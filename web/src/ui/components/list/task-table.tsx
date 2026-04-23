@@ -1,4 +1,4 @@
-import { LifecycleStepStatus, Task, TaskLifecycleStep, User } from '@/core/types/domain';
+import { Task, User } from '@/core/types/domain';
 import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import { TaskTypeIcon, taskTypeMeta } from '../shared/task-type-icon';
@@ -10,7 +10,6 @@ import {
   humanizeStatus,
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLifecycleSteps } from '@/core/hooks/use-lifecycle';
 import { useBulkMoveTasks, useBulkRemoveTasks, useBulkUpdateTasks, useConvertToEpic, useCreateTask, useMoveTask, useSubtasks, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
@@ -36,6 +35,7 @@ import { DropIndicator, nestClasses } from './drop-indicator';
 // ---------------------------------------------------------------------------
 
 const DEFAULT_WIDTHS: Record<string, number> = {
+  drag: 24,
   checkbox: 40,
   expand: 40,
   key: 96,
@@ -50,20 +50,49 @@ const DEFAULT_WIDTHS: Record<string, number> = {
 };
 
 const MIN_COL_WIDTH = 60;
+const MAX_COL_WIDTH = 800;
+const STORAGE_KEY = 'flowpilot:task-table:col-widths:v1';
 
-function useColumnResize(initialWidths: Record<string, number> = DEFAULT_WIDTHS) {
-  const [widths, setWidths] = useState(initialWidths);
+function loadStoredWidths(): Record<string, number> {
+  if (typeof window === 'undefined') return DEFAULT_WIDTHS;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_WIDTHS;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return { ...DEFAULT_WIDTHS, ...parsed };
+    }
+  } catch {
+    // ignore malformed storage
+  }
+  return DEFAULT_WIDTHS;
+}
+
+function useColumnResize() {
+  const [widths, setWidths] = useState<Record<string, number>>(() => loadStoredWidths());
+  const [draggingCol, setDraggingCol] = useState<string | null>(null);
   const dragState = useRef<{ col: string; startX: number; startW: number } | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(widths));
+    } catch {
+      // ignore quota errors
+    }
+  }, [widths]);
 
   useEffect(() => {
     function onMouseMove(e: MouseEvent) {
       if (!dragState.current) return;
       const delta = e.clientX - dragState.current.startX;
-      const newW = Math.max(MIN_COL_WIDTH, dragState.current.startW + delta);
+      const newW = Math.min(MAX_COL_WIDTH, Math.max(MIN_COL_WIDTH, dragState.current.startW + delta));
       setWidths((prev) => ({ ...prev, [dragState.current!.col]: newW }));
     }
     function onMouseUp() {
+      if (!dragState.current) return;
       dragState.current = null;
+      setDraggingCol(null);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
     }
@@ -79,21 +108,55 @@ function useColumnResize(initialWidths: Record<string, number> = DEFAULT_WIDTHS)
     e.preventDefault();
     e.stopPropagation();
     dragState.current = { col, startX: e.clientX, startW: widths[col] ?? DEFAULT_WIDTHS[col] ?? 100 };
+    setDraggingCol(col);
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
   }
 
-  return { widths, startResize };
+  function resetColumn(col: string) {
+    setWidths((prev) => ({ ...prev, [col]: DEFAULT_WIDTHS[col] ?? 100 }));
+  }
+
+  return { widths, startResize, resetColumn, draggingCol };
 }
 
-function ResizeHandle({ col, onMouseDown }: { col: string; onMouseDown: (col: string, e: React.MouseEvent) => void }) {
+function ResizeHandle({
+  col,
+  onMouseDown,
+  onDoubleClick,
+  active,
+}: {
+  col: string;
+  onMouseDown: (col: string, e: React.MouseEvent) => void;
+  onDoubleClick: (col: string) => void;
+  active: boolean;
+}) {
   return (
     <div
-      className="absolute right-0 top-0 h-full w-1 cursor-col-resize hover:bg-brand-400/50"
+      className={
+        `group absolute -right-1 top-0 z-20 flex h-full w-2 cursor-col-resize items-stretch justify-center select-none ` +
+        (active ? 'pointer-events-auto' : '')
+      }
       onMouseDown={(e) => onMouseDown(col, e)}
+      onDoubleClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onDoubleClick(col);
+      }}
+      onClick={(e) => e.stopPropagation()}
       role="separator"
       aria-orientation="vertical"
-    />
+      aria-label={`Resize ${col} column`}
+    >
+      <span
+        className={
+          `block w-[2px] my-1 rounded-full transition-colors ` +
+          (active
+            ? 'bg-brand-500'
+            : 'bg-transparent group-hover:bg-brand-400/60')
+        }
+      />
+    </div>
   );
 }
 
@@ -195,7 +258,7 @@ export function TaskTable({
   const [focusedIndex, setFocusedIndex] = useState<number>(-1);
   const tableRef = useRef<HTMLDivElement>(null);
   const [renderLimit, setRenderLimit] = useState(RENDER_BATCH);
-  const { widths, startResize } = useColumnResize();
+  const { widths, startResize, resetColumn, draggingCol } = useColumnResize();
 
   const col = (name: string) => visibleColumns.has(name);
   const cellPy = density === 'compact' ? 'py-1' : 'py-2';
@@ -699,6 +762,7 @@ export function TaskTable({
 
       <table className="w-full text-left text-sm" style={{ tableLayout: 'fixed' }}>
         <colgroup>
+          <col style={{ width: widths.drag }} />
           <col style={{ width: widths.checkbox }} />
           <col style={{ width: widths.expand }} />
           <col style={{ width: widths.key }} />
@@ -938,12 +1002,7 @@ function TaskRow({
   const isExpanded = expanded.has(task.uuid);
   const isSelected = selected.has(task.uuid);
   const hasSubtasks = (task.subtaskCount ?? 0) > 0;
-  const isNonEpic = task.type !== 'EPIC';
-  // An Epic with no subtasks or a regular task without children still expands to show its lifecycle.
-  const showsLifecycleOnExpand = !hasSubtasks && isNonEpic;
-  const canExpand = hasSubtasks || showsLifecycleOnExpand;
-  const { data: lifecycleData } = useLifecycleSteps(isExpanded && showsLifecycleOnExpand ? task.uuid : undefined);
-  const lifecycleSteps: TaskLifecycleStep[] = (lifecycleData?.phases ?? []).flatMap((p) => p.steps);
+  const canExpand = hasSubtasks;
   const { data: subtasks } = useSubtasks(isExpanded && hasSubtasks ? task.uuid : undefined);
   const updateTask = useUpdateTask();
   const { data: usersData } = useUsers();
@@ -1229,29 +1288,6 @@ function TaskRow({
         />
       ))}
 
-      {/* Expanded without subtasks on a non-epic — show lifecycle step badges. */}
-      {isExpanded && showsLifecycleOnExpand && lifecycleSteps.length > 0 && (
-        <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
-          <td colSpan={colCount} className="py-3" style={{ paddingLeft: 40 + indentPx, paddingRight: 24 }}>
-            <div className="flex flex-wrap gap-1.5">
-              {lifecycleSteps.map((step: TaskLifecycleStep) => (
-                <Badge
-                  key={step.uuid}
-                  tone={
-                    step.status === LifecycleStepStatus.Active ? 'bg-brand-100 text-brand-700' :
-                    step.status === LifecycleStepStatus.Done ? 'bg-green-100 text-green-700' :
-                    step.status === LifecycleStepStatus.Skipped ? 'bg-slate-100 text-slate-400 line-through' :
-                    'bg-slate-100 text-slate-500'
-                  }
-                >
-                  {humanizeStatus(step.stepKey)}
-                  {step.timeSpentMinutes > 0 && ` (${formatDuration(step.timeSpentMinutes)})`}
-                </Badge>
-              ))}
-            </div>
-          </td>
-        </tr>
-      )}
     </>
   );
 }
