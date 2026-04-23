@@ -32,6 +32,8 @@ import { PullRequestsModule } from '@/apps/pull-requests/pull-requests.module';
 import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
 import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
 import { StandupModule } from '@/apps/standup/standup.module';
+import { RemindersModule } from '@/apps/reminders/reminders.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 export interface CreateTestAppOptions {
   /** When true, registers JwtAuthGuard + WorkspaceScopeGuard and sets FEATURE_AUTH_ENABLED=true. */
@@ -85,6 +87,8 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       SavedViewsModule,
       SchedulingModule,
       StandupModule,
+      ScheduleModule.forRoot(),
+      RemindersModule,
     ],
     providers: [
       {

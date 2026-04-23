@@ -28,6 +28,7 @@ import { Avatar } from '../shared/avatar';
 import { AssigneePicker } from './assignee-picker';
 import { AttachmentsSection } from './attachments-section';
 import { TimerControl } from './timer-control';
+import { RemindersSection } from './reminders-section';
 import {
   DateField,
   FieldLabel,
@@ -464,6 +465,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           {flags.watchersEnabled && <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />}
           {flags.checklistsEnabled && <ChecklistSection taskUuid={task.uuid} />}
           {flags.attachmentsEnabled && <AttachmentsSection taskUuid={task.uuid} />}
+          <RemindersSection taskUuid={task.uuid} />
         </div>
 
         {/* ── Comments / Activity ── */}

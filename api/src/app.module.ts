@@ -1,6 +1,7 @@
 import { Module, ValidationPipe, Provider } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ClsModule } from 'nestjs-cls';
 
 import { GlobalExceptionFilter } from '@/common/filters/global-exception.filter';
@@ -25,6 +26,7 @@ import { AuthModule } from '@/apps/auth/auth.module';
 import { StandupModule } from '@/apps/standup/standup.module';
 import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
 import { NotificationsModule } from '@/apps/notifications/notifications.module';
+import { RemindersModule } from '@/apps/reminders/reminders.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
 import { HrModule } from '@/apps/hr/hr.module';
@@ -37,6 +39,7 @@ import { getEnv } from '@/environments';
 @Module({
   imports: [
     ClsModule.forRoot(clsConfig),
+    ScheduleModule.forRoot(),
     TypeOrmModule.forRoot(buildTypeOrmOptions()),
     DataServiceModule,
     HealthModule,
@@ -55,6 +58,7 @@ import { getEnv } from '@/environments';
     StandupModule,
     SavedViewsModule,
     NotificationsModule,
+    RemindersModule,
     SquadsModule,
     FeatureFlagsModule,
     IntegrationsModule,
