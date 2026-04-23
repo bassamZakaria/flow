@@ -777,7 +777,7 @@ export function TaskTable({
         </colgroup>
         <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_theme(colors.slate.200)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
           <tr>
-            <th className={`w-6 px-1 ${cellPy}`} aria-label="Drag" />
+            <th className={`px-1 ${cellPy}`} aria-label="Drag" />
             <th className={`px-3 ${cellPy}`}>
               <input
                 type="checkbox"
@@ -788,15 +788,15 @@ export function TaskTable({
               />
             </th>
             <th className={`px-3 ${cellPy}`}></th>
-            <th className={`relative px-3 ${cellPy}`}>Key<ResizeHandle col="key" onMouseDown={startResize} /></th>
-            <th className={`relative px-3 ${cellPy}`}>Title<ResizeHandle col="title" onMouseDown={startResize} /></th>
-            {col('type') && <th className={`relative px-3 ${cellPy}`}>Type<ResizeHandle col="type" onMouseDown={startResize} /></th>}
-            {col('status') && <th className={`relative px-3 ${cellPy}`}>Status<ResizeHandle col="status" onMouseDown={startResize} /></th>}
-            {col('lifecycle') && <th className={`relative px-3 ${cellPy}`}>Lifecycle<ResizeHandle col="lifecycle" onMouseDown={startResize} /></th>}
-            {col('priority') && <th className={`relative px-3 ${cellPy}`}>Priority<ResizeHandle col="priority" onMouseDown={startResize} /></th>}
-            {col('assignee') && <th className={`relative px-3 ${cellPy}`}>Assignee<ResizeHandle col="assignee" onMouseDown={startResize} /></th>}
-            {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Est.<ResizeHandle col="estimate" onMouseDown={startResize} /></th>}
-            {col('due') && <th className={`relative px-3 ${cellPy}`}>Due<ResizeHandle col="due" onMouseDown={startResize} /></th>}
+            <th className={`relative px-3 ${cellPy}`}>Key<ResizeHandle col="key" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'key'} /></th>
+            <th className={`relative px-3 ${cellPy}`}>Title<ResizeHandle col="title" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'title'} /></th>
+            {col('type') && <th className={`relative px-3 ${cellPy}`}>Type<ResizeHandle col="type" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'type'} /></th>}
+            {col('status') && <th className={`relative px-3 ${cellPy}`}>Status<ResizeHandle col="status" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'status'} /></th>}
+            {col('lifecycle') && <th className={`relative px-3 ${cellPy}`}>Lifecycle<ResizeHandle col="lifecycle" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'lifecycle'} /></th>}
+            {col('priority') && <th className={`relative px-3 ${cellPy}`}>Priority<ResizeHandle col="priority" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'priority'} /></th>}
+            {col('assignee') && <th className={`relative px-3 ${cellPy}`}>Assignee<ResizeHandle col="assignee" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'assignee'} /></th>}
+            {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Est.<ResizeHandle col="estimate" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'estimate'} /></th>}
+            {col('due') && <th className={`relative px-3 ${cellPy}`}>Due<ResizeHandle col="due" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'due'} /></th>}
           </tr>
         </thead>
         <tbody>
