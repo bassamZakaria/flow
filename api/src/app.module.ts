@@ -24,6 +24,7 @@ import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
 import { AuthModule } from '@/apps/auth/auth.module';
 import { StandupModule } from '@/apps/standup/standup.module';
 import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
+import { NotificationsModule } from '@/apps/notifications/notifications.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
 import { HrModule } from '@/apps/hr/hr.module';
@@ -53,6 +54,7 @@ import { getEnv } from '@/environments';
     AuthModule,
     StandupModule,
     SavedViewsModule,
+    NotificationsModule,
     SquadsModule,
     FeatureFlagsModule,
     IntegrationsModule,
