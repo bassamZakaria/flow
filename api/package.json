@@ -10,6 +10,7 @@
     "start": "node dist/main.js",
     "start:prod": "NODE_ENV=production node dist/main.js",
     "seed": "ts-node -r tsconfig-paths/register src/database/seeder/run-seed.ts",
+    "seed:dump": "ts-node -r tsconfig-paths/register src/database/seeder/dump-snapshot.ts",
     "migration:generate": "typeorm-ts-node-commonjs migration:generate -d src/config/typeorm.datasource.ts",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/config/typeorm.datasource.ts",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/config/typeorm.datasource.ts",
