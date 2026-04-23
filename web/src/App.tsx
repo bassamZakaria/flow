@@ -59,9 +59,13 @@ export function App() {
         <Route path="/dashboard" element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
         <Route path="/projects" element={<ErrorBoundary><ProjectsPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
+        <Route path="/board/:projectUuid/v/:viewUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/list/:projectUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />
+        <Route path="/list/:projectUuid/v/:viewUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />
         <Route path="/gantt/:projectUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/gantt/:projectUuid/v/:viewUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/calendar/:projectUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
+        <Route path="/calendar/:projectUuid/v/:viewUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
         <Route path="/timesheets" element={<FeatureRoute flag="timesheetsEnabled"><ErrorBoundary><TimesheetsPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/squads" element={<FeatureRoute flag="squadsEnabled"><ErrorBoundary><SquadsPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/workload" element={<FeatureRoute flag="workloadEnabled"><ErrorBoundary><WorkloadPage /></ErrorBoundary></FeatureRoute>} />
