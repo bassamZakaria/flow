@@ -192,6 +192,28 @@ export function HrRequestsPage() {
           }
         }}
         title="Reject request"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setRejectTarget(null);
+                setRejectNote('');
+              }}
+              disabled={rejectMut.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={submitReject}
+              disabled={rejectMut.isPending}
+              data-cy="reject-submit"
+            >
+              {rejectMut.isPending ? 'Rejecting…' : 'Reject'}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4" data-cy="reject-dialog">
           <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -200,7 +222,7 @@ export function HrRequestsPage() {
           <div>
             <label
               htmlFor="reject-note"
-              className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400"
+              className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
             >
               Rejection note
             </label>
@@ -213,30 +235,6 @@ export function HrRequestsPage() {
               data-cy="reject-note"
             />
           </div>
-          <div className="flex justify-end gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setRejectTarget(null);
-                setRejectNote('');
-              }}
-              className="whitespace-nowrap shrink-0"
-              disabled={rejectMut.isPending}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={submitReject}
-              className="whitespace-nowrap shrink-0"
-              disabled={rejectMut.isPending}
-              data-cy="reject-submit"
-            >
-              {rejectMut.isPending ? 'Rejecting…' : 'Reject'}
-            </Button>
-          </div>
         </div>
       </Dialog>
 
@@ -246,32 +244,30 @@ export function HrRequestsPage() {
           if (!o) setCancelTarget(null);
         }}
         title="Cancel request"
-      >
-        <div className="space-y-4" data-cy="cancel-dialog">
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Are you sure you want to cancel this time-off request? This cannot be undone.
-          </p>
-          <div className="flex justify-end gap-2">
+        footer={
+          <>
             <Button
-              variant="secondary"
-              size="sm"
+              variant="ghost"
               onClick={() => setCancelTarget(null)}
-              className="whitespace-nowrap shrink-0"
               disabled={cancelMut.isPending}
             >
               Keep request
             </Button>
             <Button
               variant="danger"
-              size="sm"
               onClick={submitCancel}
-              className="whitespace-nowrap shrink-0"
               disabled={cancelMut.isPending}
               data-cy="cancel-confirm"
             >
               {cancelMut.isPending ? 'Cancelling…' : 'Confirm cancel'}
             </Button>
-          </div>
+          </>
+        }
+      >
+        <div className="space-y-4" data-cy="cancel-dialog">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Are you sure you want to cancel this time-off request? This cannot be undone.
+          </p>
         </div>
       </Dialog>
     </div>

@@ -180,12 +180,28 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
           }
         }}
         title="Request Changes"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setFeedbackDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              data-cy="review-round-request-changes-submit"
+              type="button"
+              variant="danger"
+              disabled={transition.isPending}
+              onClick={submitRequestChanges}
+            >
+              {transition.isPending ? 'Sending…' : 'Request Changes'}
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4">
           <div>
             <label
               htmlFor="review-round-feedback"
-              className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400"
+              className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
             >
               Feedback (optional)
             </label>
@@ -201,24 +217,6 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               This will route the task to the fix step for the reviewer's comments.
             </p>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setFeedbackDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              data-cy="review-round-request-changes-submit"
-              type="button"
-              variant="danger"
-              disabled={transition.isPending}
-              onClick={submitRequestChanges}
-            >
-              {transition.isPending ? 'Sending…' : 'Request Changes'}
-            </Button>
           </div>
         </div>
       </Dialog>

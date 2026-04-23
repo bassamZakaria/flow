@@ -774,7 +774,25 @@ function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Log time">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Log time"
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={!canSubmit || isSubmitting}
+            data-cy="log-time-submit"
+          >
+            {isSubmitting ? 'Saving…' : 'Save entry'}
+          </Button>
+        </>
+      }
+    >
       <div className="space-y-3" data-cy="log-time-dialog">
         <div>
           <label htmlFor="log-time-project" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
@@ -871,20 +889,6 @@ function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit
             End time must be after start time.
           </div>
         )}
-
-        <div className="flex justify-end gap-2 pt-2">
-          <Button variant="ghost" onClick={() => onOpenChange(false)} className="whitespace-nowrap shrink-0">
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSubmit}
-            disabled={!canSubmit || isSubmitting}
-            data-cy="log-time-submit"
-            className="whitespace-nowrap shrink-0"
-          >
-            {isSubmitting ? 'Saving…' : 'Save entry'}
-          </Button>
-        </div>
       </div>
     </Dialog>
   );
