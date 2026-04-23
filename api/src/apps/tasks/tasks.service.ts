@@ -272,6 +272,9 @@ export class TasksService {
         { puuid: dto.parentTaskUuid },
       );
     }
+    if (dto.topLevelOnly) {
+      qb.andWhere('t.parent_task_id IS NULL');
+    }
     if (dto.q) {
       qb.andWhere(
         new Brackets((b) => {

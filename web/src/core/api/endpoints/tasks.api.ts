@@ -13,6 +13,7 @@ export interface ListTasksParams {
   labelUuid?: string;
   assigneeUuid?: string;
   parentTaskUuid?: string;
+  topLevelOnly?: boolean;
   projectUuid?: string;
   q?: string;
   page?: number;

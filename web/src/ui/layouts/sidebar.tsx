@@ -385,8 +385,8 @@ function SidebarProjectItem({
   currentPath: string;
   indent: number;
 }) {
-  const href = `/board/${project.uuid}`;
-  const active = currentPath === href || currentPath === `/list/${project.uuid}` || currentPath === `/gantt/${project.uuid}` || currentPath === `/calendar/${project.uuid}`;
+  const href = `/list/${project.uuid}`;
+  const active = currentPath === href || currentPath === `/board/${project.uuid}` || currentPath === `/gantt/${project.uuid}` || currentPath === `/calendar/${project.uuid}`;
 
   return (
     <li data-cy={`sidebar-project-${project.uuid}`}>

@@ -3,12 +3,10 @@ import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import {
   displayStatus,
-  formatDate,
   formatDuration,
   formatTaskNumber,
   getTaskWarnings,
   humanizeStatus,
-  statusColor,
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLifecycleSteps } from '@/core/hooks/use-lifecycle';
@@ -19,10 +17,8 @@ import { useToast } from '@/ui/components/shared/toast';
 import { Spinner } from '@/ui/components/shared/spinner';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/components/shared/form-fields';
 import {
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Circle,
   ClipboardCopy,
   Copy,
   Flag,
@@ -492,11 +488,11 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
                 label={groupLabel}
                 groupName={groupName}
                 tasks={groupTasks}
+                collapsed={collapsedGroups.has(groupName)}
+                onToggleGroup={() => toggleGroup(groupName)}
                 projectKey={projectKey}
                 expanded={expanded}
-                collapsed={collapsedGroups.has(groupName)}
-                onToggleRow={toggle}
-                onToggleGroup={() => toggleGroup(groupName)}
+                onToggleExpand={toggle}
                 onRowClick={onRowClick}
                 selected={selected}
                 onToggleSelect={toggleSelect}
@@ -512,11 +508,10 @@ export function TaskTable({ tasks, projectKey, onRowClick, groupBy, visibleColum
                 key={task.uuid}
                 task={task}
                 projectKey={projectKey}
-                expanded={expanded.has(task.uuid)}
-                onToggle={() => toggle(task.uuid)}
-                onClick={() => onRowClick?.(task)}
-                onSubtaskClick={(sub) => onRowClick?.(sub)}
-                isSelected={selected.has(task.uuid)}
+                expanded={expanded}
+                onToggleExpand={toggle}
+                onRowClick={onRowClick}
+                selected={selected}
                 onToggleSelect={toggleSelect}
                 onContextMenu={handleContextMenu}
                 visibleColumns={visibleColumns}
@@ -563,35 +558,16 @@ function GroupSection({
   label,
   groupName,
   tasks,
-  projectKey,
-  expanded,
   collapsed,
-  onToggleRow,
   onToggleGroup,
-  onRowClick,
-  selected,
-  onToggleSelect,
-  onContextMenu,
-  visibleColumns,
-  density,
-  colCount,
+  ...shared
 }: {
   label: string;
   groupName: string;
   tasks: Task[];
-  projectKey: string;
-  expanded: Set<string>;
   collapsed: boolean;
-  onToggleRow: (uuid: string) => void;
   onToggleGroup: () => void;
-  onRowClick?: (task: Task) => void;
-  selected: Set<string>;
-  onToggleSelect: (uuid: string, shiftKey: boolean) => void;
-  onContextMenu: (e: React.MouseEvent, task: Task) => void;
-  visibleColumns: Set<string>;
-  density: 'comfortable' | 'compact';
-  colCount: number;
-}) {
+} & SharedRowProps) {
   const [groupLimit, setGroupLimit] = useState(RENDER_BATCH);
   const visible = tasks.slice(0, groupLimit);
   const hasMore = tasks.length > groupLimit;
@@ -602,7 +578,7 @@ function GroupSection({
         className="cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-900/60"
         onClick={onToggleGroup}
       >
-        <td colSpan={colCount} className="px-4 py-2">
+        <td colSpan={shared.colCount} className="px-4 py-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
             {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
             {label}: {humanizeStatus(groupName)}
@@ -611,25 +587,11 @@ function GroupSection({
         </td>
       </tr>
       {!collapsed && visible.map((task) => (
-        <TaskRow
-          key={task.uuid}
-          task={task}
-          projectKey={projectKey}
-          expanded={expanded.has(task.uuid)}
-          onToggle={() => onToggleRow(task.uuid)}
-          onClick={() => onRowClick?.(task)}
-          onSubtaskClick={(sub) => onRowClick?.(sub)}
-          isSelected={selected.has(task.uuid)}
-          onToggleSelect={onToggleSelect}
-          onContextMenu={onContextMenu}
-          visibleColumns={visibleColumns}
-          density={density}
-          colCount={colCount}
-        />
+        <TaskRow key={task.uuid} task={task} {...shared} />
       ))}
       {!collapsed && hasMore && (
         <tr>
-          <td colSpan={colCount} className="px-6 py-2 text-center">
+          <td colSpan={shared.colCount} className="px-6 py-2 text-center">
             <button
               onClick={(e) => { e.stopPropagation(); setGroupLimit((l) => l + RENDER_BATCH); }}
               className="rounded-md bg-slate-100 px-4 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
@@ -643,37 +605,46 @@ function GroupSection({
   );
 }
 
+interface SharedRowProps {
+  projectKey: string;
+  expanded: Set<string>;
+  onToggleExpand: (uuid: string) => void;
+  onRowClick?: (task: Task) => void;
+  selected: Set<string>;
+  onToggleSelect: (uuid: string, shiftKey: boolean) => void;
+  onContextMenu: (e: React.MouseEvent, task: Task) => void;
+  visibleColumns: Set<string>;
+  density: 'comfortable' | 'compact';
+  colCount: number;
+}
+
 function TaskRow({
   task,
-  projectKey,
-  expanded,
-  onToggle,
-  onClick,
-  onSubtaskClick,
-  isSelected,
-  onToggleSelect,
-  onContextMenu,
-  visibleColumns = ALL_COLUMNS,
-  density = 'comfortable',
-  colCount = 10,
-}: {
-  task: Task;
-  projectKey: string;
-  expanded: boolean;
-  onToggle: () => void;
-  onClick: () => void;
-  onSubtaskClick: (sub: Task) => void;
-  isSelected?: boolean;
-  onToggleSelect?: (uuid: string, shiftKey: boolean) => void;
-  onContextMenu?: (e: React.MouseEvent, task: Task) => void;
-  visibleColumns?: Set<string>;
-  density?: 'comfortable' | 'compact';
-  colCount?: number;
-}) {
-  const isEpic = task.type === 'EPIC';
-  const { data: lifecycleData } = useLifecycleSteps(expanded && !isEpic ? task.uuid : undefined);
+  depth = 0,
+  ...shared
+}: { task: Task; depth?: number } & SharedRowProps) {
+  const {
+    projectKey,
+    expanded,
+    onToggleExpand,
+    onRowClick,
+    selected,
+    onToggleSelect,
+    onContextMenu,
+    visibleColumns,
+    density,
+    colCount,
+  } = shared;
+  const isExpanded = expanded.has(task.uuid);
+  const isSelected = selected.has(task.uuid);
+  const hasSubtasks = (task.subtaskCount ?? 0) > 0;
+  const isNonEpic = task.type !== 'EPIC';
+  // An Epic with no subtasks or a regular task without children still expands to show its lifecycle.
+  const showsLifecycleOnExpand = !hasSubtasks && isNonEpic;
+  const canExpand = hasSubtasks || showsLifecycleOnExpand;
+  const { data: lifecycleData } = useLifecycleSteps(isExpanded && showsLifecycleOnExpand ? task.uuid : undefined);
   const lifecycleSteps: TaskLifecycleStep[] = (lifecycleData?.phases ?? []).flatMap((p) => p.steps);
-  const { data: subtasks } = useSubtasks(expanded && isEpic ? task.uuid : undefined);
+  const { data: subtasks } = useSubtasks(isExpanded && hasSubtasks ? task.uuid : undefined);
   const updateTask = useUpdateTask();
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
@@ -711,21 +682,23 @@ function TaskRow({
   const showSpinnerFor = (field: 'status' | 'priority' | 'assignee' | 'dueDate') =>
     isRowPending && pendingField === field;
 
+  const indentPx = depth * 20;
+
   return (
     <>
       <tr
         className={`cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/50 ${isSelected ? 'bg-brand-50 dark:bg-brand-900/20' : ''}`}
-        onClick={onClick}
-        onContextMenu={(e) => onContextMenu?.(e, task)}
+        onClick={() => onRowClick?.(task)}
+        onContextMenu={(e) => onContextMenu(e, task)}
       >
         {/* Checkbox column */}
         <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           <input
             type="checkbox"
-            checked={!!isSelected}
+            checked={isSelected}
             onChange={(e) => {
               e.stopPropagation();
-              onToggleSelect?.(task.uuid, e.nativeEvent instanceof MouseEvent ? e.nativeEvent.shiftKey : false);
+              onToggleSelect(task.uuid, e.nativeEvent instanceof MouseEvent ? e.nativeEvent.shiftKey : false);
             }}
             onClick={(e) => e.stopPropagation()}
             className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
@@ -733,17 +706,23 @@ function TaskRow({
           />
         </td>
         <td className={`px-3 ${cp}`}>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggle();
-            }}
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-brand"
-            aria-expanded={expanded}
-            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${task.title}`}
-          >
-            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          </button>
+          <div style={indentPx ? { paddingLeft: indentPx } : undefined} className="flex items-center">
+            {canExpand ? (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleExpand(task.uuid);
+                }}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-brand"
+                aria-expanded={isExpanded}
+                aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${task.title}`}
+              >
+                {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              </button>
+            ) : (
+              <span className="inline-block h-6 w-6" aria-hidden />
+            )}
+          </div>
         </td>
         <td className={`px-3 ${cp} font-mono text-xs text-slate-500`}>
           {formatTaskNumber(projectKey, task.taskNumber)}
@@ -751,7 +730,7 @@ function TaskRow({
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="truncate">{task.title}</span>
-            {(task.subtaskCount ?? 0) > 0 && (
+            {hasSubtasks && (
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-brand-500">
                 <Layers size={12} /> {task.subtaskCount}
               </span>
@@ -879,80 +858,21 @@ function TaskRow({
         )}
       </tr>
 
-      {/* Expanded: Epic shows subtasks, regular tasks show phases */}
-      {expanded && isEpic && (
-        <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
-          <td colSpan={colCount} className="py-1">
-            {(subtasks ?? []).length === 0 ? (
-              <div className="px-10 py-4 text-xs text-slate-500 dark:text-slate-400">No subtasks yet.</div>
-            ) : (
-              <table className="w-full text-left text-sm">
-                <tbody>
-                  {(subtasks ?? []).map((sub) => (
-                    <tr
-                      key={sub.uuid}
-                      className="cursor-pointer border-t border-slate-100 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700/50"
-                      onClick={() => onSubtaskClick(sub)}
-                    >
-                      <td className="w-10 px-3 py-1.5 pl-10">
-                        {sub.overallStatus === 'DONE' ? (
-                          <CheckCircle2 size={14} className="text-green-500" />
-                        ) : (
-                          <Circle size={14} className="text-slate-300 dark:text-slate-600" />
-                        )}
-                      </td>
-                      <td className="w-24 px-3 py-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                        {formatTaskNumber(projectKey, sub.taskNumber)}
-                      </td>
-                      <td className={`px-3 py-1.5 text-sm ${sub.overallStatus === 'DONE' ? 'text-slate-400 line-through dark:text-slate-500' : 'text-slate-800 dark:text-slate-200'}`}>
-                        {sub.title}
-                      </td>
-                      {vc('type') && <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{sub.type}</td>}
-                      {vc('status') && (
-                      <td className="w-28 px-3 py-1.5">
-                        <Badge tone={statusColor(sub.overallStatus)}>{humanizeStatus(sub.overallStatus)}</Badge>
-                      </td>
-                      )}
-                      {vc('priority') && (
-                      <td className="w-28 px-3 py-1.5">
-                        <div className="flex items-center gap-1.5">
-                          <Flag size={12} className={priorityIconColor(sub.priority)} />
-                          <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{humanizeStatus(sub.priority)}</span>
-                        </div>
-                      </td>
-                      )}
-                      {vc('assignee') && (
-                      <td className="w-28 px-3 py-1.5">
-                        {sub.assignee ? (
-                          <div className="flex items-center gap-1.5">
-                            <Avatar name={`${sub.assignee.firstName} ${sub.assignee.lastName}`} size="sm" />
-                            <span className="text-xs text-slate-600 dark:text-slate-400">{sub.assignee.firstName}</span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-400">---</span>
-                        )}
-                      </td>
-                      )}
-                      {vc('estimate') && <td className="w-24 px-3 py-1.5 text-xs text-slate-600 dark:text-slate-400">{formatDuration(sub.estimatedTotalMinutes)}</td>}
-                      {vc('due') && (
-                        <td className="w-28 px-3 py-1.5 text-xs">
-                          <span className={dueDateTextColor(sub.dueDate)}>
-                            {sub.dueDate ? formatDate(sub.dueDate) : '—'}
-                          </span>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </td>
-        </tr>
-      )}
+      {/* Expanded with subtasks: render them as indented TaskRow siblings so they get the
+          same columns, inline editing, and can themselves be expanded further. */}
+      {isExpanded && hasSubtasks && (subtasks ?? []).map((sub) => (
+        <TaskRow
+          key={sub.uuid}
+          task={sub}
+          depth={depth + 1}
+          {...shared}
+        />
+      ))}
 
-      {expanded && !isEpic && lifecycleSteps.length > 0 && (
+      {/* Expanded without subtasks on a non-epic — show lifecycle step badges. */}
+      {isExpanded && showsLifecycleOnExpand && lifecycleSteps.length > 0 && (
         <tr className="border-t border-slate-100 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/40">
-          <td colSpan={colCount} className="px-10 py-3">
+          <td colSpan={colCount} className="py-3" style={{ paddingLeft: 40 + indentPx, paddingRight: 24 }}>
             <div className="flex flex-wrap gap-1.5">
               {lifecycleSteps.map((step: TaskLifecycleStep) => (
                 <Badge
