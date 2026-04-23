@@ -244,13 +244,13 @@ describe('TaskLifecycleService', () => {
       await service.initializeLifecycle(manager, task);
     });
 
-    it('returns 3 phases (DESIGN, DEVELOPMENT, DEMO) with currentPhase + currentDevAttempt', async () => {
+    it('returns 4 phases (DESIGN, DEVELOPMENT, DEMO, DONE) with currentPhase + currentDevAttempt', async () => {
       const result = await service.getGroupedLifecycle(manager, task.id);
       expect(result.currentPhase).toBe(PhaseType.Design);
       expect(result.currentDevAttempt).toBe(1);
-      expect(result.phases.length).toBe(3);
+      expect(result.phases.length).toBe(4);
       expect(result.phases.map((p) => p.phaseType)).toEqual([
-        PhaseType.Design, PhaseType.Development, PhaseType.Demo,
+        PhaseType.Design, PhaseType.Development, PhaseType.Demo, PhaseType.Done,
       ]);
     });
 
@@ -275,6 +275,64 @@ describe('TaskLifecycleService', () => {
       expect(dev.previousAttempts![0].attemptNumber).toBe(1);
       expect(dev.previousAttempts![0].bouncedFromStep).toBe(LifecycleStepKey.Demo);
       expect(dev.previousAttempts![0].bouncedReason).toBe('Try again');
+    });
+  });
+
+  describe('markDeployed', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+      await service.transitionTo(manager, task, LifecycleStepKey.PendingDeployment);
+    });
+
+    it('marks PENDING_DEPLOYMENT done, writes version + date, flips status to DONE', async () => {
+      const deployedAt = new Date('2026-04-23T10:00:00Z');
+      const saved = await service.markDeployed(
+        manager,
+        task,
+        { version: 'v1.4.2', deployedAt },
+      );
+
+      expect(saved.overallStatus).toBe(TaskOverallStatus.Done);
+      expect(saved.currentPhase).toBe(PhaseType.Done);
+      expect(saved.lifecycleStatus).toBe(LifecycleStepKey.Deployed);
+      expect(saved.deployedVersion).toBe('v1.4.2');
+      expect(saved.deployedAt?.toISOString()).toBe(deployedAt.toISOString());
+
+      const steps = await manager.find(TaskLifecycleStep, { where: { taskId: task.id }, order: { position: 'ASC' } });
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.PendingDeployment)?.status).toBe(LifecycleStepStatus.Done);
+      expect(steps.find((s) => s.stepKey === LifecycleStepKey.Deployed)?.status).toBe(LifecycleStepStatus.Done);
+    });
+
+    it('rejects empty version', async () => {
+      await expect(
+        service.markDeployed(manager, task, { version: '   ', deployedAt: new Date() }),
+      ).rejects.toThrow(/version/i);
+    });
+
+    it('rejects deployedAt more than 1 day in the future', async () => {
+      const tooFar = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+      await expect(
+        service.markDeployed(manager, task, { version: 'v1', deployedAt: tooFar }),
+      ).rejects.toThrow(/future/i);
+    });
+  });
+
+  describe('computeCurrentStep', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+    });
+
+    it('returns the ACTIVE step when present', async () => {
+      await service.transitionTo(manager, task, LifecycleStepKey.PrReview);
+      const result = await service.computeCurrentStep(manager, task.id);
+      expect(result).toEqual({ stepKey: LifecycleStepKey.PrReview, attemptNumber: 1 });
+    });
+
+    it('falls back to the latest DONE step when no step is ACTIVE', async () => {
+      await service.transitionTo(manager, task, LifecycleStepKey.PendingDeployment);
+      await service.markDeployed(manager, task, { version: 'v0', deployedAt: new Date() });
+      const result = await service.computeCurrentStep(manager, task.id);
+      expect(result).toEqual({ stepKey: LifecycleStepKey.Deployed, attemptNumber: 1 });
     });
   });
 });
