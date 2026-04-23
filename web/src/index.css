@@ -59,3 +59,9 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* List DnD — keep grabbing cursor across the document while dragging a list row. */
+body.list-dnd-grabbing,
+body.list-dnd-grabbing * {
+  cursor: grabbing !important;
+}

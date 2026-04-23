@@ -29,6 +29,21 @@ import {
   X,
 } from 'lucide-react';
 import { DropIndicator, nestClasses } from './drop-indicator';
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
+import type { DropZone } from './dnd/drop-zone';
+import { groupDroppableId } from './dnd/drop-zone';
+import { useListDnd } from './dnd/use-list-dnd';
+import { DragOverlayRow } from './dnd/drag-overlay-row';
 
 // ---------------------------------------------------------------------------
 // Column resize hook
@@ -284,84 +299,30 @@ export function TaskTable({
   // Context menu state
   const [contextMenu, setContextMenu] = useState<{ position: { x: number; y: number }; task: Task } | null>(null);
 
-  // DnD state — native HTML5 drag. Kept here so both grouped and flat renders
-  // share the same dragging task + hover zone so indicators are consistent.
-  const [draggingUuid, setDraggingUuid] = useState<string | null>(null);
-  const [hoverUuid, setHoverUuid] = useState<string | null>(null);
-  const [hoverZone, setHoverZone] = useState<'before' | 'after' | 'nest' | null>(null);
+  // DnD — @dnd-kit. State + handlers live in useListDnd; DndContext wraps the
+  // whole table below so row-level useDraggable / useDroppable hooks work.
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor),
+  );
+  const { state: dndState, handlers: dndHandlers } = useListDnd({
+    tasks,
+    onDropReorder: (uuid, target, where) => onDropReorder?.(uuid, target, where),
+    onDropNest: (uuid, target) => onDropNest?.(uuid, target),
+    onDropGroup: onDropGroup && groupBy
+      ? (uuid, value) => {
+          if (value === '__unparent__') onDropUnparent?.(uuid);
+          else onDropGroup(uuid, groupBy, value);
+        }
+      : undefined,
+  });
 
   const dnd: DndRowProps = {
     enabled: dndEnabled,
-    draggingUuid,
-    hoverUuid,
-    hoverZone,
-    onDragStart: (uuid) => {
-      setDraggingUuid(uuid);
-      setHoverUuid(null);
-      setHoverZone(null);
-    },
-    onDragOverRow: (uuid, e) => {
-      if (!draggingUuid || draggingUuid === uuid) return;
-      e.preventDefault();
-      const rect = e.currentTarget.getBoundingClientRect();
-      const y = e.clientY - rect.top;
-      const thirdA = rect.height * 0.25;
-      const thirdB = rect.height * 0.75;
-      const zone = y < thirdA ? 'before' : y > thirdB ? 'after' : 'nest';
-      if (uuid !== hoverUuid || zone !== hoverZone) {
-        setHoverUuid(uuid);
-        setHoverZone(zone);
-      }
-    },
-    onDragLeaveRow: (uuid) => {
-      if (hoverUuid === uuid) {
-        setHoverUuid(null);
-        setHoverZone(null);
-      }
-    },
-    onDropRow: (targetUuid) => {
-      if (!draggingUuid || draggingUuid === targetUuid || !hoverZone) {
-        setDraggingUuid(null);
-        setHoverUuid(null);
-        setHoverZone(null);
-        return;
-      }
-      if (hoverZone === 'nest') {
-        onDropNest?.(draggingUuid, targetUuid);
-      } else {
-        onDropReorder?.(draggingUuid, targetUuid, hoverZone);
-      }
-      setDraggingUuid(null);
-      setHoverUuid(null);
-      setHoverZone(null);
-    },
-    onDragEnd: () => {
-      setDraggingUuid(null);
-      setHoverUuid(null);
-      setHoverZone(null);
-    },
+    activeUuid: dndState.activeUuid,
+    overUuid: dndState.overUuid,
+    overZone: dndState.overZone,
   };
-
-  function handleGroupHeaderDragOver(e: React.DragEvent) {
-    if (!draggingUuid || !onDropGroup) return;
-    e.preventDefault();
-  }
-
-  function handleGroupHeaderDrop(groupValue: string) {
-    if (!draggingUuid || !groupBy || !onDropGroup) return;
-    onDropGroup(draggingUuid, groupBy, groupValue);
-    setDraggingUuid(null);
-    setHoverUuid(null);
-    setHoverZone(null);
-  }
-
-  function handleUnparentDrop() {
-    if (!draggingUuid) return;
-    onDropUnparent?.(draggingUuid);
-    setDraggingUuid(null);
-    setHoverUuid(null);
-    setHoverZone(null);
-  }
 
   const bulkUpdate = useBulkUpdateTasks();
   const bulkRemove = useBulkRemoveTasks();
@@ -760,6 +721,14 @@ export function TaskTable({
         </div>
       )}
 
+      <DndContext
+        sensors={sensors}
+        collisionDetection={pointerWithin}
+        onDragStart={dndHandlers.onDragStart}
+        onDragOver={dndHandlers.onDragOver}
+        onDragEnd={dndHandlers.onDragEnd}
+        onDragCancel={dndHandlers.onDragCancel}
+      >
       <table className="w-full text-left text-sm" style={{ tableLayout: 'fixed' }}>
         <colgroup>
           <col style={{ width: widths.drag }} />
@@ -808,12 +777,12 @@ export function TaskTable({
                   key={groupName}
                   label={groupLabel}
                   groupName={groupName}
+                  groupValue={rawValue}
                   tasks={groupTasks}
                   collapsed={collapsedGroups.has(groupName)}
                   onToggleGroup={() => toggleGroup(groupName)}
-                  onGroupDragOver={handleGroupHeaderDragOver}
-                  onGroupDrop={() => handleGroupHeaderDrop(rawValue)}
-                  isDragTarget={!!draggingUuid}
+                  isDragActive={!!dndState.activeUuid && !!onDropGroup}
+                  isDropTarget={dndState.overGroupValue === rawValue}
                   projectKey={projectKey}
                   expanded={expanded}
                   onToggleExpand={toggle}
@@ -866,21 +835,20 @@ export function TaskTable({
               </td>
             </tr>
           )}
-          {dndEnabled && draggingUuid && onDropUnparent && (
-            <tr
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={handleUnparentDrop}
-            >
-              <td
-                colSpan={visibleColCount}
-                className="border-t-2 border-dashed border-brand-300 bg-brand-50/40 px-6 py-4 text-center text-xs text-brand-600 dark:border-brand-700 dark:bg-brand-500/10 dark:text-brand-400"
-              >
-                Drop here to promote to top level
-              </td>
-            </tr>
+          {dndEnabled && dndState.activeUuid && onDropUnparent && (
+            <UnparentDropRow
+              colCount={visibleColCount}
+              isOver={dndState.overGroupValue === '__unparent__'}
+            />
           )}
         </tbody>
       </table>
+      <DragOverlay dropAnimation={null}>
+        {dndState.activeTask ? (
+          <DragOverlayRow task={dndState.activeTask} projectKey={projectKey} />
+        ) : null}
+      </DragOverlay>
+      </DndContext>
 
       {/* Context Menu */}
       {contextMenu && (
@@ -897,37 +865,40 @@ export function TaskTable({
 function GroupSection({
   label,
   groupName,
+  groupValue,
   tasks,
   collapsed,
   onToggleGroup,
-  onGroupDragOver,
-  onGroupDrop,
-  isDragTarget,
+  isDragActive,
+  isDropTarget,
   ...shared
 }: {
   label: string;
   groupName: string;
+  groupValue: string;
   tasks: Task[];
   collapsed: boolean;
   onToggleGroup: () => void;
-  onGroupDragOver?: (e: React.DragEvent) => void;
-  onGroupDrop?: () => void;
-  isDragTarget?: boolean;
+  isDragActive?: boolean;
+  isDropTarget?: boolean;
 } & SharedRowProps) {
   const [groupLimit, setGroupLimit] = useState(RENDER_BATCH);
   const visible = tasks.slice(0, groupLimit);
   const hasMore = tasks.length > groupLimit;
-  const draggable = !!shared.dnd?.draggingUuid && !!onGroupDrop;
+  const { setNodeRef, isOver } = useDroppable({
+    id: groupDroppableId(groupValue),
+    disabled: !isDragActive,
+  });
+  const highlight = isDragActive && (isOver || isDropTarget);
 
   return (
     <>
       <tr
+        ref={setNodeRef}
         className={`cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-900/60 ${
-          draggable && isDragTarget ? 'ring-2 ring-inset ring-brand-400' : ''
+          highlight ? 'ring-2 ring-inset ring-brand-400' : ''
         }`}
         onClick={onToggleGroup}
-        onDragOver={draggable ? onGroupDragOver : undefined}
-        onDrop={draggable ? onGroupDrop : undefined}
       >
         <td colSpan={shared.colCount} className="px-4 py-2">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
@@ -972,14 +943,9 @@ interface SharedRowProps {
 
 interface DndRowProps {
   enabled: boolean;
-  draggingUuid: string | null;
-  hoverUuid: string | null;
-  hoverZone: 'before' | 'after' | 'nest' | null;
-  onDragStart: (uuid: string) => void;
-  onDragOverRow: (uuid: string, e: React.DragEvent<HTMLTableRowElement>) => void;
-  onDragLeaveRow: (uuid: string) => void;
-  onDropRow: (uuid: string) => void;
-  onDragEnd: () => void;
+  activeUuid: string | null;
+  overUuid: string | null;
+  overZone: DropZone | null;
 }
 
 function TaskRow({
@@ -1043,9 +1009,23 @@ function TaskRow({
 
   const indentPx = depth * 20;
   const dnd = shared.dnd;
-  const isDragging = dnd?.draggingUuid === task.uuid;
-  const isHover = dnd?.hoverUuid === task.uuid;
-  const zone = isHover ? dnd?.hoverZone : null;
+  const dndEnabled = !!dnd?.enabled;
+  const {
+    attributes: dragAttributes,
+    listeners: dragListeners,
+    setNodeRef: setDragRef,
+  } = useDraggable({ id: task.uuid, disabled: !dndEnabled });
+  const { setNodeRef: setDropRef } = useDroppable({
+    id: task.uuid,
+    disabled: !dndEnabled || dnd?.activeUuid === task.uuid,
+  });
+  const isDragging = dnd?.activeUuid === task.uuid;
+  const isHover = dnd?.overUuid === task.uuid;
+  const zone: DropZone | null = isHover ? (dnd?.overZone ?? null) : null;
+  const setRowRef = (el: HTMLTableRowElement | null) => {
+    setDragRef(el);
+    setDropRef(el);
+  };
 
   return (
     <>
@@ -1053,24 +1033,24 @@ function TaskRow({
         <DropIndicator zone="before" indentPx={indentPx} colCount={colCount} />
       )}
       <tr
-        draggable={dnd?.enabled}
-        onDragStart={dnd?.enabled ? () => dnd.onDragStart(task.uuid) : undefined}
-        onDragOver={dnd?.enabled ? (e) => dnd.onDragOverRow(task.uuid, e) : undefined}
-        onDragLeave={dnd?.enabled ? () => dnd.onDragLeaveRow(task.uuid) : undefined}
-        onDrop={dnd?.enabled ? () => dnd.onDropRow(task.uuid) : undefined}
-        onDragEnd={dnd?.enabled ? dnd.onDragEnd : undefined}
+        ref={setRowRef}
         className={`group cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''} ${nestClasses(zone === 'nest')} ${isDragging ? 'opacity-40' : ''}`}
         onClick={() => onRowClick?.(task)}
         onContextMenu={(e) => onContextMenu(e, task)}
       >
-        {/* Drag handle column — always present so columns align; only shows an icon when DnD is enabled. */}
+        {/* Drag handle column — listeners bound here so only the grip initiates drag. */}
         <td className={`w-6 px-1 ${cp} text-slate-300 dark:text-slate-600`} onClick={(e) => e.stopPropagation()}>
-          {dnd?.enabled ? (
-            <GripVertical
-              size={12}
-              className="opacity-0 transition-opacity group-hover:opacity-100 cursor-grab"
-              aria-label="Drag to reorder"
-            />
+          {dndEnabled ? (
+            <button
+              type="button"
+              {...dragAttributes}
+              {...dragListeners}
+              onClick={(e) => e.stopPropagation()}
+              className="flex h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition-opacity cursor-grab active:cursor-grabbing group-hover:opacity-100 hover:bg-slate-100 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-500 dark:hover:bg-slate-700"
+              aria-label={`Drag to reorder ${task.title}`}
+            >
+              <GripVertical size={12} />
+            </button>
           ) : null}
         </td>
         {/* Checkbox column */}
@@ -1289,5 +1269,26 @@ function TaskRow({
       ))}
 
     </>
+  );
+}
+
+function UnparentDropRow({ colCount, isOver }: { colCount: number; isOver: boolean }) {
+  const { setNodeRef, isOver: droppableOver } = useDroppable({
+    id: groupDroppableId('__unparent__'),
+  });
+  const active = isOver || droppableOver;
+  return (
+    <tr ref={setNodeRef}>
+      <td
+        colSpan={colCount}
+        className={`border-t-2 border-dashed px-6 py-4 text-center text-xs transition-colors ${
+          active
+            ? 'border-brand-500 bg-brand-100/60 text-brand-700 dark:border-brand-400 dark:bg-brand-500/20 dark:text-brand-300'
+            : 'border-brand-300 bg-brand-50/40 text-brand-600 dark:border-brand-700 dark:bg-brand-500/10 dark:text-brand-400'
+        }`}
+      >
+        Drop here to promote to top level
+      </td>
+    </tr>
   );
 }
