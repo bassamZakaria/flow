@@ -159,14 +159,18 @@ export function AppShell() {
       )}
 
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-800 dark:bg-slate-900" role="banner">
+        <header
+          className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-800 dark:bg-slate-900"
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+          role="banner"
+        >
           <div className="flex min-w-0 items-center gap-3">
             <button
-              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+              className="-ml-1 rounded-md p-2.5 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
               onClick={() => setMobileNav(true)}
               aria-label="Open navigation menu"
             >
-              <Menu size={20} />
+              <Menu size={22} />
             </button>
             <button
               onClick={() => setShowCommandPalette(true)}

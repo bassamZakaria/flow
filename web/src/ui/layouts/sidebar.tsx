@@ -67,7 +67,7 @@ export function Sidebar() {
   return (
     <aside
       data-cy="sidebar"
-      className="flex h-full w-60 flex-col bg-slate-950 text-slate-300"
+      className="flex h-full w-60 flex-col bg-slate-950 text-slate-300 pb-[env(safe-area-inset-bottom)]"
     >
       <div className="flex h-14 items-center border-b border-slate-800 px-2">
         <WorkspaceSwitcher />
