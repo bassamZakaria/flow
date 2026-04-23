@@ -75,7 +75,7 @@ export const tasksApi = {
   }) => apiClient.post<Task>('/tasks', body),
   update: (uuid: string, body: UpdateTaskBody) => apiClient.patch<Task>(`/tasks/${uuid}`, body),
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),
-  move: (uuid: string, body: { boardColumnUuid: string; beforeUuid?: string; afterUuid?: string }) =>
+  move: (uuid: string, body: { boardColumnUuid?: string; beforeUuid?: string; afterUuid?: string; parentTaskUuid?: string | null }) =>
     apiClient.post<Task>(`/tasks/${uuid}/move`, body),
   convertToEpic: (uuid: string) =>
     apiClient.post<Task>(`/tasks/${uuid}/convert-to-epic`),

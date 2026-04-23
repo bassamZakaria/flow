@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AlignJustify, Columns, Download, Plus } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
-import { useTasksForProject } from '@/core/hooks/use-tasks';
+import { useMoveTask, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
@@ -124,6 +124,48 @@ export function ListPage() {
   });
   const tasks = tasksData?.items ?? [];
   const total = tasksData?.meta?.total ?? 0;
+
+  const moveTask = useMoveTask();
+  const updateTask = useUpdateTask();
+
+  // DnD callbacks for the list. Reorder uses the existing /tasks/:uuid/move
+  // with before/after UUIDs; nest adds parentTaskUuid; grouped-drop PATCHes
+  // the field via the normal update endpoint so the server sort/group is
+  // correct on refetch.
+  const handleDropReorder = useCallback(
+    (draggedUuid: string, targetUuid: string, where: 'before' | 'after') => {
+      const payload = where === 'before' ? { afterUuid: targetUuid } : { beforeUuid: targetUuid };
+      moveTask.mutate({ uuid: draggedUuid, ...payload });
+    },
+    [moveTask],
+  );
+  const handleDropNest = useCallback(
+    (draggedUuid: string, parentUuid: string) => {
+      moveTask.mutate({ uuid: draggedUuid, parentTaskUuid: parentUuid });
+    },
+    [moveTask],
+  );
+  const handleDropUnparent = useCallback(
+    (draggedUuid: string) => {
+      moveTask.mutate({ uuid: draggedUuid, parentTaskUuid: null });
+    },
+    [moveTask],
+  );
+  const handleDropGroup = useCallback(
+    (draggedUuid: string, field: string, value: string) => {
+      const patch: Record<string, unknown> = {};
+      if (field === 'overallStatus') patch.overallStatus = value || null;
+      else if (field === 'priority') patch.priority = value || null;
+      else if (field === 'type') patch.type = value || null;
+      else if (field === 'assignee') patch.assigneeUuid = value || null;
+      else return;
+      updateTask.mutate({ uuid: draggedUuid, patch: patch as Parameters<typeof updateTask.mutate>[0]['patch'] });
+    },
+    [updateTask],
+  );
+
+  // Reorder only makes sense when no server sort is applied.
+  const dndEnabled = !localConfig.sort.field;
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -321,7 +363,19 @@ export function ListPage() {
       {tasksLoading ? (
         <SkeletonTable rows={8} />
       ) : (
-        <TaskTable tasks={tasks} projectKey={project.key} onRowClick={setSelected} groupBy={localConfig.groupBy || undefined} visibleColumns={visibleColumns} density={density} />
+        <TaskTable
+          tasks={tasks}
+          projectKey={project.key}
+          onRowClick={setSelected}
+          groupBy={localConfig.groupBy || undefined}
+          visibleColumns={visibleColumns}
+          density={density}
+          dndEnabled={dndEnabled}
+          onDropReorder={handleDropReorder}
+          onDropNest={handleDropNest}
+          onDropUnparent={handleDropUnparent}
+          onDropGroup={handleDropGroup}
+        />
       )}
 
       <Pagination page={page} pageSize={25} total={total} onPageChange={setPage} />
