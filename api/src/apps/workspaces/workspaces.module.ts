@@ -6,9 +6,10 @@ import { Space } from '@/data-service/entities/space.entity';
 import { WorkspacesController } from './workspaces.controller';
 import { WorkspacesService } from './workspaces.service';
 import { UsersModule } from '../users/users.module';
+import { PermissionsModule } from '@/apps/permissions/permissions.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Workspace, WorkspaceMember, Space]), UsersModule],
+  imports: [TypeOrmModule.forFeature([Workspace, WorkspaceMember, Space]), UsersModule, PermissionsModule],
   controllers: [WorkspacesController],
   providers: [WorkspacesService],
   exports: [WorkspacesService],

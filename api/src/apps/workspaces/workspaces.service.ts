@@ -13,6 +13,7 @@ import { AddMemberDto, UpdateMemberRoleDto } from './dtos/add-member.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { UsersService } from '../users/users.service';
 import { ActivityService } from '../activity/activity.service';
+import { PermissionsService } from '@/apps/permissions/permissions.service';
 
 function slugify(input: string): string {
   return input
@@ -31,6 +32,7 @@ export class WorkspacesService {
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly usersService: UsersService,
     private readonly activityService: ActivityService,
+    private readonly permissions: PermissionsService,
   ) {}
 
   async create(dto: CreateWorkspaceDto): Promise<Workspace> {
@@ -49,7 +51,7 @@ export class WorkspacesService {
           ? base
           : `${base}-${attempt + 1}`;
       try {
-        return await this.dataSource.transaction(async (manager) => {
+        const created = await this.dataSource.transaction(async (manager) => {
           const ws = await manager.save(
             Workspace,
             manager.create(Workspace, {
@@ -83,6 +85,8 @@ export class WorkspacesService {
 
           return ws;
         });
+        await this.permissions.seedDefaults(created.id);
+        return created;
       } catch (err) {
         lastErr = err;
         const msg = (err as Error)?.message ?? '';
