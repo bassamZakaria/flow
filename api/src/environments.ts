@@ -154,6 +154,10 @@ export class Environment {
 
   @IsString()
   @IsOptional()
+  WEB_APP_URL: string = 'http://localhost:5173';
+
+  @IsString()
+  @IsOptional()
   AUTH_ALLOWED_DOMAIN: string = '';
 
   // --- GitHub webhook ---
@@ -241,6 +245,7 @@ export function getEnv(): Environment {
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     GOOGLE_CALENDAR_REDIRECT_URI: process.env.GOOGLE_CALENDAR_REDIRECT_URI,
     APP_URL: process.env.APP_URL,
+    WEB_APP_URL: process.env.WEB_APP_URL,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
     SMTP_HOST: process.env.SMTP_HOST,
