@@ -241,6 +241,18 @@ export class WorkspaceScopeGuard implements CanActivate {
       { kind: 'list', uuid: params.listUuid },
     ];
 
+    // Some routes (e.g. POST /tasks, POST /projects) carry workspace
+    // affiliation in the request body rather than path params.
+    const body = (req.body ?? {}) as Record<string, string | undefined>;
+    attempts.push(
+      { kind: 'workspace', uuid: body.workspaceUuid },
+      { kind: 'project', uuid: body.projectUuid },
+      { kind: 'space', uuid: body.spaceUuid },
+      { kind: 'folder', uuid: body.folderUuid },
+      { kind: 'list', uuid: body.listUuid },
+      { kind: 'task', uuid: body.taskUuid },
+    );
+
     for (const a of attempts) {
       if (a.uuid) {
         const id = await this.lookup(a.kind!, a.uuid);
