@@ -160,13 +160,45 @@ export class TasksService {
       if (taskType !== TaskType.Epic) {
         const pendingSet = new Set<LifecycleStepKey>(PENDING_STEPS);
         const steps = await manager.find(TaskLifecycleStep, { where: { taskId: saved.id } });
+
+        // Resolve per-step user assignments up front (one query for all UUIDs).
+        const perStep = dto.lifecycleSteps ?? [];
+        const stepAssigneeUuids = Array.from(
+          new Set(perStep.map((s) => s.assigneeUuid).filter((u): u is string => !!u)),
+        );
+        const stepAssigneeUsers = stepAssigneeUuids.length
+          ? await manager.find(User, { where: { uuid: In(stepAssigneeUuids) } })
+          : [];
+        const userByUuid = new Map(stepAssigneeUsers.map((u) => [u.uuid, u]));
+        const overrideByStepKey = new Map(perStep.map((s) => [s.stepKey, s]));
+
         let changed = false;
         for (const step of steps) {
           if (pendingSet.has(step.stepKey)) continue;
-          if (assignee) { step.assigneeId = assignee.id; changed = true; }
-          if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
-            step.estimatedMinutes = dto.estimatedMinutes;
-            changed = true;
+          const override = overrideByStepKey.get(step.stepKey);
+          if (override) {
+            if (override.assigneeUuid !== undefined) {
+              step.assigneeId = override.assigneeUuid
+                ? userByUuid.get(override.assigneeUuid)?.id ?? null
+                : null;
+              changed = true;
+            } else if (assignee) {
+              step.assigneeId = assignee.id;
+              changed = true;
+            }
+            if (override.estimatedMinutes !== undefined) {
+              step.estimatedMinutes = override.estimatedMinutes;
+              changed = true;
+            } else if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
+              step.estimatedMinutes = dto.estimatedMinutes;
+              changed = true;
+            }
+          } else {
+            if (assignee) { step.assigneeId = assignee.id; changed = true; }
+            if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
+              step.estimatedMinutes = dto.estimatedMinutes;
+              changed = true;
+            }
           }
         }
         if (changed) {

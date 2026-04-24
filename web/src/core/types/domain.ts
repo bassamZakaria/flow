@@ -274,6 +274,17 @@ export interface Task {
   deployedVersion?: string | null;
   deployedAt?: string | null;
   currentLifecycleStep?: { stepKey: LifecycleStepKey; attemptNumber: number } | null;
+  externalId?: string | null;
+  externalSource?: string | null;
+}
+
+export function externalTaskUrl(task: Pick<Task, 'externalId' | 'externalSource'>): string | null {
+  if (!task.externalId || !task.externalSource) return null;
+  if (task.externalSource === 'clickup') {
+    const id = task.externalId.replace(/^cu-/, '');
+    return `https://app.clickup.com/t/${id}`;
+  }
+  return null;
 }
 
 export interface TaskRecurrence {

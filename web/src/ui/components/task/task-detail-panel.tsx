@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Activity, ArrowRight, Calendar, CalendarClock, CheckCircle2, Circle, Clock, ExternalLink, Eye, Flag, GitPullRequest, Hourglass, Layers, MessageSquare, PanelRight, Play, Plus, Rows, Square, Trash2, Users, X } from 'lucide-react';
-import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, User } from '@/core/types/domain';
+import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
 import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
 import { Badge } from '../shared/badge';
 import {
@@ -24,7 +24,7 @@ import { useClickOutside } from '@/core/hooks/use-click-outside';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
-import { Select, Input, Textarea } from '@/ui/primitives/input';
+import { Select, Input } from '@/ui/primitives/input';
 import { Avatar } from '../shared/avatar';
 import { AssigneePicker } from './assignee-picker';
 import { AttachmentsSection } from './attachments-section';
@@ -46,6 +46,7 @@ import { DependenciesSection } from './dependencies-section';
 import { CommentsSection } from './comments-section';
 import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
+import { RichTextEditor } from '../shared/rich-text-editor';
 import { PhaseSection } from './phase-section';
 import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
 import { MarkDeployedDialog } from './mark-deployed-dialog';
@@ -90,12 +91,12 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const [layout, setLayout] = useState<'stacked' | 'split'>(() => {
     if (typeof window === 'undefined') return 'split';
     // New default: split (lifecycle on the right). Honor an explicit override.
-    const stored = window.localStorage.getItem('flowpilot.taskDetailLayout');
+    const stored = window.localStorage.getItem('flow.taskDetailLayout');
     return stored === 'stacked' ? 'stacked' : 'split';
   });
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    window.localStorage.setItem('flowpilot.taskDetailLayout', layout);
+    window.localStorage.setItem('flow.taskDetailLayout', layout);
   }, [layout]);
 
   const originalDescription = task?.description ?? '';
@@ -252,6 +253,25 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             dataCy="task-priority"
             onChange={(next) => updateTask.mutate({ uuid: task.uuid, patch: { priority: next } })}
           />
+          {(() => {
+            const href = externalTaskUrl(task);
+            if (!href) return null;
+            const label = task.externalSource === 'clickup' ? 'Open in ClickUp' : 'Open external task';
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={label}
+                aria-label={label}
+                data-cy="task-external-link"
+                className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:ring-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <ExternalLink className="h-3 w-3" />
+                {task.externalSource === 'clickup' ? 'ClickUp' : 'External'}
+              </a>
+            );
+          })()}
         </div>
       }
     >
@@ -435,9 +455,15 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
         <div>
           <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Description</div>
           {editingDesc ? (
-            <div className="mt-1">
-              <Textarea data-cy="task-description-input" value={descDraft} onChange={(e) => setDescDraft(e.target.value)} autoFocus />
-              <div className="mt-1 flex gap-2">
+            <div className="mt-1" data-cy="task-description-input">
+              <RichTextEditor
+                value={descDraft}
+                onChange={setDescDraft}
+                autoFocus
+                placeholder="Add a description..."
+                taskUuid={task.uuid}
+              />
+              <div className="mt-2 flex gap-2">
                 <Button data-cy="task-description-save" size="sm" onClick={saveDesc}>Save</Button>
                 <Button data-cy="task-description-cancel" size="sm" variant="ghost" onClick={() => setEditingDesc(false)}>Cancel</Button>
               </div>

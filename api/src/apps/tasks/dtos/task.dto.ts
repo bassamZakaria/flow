@@ -8,6 +8,7 @@ import {
 } from '@/common/decorators/field.decorators';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import {
+  LifecycleStepKey,
   PhaseType,
   TaskOverallStatus,
   TaskPriority,
@@ -24,6 +25,19 @@ export class TaskRecurrenceDto {
   @Min(1)
   @Max(365)
   interval!: number;
+}
+
+export class CreateTaskLifecycleStepDto {
+  @EnumField(() => LifecycleStepKey)
+  stepKey!: LifecycleStepKey;
+
+  @UUIDField({ optional: true })
+  assigneeUuid?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  estimatedMinutes?: number;
 }
 
 export class CreateTaskDto {
@@ -70,6 +84,11 @@ export class CreateTaskDto {
   @IsInt()
   @Min(0)
   estimatedMinutes?: number;
+
+  @IsOptional()
+  @ValidateNested({ each: true })
+  @Type(() => CreateTaskLifecycleStepDto)
+  lifecycleSteps?: CreateTaskLifecycleStepDto[];
 }
 
 export class UpdateTaskDto {

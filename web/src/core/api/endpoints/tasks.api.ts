@@ -82,6 +82,12 @@ export const tasksApi = {
     projectListUuid?: string;
     creatorUuid?: string;
     parentTaskUuid?: string;
+    estimatedMinutes?: number;
+    lifecycleSteps?: Array<{
+      stepKey: string;
+      assigneeUuid?: string;
+      estimatedMinutes?: number;
+    }>;
   }) => apiClient.post<Task>('/tasks', body),
   update: (uuid: string, body: UpdateTaskBody) => apiClient.patch<Task>(`/tasks/${uuid}`, body),
   remove: (uuid: string) => apiClient.delete<void>(`/tasks/${uuid}`),
