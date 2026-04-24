@@ -154,12 +154,43 @@ export class Environment {
 
   @IsString()
   @IsOptional()
+  WEB_APP_URL: string = 'http://localhost:5173';
+
+  @IsString()
+  @IsOptional()
   AUTH_ALLOWED_DOMAIN: string = '';
 
   // --- GitHub webhook ---
   @IsString()
   @IsOptional()
   GITHUB_WEBHOOK_SECRET: string = '';
+
+  // --- SMTP / Mail ---
+  @IsOptional()
+  @IsString()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT?: number = 465;
+
+  @IsOptional()
+  @IsBoolean()
+  SMTP_SECURE?: boolean = true;
+
+  @IsOptional()
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASS?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_FROM?: string;
 }
 
 let cachedEnv: Environment | null = null;
@@ -214,8 +245,16 @@ export function getEnv(): Environment {
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     GOOGLE_CALENDAR_REDIRECT_URI: process.env.GOOGLE_CALENDAR_REDIRECT_URI,
     APP_URL: process.env.APP_URL,
+    WEB_APP_URL: process.env.WEB_APP_URL,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
+    SMTP_HOST: process.env.SMTP_HOST,
+    SMTP_PORT: process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : undefined,
+    SMTP_SECURE:
+      process.env.SMTP_SECURE !== undefined ? toBool(process.env.SMTP_SECURE) : undefined,
+    SMTP_USER: process.env.SMTP_USER,
+    SMTP_PASS: process.env.SMTP_PASS,
+    SMTP_FROM: process.env.SMTP_FROM,
   };
 
   // Drop undefined so class defaults kick in

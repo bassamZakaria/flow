@@ -32,6 +32,8 @@ import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
 import { HrModule } from '@/apps/hr/hr.module';
 import { IntegrationsModule } from '@/apps/integrations/integrations.module';
 import { PermissionsModule } from '@/apps/permissions/permissions.module';
+import { MailModule } from '@/apps/mail/mail.module';
+import { InvitationsModule } from '@/apps/invitations/invitations.module';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { SeederModule } from '@/database/seeder/seeder.module';
@@ -65,6 +67,8 @@ import { getEnv } from '@/environments';
     IntegrationsModule,
     HrModule,
     PermissionsModule,
+    MailModule,
+    InvitationsModule,
     SeederModule,
   ],
   providers: [

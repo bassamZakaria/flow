@@ -1,13 +1,22 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { WorkspaceScopeGuard } from './workspace-scope.guard';
 import { UsersModule } from '../users/users.module';
 import { PermissionsModule } from '../permissions/permissions.module';
+import { InvitationsModule } from '../invitations/invitations.module';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 
 @Module({
-  imports: [UsersModule, PermissionsModule],
+  imports: [
+    UsersModule,
+    PermissionsModule,
+    InvitationsModule,
+    TypeOrmModule.forFeature([Workspace, WorkspaceMember]),
+  ],
   controllers: [AuthController],
   providers: [AuthService, JwtAuthGuard, WorkspaceScopeGuard],
   exports: [AuthService, JwtAuthGuard, WorkspaceScopeGuard],

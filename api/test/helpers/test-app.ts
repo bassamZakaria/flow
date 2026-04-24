@@ -34,6 +34,8 @@ import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
 import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
 import { StandupModule } from '@/apps/standup/standup.module';
 import { RemindersModule } from '@/apps/reminders/reminders.module';
+import { MailModule } from '@/apps/mail/mail.module';
+import { InvitationsModule } from '@/apps/invitations/invitations.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 export interface CreateTestAppOptions {
@@ -91,6 +93,8 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       StandupModule,
       ScheduleModule.forRoot(),
       RemindersModule,
+      MailModule,
+      InvitationsModule,
     ],
     providers: [
       {

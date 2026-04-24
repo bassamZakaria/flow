@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 
@@ -29,13 +30,21 @@ declare global {
   }
 }
 
-export function LoginPage() {
+interface LoginPageProps {
+  /** Fallback returnTo if `?returnTo=` is not in the URL (used when the auth
+   * gate intercepts a protected path like `/invite/:token`). */
+  defaultReturnTo?: string;
+}
+
+export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
   const { login } = useAuth();
   const flags = useFeatureFlags();
   const btnRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const initialized = useRef(false);
+  const [searchParams] = useSearchParams();
+  const returnTo = searchParams.get('returnTo') ?? defaultReturnTo ?? null;
 
   const handleCredentialResponse = useCallback(
     async (response: { credential: string }) => {
@@ -43,6 +52,17 @@ export function LoginPage() {
       setLoading(true);
       try {
         await login(response.credential);
+        if (returnTo) {
+          try {
+            const decoded = decodeURIComponent(returnTo);
+            if (decoded.startsWith('/')) {
+              window.location.assign(decoded);
+              return;
+            }
+          } catch {
+            // ignore malformed returnTo; fall through to default landing
+          }
+        }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Sign-in failed';
         setError(msg);
@@ -50,7 +70,7 @@ export function LoginPage() {
         setLoading(false);
       }
     },
-    [login],
+    [login, returnTo],
   );
 
   useEffect(() => {
