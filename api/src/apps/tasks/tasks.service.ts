@@ -50,6 +50,8 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { computeNewPosition } from './utils/fractional-position';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 @Injectable()
 export class TasksService {
@@ -69,6 +71,7 @@ export class TasksService {
     private readonly activityService: ActivityService,
     private readonly notifications: NotificationsService,
     private readonly lifecycleSync: LifecycleAssigneeSyncService,
+    private readonly audit: AuditService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -94,7 +97,7 @@ export class TasksService {
       : null;
     if (dto.parentTaskUuid && !parent) ExceptionUtility.notFound('Parent Task', dto.parentTaskUuid);
 
-    return this.dataSource.transaction(async (manager) => {
+    const created = await this.dataSource.transaction(async (manager) => {
       // Resolve target board column (either explicit or first col of default board)
       let columnId: number | null = null;
       if (dto.boardColumnUuid) {
@@ -209,6 +212,13 @@ export class TasksService {
       // Re-read so the returned task reflects the synced mirror fields.
       return manager.findOneOrFail(Task, { where: { id: saved.id } });
     });
+    await this.audit.log({
+      action: AuditAction.TaskCreated,
+      resourceType: 'Task',
+      resourceUuid: created.uuid,
+      metadata: { title: created.title, projectUuid: dto.projectUuid },
+    });
+    return created;
   }
 
   /**
@@ -721,6 +731,21 @@ export class TasksService {
       }
     }
 
+    await this.audit.log({
+      action: AuditAction.TaskUpdated,
+      resourceType: 'Task',
+      resourceUuid: saved.uuid,
+      metadata: { patch: dto },
+    });
+    if (dto.overallStatus !== undefined && saved.overallStatus !== prevOverallStatus) {
+      await this.audit.log({
+        action: AuditAction.TaskStatusChanged,
+        resourceType: 'Task',
+        resourceUuid: saved.uuid,
+        metadata: { oldStatus: prevOverallStatus, newStatus: saved.overallStatus },
+      });
+    }
+
     return saved;
   }
 
@@ -810,6 +835,12 @@ export class TasksService {
       action: ActivityAction.Deleted,
       projectId: task.projectId,
       oldValue: { uuid: task.uuid, title: task.title, type: task.type },
+    });
+    await this.audit.log({
+      action: AuditAction.TaskDeleted,
+      resourceType: 'Task',
+      resourceUuid: task.uuid,
+      metadata: { title: task.title },
     });
   }
 
@@ -1205,11 +1236,18 @@ export class TasksService {
       });
     }
 
+    await this.audit.log({
+      action: AuditAction.CommentCreated,
+      resourceType: 'Comment',
+      resourceUuid: saved.uuid,
+      metadata: { taskUuid: task.uuid },
+    });
+
     return saved;
   }
 
   async updateComment(uuid: string, dto: UpdateCommentDto): Promise<TaskComment> {
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const comment = await manager.findOne(TaskComment, { where: { uuid } });
       if (!comment) ExceptionUtility.notFound('Comment', uuid);
       const oldContent = comment!.content;
@@ -1228,6 +1266,12 @@ export class TasksService {
       });
       return saved;
     });
+    await this.audit.log({
+      action: AuditAction.CommentUpdated,
+      resourceType: 'Comment',
+      resourceUuid: result.uuid,
+    });
+    return result;
   }
 
   async removeComment(uuid: string): Promise<void> {
@@ -1245,6 +1289,11 @@ export class TasksService {
         oldValue: { content: comment!.content },
         metadata: { taskId: comment!.taskId },
       });
+    });
+    await this.audit.log({
+      action: AuditAction.CommentDeleted,
+      resourceType: 'Comment',
+      resourceUuid: uuid,
     });
   }
 

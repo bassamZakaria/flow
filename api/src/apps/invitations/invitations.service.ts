@@ -13,6 +13,8 @@ import { MailService } from '@/apps/mail/mail.service';
 import { buildInvitationEmail } from '@/apps/mail/templates/invitation';
 import { getEnv } from '@/environments';
 import { signJwt, verifyJwt, JwtPayload } from '@/apps/auth/jwt.util';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 const EXPIRY_DAYS = 7;
 const EXPIRY_SECONDS = EXPIRY_DAYS * 24 * 60 * 60;
@@ -37,6 +39,7 @@ export class InvitationsService {
     @InjectRepository(WorkspaceMember) private readonly members: Repository<WorkspaceMember>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly mail: MailService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(
@@ -80,6 +83,15 @@ export class InvitationsService {
         if (mode === InvitationMode.EmailLink) {
           await this.sendMail(invitation, ws.name, inviter?.firstName ?? 'Someone', rawToken);
         }
+        await this.audit.log({
+          action: mode === InvitationMode.EmailLink
+            ? AuditAction.InvitationSent
+            : AuditAction.InvitationPreRegistered,
+          workspaceUuid: ws.uuid,
+          resourceType: 'Invitation',
+          resourceUuid: invitation.uuid,
+          metadata: { email, role },
+        });
         results.push({ email, status: 'created', invitation });
       } catch (err) {
         results.push({ email, status: 'error', message: (err as Error).message });
@@ -111,6 +123,13 @@ export class InvitationsService {
     }
     invitation.status = InvitationStatus.Revoked;
     await this.invites.save(invitation);
+    await this.audit.log({
+      action: AuditAction.InvitationRevoked,
+      workspaceUuid: ws.uuid,
+      resourceType: 'Invitation',
+      resourceUuid: invitation.uuid,
+      metadata: { email: invitation.email },
+    });
   }
 
   async resend(workspaceUuid: string, invitationUuid: string): Promise<void> {
@@ -133,6 +152,13 @@ export class InvitationsService {
     invitation.expiresAt = new Date(Date.now() + EXPIRY_SECONDS * 1000);
     await this.invites.save(invitation);
     await this.sendMail(invitation, ws.name, invitation.invitedBy?.firstName ?? 'Someone', rawToken);
+    await this.audit.log({
+      action: AuditAction.InvitationResent,
+      workspaceUuid: ws.uuid,
+      resourceType: 'Invitation',
+      resourceUuid: invitation.uuid,
+      metadata: { email: invitation.email },
+    });
   }
 
   async acceptByToken(token: string, acceptingUserId: number): Promise<{ workspaceUuid: string }> {
@@ -167,6 +193,22 @@ export class InvitationsService {
     invitation.status = InvitationStatus.Accepted;
     invitation.acceptedAt = new Date();
     await this.invites.save(invitation);
+    await this.audit.log({
+      action: AuditAction.InvitationAccepted,
+      workspaceUuid: ws.uuid,
+      actorUserUuid: user.uuid,
+      resourceType: 'Invitation',
+      resourceUuid: invitation.uuid,
+      metadata: { email: invitation.email, role: invitation.role },
+    });
+    await this.audit.log({
+      action: AuditAction.MemberAdded,
+      workspaceUuid: ws.uuid,
+      actorUserUuid: user.uuid,
+      resourceType: 'Member',
+      resourceUuid: user.uuid,
+      metadata: { role: invitation.role, via: 'invitation' },
+    });
     return { workspaceUuid: ws.uuid };
   }
 
@@ -176,15 +218,39 @@ export class InvitationsService {
       where: { email: user.email.toLowerCase(), status: InvitationStatus.Pending },
     });
     for (const invitation of pending) {
+      const ws = await this.workspaces.findOne({ where: { id: invitation.workspaceId } });
       if (invitation.expiresAt.getTime() < Date.now()) {
         invitation.status = InvitationStatus.Expired;
         await this.invites.save(invitation);
+        await this.audit.log({
+          action: AuditAction.InvitationExpired,
+          workspaceUuid: ws?.uuid ?? null,
+          resourceType: 'Invitation',
+          resourceUuid: invitation.uuid,
+          metadata: { email: invitation.email },
+        });
         continue;
       }
       await this.attachMembership(invitation.workspaceId, user.id, invitation.role);
       invitation.status = InvitationStatus.Accepted;
       invitation.acceptedAt = new Date();
       await this.invites.save(invitation);
+      await this.audit.log({
+        action: AuditAction.InvitationAccepted,
+        workspaceUuid: ws?.uuid ?? null,
+        actorUserUuid: user.uuid,
+        resourceType: 'Invitation',
+        resourceUuid: invitation.uuid,
+        metadata: { email: invitation.email, role: invitation.role },
+      });
+      await this.audit.log({
+        action: AuditAction.MemberAdded,
+        workspaceUuid: ws?.uuid ?? null,
+        actorUserUuid: user.uuid,
+        resourceType: 'Member',
+        resourceUuid: user.uuid,
+        metadata: { role: invitation.role, via: 'invitation' },
+      });
     }
   }
 

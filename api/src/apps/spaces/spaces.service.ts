@@ -11,6 +11,8 @@ import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { WorkspacesService } from '../workspaces/workspaces.service';
 import { AllowlistsService } from '../allowlists/allowlists.service';
 import { CreateSpaceDto, UpdateSpaceDto } from './dtos/space.dto';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 @Injectable()
 export class SpacesService {
@@ -20,6 +22,7 @@ export class SpacesService {
     @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
     private readonly workspacesService: WorkspacesService,
     private readonly allowlists: AllowlistsService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(dto: CreateSpaceDto): Promise<Space> {
@@ -31,7 +34,7 @@ export class SpacesService {
       .where('s.workspace_id = :id', { id: workspace.id })
       .getRawOne<{ max: number | null }>();
 
-    return this.spaceRepo.save(
+    const saved = await this.spaceRepo.save(
       this.spaceRepo.create({
         workspaceId: workspace.id,
         name: dto.name,
@@ -41,6 +44,13 @@ export class SpacesService {
         position: (maxPos?.max ?? -1) + 1,
       }),
     );
+    await this.audit.log({
+      action: AuditAction.SpaceCreated,
+      resourceType: 'Space',
+      resourceUuid: saved.uuid,
+      metadata: { name: saved.name },
+    });
+    return saved;
   }
 
   async listForWorkspace(
@@ -79,7 +89,14 @@ export class SpacesService {
   async update(uuid: string, dto: UpdateSpaceDto): Promise<Space> {
     const space = await this.findByUuid(uuid);
     Object.assign(space, dto);
-    return this.spaceRepo.save(space);
+    const saved = await this.spaceRepo.save(space);
+    await this.audit.log({
+      action: AuditAction.SpaceUpdated,
+      resourceType: 'Space',
+      resourceUuid: saved.uuid,
+      metadata: { patch: dto },
+    });
+    return saved;
   }
 
   async remove(uuid: string): Promise<void> {
@@ -92,5 +109,11 @@ export class SpacesService {
       ExceptionUtility.conflict('Space has projects or folders — move or delete them first');
     }
     await this.spaceRepo.softRemove(space);
+    await this.audit.log({
+      action: AuditAction.SpaceDeleted,
+      resourceType: 'Space',
+      resourceUuid: space.uuid,
+      metadata: { name: space.name },
+    });
   }
 }
