@@ -12,6 +12,7 @@ import { ProjectList } from '@/data-service/entities/project/project-list.entity
 import {
   DependencyType,
   LifecycleStepKey,
+  PENDING_STEPS,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -48,6 +49,7 @@ import { TaskRelationship } from '@/data-service/entities/task/task-relationship
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { TaskLifecycleService } from './task-lifecycle.service';
+import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { computeNewPosition } from './utils/fractional-position';
 
 @Injectable()
@@ -68,6 +70,7 @@ export class TasksService {
     private readonly lifecycle: TaskLifecycleService,
     private readonly activityService: ActivityService,
     private readonly notifications: NotificationsService,
+    private readonly lifecycleSync: LifecycleAssigneeSyncService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -119,6 +122,7 @@ export class TasksService {
         if (list) projectListId = list.id;
       }
 
+      const taskType = dto.type ?? TaskType.Task;
       const task = manager.create(Task, {
         projectId: project.id,
         boardColumnId: columnId,
@@ -126,9 +130,9 @@ export class TasksService {
         taskNumber,
         title: dto.title,
         description: dto.description ?? null,
-        type: dto.type ?? TaskType.Task,
+        type: taskType,
         priority: dto.priority ?? TaskPriority.None,
-        assigneeId: assignee?.id ?? null,
+        assigneeId: taskType === TaskType.Epic ? (assignee?.id ?? null) : null,
         creatorId: creator?.id ?? null,
         dueDate: dto.dueDate ?? null,
         startDate: dto.startDate ?? null,
@@ -150,6 +154,26 @@ export class TasksService {
 
       // Auto-create lifecycle steps (for TASK/BUG types)
       await this.lifecycle.initializeLifecycle(manager, saved);
+
+      // Fan out assignee + estimate to non-pending lifecycle steps.
+      // Task.assigneeId / Task.estimatedTotalMinutes are then mirrored from steps via sync.
+      if (taskType !== TaskType.Epic) {
+        const pendingSet = new Set<LifecycleStepKey>(PENDING_STEPS);
+        const steps = await manager.find(TaskLifecycleStep, { where: { taskId: saved.id } });
+        let changed = false;
+        for (const step of steps) {
+          if (pendingSet.has(step.stepKey)) continue;
+          if (assignee) { step.assigneeId = assignee.id; changed = true; }
+          if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
+            step.estimatedMinutes = dto.estimatedMinutes;
+            changed = true;
+          }
+        }
+        if (changed) {
+          await manager.save(TaskLifecycleStep, steps.filter((s) => !pendingSet.has(s.stepKey)));
+        }
+        await this.lifecycleSync.syncTaskFromSteps(manager, saved.id);
+      }
 
       return saved;
     });
