@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, Repository } from 'typeorm';
+import { Between, DataSource, In, Repository } from 'typeorm';
 import { StandupReport } from '@/data-service/entities/activity/standup-report.entity';
+import { Squad } from '@/data-service/entities/squad/squad.entity';
+import { SquadMember } from '@/data-service/entities/squad/squad-member.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
-import { LifecycleStepKey } from '@/common/enums/domain.enums';
+import { LifecycleStepKey, SquadRole } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 export interface MemberStandupData {
@@ -28,6 +30,38 @@ export interface AutoNarrative {
   blockers: string;
 }
 
+export interface StandupSquadSummary {
+  uuid: string;
+  name: string;
+  color: string;
+  lead: { uuid: string; firstName: string; lastName: string } | null;
+  memberUuids: string[];
+}
+
+export interface StandupMemberSummary {
+  userUuid: string;
+  firstName: string;
+  lastName: string;
+  totalMinutes: number;
+  squadName: string | null;
+  isLead: boolean;
+}
+
+export interface StandupThresholdBuckets {
+  thresholdMinutes: number;
+  underThreshold: StandupMemberSummary[];
+  zeroLogs: StandupMemberSummary[];
+  met: StandupMemberSummary[];
+}
+
+export interface StandupConsolidatedAsk {
+  kind: 'log-time' | 'reconcile-clickup' | 'dedupe-parents' | 'estimate-schedule';
+  userUuid: string | null;
+  userName: string | null;
+  message: string;
+  taskUuids: string[];
+}
+
 export interface StandupData {
   reportDate: string;
   dayName: string;
@@ -37,6 +71,10 @@ export interface StandupData {
   totalMembers: number;
   totalOverdue: number;
   totalTasksCompleted: number;
+  squads: StandupSquadSummary[];
+  thresholdBuckets: StandupThresholdBuckets;
+  topHours: StandupMemberSummary[];
+  consolidatedAsks: StandupConsolidatedAsk[];
 }
 
 export interface StandupHistoryBatchItem {
@@ -60,6 +98,8 @@ export interface StandupHistoryBatchItem {
 export class StandupService {
   constructor(
     @InjectRepository(StandupReport) private readonly reportRepo: Repository<StandupReport>,
+    @InjectRepository(Squad) private readonly squadRepo: Repository<Squad>,
+    @InjectRepository(SquadMember) private readonly squadMemberRepo: Repository<SquadMember>,
     @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
     @InjectRepository(TaskStatusLog) private readonly statusLogRepo: Repository<TaskStatusLog>,
     @InjectRepository(TimeEntry) private readonly entryRepo: Repository<TimeEntry>,
@@ -223,6 +263,82 @@ export class StandupService {
     const totalOverdue = memberData.reduce((s, m) => s + m.overdueTasks.length, 0);
     const completedToday = allTasks.filter((t) => t.overallStatus === 'DONE').length;
 
+    const squadRows = await this.squadRepo.find({ where: { workspaceId: workspace!.id } });
+    const squadMemberRows = squadRows.length
+      ? await this.squadMemberRepo.find({
+          where: { squadId: In(squadRows.map((s) => s.id)) },
+          relations: { user: true },
+        })
+      : [];
+    const squadIdToLeadUser = new Map<number, User>();
+    const userIdToSquad = new Map<number, Squad>();
+    const userIdIsLead = new Map<number, boolean>();
+    const squadIdToMemberUuids = new Map<number, string[]>();
+    for (const sm of squadMemberRows) {
+      if (!userIdToSquad.has(sm.userId)) {
+        const sq = squadRows.find((s) => s.id === sm.squadId);
+        if (sq) userIdToSquad.set(sm.userId, sq);
+      }
+      if (sm.role === SquadRole.Lead) {
+        squadIdToLeadUser.set(sm.squadId, sm.user);
+        userIdIsLead.set(sm.userId, true);
+      }
+      const list = squadIdToMemberUuids.get(sm.squadId) ?? [];
+      list.push(sm.user.uuid);
+      squadIdToMemberUuids.set(sm.squadId, list);
+    }
+
+    const squads: StandupSquadSummary[] = squadRows.map((s) => {
+      const lead = squadIdToLeadUser.get(s.id);
+      return {
+        uuid: s.uuid,
+        name: s.name,
+        color: s.color,
+        lead: lead
+          ? { uuid: lead.uuid, firstName: lead.firstName, lastName: lead.lastName }
+          : null,
+        memberUuids: squadIdToMemberUuids.get(s.id) ?? [],
+      };
+    });
+
+    const memberIdByUuid = new Map<string, number>(members.map((m) => [m.user.uuid, m.userId]));
+    const toSummary = (m: MemberStandupData): StandupMemberSummary => {
+      const userId = memberIdByUuid.get(m.user.uuid);
+      const squad = userId ? userIdToSquad.get(userId) : undefined;
+      return {
+        userUuid: m.user.uuid,
+        firstName: m.user.firstName,
+        lastName: m.user.lastName,
+        totalMinutes: m.totalMinutes,
+        squadName: squad?.name ?? null,
+        isLead: userId ? userIdIsLead.get(userId) === true : false,
+      };
+    };
+
+    const thresholdMinutes = 7 * 60;
+    const thresholdBuckets: StandupThresholdBuckets = {
+      thresholdMinutes,
+      underThreshold: memberData
+        .filter((m) => m.totalMinutes > 0 && m.totalMinutes < thresholdMinutes)
+        .sort((a, b) => a.totalMinutes - b.totalMinutes)
+        .map(toSummary),
+      zeroLogs: memberData
+        .filter((m) => m.totalMinutes === 0)
+        .map(toSummary),
+      met: memberData
+        .filter((m) => m.totalMinutes >= thresholdMinutes)
+        .sort((a, b) => b.totalMinutes - a.totalMinutes)
+        .map(toSummary),
+    };
+
+    const topHours = [...memberData]
+      .sort((a, b) => b.totalMinutes - a.totalMinutes)
+      .slice(0, 3)
+      .filter((m) => m.totalMinutes > 0)
+      .map(toSummary);
+
+    const consolidatedAsks = this.buildConsolidatedAsks(memberData, thresholdMinutes);
+
     return {
       reportDate: date,
       dayName,
@@ -232,7 +348,77 @@ export class StandupService {
       totalMembers: members.length,
       totalOverdue,
       totalTasksCompleted: completedToday,
+      squads,
+      thresholdBuckets,
+      topHours,
+      consolidatedAsks,
     };
+  }
+
+  private buildConsolidatedAsks(
+    memberData: MemberStandupData[],
+    thresholdMinutes: number,
+  ): StandupConsolidatedAsk[] {
+    const asks: StandupConsolidatedAsk[] = [];
+
+    for (const m of memberData) {
+      const name = `${m.user.firstName} ${m.user.lastName}`.trim();
+      if (m.totalMinutes === 0) {
+        asks.push({
+          kind: 'reconcile-clickup',
+          userUuid: m.user.uuid,
+          userName: name,
+          message: `${name} has no time entries — verify ClickUp mapping and active assignments.`,
+          taskUuids: [],
+        });
+      } else if (m.totalMinutes < thresholdMinutes) {
+        const missing = thresholdMinutes - m.totalMinutes;
+        const hrs = Math.floor(missing / 60);
+        const mins = missing % 60;
+        const missingLabel = hrs ? `${hrs}h${mins ? ` ${mins}m` : ''}` : `${mins}m`;
+        asks.push({
+          kind: 'log-time',
+          userUuid: m.user.uuid,
+          userName: name,
+          message: `${name} logged under threshold — please log missing ~${missingLabel} by EOD.`,
+          taskUuids: [],
+        });
+      }
+
+      const normalized = new Map<string, typeof m.activeTasks>();
+      for (const t of m.activeTasks) {
+        const key = t.title.trim().toLowerCase();
+        const list = normalized.get(key) ?? [];
+        list.push(t);
+        normalized.set(key, list);
+      }
+      for (const [, list] of normalized) {
+        if (list.length > 1) {
+          asks.push({
+            kind: 'dedupe-parents',
+            userUuid: m.user.uuid,
+            userName: name,
+            message: `${name} has ${list.length} active tasks with duplicate titles: "${list[0].title}". Verify these aren't duplicate parents (Gantt will double-count).`,
+            taskUuids: list.map((t) => t.uuid),
+          });
+        }
+      }
+
+      const needsBoth = m.missingDataTasks.filter(
+        (t) => t.missing.includes('no estimate') && t.missing.includes('no due date'),
+      );
+      if (needsBoth.length > 0) {
+        asks.push({
+          kind: 'estimate-schedule',
+          userUuid: m.user.uuid,
+          userName: name,
+          message: `${name} has ${needsBoth.length} task(s) missing both estimate and due date — please partner with your lead to land both.`,
+          taskUuids: needsBoth.map((t) => t.uuid),
+        });
+      }
+    }
+
+    return asks;
   }
 
   async saveReport(workspaceUuid: string, date: string, data: StandupData): Promise<StandupReport> {

@@ -55,5 +55,14 @@ export function normaliseStandup(raw: StandupData | undefined): StandupData | un
       ...m,
       suggestions: m.suggestions ?? { yesterday: '', today: '', blockers: '' },
     })),
+    squads: raw.squads ?? [],
+    thresholdBuckets: raw.thresholdBuckets ?? {
+      thresholdMinutes: 420,
+      underThreshold: [],
+      zeroLogs: [],
+      met: [],
+    },
+    topHours: raw.topHours ?? [],
+    consolidatedAsks: raw.consolidatedAsks ?? [],
   };
 }

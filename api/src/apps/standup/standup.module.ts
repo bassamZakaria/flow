@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { StandupReport } from '@/data-service/entities/activity/standup-report.entity';
+import { Squad } from '@/data-service/entities/squad/squad.entity';
+import { SquadMember } from '@/data-service/entities/squad/squad-member.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { User } from '@/data-service/entities/user/user.entity';
@@ -14,6 +16,8 @@ import { StandupService } from './standup.service';
   imports: [
     TypeOrmModule.forFeature([
       StandupReport,
+      Squad,
+      SquadMember,
       Task,
       TaskStatusLog,
       TimeEntry,

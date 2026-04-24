@@ -29,6 +29,9 @@ import { StandupCommandBar } from '@/ui/components/standup/command-bar';
 import { StandupKpiStrip } from '@/ui/components/standup/kpi-strip';
 import { StandupHistoryDrawer } from '@/ui/components/standup/history-drawer';
 import { StandupActionItems } from '@/ui/components/standup/action-items';
+import { StandupSquadSection } from '@/ui/components/standup/squad-section';
+import { StandupThresholdSection } from '@/ui/components/standup/threshold-section';
+import { StandupAsksSection } from '@/ui/components/standup/asks-section';
 import { TeamView } from '@/ui/components/standup/views/team-view';
 import { FocusView } from '@/ui/components/standup/views/focus-view';
 import { BlockersView } from '@/ui/components/standup/views/blockers-view';
@@ -68,6 +71,14 @@ export function StandupPage() {
     if (!batchHistory || !report) return undefined;
     return batchHistory.find((b) => b.reportDate < report.reportDate);
   }, [batchHistory, report]);
+
+  const memberNameByUuid = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of report?.members ?? []) {
+      map.set(m.user.uuid, `${m.user.firstName} ${m.user.lastName}`.trim());
+    }
+    return map;
+  }, [report]);
 
   useEffect(() => {
     if (generateQuery.isSuccess) {
@@ -173,6 +184,9 @@ export function StandupPage() {
 
       {report && (
         <>
+          <StandupSquadSection squads={report.squads} memberNameByUuid={memberNameByUuid} />
+          <StandupThresholdSection buckets={report.thresholdBuckets} topHours={report.topHours} />
+          <StandupAsksSection asks={report.consolidatedAsks} />
           {activeViewBody}
           <StandupActionItems
             report={report}
