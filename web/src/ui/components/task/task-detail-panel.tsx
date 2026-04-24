@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Activity, ArrowRight, Calendar, CalendarClock, CheckCircle2, Circle, Clock, ExternalLink, Eye, Flag, GitPullRequest, Hourglass, Layers, MessageSquare, PanelRight, Play, Plus, Rows, Square, Trash2, Users, X } from 'lucide-react';
 import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, User } from '@/core/types/domain';
@@ -20,6 +20,7 @@ import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useTask, u
 import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
+import { useClickOutside } from '@/core/hooks/use-click-outside';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
@@ -615,8 +616,12 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, depl
         </span>
       )}
 
-      {step.assignee && !isPendingStep && (
-        <Avatar name={`${step.assignee.firstName} ${step.assignee.lastName}`} src={step.assignee.avatarUrl} size="sm" />
+      {!isPendingStep && (
+        <LifecycleStepAssigneePicker
+          step={step}
+          onPick={(userUuid) => updateStep.mutate({ stepUuid: step.uuid, assigneeUuid: userUuid })}
+          disabled={updateStep.isPending}
+        />
       )}
 
       {!isActive && step.stepKey !== LifecycleStepKey.Deployed && (
@@ -906,6 +911,64 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
         </Select>
       </div>
     </DetailSection>
+  );
+}
+
+function LifecycleStepAssigneePicker({
+  step,
+  onPick,
+  disabled,
+}: {
+  step: TaskLifecycleStep;
+  onPick: (userUuid: string) => void;
+  disabled?: boolean;
+}) {
+  const { data: usersData } = useUsers();
+  const users = usersData?.items ?? [];
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const containerRef = useClickOutside<HTMLDivElement>(close, open);
+
+  return (
+    <div className="relative shrink-0" ref={containerRef}>
+      <button
+        type="button"
+        aria-label="Set step assignee"
+        disabled={disabled}
+        onClick={() => setOpen((v) => !v)}
+        className="shrink-0 rounded-full hover:ring-2 hover:ring-brand-300 disabled:opacity-50"
+      >
+        {step.assignee ? (
+          <Avatar
+            name={`${step.assignee.firstName} ${step.assignee.lastName}`}
+            src={step.assignee.avatarUrl}
+            size="sm"
+          />
+        ) : (
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-400 text-xs text-slate-500 dark:border-slate-500 dark:text-slate-400">
+            +
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-50 mt-1 w-48 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+          <ul className="max-h-60 overflow-auto">
+            {users.map((u) => (
+              <li key={u.uuid}>
+                <button
+                  type="button"
+                  onClick={() => { onPick(u.uuid); setOpen(false); }}
+                  className="flex w-full items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
+                >
+                  <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                  <span className="truncate">{u.firstName} {u.lastName}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 }
 

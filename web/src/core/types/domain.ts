@@ -261,6 +261,7 @@ export interface Task {
   assigneeId?: number | null;
   assignee?: User | null;
   assignees?: User[];
+  allAssigneeIds?: string[] | null;
   estimatedTotalMinutes: number;
   position: number;
   dueDate?: string | null;
