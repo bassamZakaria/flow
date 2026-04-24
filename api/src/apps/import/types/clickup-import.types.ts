@@ -1,4 +1,4 @@
-// Shape of a simplified ClickUp JSON export FlowPilot can ingest.
+// Shape of a simplified ClickUp JSON export Flow can ingest.
 // Real ClickUp exports can be transformed into this shape by a thin adapter.
 // All IDs are strings as they come from ClickUp.
 

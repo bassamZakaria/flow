@@ -252,7 +252,7 @@ describe('App Shell & Application-Wide Features', () => {
 
     it('logo and brand name are visible in sidebar header', () => {
       cy.get('[data-cy="sidebar"]').within(() => {
-        cy.contains('FlowPilot').should('be.visible');
+        cy.contains('Flow').should('be.visible');
         // The "F" logo badge
         cy.get('.rounded-md').contains('F').should('be.visible');
       });

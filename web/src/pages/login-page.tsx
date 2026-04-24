@@ -90,7 +90,7 @@ export function LoginPage() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-brand text-2xl font-bold text-white">
             F
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">FlowPilot</h1>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Flow</h1>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
             Sign in to your workspace
           </p>

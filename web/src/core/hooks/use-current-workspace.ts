@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { useWorkspaces } from './use-workspaces';
 import type { Workspace } from '@/core/types/domain';
 
-const STORAGE_KEY = 'flowpilot.currentWorkspaceUuid';
+const STORAGE_KEY = 'flow.currentWorkspaceUuid';
 const listeners = new Set<() => void>();
 
 function emit() {

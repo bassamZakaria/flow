@@ -27,7 +27,7 @@ async function bootstrap() {
 
   if (env.SWAGGER_ENABLED) {
     const config = new DocumentBuilder()
-      .setTitle('FlowPilot API')
+      .setTitle('Flow API')
       .setDescription('Internal project management tool')
       .setVersion('0.1.0')
       .build();
@@ -48,7 +48,7 @@ async function bootstrap() {
   }
 
   await app.listen(env.PORT);
-  logger.log(`FlowPilot API listening on http://localhost:${env.PORT}${env.API_PREFIX}`);
+  logger.log(`Flow API listening on http://localhost:${env.PORT}${env.API_PREFIX}`);
   if (env.SWAGGER_ENABLED) {
     logger.log(`Swagger docs at http://localhost:${env.PORT}/api/docs`);
   }

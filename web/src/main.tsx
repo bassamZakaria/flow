@@ -7,6 +7,7 @@ import { ToastProvider } from '@/ui/components/shared/toast';
 import { AuthProvider } from '@/core/hooks/use-auth';
 import { UndoProvider } from '@/core/hooks/use-undo-context';
 import { App } from './App';
+import 'tippy.js/dist/tippy.css';
 import './index.css';
 
 const queryClient = new QueryClient({

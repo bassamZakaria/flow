@@ -48,7 +48,7 @@ describe('Navigation & Sidebar', () => {
 
   it('shows the header with logo and controls', () => {
     cy.get('header[role="banner"]').should('be.visible');
-    cy.get('header').contains('FlowPilot').should('be.visible');
+    cy.get('header').contains('Flow').should('be.visible');
     cy.get('[data-cy="search-button"]').should('exist');
     cy.get('[data-cy="theme-toggle"]').should('exist');
     cy.get('[data-cy="user-menu-button"]').should('exist');

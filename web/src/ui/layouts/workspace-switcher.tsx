@@ -61,7 +61,7 @@ export function WorkspaceSwitcher() {
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-white">
-            {workspace?.name ?? 'FlowPilot'}
+            {workspace?.name ?? 'Flow'}
           </div>
           <div className="truncate text-[10px] text-slate-400">
             {workspaces.length} workspace{workspaces.length === 1 ? '' : 's'}

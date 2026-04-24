@@ -67,7 +67,7 @@ export class Environment {
   DATABASE_TYPE: DatabaseType = DatabaseType.Sqlite;
 
   @IsString()
-  DATABASE_URL: string = './data/flowpilot.sqlite';
+  DATABASE_URL: string = './data/flow.sqlite';
 
   @IsBoolean()
   DATABASE_SYNC: boolean = true;

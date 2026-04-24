@@ -122,6 +122,6 @@ export class AuthService {
   }
 
   private secret(): string {
-    return process.env.AUTH_JWT_SECRET || `flowpilot-dev-secret-${getEnv().NODE_ENV}`;
+    return process.env.AUTH_JWT_SECRET || `flow-dev-secret-${getEnv().NODE_ENV}`;
   }
 }

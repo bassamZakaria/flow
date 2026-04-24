@@ -20,7 +20,7 @@ describe('Login Page — Full Coverage', () => {
   });
 
   it('renders the app title', () => {
-    cy.contains('FlowPilot').should('be.visible');
+    cy.contains('Flow').should('be.visible');
   });
 
   it('renders the sign-in subtitle', () => {

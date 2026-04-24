@@ -1,8 +1,8 @@
 {
-  "name": "@flowpilot/api",
+  "name": "@flow/api",
   "version": "0.1.0",
   "private": true,
-  "description": "FlowPilot backend (NestJS)",
+  "description": "Flow backend (NestJS)",
   "main": "dist/main.js",
   "scripts": {
     "build": "nest build",

@@ -55,7 +55,7 @@ export function ImportPage() {
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         breadcrumbs={[{ label: 'Import from ClickUp' }]}
-        subtitle="Upload a ClickUp JSON export. Re-importing is safe — FlowPilot will update existing entities by their ClickUp ID."
+        subtitle="Upload a ClickUp JSON export. Re-importing is safe — Flow will update existing entities by their ClickUp ID."
       />
 
       <Card className="p-6">

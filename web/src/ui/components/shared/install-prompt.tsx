@@ -44,7 +44,7 @@ export function InstallPrompt() {
           <Download size={18} />
         </div>
         <p className="flex-1 text-sm text-slate-700 dark:text-slate-200">
-          Install FlowPilot for a better experience
+          Install Flow for a better experience
         </p>
         <button
           onClick={handleInstall}

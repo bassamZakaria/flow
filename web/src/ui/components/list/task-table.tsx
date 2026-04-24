@@ -68,7 +68,7 @@ const DEFAULT_WIDTHS: Record<string, number> = {
 
 const MIN_COL_WIDTH = 60;
 const MAX_COL_WIDTH = 800;
-const STORAGE_KEY = 'flowpilot:task-table:col-widths:v1';
+const STORAGE_KEY = 'flow:task-table:col-widths:v1';
 
 function loadStoredWidths(): Record<string, number> {
   if (typeof window === 'undefined') return DEFAULT_WIDTHS;

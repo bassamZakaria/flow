@@ -1,4 +1,4 @@
-# FlowPilot — Architecture
+# Flow — Architecture
 
 Live technical spec. Historical phase logs and the endpoint catalog have been removed — use `/api/docs` (Swagger) for current API shapes.
 
@@ -7,7 +7,7 @@ Live technical spec. Historical phase logs and the endpoint catalog have been re
 ## 1. Monorepo Structure
 
 ```
-~/dev-projects/flowpilot/
+~/dev-projects/flow/
 ├── api/                  # NestJS backend
 ├── web/                  # Vite + React frontend
 ├── docker-compose.yml    # PostgreSQL (optional for local dev)
@@ -419,7 +419,7 @@ NODE_ENV=development
 PORT=4000
 API_PREFIX=/api/v1
 DATABASE_TYPE=sqlite                 # sqlite | postgres
-DATABASE_URL=./data/flowpilot.sqlite
+DATABASE_URL=./data/flow.sqlite
 DATABASE_SYNC=false                  # NEVER true in prod — use migrations
 DATABASE_LOGGING=false
 SEED_ON_STARTUP=true                 # dev only
@@ -434,7 +434,7 @@ SWAGGER_ENABLED=true
 
 ```
 VITE_API_URL=http://localhost:4000/api/v1
-VITE_APP_NAME=FlowPilot
+VITE_APP_NAME=Flow
 ```
 
 `environments.ts` in the backend validates these at boot via `class-validator`. The app fails fast if required vars are missing or malformed.
@@ -474,7 +474,7 @@ Server is the source of truth — client sends `{ beforeUuid?, afterUuid? }`, se
 `npm run api:seed` runs `SeederService.run()` in a single transaction. Idempotent: every seeded row carries `external_source='seed'` + a stable `external_id`, so re-running upserts.
 
 - **3 users** — Sara (designer), Ahmed (reviewer), Khaled (developer).
-- **1 workspace** — "FlowPilot Team".
+- **1 workspace** — "Flow Team".
 - **1 project** — "Demo Project" (`DEMO`), default board with 4 columns.
 - **8 tasks** spread across lifecycle states (TODO, Design active, Design review, Dev active, PR review with 2 rounds, Done, Epic with children).
 - **Time entries** on `DEMO-4` (closed) + one **running** timer on `DEMO-5`.

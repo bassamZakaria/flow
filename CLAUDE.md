@@ -1,4 +1,4 @@
-# FlowPilot — Project Instructions
+# Flow — Project Instructions
 
 ## UI / Frontend
 

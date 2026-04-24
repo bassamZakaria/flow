@@ -1,6 +1,6 @@
 {
-  "name": "FlowPilot",
-  "short_name": "FlowPilot",
+  "name": "Flow",
+  "short_name": "Flow",
   "description": "Project Management Tool",
   "start_url": "/",
   "display": "standalone",

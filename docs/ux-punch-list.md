@@ -1,4 +1,4 @@
-# FlowPilot — UX & Functional Punch-List
+# Flow — UX & Functional Punch-List
 
 **Date:** 2026-04-21
 **Source:** static audit of `web/src/pages/` + `web/src/ui/` (no live clickthrough — see limitation note at bottom).

@@ -1,4 +1,4 @@
-# FlowPilot
+# Flow
 
 Internal project management tool — a ClickUp/Jira clone built for our team. Full task lifecycle with Design + Development phases, Kanban boards, time tracking, and auto-scheduling.
 
@@ -23,7 +23,7 @@ npm run web:dev    # http://localhost:5173
 ## Monorepo Layout
 
 ```
-flowpilot/
+flow/
 ├── api/                   # NestJS backend
 ├── web/                   # Vite + React frontend
 ├── docs/
@@ -63,16 +63,20 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 - **Review rounds** — created on entering review states; tracks reviewer, feedback, and round number; `CHANGES_REQUESTED` reverts the phase, re-review creates round N+1.
 - **Phase step assignments + estimates** — per-step assignee + estimated/actual minutes; rolls up to the phase and task totals.
 - **Task dependencies** — predecessor/successor edges with type (FS/SS/FF/SF) and lag; powers auto-scheduling and critical-path.
-- **Task relationships** — related/blocked-by links between tasks (separate from scheduling dependencies).
+- **Task relationships** — typed related/blocked-by/duplicate/clone links between tasks (separate from scheduling dependencies); bulk Type/Delete supported.
 - **Space > Folder > Project hierarchy** — workspace-scoped tree for organising projects. Every workspace auto-creates a default `"General"` space; every project must belong to a space; deleting a non-empty space is blocked.
 - **Boards + columns + reorder** — default board auto-created per project; column positions are reorderable; WIP limits supported.
 - **Kanban fractional indexing** — single-row `UPDATE` per drag; background rebalance on convergence.
 - **Auto task numbering** — per-project `PROJ-N` sequence, row-locked, never reused.
 - **Watchers, checklists, comments, attachments, activity log** — full task side-panel data model.
 - **Time tracking** — start/stop server-side timer, manual entries, optional phase-scoped entries, running-timer endpoint.
-- **Standup reports** — workspace-scoped summary entity.
+- **Standup reports** — workspace-scoped summary entity powering the 5-view standup page.
+- **Expanded search** — searches task titles, keys (`PROJ-N`), and comment bodies.
+- **Trash / soft-delete + restore** — deleted tasks go to trash; restore or permanent-delete endpoints.
+- **Workspace-level saved views** — views that span all projects in a workspace (powers the Everything page).
+- **Bulk operations** — bulk move between projects, bulk type change, bulk delete.
 - **Squads / team management** — squads with members, separate from workspace roles.
-- **Saved views / filters** — per-project saved filter state.
+- **Saved views / filters** — per-project and per-workspace saved filter state.
 - **Auto-scheduling** — CPM-style forward/backward pass honouring dependencies, per-user capacity, and days off; writes `planned_start`, `planned_finish`, `is_critical`.
 - **ClickUp import (idempotent)** — CSV/JSON upload; upsert by `external_id`; re-importable without duplication.
 - **Activity logging on mutations** — status transitions, estimate/date changes, assignments tracked with old/new value.
@@ -95,12 +99,15 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 - **Dashboard** — 6 analytics widgets (my tasks, overdue, priority bar, recent activity, status chart, time summary).
 - **Projects page** — project listing + management.
 - **Kanban board** — expandable task cards showing nested phase + step sub-cards; @dnd-kit drag.
-- **List view** — table with inline editing, sort, group-by, column visibility, compact/comfortable density, arrow-key navigation.
+- **List view** — table with inline editing, sort, group-by, column visibility, column resize + persistence, compact/comfortable density, arrow-key navigation, @dnd-kit drag with nested subtasks and indent guides.
 - **Gantt chart** — post-scheduler timeline with critical path colouring (needs UX work — see Upcoming).
 - **Calendar view** — tasks on a month/week calendar.
 - **Timesheets** — time tracking interface with timer + manual entries.
 - **Workload view** — per-user capacity across a date range.
-- **Standup page** — standup report composer.
+- **Standup page** — 5-view redesign (daily, per-person, per-squad, activity feed, KPIs) with CSV/Markdown exports.
+- **Everything page** — workspace-wide task view using workspace-level saved views.
+- **Search page** — `/search` full-text search across tasks, keys, and comments.
+- **Trash page** — `/trash` soft-deleted tasks with restore + permanent-delete UI.
 - **Squads page** — team/squad management.
 - **Members page** — workspace members add/remove/role UI.
 - **Profile page** — user profile editor.
@@ -134,7 +141,9 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 - **Command palette (Cmd+K)** — keyboard-driven nav.
 - **Hotkeys** — global keyboard shortcuts + per-view arrow-key nav.
 - **Context menu (right-click)** — quick actions on rows and cards.
-- **Bulk actions (multi-select)** — select multiple tasks and apply a patch.
+- **Bulk actions (multi-select)** — select multiple tasks and apply a patch, change type, bulk move between projects, or bulk delete.
+- **ClickUp-style filter toolbar** — polished filter bar with 1-click sort direction toggle and instant client-side sort.
+- **Command palette with comment hits** — Cmd+K surfaces matching comments alongside tasks.
 - **Breadcrumbs** — workspace > project > view trail.
 - **Favorites + Recents in sidebar** — starred views + most-recent pages.
 - **Notification inbox** — in-app notifications panel.
@@ -209,7 +218,6 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 
 ### Frontend Production
 
-- **Column resize (drag)** — adjustable column widths (Low).
 - **Test suite expansion** — see [docs/superpowers/specs/2026-04-19-test-coverage-expansion-design.md](./docs/superpowers/specs/2026-04-19-test-coverage-expansion-design.md) (Medium).
 - **Error tracking (Sentry)** — frontend + backend (Medium).
 
