@@ -4,12 +4,15 @@ import { Repository } from 'typeorm';
 import { ResourceAllowlistDomain } from '@/data-service/entities/workspace/resource-allowlist-domain.entity';
 import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 @Injectable()
 export class AllowlistsService {
   constructor(
     @InjectRepository(ResourceAllowlistDomain)
     private readonly repo: Repository<ResourceAllowlistDomain>,
+    private readonly audit: AuditService,
   ) {}
 
   async list(
@@ -32,9 +35,16 @@ export class AllowlistsService {
       where: { resourceType, resourceUuid, domain: normalized },
     });
     if (existing) return existing;
-    return this.repo.save(
+    const saved = await this.repo.save(
       this.repo.create({ resourceType, resourceUuid, domain: normalized }),
     );
+    await this.audit.log({
+      action: AuditAction.AllowlistAdded,
+      resourceType,
+      resourceUuid,
+      metadata: { domain: normalized },
+    });
+    return saved;
   }
 
   async remove(
@@ -46,7 +56,14 @@ export class AllowlistsService {
       where: { uuid: domainUuid, resourceType, resourceUuid },
     });
     if (!row) ExceptionUtility.notFound('Allowlist domain', domainUuid);
+    const domainName = row!.domain;
     await this.repo.remove(row!);
+    await this.audit.log({
+      action: AuditAction.AllowlistRemoved,
+      resourceType,
+      resourceUuid,
+      metadata: { domain: domainName },
+    });
   }
 
   /**

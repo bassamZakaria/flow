@@ -7,6 +7,8 @@ import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { ProjectsService } from './projects.service';
 import { AllowlistsService } from '../allowlists/allowlists.service';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 @Injectable()
 export class ProjectListsService {
@@ -14,6 +16,7 @@ export class ProjectListsService {
     @InjectRepository(ProjectList) private readonly listRepo: Repository<ProjectList>,
     private readonly projectsService: ProjectsService,
     private readonly allowlists: AllowlistsService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(projectUuid: string, data: { name: string; description?: string; color?: string }): Promise<ProjectList> {
@@ -24,7 +27,7 @@ export class ProjectListsService {
       .where('l.project_id = :id', { id: project.id })
       .getRawOne<{ max: number | null }>();
 
-    return this.listRepo.save(
+    const saved = await this.listRepo.save(
       this.listRepo.create({
         projectId: project.id,
         name: data.name,
@@ -33,6 +36,13 @@ export class ProjectListsService {
         color: data.color ?? '#6366F1',
       }),
     );
+    await this.audit.log({
+      action: AuditAction.ListCreated,
+      resourceType: 'List',
+      resourceUuid: saved.uuid,
+      metadata: { name: saved.name },
+    });
+    return saved;
   }
 
   async listForProject(
@@ -64,11 +74,24 @@ export class ProjectListsService {
   async update(uuid: string, data: { name?: string; description?: string; color?: string; position?: number }): Promise<ProjectList> {
     const list = await this.findByUuid(uuid);
     Object.assign(list, data);
-    return this.listRepo.save(list);
+    const saved = await this.listRepo.save(list);
+    await this.audit.log({
+      action: AuditAction.ListUpdated,
+      resourceType: 'List',
+      resourceUuid: saved.uuid,
+      metadata: { patch: data },
+    });
+    return saved;
   }
 
   async remove(uuid: string): Promise<void> {
     const list = await this.findByUuid(uuid);
     await this.listRepo.remove(list);
+    await this.audit.log({
+      action: AuditAction.ListDeleted,
+      resourceType: 'List',
+      resourceUuid: list.uuid,
+      metadata: { name: list.name },
+    });
   }
 }

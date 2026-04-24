@@ -16,6 +16,8 @@ import { FoldersService } from '../spaces/folders.service';
 import { ActivityService } from '../activity/activity.service';
 import { CreateProjectDto } from './dtos/create-project.dto';
 import { UpdateProjectDto } from './dtos/update-project.dto';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 const DEFAULT_COLUMNS = [
   { name: 'Backlog', color: '#94A3B8', position: 0 },
@@ -35,6 +37,7 @@ export class ProjectsService {
     private readonly foldersService: FoldersService,
     private readonly activityService: ActivityService,
     private readonly allowlists: AllowlistsService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(dto: CreateProjectDto): Promise<Project> {
@@ -49,7 +52,7 @@ export class ProjectsService {
       ExceptionUtility.badRequest('Folder does not belong to the target space');
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const created = await this.dataSource.transaction(async (manager) => {
       const project = manager.create(Project, {
         workspaceId: workspace.id,
         name: dto.name,
@@ -79,6 +82,13 @@ export class ProjectsService {
       savedProject.defaultBoardId = savedBoard.id;
       return manager.save(Project, savedProject);
     });
+    await this.audit.log({
+      action: AuditAction.ProjectCreated,
+      resourceType: 'Project',
+      resourceUuid: created.uuid,
+      metadata: { name: created.name },
+    });
+    return created;
   }
 
   async findAllForWorkspace(
@@ -164,6 +174,12 @@ export class ProjectsService {
         newValue: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.new])),
         metadata: { fields: Object.keys(changed) },
       });
+      await this.audit.log({
+        action: AuditAction.ProjectUpdated,
+        resourceType: 'Project',
+        resourceUuid: saved.uuid,
+        metadata: { changed },
+      });
     }
     return saved;
   }
@@ -178,6 +194,12 @@ export class ProjectsService {
       projectId: project.id,
       workspaceId: project.workspaceId,
       oldValue: { name: project.name, key: project.key },
+    });
+    await this.audit.log({
+      action: AuditAction.ProjectDeleted,
+      resourceType: 'Project',
+      resourceUuid: project.uuid,
+      metadata: { name: project.name },
     });
   }
 

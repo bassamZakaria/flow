@@ -14,6 +14,8 @@ import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { UsersService } from '../users/users.service';
 import { ActivityService } from '../activity/activity.service';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 function slugify(input: string): string {
   return input
@@ -33,6 +35,7 @@ export class WorkspacesService {
     private readonly usersService: UsersService,
     private readonly activityService: ActivityService,
     private readonly permissions: PermissionsService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(dto: CreateWorkspaceDto): Promise<Workspace> {
@@ -157,6 +160,13 @@ export class WorkspacesService {
         newValue: Object.fromEntries(Object.entries(changed).map(([k, v]) => [k, v.new])),
         metadata: { fields: Object.keys(changed) },
       });
+      await this.audit.log({
+        action: AuditAction.WorkspaceSettingsUpdated,
+        workspaceUuid: saved.uuid,
+        resourceType: 'Workspace',
+        resourceUuid: saved.uuid,
+        metadata: { changed },
+      });
     }
     return saved;
   }
@@ -190,9 +200,17 @@ export class WorkspacesService {
       where: { workspaceId: ws.id, userId: user.id },
     });
     if (existing) ExceptionUtility.conflict('User is already a member of this workspace');
-    return this.memberRepo.save(
+    const saved = await this.memberRepo.save(
       this.memberRepo.create({ workspaceId: ws.id, userId: user.id, role: dto.role }),
     );
+    await this.audit.log({
+      action: AuditAction.MemberAdded,
+      workspaceUuid: ws.uuid,
+      resourceType: 'Member',
+      resourceUuid: user.uuid,
+      metadata: { role: dto.role },
+    });
+    return saved;
   }
 
   async updateMemberRole(
@@ -206,8 +224,17 @@ export class WorkspacesService {
       where: { workspaceId: ws.id, userId: user.id },
     });
     if (!member) ExceptionUtility.notFound('Member', userUuid);
+    const oldRole = member!.role;
     member!.role = dto.role;
-    return this.memberRepo.save(member!);
+    const saved = await this.memberRepo.save(member!);
+    await this.audit.log({
+      action: AuditAction.MemberRoleChanged,
+      workspaceUuid: ws.uuid,
+      resourceType: 'Member',
+      resourceUuid: user.uuid,
+      metadata: { oldRole, newRole: dto.role },
+    });
+    return saved;
   }
 
   async removeMember(workspaceUuid: string, userUuid: string): Promise<void> {
@@ -221,5 +248,11 @@ export class WorkspacesService {
       ExceptionUtility.forbidden('Cannot remove the workspace owner');
     }
     await this.memberRepo.remove(member!);
+    await this.audit.log({
+      action: AuditAction.MemberRemoved,
+      workspaceUuid: ws.uuid,
+      resourceType: 'Member',
+      resourceUuid: user.uuid,
+    });
   }
 }

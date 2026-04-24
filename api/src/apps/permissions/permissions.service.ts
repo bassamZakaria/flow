@@ -7,6 +7,8 @@ import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { PermissionKey } from '@/common/enums/permission.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { buildDefaultRows, STORED_ROLES } from './permission-defaults';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 export interface MatrixRow {
   role: WorkspaceRole;
@@ -19,6 +21,7 @@ export class PermissionsService {
   constructor(
     @InjectRepository(RolePermission) private readonly repo: Repository<RolePermission>,
     @InjectRepository(Workspace) private readonly workspaces: Repository<Workspace>,
+    private readonly audit: AuditService,
   ) {}
 
   async seedDefaults(workspaceId: number): Promise<void> {
@@ -62,6 +65,12 @@ export class PermissionsService {
       )
       .orUpdate(['enabled'], ['workspace_id', 'role', 'permission_key'])
       .execute();
+    await this.audit.log({
+      action: AuditAction.PermissionUpdated,
+      workspaceUuid: ws!.uuid,
+      resourceType: 'Permission',
+      metadata: { updates: updates.map(u => ({ role: u.role, permissionKey: u.permissionKey, enabled: u.enabled })) },
+    });
     return this.getMatrix(workspaceUuid);
   }
 

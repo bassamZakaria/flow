@@ -11,6 +11,8 @@ import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { AuditService } from '@/apps/audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 export interface AuthResult {
   token: string;
@@ -26,6 +28,7 @@ export class AuthService {
     private readonly invitations: InvitationsService,
     @InjectRepository(Workspace) private readonly workspaces: Repository<Workspace>,
     @InjectRepository(WorkspaceMember) private readonly members: Repository<WorkspaceMember>,
+    private readonly audit: AuditService,
   ) {
     const env = getEnv();
     if (env.GOOGLE_CLIENT_ID) {
@@ -49,6 +52,12 @@ export class AuthService {
     }
 
     await this.applyLoginSideEffects(user! as unknown as User);
+    await this.audit.log({
+      action: AuditAction.AuthLogin,
+      actorUserUuid: user!.uuid,
+      workspaceUuid: null,
+      metadata: { email: user!.email },
+    });
     return this.issueToken(user!);
   }
 
@@ -59,12 +68,29 @@ export class AuthService {
       throw new ForbiddenException('Google sign-in is not configured');
     }
 
-    const ticket = await this.googleClient.verifyIdToken({
-      idToken,
-      audience: env.GOOGLE_CLIENT_ID,
-    });
+    let ticket;
+    try {
+      ticket = await this.googleClient.verifyIdToken({
+        idToken,
+        audience: env.GOOGLE_CLIENT_ID,
+      });
+    } catch (err) {
+      await this.audit.log({
+        action: AuditAction.AuthLoginFailed,
+        actorUserUuid: null,
+        workspaceUuid: null,
+        metadata: { reason: (err as Error).message },
+      });
+      throw err;
+    }
     const payload = ticket.getPayload();
     if (!payload || !payload.email) {
+      await this.audit.log({
+        action: AuditAction.AuthLoginFailed,
+        actorUserUuid: null,
+        workspaceUuid: null,
+        metadata: { reason: 'Invalid Google token' },
+      });
       throw new ForbiddenException('Invalid Google token');
     }
 
@@ -78,6 +104,12 @@ export class AuthService {
 
     const user = await this.findOrCreateGoogleUser(payload);
     await this.applyLoginSideEffects(user as unknown as User);
+    await this.audit.log({
+      action: AuditAction.AuthLogin,
+      actorUserUuid: user.uuid,
+      workspaceUuid: null,
+      metadata: { email: user.email },
+    });
     return this.issueToken(user);
   }
 
@@ -102,6 +134,14 @@ export class AuthService {
             role: WorkspaceRole.Viewer,
           }),
         );
+        await this.audit.log({
+          action: AuditAction.MemberAutoAdmitted,
+          workspaceUuid: ws.uuid,
+          actorUserUuid: user.uuid,
+          resourceType: 'Member',
+          resourceUuid: user.uuid,
+          metadata: { role: WorkspaceRole.Viewer, reason: '@acme' },
+        });
       }
     }
   }
