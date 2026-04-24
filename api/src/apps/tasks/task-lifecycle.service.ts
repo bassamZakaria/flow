@@ -17,6 +17,7 @@ import {
 } from '@/common/enums/domain.enums';
 import { DEVELOPMENT_PHASE_STEPS, DEMO_PHASE_STEPS, STEP_TO_PHASE } from '@/common/utils/step-to-phase';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 
 export interface GroupedPhase {
   phaseType: PhaseType;
@@ -45,6 +46,8 @@ export interface GroupedLifecycle {
 
 @Injectable()
 export class TaskLifecycleService {
+  constructor(private readonly sync: LifecycleAssigneeSyncService) {}
+
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
     if (task.type === TaskType.Epic) return [];
 
@@ -181,7 +184,9 @@ export class TaskLifecycleService {
     task.overallStatus = toStepKey === LifecycleStepKey.Deployed
       ? TaskOverallStatus.Done
       : TaskOverallStatus.Active;
-    return manager.save(Task, task);
+    const saved = await manager.save(Task, task);
+    await this.sync.syncTaskFromSteps(manager, task.id);
+    return saved;
   }
 
   async bounceFromDemo(
@@ -316,8 +321,7 @@ export class TaskLifecycleService {
     task.overallStatus = TaskOverallStatus.Active;
     const saved = await manager.save(Task, task);
 
-    // PR7: recompute task total estimate now that fresh Dev attempt steps carry estimates.
-    await this.recomputeTaskEstimate(manager, saved.id);
+    await this.sync.syncTaskFromSteps(manager, saved.id);
 
     return saved;
   }
@@ -631,7 +635,9 @@ export class TaskLifecycleService {
     task.overallStatus = TaskOverallStatus.Done;
     task.deployedVersion = version;
     task.deployedAt = deployedAt;
-    return manager.save(Task, task);
+    const saved = await manager.save(Task, task);
+    await this.sync.syncTaskFromSteps(manager, task.id);
+    return saved;
   }
 
   /**
@@ -722,6 +728,8 @@ export class TaskLifecycleService {
         changedAt: now,
       }),
     );
+
+    await this.sync.syncTaskFromSteps(manager, task.id);
 
     return { stepKey: bestStep!.stepKey, previousCount, newCount: targetCount };
   }
@@ -817,7 +825,7 @@ export class TaskLifecycleService {
       }),
     );
 
-    await this.recomputeTaskEstimate(manager, task.id);
+    await this.sync.syncTaskFromSteps(manager, task.id);
 
     return { previousAttempt, newAttempt: targetAttempt };
   }

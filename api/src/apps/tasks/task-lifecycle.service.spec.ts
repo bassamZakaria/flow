@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { TaskLifecycleService } from './task-lifecycle.service';
+import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
@@ -38,7 +39,7 @@ describe('TaskLifecycleService', () => {
     await dataSource.initialize();
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TaskLifecycleService],
+      providers: [TaskLifecycleService, LifecycleAssigneeSyncService],
     }).compile();
     service = module.get(TaskLifecycleService);
   });

@@ -16,6 +16,7 @@ import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity'
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 import { TaskLifecycleService } from './task-lifecycle.service';
+import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { ProjectsModule } from '../projects/projects.module';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -42,7 +43,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     NotificationsModule,
   ],
   controllers: [TasksController],
-  providers: [TasksService, TaskLifecycleService],
-  exports: [TasksService, TaskLifecycleService],
+  providers: [TasksService, TaskLifecycleService, LifecycleAssigneeSyncService],
+  exports: [TasksService, TaskLifecycleService, LifecycleAssigneeSyncService],
 })
 export class TasksModule {}
