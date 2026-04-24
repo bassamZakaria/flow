@@ -109,7 +109,14 @@ describe('Notifications', () => {
       assigneeUuid: alice.uuid,
     });
 
-    await tasks.update(task.uuid, { assigneeUuid: bob.uuid });
+    // Task-level assignee is derived from lifecycle. Change the first step with an assignee to Bob.
+    const { DataSource } = await import('typeorm');
+    const ds = app.get(DataSource);
+    const { TaskLifecycleStep } = await import('@/data-service/entities/task/task-lifecycle-step.entity');
+    const step = await ds.getRepository(TaskLifecycleStep).findOne({
+      where: { taskId: task.id, assigneeId: alice.id as any },
+    });
+    await tasks.updateLifecycleStep(step!.uuid, { assigneeUuid: bob.uuid });
 
     const bobList = await notifications.listForUser(bob.uuid, { page: 1, pageSize: 50, skip: 0, take: 50 });
     expect(bobList.items.length).toBe(1);

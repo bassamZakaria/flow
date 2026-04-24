@@ -6,7 +6,6 @@ import { TaskAttachment } from '@/data-service/entities/task/task-attachment.ent
 import { TaskDependency } from '@/data-service/entities/task/task-dependency.entity';
 import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
-import { TaskAssignee } from '@/data-service/entities/task/task-assignee.entity';
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
@@ -30,7 +29,6 @@ import { NotificationsModule } from '../notifications/notifications.module';
       TaskDependency,
       TaskChecklist,
       ChecklistItem,
-      TaskAssignee,
       TaskRelationship,
       TaskWatcher,
       TaskLifecycleStep,

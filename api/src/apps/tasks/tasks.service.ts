@@ -44,7 +44,6 @@ import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.enti
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
-import { TaskAssignee } from '@/data-service/entities/task/task-assignee.entity';
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
 import { User } from '@/data-service/entities/user/user.entity';
@@ -61,7 +60,6 @@ export class TasksService {
     @InjectRepository(TaskDependency) private readonly dependencyRepo: Repository<TaskDependency>,
     @InjectRepository(TaskChecklist) private readonly checklistRepo: Repository<TaskChecklist>,
     @InjectRepository(ChecklistItem) private readonly checklistItemRepo: Repository<ChecklistItem>,
-    @InjectRepository(TaskAssignee) private readonly taskAssigneeRepo: Repository<TaskAssignee>,
     @InjectRepository(TaskRelationship) private readonly relationshipRepo: Repository<TaskRelationship>,
     @InjectRepository(TaskWatcher) private readonly watcherRepo: Repository<TaskWatcher>,
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -77,6 +75,17 @@ export class TasksService {
   // Create
   // -----------------------------------------------------------------------
   async create(dto: CreateTaskDto): Promise<Task> {
+    const isEpic = (dto.type ?? TaskType.Task) === TaskType.Epic;
+    if (
+      isEpic &&
+      (dto.assigneeUuid !== undefined ||
+        (dto.assigneeUuids && dto.assigneeUuids.length) ||
+        (dto.lifecycleSteps && dto.lifecycleSteps.length))
+    ) {
+      ExceptionUtility.badRequest(
+        "Epic tasks cannot have assignees; assign the child tasks' lifecycle steps.",
+      );
+    }
     const project = await this.projectsService.findByUuid(dto.projectUuid);
     const creator = dto.creatorUuid ? await this.usersService.findByUuid(dto.creatorUuid) : null;
     const assignee = dto.assigneeUuid ? await this.usersService.findByUuid(dto.assigneeUuid) : null;
@@ -132,7 +141,7 @@ export class TasksService {
         description: dto.description ?? null,
         type: taskType,
         priority: dto.priority ?? TaskPriority.None,
-        assigneeId: taskType === TaskType.Epic ? (assignee?.id ?? null) : null,
+        assigneeId: null,
         creatorId: creator?.id ?? null,
         dueDate: dto.dueDate ?? null,
         startDate: dto.startDate ?? null,
@@ -141,16 +150,6 @@ export class TasksService {
         overallStatus: TaskOverallStatus.Todo,
       });
       const saved = await manager.save(Task, task);
-
-      // Multiple assignees
-      const assigneeUuids = dto.assigneeUuids ?? (dto.assigneeUuid ? [dto.assigneeUuid] : []);
-      if (assigneeUuids.length) {
-        const assigneeUsers = await manager.find(User, { where: { uuid: In(assigneeUuids) } });
-        await manager.save(
-          TaskAssignee,
-          assigneeUsers.map((u) => manager.create(TaskAssignee, { taskId: saved.id, userId: u.id })),
-        );
-      }
 
       // Auto-create lifecycle steps (for TASK/BUG types)
       await this.lifecycle.initializeLifecycle(manager, saved);
@@ -207,7 +206,8 @@ export class TasksService {
         await this.lifecycleSync.syncTaskFromSteps(manager, saved.id);
       }
 
-      return saved;
+      // Re-read so the returned task reflects the synced mirror fields.
+      return manager.findOneOrFail(Task, { where: { id: saved.id } });
     });
   }
 
@@ -343,15 +343,28 @@ export class TasksService {
         .getRawMany<{ parentId: number; count: string }>();
       const countMap = new Map(counts.map((r) => [r.parentId, parseInt(r.count, 10)]));
 
-      const assigneeRows = await this.taskAssigneeRepo.find({
-        where: { taskId: In(ids) },
-        relations: { user: true },
-      });
+      const allUserIds = new Set<number>();
+      for (const item of items) {
+        for (const s of item.allAssigneeIds ?? []) {
+          const n = Number(s);
+          if (Number.isFinite(n)) allUserIds.add(n);
+        }
+      }
+      const usersById = new Map<number, User>();
+      if (allUserIds.size) {
+        const users = await this.dataSource.getRepository(User).find({
+          where: { id: In(Array.from(allUserIds)) },
+        });
+        for (const u of users) usersById.set(u.id, u);
+      }
       const assigneeMap = new Map<number, User[]>();
-      for (const row of assigneeRows) {
-        const arr = assigneeMap.get(row.taskId) ?? [];
-        arr.push(row.user);
-        assigneeMap.set(row.taskId, arr);
+      for (const item of items) {
+        const arr: User[] = [];
+        for (const s of item.allAssigneeIds ?? []) {
+          const u = usersById.get(Number(s));
+          if (u) arr.push(u);
+        }
+        assigneeMap.set(item.id, arr);
       }
 
       const stepMap = await this.lifecycle.computeCurrentStepsBulk(
@@ -506,7 +519,7 @@ export class TasksService {
 
   async findHydrated(uuid: string): Promise<Record<string, unknown>> {
     const task = await this.findByUuid(uuid);
-    const [comments, attachments, outDeps, inDeps, subtasks, parentTask, checklists, assigneeRows, relationships, watchers] = await Promise.all([
+    const [comments, attachments, outDeps, inDeps, subtasks, parentTask, checklists, assigneeUsers, relationships, watchers] = await Promise.all([
       this.commentRepo.find({
         where: { taskId: task.id },
         relations: { author: true },
@@ -530,7 +543,11 @@ export class TasksService {
         ? this.taskRepo.findOne({ where: { id: task.parentTaskId }, relations: { boardColumn: true } })
         : null,
       this.listChecklists(uuid),
-      this.taskAssigneeRepo.find({ where: { taskId: task.id }, relations: { user: true } }),
+      (task.allAssigneeIds && task.allAssigneeIds.length)
+        ? this.dataSource.getRepository(User).find({
+            where: { id: In(task.allAssigneeIds.map((s) => Number(s)).filter(Number.isFinite)) },
+          })
+        : Promise.resolve([] as User[]),
       this.listRelationships(uuid),
       this.listWatchers(uuid),
     ]);
@@ -538,6 +555,8 @@ export class TasksService {
       this.dataSource.manager,
       task.id,
     );
+    const derivedAssignees =
+      task.type === TaskType.Epic ? await this.computeEpicAssignees(task.id) : [];
     return {
       ...task,
       comments,
@@ -549,7 +568,8 @@ export class TasksService {
       subtasks,
       subtaskCount: subtasks.length,
       parentTask: parentTask ?? null,
-      assignees: assigneeRows.map((r) => r.user),
+      assignees: task.type === TaskType.Epic ? derivedAssignees : assigneeUsers,
+      derivedAssignees,
       checklists,
       relationships,
       watchers,
@@ -557,12 +577,44 @@ export class TasksService {
     };
   }
 
+  async getDerivedAssignees(taskUuid: string): Promise<User[]> {
+    const task = await this.findByUuid(taskUuid);
+    if (task.type !== TaskType.Epic) {
+      const ids = (task.allAssigneeIds ?? []).map((s) => Number(s)).filter(Number.isFinite);
+      return ids.length
+        ? this.dataSource.getRepository(User).find({ where: { id: In(ids) } })
+        : [];
+    }
+    return this.computeEpicAssignees(task.id);
+  }
+
+  private async computeEpicAssignees(epicId: number): Promise<User[]> {
+    const children = await this.taskRepo.find({
+      where: { parentTaskId: epicId },
+      select: ['id', 'allAssigneeIds'],
+    });
+    const idSet = new Set<number>();
+    for (const c of children) {
+      for (const s of c.allAssigneeIds ?? []) {
+        const n = Number(s);
+        if (Number.isFinite(n)) idSet.add(n);
+      }
+    }
+    if (!idSet.size) return [];
+    return this.dataSource.getRepository(User).find({
+      where: { id: In(Array.from(idSet)) },
+    });
+  }
+
   // -----------------------------------------------------------------------
   // Update / delete
   // -----------------------------------------------------------------------
   async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
     const task = await this.findByUuid(uuid);
-    if ((dto as any).assigneeUuid !== undefined) {
+    if (
+      (dto as any).assigneeUuid !== undefined ||
+      (dto as any).assigneeUuids !== undefined
+    ) {
       ExceptionUtility.badRequest(
         'Assignee is managed per lifecycle step. Use PATCH /lifecycle-steps/:uuid.',
       );
@@ -626,17 +678,6 @@ export class TasksService {
           newValue: { [change.field]: change.newValue },
           metadata: { field: change.field },
         });
-      }
-
-      if (dto.assigneeUuids !== undefined) {
-        await manager.delete(TaskAssignee, { taskId: saved.id });
-        if (dto.assigneeUuids.length) {
-          const assigneeUsers = await manager.find(User, { where: { uuid: In(dto.assigneeUuids) } });
-          await manager.save(
-            TaskAssignee,
-            assigneeUsers.map((u) => manager.create(TaskAssignee, { taskId: saved.id, userId: u.id })),
-          );
-        }
       }
 
       // Recurrence: if task transitioned to DONE and has a recurrence rule, spawn next occurrence.
@@ -736,7 +777,6 @@ export class TasksService {
       description: source.description ?? null,
       type: source.type,
       priority: source.priority,
-      assigneeId: source.assigneeId ?? null,
       creatorId: source.creatorId ?? null,
       dueDate: next,
       startDate: null,
@@ -747,18 +787,8 @@ export class TasksService {
     });
     const spawned = await manager.save(Task, clone);
 
-    // Copy multi-assignees
-    const extraAssignees = await manager.find(TaskAssignee, { where: { taskId: source.id } });
-    if (extraAssignees.length) {
-      await manager.save(
-        TaskAssignee,
-        extraAssignees.map((a) =>
-          manager.create(TaskAssignee, { taskId: spawned.id, userId: a.userId }),
-        ),
-      );
-    }
-
     await this.lifecycle.initializeLifecycle(manager, spawned);
+    await this.lifecycleSync.syncTaskFromSteps(manager, spawned.id);
 
     await this.activityService.log({
       entityType: 'task',
@@ -911,12 +941,15 @@ export class TasksService {
   }
 
   async updateLifecycleStep(stepUuid: string, body: { assigneeUuid?: string; estimatedMinutes?: number }): Promise<TaskLifecycleStep> {
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const step = await manager.findOne(TaskLifecycleStep, { where: { uuid: stepUuid } });
       if (!step) ExceptionUtility.notFound('TaskLifecycleStep', stepUuid);
 
       const oldAssigneeId = step!.assigneeId ?? null;
       const oldEstimate = step!.estimatedMinutes ?? 0;
+
+      const prevTask = await manager.findOneOrFail(Task, { where: { id: step!.taskId } });
+      const prevTaskAssigneeId = prevTask.assigneeId ?? null;
 
       if (body.assigneeUuid !== undefined) {
         const user = await this.usersService.findByUuid(body.assigneeUuid);
@@ -928,6 +961,7 @@ export class TasksService {
       const saved = await manager.save(TaskLifecycleStep, step!);
 
       await this.lifecycleSync.syncTaskFromSteps(manager, step!.taskId);
+      const freshTask = await manager.findOneOrFail(Task, { where: { id: step!.taskId } });
 
       // PR8: log changes when fields actually change.
       const taskRow = await manager.findOne(Task, { where: { id: step!.taskId } });
@@ -954,8 +988,22 @@ export class TasksService {
         });
       }
 
-      return saved;
+      return { saved, freshTask, prevTaskAssigneeId };
     });
+
+    // Notify new task-level assignee (post-commit) when sync flipped it.
+    const { saved, freshTask, prevTaskAssigneeId } = result;
+    if (freshTask.assigneeId && freshTask.assigneeId !== prevTaskAssigneeId) {
+      await this.notifications.notifyMany([freshTask.assigneeId], 'ASSIGNED_TO_ME', {
+        entityType: 'task',
+        entityId: freshTask.id,
+        entityUuid: freshTask.uuid,
+        projectId: freshTask.projectId,
+        payload: { title: freshTask.title },
+      });
+    }
+
+    return saved;
   }
 
   // -----------------------------------------------------------------------

@@ -1,0 +1,94 @@
+import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { createTestApp } from './helpers/test-app';
+import { UsersService } from '@/apps/users/users.service';
+import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
+import { SpacesService } from '@/apps/spaces/spaces.service';
+import { ProjectsService } from '@/apps/projects/projects.service';
+import { TasksService } from '@/apps/tasks/tasks.service';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { Task } from '@/data-service/entities/task/task.entity';
+import { PENDING_STEPS } from '@/common/enums/domain.enums';
+
+let app: INestApplication;
+let users: UsersService;
+let workspaces: WorkspacesService;
+let spaces: SpacesService;
+let projects: ProjectsService;
+let tasks: TasksService;
+let ds: DataSource;
+
+let counter = 0;
+const ue = (p: string) => `${p}-${++counter}@test.local`;
+
+async function seedProject(prefix: string) {
+  const user = await users.create({ email: ue(prefix), firstName: prefix, lastName: 'User' });
+  const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
+  const wsSpaces = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+  const project = await projects.create({
+    workspaceUuid: ws.uuid,
+    spaceUuid: wsSpaces.items[0].uuid,
+    name: `${prefix} Project`,
+    key: prefix.toUpperCase().slice(0, 3) + (counter % 100),
+  });
+  return { user, project };
+}
+
+beforeAll(async () => {
+  app = await createTestApp();
+  users = app.get(UsersService);
+  workspaces = app.get(WorkspacesService);
+  spaces = app.get(SpacesService);
+  projects = app.get(ProjectsService);
+  tasks = app.get(TasksService);
+  ds = app.get(DataSource);
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+describe('Task-level assignees are derived from lifecycle steps', () => {
+  it('create with assigneeUuid fans out to non-pending steps and task.assigneeId mirrors the active step', async () => {
+    const { project } = await seedProject('fan');
+    const alice = await users.create({ email: ue('a'), firstName: 'Alice', lastName: 'X' });
+
+    const task = await tasks.create({
+      projectUuid: project.uuid,
+      title: 't',
+      assigneeUuid: alice.uuid,
+    });
+
+    const fresh = await ds.getRepository(Task).findOneOrFail({ where: { id: task.id } });
+    expect(fresh.assigneeId).toBe(alice.id);
+    expect(fresh.allAssigneeIds).toContain(String(alice.id));
+
+    const pendingSet = new Set(PENDING_STEPS);
+    const steps = await ds.getRepository(TaskLifecycleStep).find({ where: { taskId: task.id } });
+    const nonPending = steps.filter((s) => !pendingSet.has(s.stepKey));
+    expect(nonPending.length).toBeGreaterThan(0);
+    for (const s of nonPending) {
+      expect(s.assigneeId).toBe(alice.id);
+    }
+  });
+
+  it('changing a step assignee updates task.assigneeId via sync', async () => {
+    const { project } = await seedProject('sync');
+    const alice = await users.create({ email: ue('a'), firstName: 'Alice', lastName: 'X' });
+    const bob = await users.create({ email: ue('b'), firstName: 'Bob', lastName: 'X' });
+
+    const task = await tasks.create({
+      projectUuid: project.uuid,
+      title: 't',
+      assigneeUuid: alice.uuid,
+    });
+
+    const aliceStep = await ds.getRepository(TaskLifecycleStep).findOneOrFail({
+      where: { taskId: task.id, assigneeId: alice.id },
+    });
+    await tasks.updateLifecycleStep(aliceStep.uuid, { assigneeUuid: bob.uuid });
+
+    const fresh = await ds.getRepository(Task).findOneOrFail({ where: { id: task.id } });
+    expect(fresh.allAssigneeIds).toContain(String(bob.id));
+  });
+});
