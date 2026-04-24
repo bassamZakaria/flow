@@ -12,10 +12,15 @@ import {
   Layers,
   List,
   Plus,
+  Settings,
   Star,
   Trello,
 } from 'lucide-react';
-import { useWorkspaces, useCreateWorkspace } from '@/core/hooks/use-workspaces';
+import { useWorkspaces, useCreateWorkspace, useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
+import { ManageAccessDialog } from '@/ui/settings/manage-access-dialog';
 import { useProjectsForWorkspace, useCreateProject } from '@/core/hooks/use-projects';
 import { useHierarchy, useCreateSpace, useCreateFolder } from '@/core/hooks/use-spaces';
 import { useFavorites } from '@/core/hooks/use-favorites';
@@ -108,6 +113,7 @@ export function ProjectsPage() {
             <SpaceNode
               key={space.uuid}
               space={space}
+              workspaceUuid={primaryWorkspace.uuid}
               onCreateFolder={() => setShowCreateFolder(space.uuid)}
               onCreateProject={(folderUuid) =>
                 setShowCreateProject({ spaceUuid: space.uuid, folderUuid })
@@ -188,14 +194,23 @@ export function ProjectsPage() {
 
 function SpaceNode({
   space,
+  workspaceUuid,
   onCreateFolder,
   onCreateProject,
 }: {
   space: HierarchySpace;
+  workspaceUuid: string | undefined;
   onCreateFolder: () => void;
   onCreateProject: (folderUuid?: string) => void;
 }) {
   const [expanded, setExpanded] = useState(true);
+  const [manageOpen, setManageOpen] = useState(false);
+
+  const { user } = useAuth();
+  const { data: members } = useWorkspaceMembers(workspaceUuid);
+  const currentMember = members?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(workspaceUuid, currentMember?.role);
+  const canEditSettings = can(PermissionKey.SettingsEdit);
 
   const totalProjects =
     space.projects.length +
@@ -204,25 +219,45 @@ function SpaceNode({
   return (
     <Card className="overflow-hidden">
       {/* Space header */}
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
-      >
-        {expanded ? (
-          <ChevronDown size={16} className="text-slate-400" />
-        ) : (
-          <ChevronRight size={16} className="text-slate-400" />
-        )}
-        <span
-          className="h-3 w-3 rounded-full shrink-0"
-          style={{ background: space.color }}
-          aria-hidden
-        />
-        <span className="truncate font-semibold text-slate-900 dark:text-white">{space.name}</span>
-        <span className="ml-auto text-xs text-slate-400 dark:text-slate-500">
+      <div className="flex w-full items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+        <button
+          onClick={() => setExpanded(!expanded)}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+          aria-label={`${expanded ? 'Collapse' : 'Expand'} space ${space.name}`}
+        >
+          {expanded ? (
+            <ChevronDown size={16} className="text-slate-400 shrink-0" />
+          ) : (
+            <ChevronRight size={16} className="text-slate-400 shrink-0" />
+          )}
+          <span
+            className="h-3 w-3 rounded-full shrink-0"
+            style={{ background: space.color }}
+            aria-hidden
+          />
+          <span className="truncate font-semibold text-slate-900 dark:text-white">{space.name}</span>
+        </button>
+        <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
           {totalProjects} {totalProjects === 1 ? 'project' : 'projects'}
         </span>
-      </button>
+        <button
+          type="button"
+          onClick={() => setManageOpen(true)}
+          className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+          aria-label={`Manage access for space ${space.name}`}
+          title="Manage access"
+        >
+          <Settings size={14} />
+        </button>
+      </div>
+      <ManageAccessDialog
+        open={manageOpen}
+        onOpenChange={setManageOpen}
+        resourceType="Space"
+        resourceUuid={space.uuid}
+        resourceName={space.name}
+        canEdit={canEditSettings}
+      />
 
       {expanded && (
         <div className="border-t border-slate-100 dark:border-slate-700/50">

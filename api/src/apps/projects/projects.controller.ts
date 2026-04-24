@@ -6,6 +6,7 @@ import { CreateProjectDto } from './dtos/create-project.dto';
 import { UpdateProjectDto } from './dtos/update-project.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { StringField } from '@/common/decorators/field.decorators';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 class CreateListDto {
   @StringField({ maxLength: 120 })
@@ -46,8 +47,13 @@ export class ProjectsController {
   findAllForWorkspace(
     @Param('workspaceUuid') workspaceUuid: string,
     @Query() dto: PaginationDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.projectsService.findAllForWorkspace(workspaceUuid, dto);
+    return this.projectsService.findAllForWorkspace(
+      workspaceUuid,
+      dto,
+      user ? { email: user.email, role: user.workspaceRole } : undefined,
+    );
   }
 
   @Get('projects/:uuid')
@@ -69,8 +75,14 @@ export class ProjectsController {
 
   // ---------- Sub-lists ----------
   @Get('projects/:projectUuid/lists')
-  listLists(@Param('projectUuid') projectUuid: string) {
-    return this.listsService.listForProject(projectUuid);
+  listLists(
+    @Param('projectUuid') projectUuid: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.listsService.listForProject(
+      projectUuid,
+      user ? { email: user.email, role: user.workspaceRole } : undefined,
+    );
   }
 
   @Post('projects/:projectUuid/lists')

@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlignJustify, Columns, Download, Plus } from 'lucide-react';
+import { AlignJustify, Columns, Download, Plus, Settings } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
+import { ManageAccessDialog } from '@/ui/settings/manage-access-dialog';
 import { useMoveTask, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
@@ -175,7 +181,15 @@ export function ListPage() {
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [manageAccessOpen, setManageAccessOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
+
+  const { workspace } = useCurrentWorkspace();
+  const { user } = useAuth();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const currentMember = wsMembers?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canEditProjectSettings = can(PermissionKey.SettingsEdit);
   const taskParam = searchParams.get('task');
 
   useEffect(() => {
@@ -346,6 +360,15 @@ export function ListPage() {
               <AlignJustify size={14} /> <span className="hidden sm:inline">{density === 'compact' ? 'Compact' : 'Comfortable'}</span>
             </Button>
             <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setManageAccessOpen(true)}
+              aria-label="Manage access"
+              title="Manage access"
+            >
+              <Settings size={14} /> <span className="hidden sm:inline">Access</span>
+            </Button>
+            <Button
               variant="secondary"
               size="sm"
               onClick={handleExport}
@@ -423,6 +446,14 @@ export function ListPage() {
         projectUuid={project.uuid}
         open={showCreate}
         onOpenChange={setShowCreate}
+      />
+      <ManageAccessDialog
+        open={manageAccessOpen}
+        onOpenChange={setManageAccessOpen}
+        resourceType="Project"
+        resourceUuid={project.uuid}
+        resourceName={project.name}
+        canEdit={canEditProjectSettings}
       />
     </div>
   );

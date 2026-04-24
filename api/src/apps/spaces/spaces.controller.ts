@@ -10,6 +10,7 @@ import { Project } from '@/data-service/entities/project/project.entity';
 import { Folder } from '@/data-service/entities/folder.entity';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 @ApiTags('spaces')
 @Controller()
@@ -37,8 +38,13 @@ export class SpacesController {
   listForWorkspace(
     @Param('workspaceUuid') workspaceUuid: string,
     @Query() dto: PaginationDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.spacesService.listForWorkspace(workspaceUuid, dto);
+    return this.spacesService.listForWorkspace(
+      workspaceUuid,
+      dto,
+      user ? { email: user.email, role: user.workspaceRole } : undefined,
+    );
   }
 
   @Get('spaces/:uuid')
@@ -96,11 +102,15 @@ export class SpacesController {
   // ---------- Hierarchy ----------
 
   @Get('workspaces/:workspaceUuid/hierarchy')
-  async getHierarchy(@Param('workspaceUuid') workspaceUuid: string) {
+  async getHierarchy(
+    @Param('workspaceUuid') workspaceUuid: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
     // Fetch all spaces (unpaginated for the tree)
     const { items: spaces } = await this.spacesService.listForWorkspace(
       workspaceUuid,
       Object.assign(new PaginationDto(), { page: 1, pageSize: 100 }),
+      user ? { email: user.email, role: user.workspaceRole } : undefined,
     );
 
     const spaceIds = spaces.map((s) => s.id);

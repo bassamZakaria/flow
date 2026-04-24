@@ -6,8 +6,10 @@ import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
-import { ActivityAction } from '@/common/enums/domain.enums';
+import { ActivityAction, WorkspaceRole } from '@/common/enums/domain.enums';
+import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { WorkspacesService } from '../workspaces/workspaces.service';
+import { AllowlistsService } from '../allowlists/allowlists.service';
 import { UsersService } from '../users/users.service';
 import { SpacesService } from '../spaces/spaces.service';
 import { FoldersService } from '../spaces/folders.service';
@@ -32,6 +34,7 @@ export class ProjectsService {
     private readonly spacesService: SpacesService,
     private readonly foldersService: FoldersService,
     private readonly activityService: ActivityService,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   async create(dto: CreateProjectDto): Promise<Project> {
@@ -81,6 +84,7 @@ export class ProjectsService {
   async findAllForWorkspace(
     workspaceUuid: string,
     dto: PaginationDto,
+    caller?: { email?: string | null; role?: string | null },
   ): Promise<{ items: Project[]; meta: { page: number; pageSize: number; total: number } }> {
     const workspace = await this.workspacesService.findByUuid(workspaceUuid);
     const [items, total] = await this.projectRepo.findAndCount({
@@ -89,6 +93,18 @@ export class ProjectsService {
       skip: dto.skip,
       take: dto.take,
     });
+    if (caller && caller.role !== WorkspaceRole.Owner) {
+      const allowed = await this.allowlists.filterAllowedUuids(
+        AllowlistResourceType.Project,
+        items.map((p) => p.uuid),
+        caller.email ?? null,
+      );
+      const filtered = items.filter((p) => allowed.has(p.uuid));
+      return {
+        items: filtered,
+        meta: { page: dto.page, pageSize: dto.pageSize, total: filtered.length },
+      };
+    }
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 

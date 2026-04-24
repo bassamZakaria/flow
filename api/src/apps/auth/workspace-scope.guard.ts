@@ -3,6 +3,7 @@ import {
   ExecutionContext,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -11,7 +12,9 @@ import { DataSource } from 'typeorm';
 import { Request } from 'express';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { PermissionKey } from '@/common/enums/permission.enums';
+import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
 import { getEnv } from '@/environments';
 import { JwtPayload } from './jwt.util';
 import { REQUIRE_PERMISSION_KEY } from './require-permission.decorator';
@@ -75,6 +78,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     private readonly reflector: Reflector,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly permissions: PermissionsService,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -135,7 +139,54 @@ export class WorkspaceScopeGuard implements CanActivate {
 
     (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceId = workspaceId;
     (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceRole = row.role;
+
+    await this.checkAllowlist(req, row.role as WorkspaceRole);
+
     return true;
+  }
+
+  private async checkAllowlist(
+    req: Request & { user?: JwtPayload },
+    workspaceRole: WorkspaceRole,
+  ): Promise<void> {
+    if (workspaceRole === WorkspaceRole.Owner) return;
+    const params = (req.params ?? {}) as Record<string, string | undefined>;
+    const email = req.user?.email ?? (await this.resolveUserEmail(req));
+
+    const attempts: Array<{ type: AllowlistResourceType; uuid?: string }> = [
+      { type: AllowlistResourceType.Space, uuid: params.spaceUuid },
+      { type: AllowlistResourceType.Project, uuid: params.projectUuid },
+      { type: AllowlistResourceType.List, uuid: params.listUuid },
+    ];
+
+    if (params.uuid && !attempts.some((a) => a.uuid)) {
+      const path = req.path ?? req.url ?? '';
+      const segs = path.split('/').filter(Boolean);
+      if (segs.includes('spaces'))
+        attempts.push({ type: AllowlistResourceType.Space, uuid: params.uuid });
+      else if (segs.includes('projects'))
+        attempts.push({ type: AllowlistResourceType.Project, uuid: params.uuid });
+      else if (segs.includes('lists'))
+        attempts.push({ type: AllowlistResourceType.List, uuid: params.uuid });
+    }
+
+    for (const a of attempts) {
+      if (!a.uuid) continue;
+      const allowed = await this.allowlists.isAllowed(a.type, a.uuid, email);
+      if (!allowed) throw new NotFoundException();
+    }
+  }
+
+  private async resolveUserEmail(
+    req: Request & { user?: JwtPayload },
+  ): Promise<string | null> {
+    const sub = req.user?.sub;
+    if (!sub) return null;
+    const rows = (await this.dataSource.query(
+      'SELECT email FROM user WHERE uuid = ? LIMIT 1',
+      [sub],
+    )) as Array<{ email: string }>;
+    return rows[0]?.email ?? null;
   }
 
   private defaultMinRole(method: string): WorkspaceRole {

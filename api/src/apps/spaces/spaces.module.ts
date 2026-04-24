@@ -7,9 +7,10 @@ import { SpacesController } from './spaces.controller';
 import { SpacesService } from './spaces.service';
 import { FoldersService } from './folders.service';
 import { WorkspacesModule } from '../workspaces/workspaces.module';
+import { AllowlistsModule } from '../allowlists/allowlists.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Space, Folder, Project]), WorkspacesModule],
+  imports: [TypeOrmModule.forFeature([Space, Folder, Project]), WorkspacesModule, AllowlistsModule],
   controllers: [SpacesController],
   providers: [SpacesService, FoldersService],
   exports: [SpacesService, FoldersService],
