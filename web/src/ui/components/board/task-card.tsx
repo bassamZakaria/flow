@@ -11,6 +11,11 @@ import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
 import { useToast } from '@/ui/components/shared/toast';
 import { LifecycleChip } from '../task/lifecycle-chip';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useAuth } from '@/core/hooks/use-auth';
+import { PermissionKey } from '@/core/types/permission';
 
 interface Props {
   task: Task;
@@ -29,6 +34,12 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
   const createTask = useCreateTask();
   const convertToEpic = useConvertToEpic();
   const { success } = useToast();
+  const { workspace } = useCurrentWorkspace();
+  const { user } = useAuth();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const currentMember = wsMembers?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canDelete = can(PermissionKey.TasksDelete);
 
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -118,6 +129,8 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         icon: <Trash2 size={14} />,
         danger: true,
         divider: true,
+        disabled: !canDelete,
+        title: !canDelete ? "You don't have permission to do this." : undefined,
         onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'CANCELLED' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
       },
     ];

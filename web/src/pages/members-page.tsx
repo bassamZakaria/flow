@@ -10,6 +10,9 @@ import {
 } from '@/core/hooks/use-workspaces';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
 import { WorkspaceMember } from '@/core/types/domain';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
@@ -27,10 +30,14 @@ const ROLE_COLORS: Record<string, string> = {
 
 export function MembersPage() {
   const { workspace } = useCurrentWorkspace();
+  const { user } = useAuth();
 
   const { data: members, isLoading } = useWorkspaceMembers(workspace?.uuid);
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
+  const currentMember = members?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canInvite = can(PermissionKey.MembersInvite);
 
   const addMember = useAddWorkspaceMember();
   const updateRole = useUpdateWorkspaceMemberRole();
@@ -66,7 +73,12 @@ export function MembersPage() {
       <PageHeader
         breadcrumbs={[{ label: `Workspace Members (${(members ?? []).length})` }]}
         primaryAction={
-          <Button size="sm" onClick={() => setShowAdd(true)}>
+          <Button
+            size="sm"
+            onClick={() => setShowAdd(true)}
+            disabled={!canInvite}
+            title={!canInvite ? "You don't have permission to do this." : undefined}
+          >
             <Plus size={14} /> Add member
           </Button>
         }

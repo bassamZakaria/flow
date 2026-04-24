@@ -11,6 +11,11 @@ import {
 } from '@/core/utils/formatters';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBulkMoveTasks, useBulkRemoveTasks, useBulkUpdateTasks, useConvertToEpic, useCreateTask, useMoveTask, useSubtasks, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useAuth } from '@/core/hooks/use-auth';
+import { PermissionKey } from '@/core/types/permission';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
@@ -276,6 +281,12 @@ export function TaskTable({
   const tableRef = useRef<HTMLDivElement>(null);
   const [renderLimit, setRenderLimit] = useState(RENDER_BATCH);
   const { widths, startResize, resetColumn, draggingCol } = useColumnResize();
+  const { workspace } = useCurrentWorkspace();
+  const { user: authUser } = useAuth();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const currentMember = wsMembers?.find((m) => m.user?.uuid === authUser?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canDeleteTask = can(PermissionKey.TasksDelete);
 
   const col = (name: string) => visibleColumns.has(name);
   const cellPy = density === 'compact' ? 'py-1' : 'py-2';
@@ -479,6 +490,8 @@ export function TaskTable({
         icon: <Trash2 size={14} />,
         danger: true,
         divider: true,
+        disabled: !canDeleteTask,
+        title: !canDeleteTask ? "You don't have permission to do this." : undefined,
         onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'CANCELLED' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
       },
     ];
