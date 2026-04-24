@@ -38,6 +38,7 @@ import { MailModule } from '@/apps/mail/mail.module';
 import { InvitationsModule } from '@/apps/invitations/invitations.module';
 import { AllowlistsModule } from '@/apps/allowlists/allowlists.module';
 import { AuditModule } from '@/apps/audit/audit.module';
+import { AuditInterceptor } from '@/apps/audit/audit-interceptor';
 import { ScheduleModule } from '@nestjs/schedule';
 
 export interface CreateTestAppOptions {
@@ -111,6 +112,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
         }),
       },
       { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+      { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
       ...guardProviders,
     ],
