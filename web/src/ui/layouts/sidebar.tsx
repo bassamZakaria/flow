@@ -1,12 +1,16 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Globe, Inbox, Layers, LayoutDashboard, Plane, Search, Shield, Star, Trash2, Users, Users2, X } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Globe, Inbox, Layers, LayoutDashboard, Plane, ScrollText, Search, Shield, Star, Trash2, Users, Users2, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useHierarchy } from '@/core/hooks/use-spaces';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
 import type { FeatureFlags } from '@/core/api/endpoints/feature-flags.api';
 import type { HierarchySpace } from '@/core/api/endpoints/spaces.api';
 import type { Project, Folder } from '@/core/types/domain';
@@ -24,6 +28,7 @@ interface NavItem {
   label: string;
   icon: typeof LayoutDashboard;
   flag?: BooleanFlagKey;
+  requiresSettingsView?: boolean;
 }
 
 const NAV: NavItem[] = [
@@ -38,6 +43,7 @@ const NAV: NavItem[] = [
   { to: '/standup',     label: 'Daily Standup',   icon: CalendarClock, flag: 'standupEnabled' },
   { to: '/members',     label: 'Members',         icon: Users },
   { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield },
+  { to: '/workspace/settings/audit-log', label: 'Audit log', icon: ScrollText, requiresSettingsView: true },
   { to: '/import',      label: 'Import ClickUp',  icon: Download, flag: 'importEnabled' },
   { to: '/trash',       label: 'Trash',           icon: Trash2 },
 ];
@@ -66,7 +72,14 @@ export function Sidebar() {
   const { workspace: ws } = useCurrentWorkspace();
   const { data: hierarchyData } = useHierarchy(ws?.uuid);
   const flags = useFeatureFlags();
-  const visibleNav = NAV.filter((n) => !n.flag || flags[n.flag]);
+  const { user } = useAuth();
+  const { data: members } = useWorkspaceMembers(ws?.uuid);
+  const currentMember = members?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(ws?.uuid, currentMember?.role);
+  const canSettingsView = can(PermissionKey.SettingsView);
+  const visibleNav = NAV.filter(
+    (n) => (!n.flag || flags[n.flag]) && (!n.requiresSettingsView || canSettingsView),
+  );
   const visibleHrNav = HR_NAV.filter((n) => !n.flag || flags[n.flag]);
 
   return (
