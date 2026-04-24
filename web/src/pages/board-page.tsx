@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useBoardsForProject, useBoard } from '@/core/hooks/use-boards';
@@ -62,6 +62,31 @@ export function BoardPage() {
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const taskParam = searchParams.get('task');
+
+  useEffect(() => {
+    if (!taskParam) return;
+    if (selectedTask?.uuid === taskParam) return;
+    const t = tasks.find((x) => x.uuid === taskParam);
+    if (t) setSelectedTask(t);
+  }, [taskParam, tasks, selectedTask?.uuid]);
+
+  function openTask(t: Task) {
+    setSelectedTask(t);
+    if (searchParams.get('task') !== t.uuid) {
+      searchParams.set('task', t.uuid);
+      setSearchParams(searchParams, { replace: true });
+    }
+  }
+
+  function closeTask() {
+    setSelectedTask(null);
+    if (searchParams.has('task')) {
+      searchParams.delete('task');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }
 
   const { addRecent } = useRecents();
   const pagePath = `/board/${projectUuid}`;
@@ -136,7 +161,7 @@ export function BoardPage() {
           board={board}
           tasks={tasks}
           projectKey={project.key}
-          onTaskClick={setSelectedTask}
+          onTaskClick={openTask}
         />
       </div>
 
@@ -145,7 +170,7 @@ export function BoardPage() {
         projectKey={project.key}
         projectUuid={project.uuid}
         open={!!selectedTask}
-        onOpenChange={(v) => !v && setSelectedTask(null)}
+        onOpenChange={(v) => { if (!v) closeTask(); }}
       />
       <CreateTaskDialog
         projectUuid={project.uuid}

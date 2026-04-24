@@ -24,7 +24,9 @@ import {
   Copy,
   Flag,
   GripVertical,
+  Hash,
   Layers,
+  Link as LinkIcon,
   Trash2,
   X,
 } from 'lucide-react';
@@ -399,6 +401,20 @@ export function TaskTable({
         label: `Copy key (${taskKey})`,
         icon: <ClipboardCopy size={14} />,
         onClick: () => { void navigator.clipboard.writeText(taskKey); success('Copied to clipboard'); },
+      },
+      {
+        label: 'Copy link',
+        icon: <LinkIcon size={14} />,
+        onClick: () => {
+          const url = `${window.location.origin}${window.location.pathname}?task=${task.uuid}`;
+          void navigator.clipboard.writeText(url);
+          success('Link copied to clipboard');
+        },
+      },
+      {
+        label: 'Copy ID',
+        icon: <Hash size={14} />,
+        onClick: () => { void navigator.clipboard.writeText(task.uuid); success('ID copied to clipboard'); },
       },
       {
         label: 'Set Status: Todo',

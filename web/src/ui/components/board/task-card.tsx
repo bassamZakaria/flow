@@ -5,7 +5,7 @@ import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import { TaskTypeIcon } from '../shared/task-type-icon';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
-import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Layers, Repeat, Trash2, Zap } from 'lucide-react';
+import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Hash, Layers, Link as LinkIcon, Repeat, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
@@ -43,6 +43,20 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         label: `Copy key (${taskKey})`,
         icon: <ClipboardCopy size={14} />,
         onClick: () => { void navigator.clipboard.writeText(taskKey); success('Copied to clipboard'); },
+      },
+      {
+        label: 'Copy link',
+        icon: <LinkIcon size={14} />,
+        onClick: () => {
+          const url = `${window.location.origin}${window.location.pathname}?task=${task.uuid}`;
+          void navigator.clipboard.writeText(url);
+          success('Link copied to clipboard');
+        },
+      },
+      {
+        label: 'Copy ID',
+        icon: <Hash size={14} />,
+        onClick: () => { void navigator.clipboard.writeText(task.uuid); success('ID copied to clipboard'); },
       },
       {
         label: 'Set Status: Todo',

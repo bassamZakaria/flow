@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlignJustify, Columns, Download, Plus } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useMoveTask, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
@@ -174,6 +174,31 @@ export function ListPage() {
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const taskParam = searchParams.get('task');
+
+  useEffect(() => {
+    if (!taskParam) return;
+    if (selected?.uuid === taskParam) return;
+    const t = tasks.find((x) => x.uuid === taskParam);
+    if (t) setSelected(t);
+  }, [taskParam, tasks, selected?.uuid]);
+
+  function openTask(t: Task) {
+    setSelected(t);
+    if (searchParams.get('task') !== t.uuid) {
+      searchParams.set('task', t.uuid);
+      setSearchParams(searchParams, { replace: true });
+    }
+  }
+
+  function closeTask() {
+    setSelected(null);
+    if (searchParams.has('task')) {
+      searchParams.delete('task');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState<{ loaded: number; total: number } | null>(null);
   const { error: toastError } = useToast();
@@ -372,7 +397,7 @@ export function ListPage() {
           tasks={tasks}
           projectKey={project.key}
           projectUuid={projectUuid}
-          onRowClick={setSelected}
+          onRowClick={openTask}
           groupBy={localConfig.groupBy || undefined}
           visibleColumns={visibleColumns}
           density={density}
@@ -391,7 +416,7 @@ export function ListPage() {
         projectKey={project.key}
         projectUuid={project.uuid}
         open={!!selected}
-        onOpenChange={(v) => !v && setSelected(null)}
+        onOpenChange={(v) => { if (!v) closeTask(); }}
       />
       <CreateTaskDialog
         projectUuid={project.uuid}
