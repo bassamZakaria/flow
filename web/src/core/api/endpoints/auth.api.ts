@@ -17,4 +17,5 @@ export const authApi = {
   loginWithGoogle: (idToken: string) =>
     apiClient.post<AuthResponse>('/auth/google', { idToken }),
   me: () => apiClient.get<{ user: AuthUser }>('/auth/me'),
+  logout: () => apiClient.post<{ ok: boolean }>('/auth/logout', {}),
 };

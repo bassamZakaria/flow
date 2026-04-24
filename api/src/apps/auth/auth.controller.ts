@@ -2,10 +2,13 @@ import { Body, Controller, Get, Post, UnauthorizedException, UseGuards, Req } fr
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard, Public } from './jwt-auth.guard';
+import { SkipWorkspaceScope } from './workspace-scope.guard';
 import { EmailField, StringField } from '@/common/decorators/field.decorators';
 import { Request } from 'express';
 import { JwtPayload } from './jwt.util';
 import { UsersService } from '../users/users.service';
+import { AuditService } from '../audit/audit.service';
+import { AuditAction } from '@/common/enums/audit-action.enum';
 
 class LoginDto {
   @EmailField()
@@ -23,6 +26,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly usersService: UsersService,
+    private readonly auditService: AuditService,
   ) {}
 
   @Public()
@@ -52,5 +56,18 @@ export class AuthController {
         avatarUrl: user.avatarUrl,
       },
     };
+  }
+
+  @Post('logout')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @SkipWorkspaceScope()
+  async logout(@Req() req: Request & { user?: JwtPayload }) {
+    await this.auditService.log({
+      action: AuditAction.AuthLogout,
+      actorUserUuid: req.user?.sub ?? null,
+      metadata: {},
+    });
+    return { ok: true };
   }
 }

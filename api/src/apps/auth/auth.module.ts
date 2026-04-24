@@ -8,6 +8,7 @@ import { UsersModule } from '../users/users.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { InvitationsModule } from '../invitations/invitations.module';
 import { AllowlistsModule } from '../allowlists/allowlists.module';
+import { AuditModule } from '../audit/audit.module';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 
@@ -17,6 +18,7 @@ import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-mem
     PermissionsModule,
     InvitationsModule,
     AllowlistsModule,
+    AuditModule,
     TypeOrmModule.forFeature([Workspace, WorkspaceMember]),
   ],
   controllers: [AuthController],
