@@ -35,6 +35,8 @@ import { PermissionsModule } from '@/apps/permissions/permissions.module';
 import { MailModule } from '@/apps/mail/mail.module';
 import { InvitationsModule } from '@/apps/invitations/invitations.module';
 import { AllowlistsModule } from '@/apps/allowlists/allowlists.module';
+import { AuditModule } from '@/apps/audit/audit.module';
+import { AuditInterceptor } from '@/apps/audit/audit-interceptor';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { SeederModule } from '@/database/seeder/seeder.module';
@@ -71,6 +73,7 @@ import { getEnv } from '@/environments';
     MailModule,
     InvitationsModule,
     AllowlistsModule,
+    AuditModule,
     SeederModule,
   ],
   providers: [
@@ -84,6 +87,7 @@ import { getEnv } from '@/environments';
       }),
     },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
     // Guard ordering matters: JwtAuthGuard attaches req.user first, then
     // WorkspaceScopeGuard consumes it to enforce workspace membership.
