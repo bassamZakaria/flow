@@ -7,6 +7,7 @@ import { WorkspaceScopeGuard } from './workspace-scope.guard';
 import { UsersModule } from '../users/users.module';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { InvitationsModule } from '../invitations/invitations.module';
+import { AllowlistsModule } from '../allowlists/allowlists.module';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 
@@ -15,6 +16,7 @@ import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-mem
     UsersModule,
     PermissionsModule,
     InvitationsModule,
+    AllowlistsModule,
     TypeOrmModule.forFeature([Workspace, WorkspaceMember]),
   ],
   controllers: [AuthController],
