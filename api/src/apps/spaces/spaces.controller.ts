@@ -8,6 +8,8 @@ import { CreateSpaceDto, UpdateSpaceDto, CreateFolderDto, UpdateFolderDto } from
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Folder } from '@/data-service/entities/folder.entity';
+import { RequirePermission } from '@/apps/auth/require-permission.decorator';
+import { PermissionKey } from '@/common/enums/permission.enums';
 
 @ApiTags('spaces')
 @Controller()
@@ -22,6 +24,7 @@ export class SpacesController {
   // ---------- Spaces ----------
 
   @Post('workspaces/:workspaceUuid/spaces')
+  @RequirePermission(PermissionKey.SpacesCreate)
   create(
     @Param('workspaceUuid') workspaceUuid: string,
     @Body() dto: CreateSpaceDto,
@@ -44,12 +47,14 @@ export class SpacesController {
   }
 
   @Patch('spaces/:uuid')
+  @RequirePermission(PermissionKey.SpacesEdit)
   update(@Param('uuid') uuid: string, @Body() dto: UpdateSpaceDto) {
     return this.spacesService.update(uuid, dto);
   }
 
   @Delete('spaces/:uuid')
   @HttpCode(204)
+  @RequirePermission(PermissionKey.SpacesEdit)
   async remove(@Param('uuid') uuid: string) {
     await this.spacesService.remove(uuid);
     return null;
@@ -58,6 +63,7 @@ export class SpacesController {
   // ---------- Folders ----------
 
   @Post('spaces/:spaceUuid/folders')
+  @RequirePermission(PermissionKey.FoldersCreate)
   createFolder(
     @Param('spaceUuid') spaceUuid: string,
     @Body() dto: CreateFolderDto,

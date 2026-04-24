@@ -10,6 +10,8 @@ import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { MinRole } from '@/apps/auth/workspace-scope.guard';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
+import { RequirePermission } from '@/apps/auth/require-permission.decorator';
+import { PermissionKey } from '@/common/enums/permission.enums';
 
 @ApiTags('workspaces')
 @Controller('workspaces')
@@ -50,6 +52,7 @@ export class WorkspacesController {
 
   @Patch(':uuid')
   @MinRole(WorkspaceRole.Admin)
+  @RequirePermission(PermissionKey.SettingsEdit)
   update(@Param('uuid') uuid: string, @Body() dto: UpdateWorkspaceDto) {
     return this.workspacesService.update(uuid, dto);
   }
@@ -76,6 +79,7 @@ export class WorkspacesController {
 
   @Patch(':uuid/members/:userUuid')
   @MinRole(WorkspaceRole.Admin)
+  @RequirePermission(PermissionKey.MembersChangeRole)
   updateMemberRole(
     @Param('uuid') uuid: string,
     @Param('userUuid') userUuid: string,
@@ -87,6 +91,7 @@ export class WorkspacesController {
   @Delete(':uuid/members/:userUuid')
   @HttpCode(204)
   @MinRole(WorkspaceRole.Admin)
+  @RequirePermission(PermissionKey.MembersRemove)
   async removeMember(@Param('uuid') uuid: string, @Param('userUuid') userUuid: string) {
     await this.workspacesService.removeMember(uuid, userUuid);
     return null;

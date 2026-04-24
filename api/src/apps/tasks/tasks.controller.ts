@@ -34,6 +34,8 @@ import {
   UpdateTaskDto,
 } from './dtos/task.dto';
 import { getEnv } from '@/environments';
+import { RequirePermission } from '@/apps/auth/require-permission.decorator';
+import { PermissionKey } from '@/common/enums/permission.enums';
 import { diskStorage } from 'multer';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -49,6 +51,7 @@ export class TasksController {
   constructor(private readonly tasksService: TasksService) {}
 
   @Post('tasks')
+  @RequirePermission(PermissionKey.TasksCreate)
   create(@Body() dto: CreateTaskDto) {
     return this.tasksService.create(dto);
   }
@@ -88,6 +91,7 @@ export class TasksController {
 
   @Delete('tasks/:uuid')
   @HttpCode(204)
+  @RequirePermission(PermissionKey.TasksDelete)
   async remove(@Param('uuid') uuid: string) {
     await this.tasksService.remove(uuid);
     return null;
@@ -132,6 +136,7 @@ export class TasksController {
   }
 
   @Post('tasks/:uuid/lifecycle/transition')
+  @RequirePermission(PermissionKey.TasksStatus)
   transitionLifecycle(@Param('uuid') uuid: string, @Body() body: { toStep: string }) {
     return this.tasksService.transitionLifecycle(uuid, body.toStep);
   }
@@ -167,6 +172,7 @@ export class TasksController {
   }
 
   @Patch('lifecycle-steps/:uuid')
+  @RequirePermission(PermissionKey.TasksAssign)
   updateLifecycleStep(@Param('uuid') uuid: string, @Body() body: { assigneeUuid?: string; estimatedMinutes?: number }) {
     return this.tasksService.updateLifecycleStep(uuid, body);
   }
@@ -195,6 +201,7 @@ export class TasksController {
   }
 
   @Post('tasks/:uuid/comments')
+  @RequirePermission(PermissionKey.CommentsWrite)
   addComment(@Param('uuid') uuid: string, @Body() dto: CreateCommentDto) {
     return this.tasksService.addComment(uuid, dto);
   }
@@ -206,6 +213,7 @@ export class TasksController {
 
   @Delete('comments/:uuid')
   @HttpCode(204)
+  @RequirePermission(PermissionKey.CommentsDeleteOthers)
   async removeComment(@Param('uuid') uuid: string) {
     await this.tasksService.removeComment(uuid);
     return null;
@@ -309,12 +317,14 @@ export class TasksController {
   }
 
   @Post('tasks/:uuid/dependencies')
+  @RequirePermission(PermissionKey.TasksDependencies)
   addDependency(@Param('uuid') uuid: string, @Body() dto: CreateDependencyDto) {
     return this.tasksService.addDependency(uuid, dto);
   }
 
   @Delete('dependencies/:uuid')
   @HttpCode(204)
+  @RequirePermission(PermissionKey.TasksDependencies)
   async removeDependency(@Param('uuid') uuid: string) {
     await this.tasksService.removeDependency(uuid);
     return null;
