@@ -530,6 +530,16 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
     const task = await this.findByUuid(uuid);
+    if ((dto as any).assigneeUuid !== undefined) {
+      ExceptionUtility.badRequest(
+        'Assignee is managed per lifecycle step. Use PATCH /lifecycle-steps/:uuid.',
+      );
+    }
+    if ((dto as any).estimatedMinutes !== undefined) {
+      ExceptionUtility.badRequest(
+        'Estimate is managed per lifecycle step. Use PATCH /lifecycle-steps/:uuid.',
+      );
+    }
     const prevAssigneeId = task.assigneeId ?? null;
     const prevOverallStatus = task.overallStatus;
     const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
@@ -556,10 +566,6 @@ export class TasksService {
         if (dto.startDate !== task.startDate) changes.push({ field: 'startDate', oldValue: task.startDate, newValue: dto.startDate });
         if (!task.originalStartDate && dto.startDate) task.originalStartDate = dto.startDate;
         task.startDate = dto.startDate;
-      }
-      if (dto.assigneeUuid !== undefined) {
-        const assignee = await this.usersService.findByUuid(dto.assigneeUuid);
-        task.assigneeId = assignee.id;
       }
       if (dto.projectListUuid !== undefined) {
         const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
@@ -889,8 +895,7 @@ export class TasksService {
       }
       const saved = await manager.save(TaskLifecycleStep, step!);
 
-      // Recompute task total estimate from all lifecycle steps (see PR7).
-      await this.recomputeTaskEstimate(manager, step!.taskId);
+      await this.lifecycleSync.syncTaskFromSteps(manager, step!.taskId);
 
       // PR8: log changes when fields actually change.
       const taskRow = await manager.findOne(Task, { where: { id: step!.taskId } });
@@ -919,13 +924,6 @@ export class TasksService {
 
       return saved;
     });
-  }
-
-  /** Sum lifecycle step estimates and persist to task. Must run inside a transaction manager. */
-  private async recomputeTaskEstimate(manager: DataSource['manager'], taskId: number): Promise<void> {
-    const allSteps = await manager.find(TaskLifecycleStep, { where: { taskId } });
-    const total = allSteps.reduce((sum, s) => sum + (s.estimatedMinutes ?? 0), 0);
-    await manager.update(Task, taskId, { estimatedTotalMinutes: total });
   }
 
   // -----------------------------------------------------------------------
