@@ -80,7 +80,7 @@ export function EverythingPage() {
   // the common case, so wire the usual handlers. Cross-project drag is out
   // of scope in v1 — the backend move will reject mismatched parents at a
   // later stage; here we just call through.
-  const dndEnabled = !localConfig.sort.field;
+  const dndEnabled = !localConfig.sort.field || localConfig.sort.field === 'position';
 
   const [selected, setSelected] = useState<Task | null>(null);
 
