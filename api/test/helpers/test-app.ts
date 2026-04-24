@@ -25,6 +25,7 @@ import { ImportModule } from '@/apps/import/import.module';
 import { SpacesModule } from '@/apps/spaces/spaces.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { AuthModule } from '@/apps/auth/auth.module';
+import { PermissionsModule } from '@/apps/permissions/permissions.module';
 import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
 import { HrModule } from '@/apps/hr/hr.module';
 import { IntegrationsModule } from '@/apps/integrations/integrations.module';
@@ -80,6 +81,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       ImportModule,
       SquadsModule,
       AuthModule,
+      PermissionsModule,
       FeatureFlagsModule,
       HrModule,
       IntegrationsModule,

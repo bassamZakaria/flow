@@ -10,8 +10,11 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Request } from 'express';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { PermissionKey } from '@/common/enums/permission.enums';
+import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { getEnv } from '@/environments';
 import { JwtPayload } from './jwt.util';
+import { REQUIRE_PERMISSION_KEY } from './require-permission.decorator';
 
 /** Metadata key for @MinRole(...). */
 export const MIN_ROLE_KEY = 'workspaceMinRole';
@@ -71,6 +74,7 @@ export class WorkspaceScopeGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly permissions: PermissionsService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -110,6 +114,23 @@ export class WorkspaceScopeGuard implements CanActivate {
       throw new ForbiddenException(
         `Requires ${handlerMinRole} role on this workspace (have ${row.role})`,
       );
+    }
+
+    const requiredPermission = this.reflector.getAllAndOverride<PermissionKey>(
+      REQUIRE_PERMISSION_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (requiredPermission) {
+      const allowed = await this.permissions.canByWorkspaceId(
+        workspaceId,
+        row.role as WorkspaceRole,
+        requiredPermission,
+      );
+      if (!allowed) {
+        throw new ForbiddenException(
+          `Permission '${requiredPermission}' is disabled for role ${row.role} on this workspace`,
+        );
+      }
     }
 
     (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceId = workspaceId;
