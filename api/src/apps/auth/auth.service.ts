@@ -1,9 +1,16 @@
 import { Injectable, ForbiddenException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { OAuth2Client } from 'google-auth-library';
 import { UsersService } from '../users/users.service';
+import { InvitationsService } from '../invitations/invitations.service';
 import { signJwt, verifyJwt, JwtPayload } from './jwt.util';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { getEnv } from '@/environments';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
+import { User } from '@/data-service/entities/user/user.entity';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 export interface AuthResult {
   token: string;
@@ -14,7 +21,12 @@ export interface AuthResult {
 export class AuthService {
   private googleClient: OAuth2Client | null = null;
 
-  constructor(private readonly usersService: UsersService) {
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly invitations: InvitationsService,
+    @InjectRepository(Workspace) private readonly workspaces: Repository<Workspace>,
+    @InjectRepository(WorkspaceMember) private readonly members: Repository<WorkspaceMember>,
+  ) {
     const env = getEnv();
     if (env.GOOGLE_CLIENT_ID) {
       this.googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
@@ -36,6 +48,7 @@ export class AuthService {
       ExceptionUtility.notFound('User', email);
     }
 
+    await this.applyLoginSideEffects(user! as unknown as User);
     return this.issueToken(user!);
   }
 
@@ -64,11 +77,33 @@ export class AuthService {
     }
 
     const user = await this.findOrCreateGoogleUser(payload);
+    await this.applyLoginSideEffects(user as unknown as User);
     return this.issueToken(user);
   }
 
   verify(token: string): JwtPayload {
     return verifyJwt(token, this.secret());
+  }
+
+  private async applyLoginSideEffects(user: User): Promise<void> {
+    // Auto-accept pending invitations for this email
+    await this.invitations.autoAcceptPendingForUser(user);
+
+    // @acme.test auto-admit as Viewer into workspaces that opt in
+    if (user.email.toLowerCase().endsWith('@acme.test')) {
+      const workspaces = await this.workspaces.find({ where: { autoAdmitAcmeDomain: true } });
+      for (const ws of workspaces) {
+        const existing = await this.members.findOne({ where: { workspaceId: ws.id, userId: user.id } });
+        if (existing) continue;
+        await this.members.save(
+          this.members.create({
+            workspaceId: ws.id,
+            userId: user.id,
+            role: WorkspaceRole.Viewer,
+          }),
+        );
+      }
+    }
   }
 
   private async findOrCreateGoogleUser(payload: {
