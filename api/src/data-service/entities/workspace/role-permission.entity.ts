@@ -11,7 +11,7 @@ import { Workspace } from './workspace.entity';
 export class RolePermission {
   @PrimaryGeneratedColumn() id!: number;
 
-  @Column({ type: 'char', length: 36 })
+  @Column({ type: 'varchar', length: 36 })
   @Generated('uuid')
   @Index({ unique: true })
   uuid!: string;
@@ -29,7 +29,7 @@ export class RolePermission {
   @Column({ name: 'permission_key', type: 'varchar', length: 64 })
   permissionKey!: PermissionKey;
 
-  @Column({ type: 'tinyint', default: 0 })
+  @Column({ type: 'boolean', default: false })
   enabled!: boolean;
 
   @CreateDateColumn({ name: 'created_at' }) createdAt!: Date;
