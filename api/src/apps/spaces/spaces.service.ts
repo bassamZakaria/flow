@@ -6,7 +6,10 @@ import { Folder } from '@/data-service/entities/folder.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
+import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { WorkspacesService } from '../workspaces/workspaces.service';
+import { AllowlistsService } from '../allowlists/allowlists.service';
 import { CreateSpaceDto, UpdateSpaceDto } from './dtos/space.dto';
 
 @Injectable()
@@ -16,6 +19,7 @@ export class SpacesService {
     @InjectRepository(Folder) private readonly folderRepo: Repository<Folder>,
     @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
     private readonly workspacesService: WorkspacesService,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   async create(dto: CreateSpaceDto): Promise<Space> {
@@ -42,6 +46,7 @@ export class SpacesService {
   async listForWorkspace(
     workspaceUuid: string,
     dto: PaginationDto,
+    caller?: { email?: string | null; role?: string | null },
   ): Promise<{ items: Space[]; meta: { page: number; pageSize: number; total: number } }> {
     const workspace = await this.workspacesService.findByUuid(workspaceUuid);
     const [items, total] = await this.spaceRepo.findAndCount({
@@ -50,6 +55,18 @@ export class SpacesService {
       skip: dto.skip,
       take: dto.take,
     });
+    if (caller && caller.role !== WorkspaceRole.Owner) {
+      const allowed = await this.allowlists.filterAllowedUuids(
+        AllowlistResourceType.Space,
+        items.map((s) => s.uuid),
+        caller.email ?? null,
+      );
+      const filtered = items.filter((s) => allowed.has(s.uuid));
+      return {
+        items: filtered,
+        meta: { page: dto.page, pageSize: dto.pageSize, total: filtered.length },
+      };
+    }
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 

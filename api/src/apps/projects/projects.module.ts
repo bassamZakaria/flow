@@ -10,9 +10,10 @@ import { ProjectListsService } from './project-lists.service';
 import { WorkspacesModule } from '../workspaces/workspaces.module';
 import { UsersModule } from '../users/users.module';
 import { SpacesModule } from '../spaces/spaces.module';
+import { AllowlistsModule } from '../allowlists/allowlists.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Project, ProjectList, Board, BoardColumn]), WorkspacesModule, UsersModule, SpacesModule],
+  imports: [TypeOrmModule.forFeature([Project, ProjectList, Board, BoardColumn]), WorkspacesModule, UsersModule, SpacesModule, AllowlistsModule],
   controllers: [ProjectsController],
   providers: [ProjectsService, ProjectListsService],
   exports: [ProjectsService, ProjectListsService],
