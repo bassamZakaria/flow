@@ -21,9 +21,7 @@ export interface ListTasksParams {
   order?: string;
 }
 
-export type UpdateTaskBody = Omit<Partial<Task>, 'recurrence'> & {
-  assigneeUuid?: string;
-  assigneeUuids?: string[];
+export type UpdateTaskBody = Omit<Partial<Task>, 'recurrence' | 'assigneeId' | 'assignee' | 'allAssigneeIds'> & {
   projectListUuid?: string;
   parentTaskUuid?: string | null;
   recurrence?: { freq: 'DAILY' | 'WEEKLY' | 'MONTHLY'; interval: number } | null;

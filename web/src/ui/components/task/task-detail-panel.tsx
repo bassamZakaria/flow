@@ -367,21 +367,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
 
         {/* ── Properties (ClickUp-style label + value grid) ── */}
         <div className="space-y-1 text-xs">
-          {/* Assignees — full row */}
-          <div className="grid grid-cols-[110px_1fr] items-center gap-x-3">
-            <FieldLabel icon={<Users size={12} />}>Assignees</FieldLabel>
-            <div className="min-w-0">
-              <AssigneePicker
-                users={users}
-                assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])}
-                me={firstUser ?? null}
-                onChange={(assigneeUuids) =>
-                  updateTask.mutate({ uuid: task.uuid, patch: { assigneeUuids } })
-                }
-              />
-            </div>
-          </div>
-
           {/* Dates — two columns */}
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
