@@ -77,6 +77,17 @@ export class TasksService {
   // Create
   // -----------------------------------------------------------------------
   async create(dto: CreateTaskDto): Promise<Task> {
+    const isEpic = (dto.type ?? TaskType.Task) === TaskType.Epic;
+    if (
+      isEpic &&
+      (dto.assigneeUuid !== undefined ||
+        (dto.assigneeUuids && dto.assigneeUuids.length) ||
+        (dto.lifecycleSteps && dto.lifecycleSteps.length))
+    ) {
+      ExceptionUtility.badRequest(
+        "Epic tasks cannot have assignees; assign the child tasks' lifecycle steps.",
+      );
+    }
     const project = await this.projectsService.findByUuid(dto.projectUuid);
     const creator = dto.creatorUuid ? await this.usersService.findByUuid(dto.creatorUuid) : null;
     const assignee = dto.assigneeUuid ? await this.usersService.findByUuid(dto.assigneeUuid) : null;
@@ -132,7 +143,7 @@ export class TasksService {
         description: dto.description ?? null,
         type: taskType,
         priority: dto.priority ?? TaskPriority.None,
-        assigneeId: taskType === TaskType.Epic ? (assignee?.id ?? null) : null,
+        assigneeId: null,
         creatorId: creator?.id ?? null,
         dueDate: dto.dueDate ?? null,
         startDate: dto.startDate ?? null,

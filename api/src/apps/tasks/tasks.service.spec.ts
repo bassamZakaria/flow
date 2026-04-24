@@ -68,4 +68,15 @@ describe('TasksService', () => {
       service.update('task-uuid', { assigneeUuids: ['u1'] } as any),
     ).rejects.toThrow(/lifecycle/i);
   });
+
+  it('rejects POST /tasks with assignee fields when type is EPIC', async () => {
+    await expect(
+      service.create({
+        projectUuid: 'proj-uuid',
+        title: 'E',
+        type: 'EPIC' as any,
+        assigneeUuid: 'user-1',
+      } as any),
+    ).rejects.toThrow(/epic/i);
+  });
 });
