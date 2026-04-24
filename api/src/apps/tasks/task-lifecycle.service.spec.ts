@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { TaskLifecycleService } from './task-lifecycle.service';
+import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
@@ -38,7 +39,7 @@ describe('TaskLifecycleService', () => {
     await dataSource.initialize();
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [TaskLifecycleService],
+      providers: [TaskLifecycleService, LifecycleAssigneeSyncService],
     }).compile();
     service = module.get(TaskLifecycleService);
   });
@@ -442,6 +443,29 @@ describe('TaskLifecycleService', () => {
     it('rejects zero or negative target', async () => {
       await expect(service.setCurrentDevAttempt(manager, task, 0)).rejects.toThrow();
       await expect(service.setCurrentDevAttempt(manager, task, -1)).rejects.toThrow();
+    });
+  });
+
+  describe('assignee propagation', () => {
+    beforeEach(async () => {
+      await service.initializeLifecycle(manager, task);
+    });
+
+    it('updates Task.assigneeId when transitioning to a step with an assignee', async () => {
+      const alice = await manager.save(User, manager.create(User, {
+        uuid: 'u-alice', email: 'alice@test.com', firstName: 'Alice', lastName: 'Smith',
+      }));
+
+      const devStep = await manager.findOneOrFail(TaskLifecycleStep, {
+        where: { taskId: task.id, stepKey: LifecycleStepKey.Development, attemptNumber: 1 },
+      });
+      devStep.assigneeId = alice.id;
+      await manager.save(TaskLifecycleStep, devStep);
+
+      await service.transitionTo(manager, task, LifecycleStepKey.Development);
+
+      const updated = await manager.findOneOrFail(Task, { where: { id: task.id } });
+      expect(updated.assigneeId).toBe(alice.id);
     });
   });
 

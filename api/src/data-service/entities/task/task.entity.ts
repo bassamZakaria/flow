@@ -65,6 +65,9 @@ export class Task extends BaseDeletableEntity {
   @Column({ name: 'assignee_id', type: 'int', nullable: true })
   assigneeId?: number | null;
 
+  @Column({ name: 'all_assignee_ids', type: 'simple-array', nullable: true })
+  allAssigneeIds?: string[] | null;
+
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'creator_id' })
   creator?: User | null;

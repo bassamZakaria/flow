@@ -12,6 +12,7 @@ import { ProjectList } from '@/data-service/entities/project/project-list.entity
 import {
   DependencyType,
   LifecycleStepKey,
+  PENDING_STEPS,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -48,6 +49,7 @@ import { TaskRelationship } from '@/data-service/entities/task/task-relationship
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { TaskLifecycleService } from './task-lifecycle.service';
+import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { computeNewPosition } from './utils/fractional-position';
 
 @Injectable()
@@ -68,6 +70,7 @@ export class TasksService {
     private readonly lifecycle: TaskLifecycleService,
     private readonly activityService: ActivityService,
     private readonly notifications: NotificationsService,
+    private readonly lifecycleSync: LifecycleAssigneeSyncService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -119,6 +122,7 @@ export class TasksService {
         if (list) projectListId = list.id;
       }
 
+      const taskType = dto.type ?? TaskType.Task;
       const task = manager.create(Task, {
         projectId: project.id,
         boardColumnId: columnId,
@@ -126,9 +130,9 @@ export class TasksService {
         taskNumber,
         title: dto.title,
         description: dto.description ?? null,
-        type: dto.type ?? TaskType.Task,
+        type: taskType,
         priority: dto.priority ?? TaskPriority.None,
-        assigneeId: assignee?.id ?? null,
+        assigneeId: taskType === TaskType.Epic ? (assignee?.id ?? null) : null,
         creatorId: creator?.id ?? null,
         dueDate: dto.dueDate ?? null,
         startDate: dto.startDate ?? null,
@@ -150,6 +154,26 @@ export class TasksService {
 
       // Auto-create lifecycle steps (for TASK/BUG types)
       await this.lifecycle.initializeLifecycle(manager, saved);
+
+      // Fan out assignee + estimate to non-pending lifecycle steps.
+      // Task.assigneeId / Task.estimatedTotalMinutes are then mirrored from steps via sync.
+      if (taskType !== TaskType.Epic) {
+        const pendingSet = new Set<LifecycleStepKey>(PENDING_STEPS);
+        const steps = await manager.find(TaskLifecycleStep, { where: { taskId: saved.id } });
+        let changed = false;
+        for (const step of steps) {
+          if (pendingSet.has(step.stepKey)) continue;
+          if (assignee) { step.assigneeId = assignee.id; changed = true; }
+          if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
+            step.estimatedMinutes = dto.estimatedMinutes;
+            changed = true;
+          }
+        }
+        if (changed) {
+          await manager.save(TaskLifecycleStep, steps.filter((s) => !pendingSet.has(s.stepKey)));
+        }
+        await this.lifecycleSync.syncTaskFromSteps(manager, saved.id);
+      }
 
       return saved;
     });
@@ -506,6 +530,16 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
     const task = await this.findByUuid(uuid);
+    if ((dto as any).assigneeUuid !== undefined) {
+      ExceptionUtility.badRequest(
+        'Assignee is managed per lifecycle step. Use PATCH /lifecycle-steps/:uuid.',
+      );
+    }
+    if ((dto as any).estimatedMinutes !== undefined) {
+      ExceptionUtility.badRequest(
+        'Estimate is managed per lifecycle step. Use PATCH /lifecycle-steps/:uuid.',
+      );
+    }
     const prevAssigneeId = task.assigneeId ?? null;
     const prevOverallStatus = task.overallStatus;
     const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
@@ -532,10 +566,6 @@ export class TasksService {
         if (dto.startDate !== task.startDate) changes.push({ field: 'startDate', oldValue: task.startDate, newValue: dto.startDate });
         if (!task.originalStartDate && dto.startDate) task.originalStartDate = dto.startDate;
         task.startDate = dto.startDate;
-      }
-      if (dto.assigneeUuid !== undefined) {
-        const assignee = await this.usersService.findByUuid(dto.assigneeUuid);
-        task.assigneeId = assignee.id;
       }
       if (dto.projectListUuid !== undefined) {
         const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
@@ -865,8 +895,7 @@ export class TasksService {
       }
       const saved = await manager.save(TaskLifecycleStep, step!);
 
-      // Recompute task total estimate from all lifecycle steps (see PR7).
-      await this.recomputeTaskEstimate(manager, step!.taskId);
+      await this.lifecycleSync.syncTaskFromSteps(manager, step!.taskId);
 
       // PR8: log changes when fields actually change.
       const taskRow = await manager.findOne(Task, { where: { id: step!.taskId } });
@@ -895,13 +924,6 @@ export class TasksService {
 
       return saved;
     });
-  }
-
-  /** Sum lifecycle step estimates and persist to task. Must run inside a transaction manager. */
-  private async recomputeTaskEstimate(manager: DataSource['manager'], taskId: number): Promise<void> {
-    const allSteps = await manager.find(TaskLifecycleStep, { where: { taskId } });
-    const total = allSteps.reduce((sum, s) => sum + (s.estimatedMinutes ?? 0), 0);
-    await manager.update(Task, taskId, { estimatedTotalMinutes: total });
   }
 
   // -----------------------------------------------------------------------

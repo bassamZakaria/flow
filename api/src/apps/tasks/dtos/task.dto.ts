@@ -65,6 +65,11 @@ export class CreateTaskDto {
 
   @DateField({ optional: true })
   startDate?: Date;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  estimatedMinutes?: number;
 }
 
 export class UpdateTaskDto {
