@@ -101,4 +101,33 @@ describe('LifecycleAssigneeSyncService', () => {
     const updated = await manager.findOneOrFail(Task, { where: { id: task.id } });
     expect(updated.assigneeId).toBe(bob.id);
   });
+
+  it('computes allAssigneeIds as deduped union, excluding pending steps', async () => {
+    const alice = await makeUser('alice2');
+    const bob = await makeUser('bob2');
+    const task = await makeTask();
+    await makeStep(task.id, LifecycleStepKey.Design, LifecycleStepStatus.Done, 0, alice.id);
+    await makeStep(task.id, LifecycleStepKey.Development, LifecycleStepStatus.Active, 1, bob.id);
+    await makeStep(task.id, LifecycleStepKey.PrReview, LifecycleStepStatus.Todo, 2, alice.id);
+    const carol = await makeUser('carol2');
+    await makeStep(task.id, LifecycleStepKey.PendingDeployment, LifecycleStepStatus.Todo, 3, carol.id);
+
+    await service.syncTaskFromSteps(manager, task.id);
+
+    const updated = await manager.findOneOrFail(Task, { where: { id: task.id } });
+    const ids = (updated.allAssigneeIds ?? []).map(Number).sort();
+    expect(ids).toEqual([alice.id, bob.id].sort());
+  });
+
+  it('sums estimatedTotalMinutes across non-pending steps only', async () => {
+    const task = await makeTask();
+    await makeStep(task.id, LifecycleStepKey.Design, LifecycleStepStatus.Done, 0, null, 30);
+    await makeStep(task.id, LifecycleStepKey.Development, LifecycleStepStatus.Active, 1, null, 120);
+    await makeStep(task.id, LifecycleStepKey.PendingDeployment, LifecycleStepStatus.Todo, 2, null, 999);
+
+    await service.syncTaskFromSteps(manager, task.id);
+
+    const updated = await manager.findOneOrFail(Task, { where: { id: task.id } });
+    expect(updated.estimatedTotalMinutes).toBe(150);
+  });
 });
