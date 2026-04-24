@@ -67,6 +67,15 @@ describe('TasksService', () => {
     ).rejects.toThrow(/lifecycle/i);
   });
 
+  it('returns empty derivedAssignees for an Epic with no children', async () => {
+    const stub = { id: 1, uuid: 'task-uuid', type: 'EPIC', allAssigneeIds: null } as any;
+    const repo: any = (service as any).taskRepo;
+    repo.findOne = jest.fn().mockResolvedValue(stub);
+    repo.find = jest.fn().mockResolvedValue([]);
+    const result = await service.getDerivedAssignees('task-uuid');
+    expect(result).toEqual([]);
+  });
+
   it('rejects POST /tasks with assignee fields when type is EPIC', async () => {
     await expect(
       service.create({

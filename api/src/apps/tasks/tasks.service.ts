@@ -554,6 +554,8 @@ export class TasksService {
       this.dataSource.manager,
       task.id,
     );
+    const derivedAssignees =
+      task.type === TaskType.Epic ? await this.computeEpicAssignees(task.id) : [];
     return {
       ...task,
       comments,
@@ -565,12 +567,42 @@ export class TasksService {
       subtasks,
       subtaskCount: subtasks.length,
       parentTask: parentTask ?? null,
-      assignees: assigneeUsers,
+      assignees: task.type === TaskType.Epic ? derivedAssignees : assigneeUsers,
+      derivedAssignees,
       checklists,
       relationships,
       watchers,
       currentLifecycleStep,
     };
+  }
+
+  async getDerivedAssignees(taskUuid: string): Promise<User[]> {
+    const task = await this.findByUuid(taskUuid);
+    if (task.type !== TaskType.Epic) {
+      const ids = (task.allAssigneeIds ?? []).map((s) => Number(s)).filter(Number.isFinite);
+      return ids.length
+        ? this.dataSource.getRepository(User).find({ where: { id: In(ids) } })
+        : [];
+    }
+    return this.computeEpicAssignees(task.id);
+  }
+
+  private async computeEpicAssignees(epicId: number): Promise<User[]> {
+    const children = await this.taskRepo.find({
+      where: { parentTaskId: epicId },
+      select: ['id', 'allAssigneeIds'],
+    });
+    const idSet = new Set<number>();
+    for (const c of children) {
+      for (const s of c.allAssigneeIds ?? []) {
+        const n = Number(s);
+        if (Number.isFinite(n)) idSet.add(n);
+      }
+    }
+    if (!idSet.size) return [];
+    return this.dataSource.getRepository(User).find({
+      where: { id: In(Array.from(idSet)) },
+    });
   }
 
   // -----------------------------------------------------------------------

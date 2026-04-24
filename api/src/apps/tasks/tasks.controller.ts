@@ -76,6 +76,11 @@ export class TasksController {
     return this.tasksService.findHydrated(uuid);
   }
 
+  @Get('tasks/:uuid/derived-assignees')
+  getDerivedAssignees(@Param('uuid') uuid: string) {
+    return this.tasksService.getDerivedAssignees(uuid);
+  }
+
   @Patch('tasks/:uuid')
   update(@Param('uuid') uuid: string, @Body() dto: UpdateTaskDto) {
     return this.tasksService.update(uuid, dto);
