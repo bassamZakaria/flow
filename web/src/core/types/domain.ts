@@ -102,6 +102,7 @@ export enum WorkspaceRole {
   Owner = 'OWNER',
   Admin = 'ADMIN',
   Member = 'MEMBER',
+  Viewer = 'VIEWER',
 }
 
 export interface WorkspaceMember {

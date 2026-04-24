@@ -10,7 +10,7 @@ import {
 } from '@/core/types/permission';
 import { WorkspaceRole } from '@/core/types/domain';
 
-const STORED_ROLES: WorkspaceRole[] = [WorkspaceRole.Admin, WorkspaceRole.Member];
+const STORED_ROLES: WorkspaceRole[] = [WorkspaceRole.Admin, WorkspaceRole.Member, WorkspaceRole.Viewer];
 
 interface Props {
   matrix: MatrixRow[];
