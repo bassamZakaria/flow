@@ -1,8 +1,12 @@
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { createTestApp } from './helpers/test-app';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
+import { ProjectsService } from '@/apps/projects/projects.service';
+import { SpacesService } from '@/apps/spaces/spaces.service';
+import { AuthService } from '@/apps/auth/auth.service';
 import { PermissionKey, ALL_PERMISSION_KEYS } from '@/common/enums/permission.enums';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 
@@ -72,5 +76,102 @@ describe('Permissions matrix', () => {
       { role: WorkspaceRole.Member, permissionKey: PermissionKey.TasksDelete, enabled: false },
     ]);
     expect(await permissions.can(workspaceUuid, WorkspaceRole.Member, PermissionKey.TasksDelete)).toBe(false);
+  });
+});
+
+describe('HTTP enforcement', () => {
+  let app: INestApplication;
+  let permissions: PermissionsService;
+  let adminToken: string;
+  let memberToken: string;
+  let workspaceUuid: string;
+  let projectUuid: string;
+
+  beforeAll(async () => {
+    app = await createTestApp({ authEnabled: true });
+    const users = app.get(UsersService);
+    const workspaces = app.get(WorkspacesService);
+    const projects = app.get(ProjectsService);
+    const spaces = app.get(SpacesService);
+    const auth = app.get(AuthService);
+    permissions = app.get(PermissionsService);
+
+    const adminUser = await users.create({
+      email: 'pm-http-admin@test',
+      firstName: 'Admin',
+      lastName: 'U',
+    });
+    const memberUser = await users.create({
+      email: 'pm-http-member@test',
+      firstName: 'Member',
+      lastName: 'U',
+    });
+
+    const ws = await workspaces.create({
+      ownerUuid: adminUser.uuid,
+      name: 'PM HTTP WS',
+    } as Parameters<WorkspacesService['create']>[0]);
+    workspaceUuid = ws.uuid;
+
+    await workspaces.addMember(ws.uuid, {
+      userUuid: memberUser.uuid,
+      role: WorkspaceRole.Member,
+    });
+
+    const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+      page: 1,
+      pageSize: 10,
+      skip: 0,
+      take: 10,
+    } as Parameters<SpacesService['listForWorkspace']>[1]);
+    const project = await projects.create({
+      workspaceUuid: ws.uuid,
+      spaceUuid: wsSpaces.items[0].uuid,
+      name: 'PM HTTP Project',
+      key: 'PMH',
+    } as Parameters<ProjectsService['create']>[0]);
+    projectUuid = project.uuid;
+
+    adminToken = (await auth.loginByEmail('pm-http-admin@test')).token;
+    memberToken = (await auth.loginByEmail('pm-http-member@test')).token;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('Member can create a task (default TasksCreate=true)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/tasks')
+      .set('Authorization', `Bearer ${memberToken}`)
+      .send({ projectUuid, title: 'Member task' });
+    expect(res.status).toBeLessThan(400);
+    expect(res.body?.data?.uuid).toBeDefined();
+  });
+
+  it('Member cannot delete a task when TasksDelete is disabled for Member', async () => {
+    // Create a task as admin so we have something to delete
+    const createRes = await request(app.getHttpServer())
+      .post('/tasks')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ projectUuid, title: 'Admin task to delete' });
+    expect(createRes.status).toBeLessThan(400);
+    const taskUuid = createRes.body?.data?.uuid as string;
+    expect(taskUuid).toBeDefined();
+
+    // Flip TasksDelete off for Member
+    await permissions.updateMatrix(workspaceUuid, [
+      { role: WorkspaceRole.Member, permissionKey: PermissionKey.TasksDelete, enabled: false },
+    ]);
+
+    const memberRes = await request(app.getHttpServer())
+      .delete(`/tasks/${taskUuid}`)
+      .set('Authorization', `Bearer ${memberToken}`);
+    expect(memberRes.status).toBe(403);
+
+    const adminRes = await request(app.getHttpServer())
+      .delete(`/tasks/${taskUuid}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect([200, 204]).toContain(adminRes.status);
   });
 });
