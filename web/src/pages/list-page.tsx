@@ -169,8 +169,9 @@ export function ListPage() {
     [updateTask],
   );
 
-  // Reorder only makes sense when no server sort is applied.
-  const dndEnabled = !localConfig.sort.field;
+  // Reorder only makes sense when tasks are ordered by their manual position
+  // (the default). Any other sort field would override manual drops on refetch.
+  const dndEnabled = !localConfig.sort.field || localConfig.sort.field === 'position';
 
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
