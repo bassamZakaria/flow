@@ -48,6 +48,38 @@ export interface StandupMember {
   suggestions: StandupAutoNarrative;
 }
 
+export interface StandupSquadSummary {
+  uuid: string;
+  name: string;
+  color: string;
+  lead: { uuid: string; firstName: string; lastName: string } | null;
+  memberUuids: string[];
+}
+
+export interface StandupMemberSummary {
+  userUuid: string;
+  firstName: string;
+  lastName: string;
+  totalMinutes: number;
+  squadName: string | null;
+  isLead: boolean;
+}
+
+export interface StandupThresholdBuckets {
+  thresholdMinutes: number;
+  underThreshold: StandupMemberSummary[];
+  zeroLogs: StandupMemberSummary[];
+  met: StandupMemberSummary[];
+}
+
+export interface StandupConsolidatedAsk {
+  kind: 'log-time' | 'reconcile-clickup' | 'dedupe-parents' | 'estimate-schedule';
+  userUuid: string | null;
+  userName: string | null;
+  message: string;
+  taskUuids: string[];
+}
+
 export interface StandupData {
   reportDate: string;
   dayName: string;
@@ -57,6 +89,10 @@ export interface StandupData {
   totalMembers: number;
   totalOverdue: number;
   totalTasksCompleted: number;
+  squads: StandupSquadSummary[];
+  thresholdBuckets: StandupThresholdBuckets;
+  topHours: StandupMemberSummary[];
+  consolidatedAsks: StandupConsolidatedAsk[];
 }
 
 export interface StandupHistoryItem {
