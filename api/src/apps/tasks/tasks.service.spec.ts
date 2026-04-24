@@ -62,4 +62,10 @@ describe('TasksService', () => {
       service.update('task-uuid', { estimatedMinutes: 60 } as any),
     ).rejects.toThrow(/lifecycle/i);
   });
+
+  it('rejects PATCH /tasks with assigneeUuids', async () => {
+    await expect(
+      service.update('task-uuid', { assigneeUuids: ['u1'] } as any),
+    ).rejects.toThrow(/lifecycle/i);
+  });
 });

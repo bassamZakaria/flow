@@ -562,7 +562,10 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
     const task = await this.findByUuid(uuid);
-    if ((dto as any).assigneeUuid !== undefined) {
+    if (
+      (dto as any).assigneeUuid !== undefined ||
+      (dto as any).assigneeUuids !== undefined
+    ) {
       ExceptionUtility.badRequest(
         'Assignee is managed per lifecycle step. Use PATCH /lifecycle-steps/:uuid.',
       );
@@ -626,17 +629,6 @@ export class TasksService {
           newValue: { [change.field]: change.newValue },
           metadata: { field: change.field },
         });
-      }
-
-      if (dto.assigneeUuids !== undefined) {
-        await manager.delete(TaskAssignee, { taskId: saved.id });
-        if (dto.assigneeUuids.length) {
-          const assigneeUsers = await manager.find(User, { where: { uuid: In(dto.assigneeUuids) } });
-          await manager.save(
-            TaskAssignee,
-            assigneeUsers.map((u) => manager.create(TaskAssignee, { taskId: saved.id, userId: u.id })),
-          );
-        }
       }
 
       // Recurrence: if task transitioned to DONE and has a recurrence rule, spawn next occurrence.

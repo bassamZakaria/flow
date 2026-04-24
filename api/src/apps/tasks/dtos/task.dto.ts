@@ -110,12 +110,6 @@ export class UpdateTaskDto {
   @EnumField(() => TaskOverallStatus, { optional: true })
   overallStatus?: TaskOverallStatus;
 
-  @UUIDField({ optional: true })
-  assigneeUuid?: string;
-
-  @UUIDField({ each: true, optional: true })
-  assigneeUuids?: string[];
-
   @UUIDField({ optional: true, nullable: true })
   parentTaskUuid?: string | null;
 
