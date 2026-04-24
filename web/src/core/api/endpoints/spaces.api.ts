@@ -1,5 +1,6 @@
 import { apiClient } from '@/core/api/client';
 import { Space, Folder, Project } from '@/core/types/domain';
+import { Paginated } from '@/core/types/api';
 
 export interface HierarchySpace extends Space {
   folders: (Folder & { projects: Project[] })[];
@@ -8,7 +9,7 @@ export interface HierarchySpace extends Space {
 
 export const spacesApi = {
   listForWorkspace: (workspaceUuid: string) =>
-    apiClient.get<Space[]>(`/workspaces/${workspaceUuid}/spaces`),
+    apiClient.get<Paginated<Space>>(`/workspaces/${workspaceUuid}/spaces`),
   get: (uuid: string) => apiClient.get<Space>(`/spaces/${uuid}`),
   create: (body: { workspaceUuid: string; name: string; description?: string; color?: string; icon?: string }) =>
     apiClient.post<Space>(`/workspaces/${body.workspaceUuid}/spaces`, body),

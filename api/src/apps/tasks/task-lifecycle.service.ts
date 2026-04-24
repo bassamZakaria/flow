@@ -149,6 +149,28 @@ export class TaskLifecycleService {
       }
     }
 
+    // Reset downstream steps on a backward move so later phases don't stay
+    // COMPLETED when we re-enter an earlier phase. Only touch rows that
+    // belong to the current attempt for their phase (preserving prior-
+    // attempt history) and skip the target itself.
+    if (!movingForward && fromIdx >= 0) {
+      const targetLogicalIdx = LIFECYCLE_STEP_ORDER.indexOf(toStepKey);
+      for (const s of steps) {
+        const rowIdx = LIFECYCLE_STEP_ORDER.indexOf(s.stepKey);
+        if (rowIdx <= targetLogicalIdx) continue;
+        const phase = STEP_TO_PHASE[s.stepKey];
+        const currentAttemptForPhase =
+          phase === PhaseType.Development ? task.currentDevAttempt : 1;
+        if (s.attemptNumber !== currentAttemptForPhase) continue;
+        if (s.status === LifecycleStepStatus.Todo) continue;
+        s.status = LifecycleStepStatus.Todo;
+        s.enteredAt = null;
+        s.completedAt = null;
+        s.timeSpentMinutes = 0;
+        await manager.save(TaskLifecycleStep, s);
+      }
+    }
+
     // Activate the target step
     targetStep!.status = LifecycleStepStatus.Active;
     targetStep!.enteredAt = now;

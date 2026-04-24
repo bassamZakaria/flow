@@ -31,7 +31,7 @@ const NAV: NavItem[] = [
   { to: '/inbox',       label: 'Inbox',           icon: Inbox },
   { to: '/search',      label: 'Search',          icon: Search },
   { to: '/everything',  label: 'Everything',      icon: Globe },
-  { to: '/projects',    label: 'Projects',        icon: FolderOpen },
+  { to: '/projects',    label: 'Spaces',          icon: Layers },
   { to: '/timesheets',  label: 'Timesheets',      icon: Clock, flag: 'timesheetsEnabled' },
   { to: '/squads',      label: 'Squads',          icon: Users2, flag: 'squadsEnabled' },
   { to: '/workload',    label: 'Workload',        icon: Users, flag: 'workloadEnabled' },
@@ -78,6 +78,20 @@ export function Sidebar() {
       </div>
 
       <nav data-cy="main-nav" className="flex-1 overflow-y-auto px-2 py-3" aria-label="Main navigation">
+        {hierarchyData && hierarchyData.spaces.length > 0 && (
+          <div data-cy="sidebar-spaces" className="mb-5">
+            <h3 id="sidebar-heading-spaces" className={SECTION_LABEL}>
+              <Layers size={10} aria-hidden="true" />
+              Spaces
+            </h3>
+            <ul className="space-y-0.5" role="list" aria-labelledby="sidebar-heading-spaces">
+              {hierarchyData.spaces.map((space) => (
+                <SidebarSpaceItem key={space.uuid} space={space} currentPath={location.pathname} />
+              ))}
+            </ul>
+          </div>
+        )}
+
         <ul className="space-y-0.5" role="list">
           {visibleNav.map(({ to, label, icon: Icon }) => {
             const active = location.pathname.startsWith(to);
@@ -120,20 +134,6 @@ export function Sidebar() {
                   </li>
                 );
               })}
-            </ul>
-          </div>
-        )}
-
-        {hierarchyData && hierarchyData.spaces.length > 0 && (
-          <div data-cy="sidebar-spaces" className="mt-5">
-            <h3 id="sidebar-heading-spaces" className={SECTION_LABEL}>
-              <Layers size={10} aria-hidden="true" />
-              Spaces
-            </h3>
-            <ul className="space-y-0.5" role="list" aria-labelledby="sidebar-heading-spaces">
-              {hierarchyData.spaces.map((space) => (
-                <SidebarSpaceItem key={space.uuid} space={space} currentPath={location.pathname} />
-              ))}
             </ul>
           </div>
         )}

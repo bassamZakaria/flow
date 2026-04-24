@@ -1,27 +1,28 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Dialog, DialogFieldLabel } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select, Textarea } from '@/ui/primitives/input';
 import { useCreateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
-import { apiClient } from '@/core/api/client';
+import { useSpaces } from '@/core/hooks/use-spaces';
+import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import {
   LIFECYCLE_STEP_ORDER,
   LifecycleStepKey,
   PENDING_STEPS,
-  ProjectList,
+  PhaseType,
   TaskPriority,
   User,
 } from '@/core/types/domain';
 import { PriorityChip } from '@/ui/components/shared/form-fields';
 import { Avatar } from '@/ui/components/shared/avatar';
-import { useClickOutside } from '@/core/hooks/use-click-outside';
-import { LIFECYCLE_STEP_LABELS } from './lifecycle-labels';
+import { LIFECYCLE_STEP_LABELS, PHASE_LABELS, PHASE_CHIP_TONE } from './lifecycle-labels';
 import { formatDuration, parseDurationToMinutes } from '@/core/utils/formatters';
 
 interface Props {
-  projectUuid: string;
+  projectUuid?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -33,21 +34,71 @@ const WORKING_STEPS: LifecycleStepKey[] = LIFECYCLE_STEP_ORDER.filter(
   (s) => !PENDING_SET.has(s) && s !== LifecycleStepKey.Deployed,
 );
 
-export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
+const STEP_TO_PHASE: Record<LifecycleStepKey, PhaseType> = {
+  [LifecycleStepKey.Research]: PhaseType.Design,
+  [LifecycleStepKey.PendingDesign]: PhaseType.Design,
+  [LifecycleStepKey.Design]: PhaseType.Design,
+  [LifecycleStepKey.PendingDesignReview]: PhaseType.Design,
+  [LifecycleStepKey.DesignReview]: PhaseType.Design,
+  [LifecycleStepKey.PendingFixDesignComments]: PhaseType.Design,
+  [LifecycleStepKey.FixDesignComments]: PhaseType.Design,
+  [LifecycleStepKey.PendingDevelopment]: PhaseType.Development,
+  [LifecycleStepKey.Development]: PhaseType.Development,
+  [LifecycleStepKey.PendingPrReview]: PhaseType.Development,
+  [LifecycleStepKey.PrReview]: PhaseType.Development,
+  [LifecycleStepKey.PendingFixReviewComments]: PhaseType.Development,
+  [LifecycleStepKey.FixReviewComments]: PhaseType.Development,
+  [LifecycleStepKey.PendingDemo]: PhaseType.Demo,
+  [LifecycleStepKey.Demo]: PhaseType.Demo,
+  [LifecycleStepKey.PendingDeployment]: PhaseType.Done,
+  [LifecycleStepKey.Deployed]: PhaseType.Done,
+};
+
+const PHASE_ORDER: PhaseType[] = [PhaseType.Design, PhaseType.Development, PhaseType.Demo, PhaseType.Done];
+
+const GROUPED_WORKING_STEPS: Array<{ phase: PhaseType; steps: LifecycleStepKey[] }> = PHASE_ORDER
+  .map((phase) => ({ phase, steps: WORKING_STEPS.filter((s) => STEP_TO_PHASE[s] === phase) }))
+  .filter((g) => g.steps.length > 0);
+
+export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpenChange }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [type, setType] = useState('TASK');
   const [priority, setPriority] = useState<TaskPriority>(TaskPriority.None);
-  const [listUuid, setListUuid] = useState('');
   const [stepDrafts, setStepDrafts] = useState<Record<string, StepDraft>>({});
+  const [spaceUuid, setSpaceUuid] = useState('');
+  const [projectUuid, setProjectUuid] = useState(initialProjectUuid ?? '');
   const createTask = useCreateTask();
   const { data: usersData } = useUsers();
+  const { workspace } = useCurrentWorkspace();
+  const workspaceUuid = workspace?.uuid;
+  const { data: spacesData } = useSpaces(workspaceUuid);
+  const spaces = spacesData?.items ?? [];
+  const { data: projectsData } = useProjectsForWorkspace(workspaceUuid);
+  const allProjects = projectsData?.items ?? [];
 
-  const { data: lists } = useQuery({
-    queryKey: ['project-lists', projectUuid],
-    queryFn: () => apiClient.get<ProjectList[]>(`/projects/${projectUuid}/lists`),
-    enabled: !!projectUuid,
-  });
+  const spaceIdByUuid = useMemo(() => {
+    const m = new Map<string, number>();
+    spaces.forEach((s) => m.set(s.uuid, s.id));
+    return m;
+  }, [spaces]);
+
+  useEffect(() => {
+    if (!initialProjectUuid || allProjects.length === 0) return;
+    const p = allProjects.find((x) => x.uuid === initialProjectUuid);
+    if (!p) return;
+    setProjectUuid(p.uuid);
+    const space = spaces.find((s) => s.id === p.spaceId);
+    if (space) setSpaceUuid(space.uuid);
+  }, [initialProjectUuid, allProjects, spaces]);
+
+  const projectsForSpace = useMemo(() => {
+    if (!spaceUuid) return [];
+    const sid = spaceIdByUuid.get(spaceUuid);
+    if (sid == null) return [];
+    return allProjects.filter((p) => p.spaceId === sid);
+  }, [allProjects, spaceUuid, spaceIdByUuid]);
+
   const users = usersData?.items ?? [];
   const showLifecycle = type === 'TASK' || type === 'BUG';
 
@@ -56,8 +107,9 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
     setDescription('');
     setType('TASK');
     setPriority(TaskPriority.None);
-    setListUuid('');
     setStepDrafts({});
+    setSpaceUuid('');
+    setProjectUuid(initialProjectUuid ?? '');
   }
 
   function updateStep(key: LifecycleStepKey, patch: Partial<StepDraft>) {
@@ -91,7 +143,7 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || !projectUuid) return;
 
     const lifecycleSteps = showLifecycle
       ? WORKING_STEPS.flatMap((stepKey) => {
@@ -116,19 +168,19 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
       description: description.trim() || undefined,
       type,
       priority,
-      projectListUuid: listUuid || undefined,
       ...(lifecycleSteps && lifecycleSteps.length ? { lifecycleSteps } : {}),
     });
     resetForm();
     onOpenChange(false);
   }
 
-  const canSubmit = !!title.trim() && !createTask.isPending;
+  const canSubmit = !!title.trim() && !!projectUuid && !createTask.isPending;
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      size="lg"
       title="Create task"
       footer={
         <>
@@ -145,6 +197,40 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
       }
     >
       <form id="create-task-form" onSubmit={submit} data-cy="create-task-form" className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <DialogFieldLabel>Space</DialogFieldLabel>
+            <Select
+              data-cy="create-task-space"
+              value={spaceUuid}
+              onChange={(e) => {
+                setSpaceUuid(e.target.value);
+                setProjectUuid('');
+              }}
+            >
+              <option value="">Select a space…</option>
+              {spaces.map((s) => (
+                <option key={s.uuid} value={s.uuid}>{s.name}</option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <DialogFieldLabel>Project</DialogFieldLabel>
+            <Select
+              data-cy="create-task-project"
+              value={projectUuid}
+              disabled={!spaceUuid}
+              onChange={(e) => {
+                setProjectUuid(e.target.value);
+              }}
+            >
+              <option value="">{spaceUuid ? 'Select a project…' : 'Pick a space first'}</option>
+              {projectsForSpace.map((p) => (
+                <option key={p.uuid} value={p.uuid}>{p.name}</option>
+              ))}
+            </Select>
+          </div>
+        </div>
         <div>
           <DialogFieldLabel>Title</DialogFieldLabel>
           <Input data-cy="task-title-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="What needs to be done?" autoFocus />
@@ -168,15 +254,6 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
               <PriorityChip value={priority} onChange={setPriority} dataCy="create-task-priority" />
             </div>
           </div>
-          <div className="sm:col-span-2">
-            <DialogFieldLabel>List</DialogFieldLabel>
-            <Select value={listUuid} onChange={(e) => setListUuid(e.target.value)}>
-              <option value="">No list</option>
-              {(lists ?? []).map((l) => (
-                <option key={l.uuid} value={l.uuid}>{l.name}</option>
-              ))}
-            </Select>
-          </div>
         </div>
 
         {showLifecycle && (
@@ -194,7 +271,8 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
                 ariaLabel="Apply assignee to all steps"
               />
               <Input
-                className="h-7 w-24 px-1.5 py-0.5 text-xs"
+                className="h-7 px-1.5 py-0.5 text-xs"
+                style={{ width: '6rem' }}
                 placeholder="5h 30m"
                 onBlur={(e) => {
                   const v = e.target.value.trim();
@@ -210,21 +288,30 @@ export function CreateTaskDialog({ projectUuid, open, onOpenChange }: Props) {
                 title="Formats: 5m, 5h, 5h30m, 1d 2h"
               />
             </div>
-            <div className="max-h-64 space-y-1 overflow-auto rounded-md border border-slate-200 p-1 dark:border-slate-700">
-              {WORKING_STEPS.map((stepKey) => {
-                const draft = stepDrafts[stepKey];
-                return (
-                  <StepRow
-                    key={stepKey}
-                    stepKey={stepKey}
-                    users={users}
-                    assigneeUuid={draft?.assigneeUuid}
-                    estimateText={draft?.estimateText ?? ''}
-                    onAssigneeChange={(uuid) => updateStep(stepKey, { assigneeUuid: uuid })}
-                    onEstimateChange={(text) => updateStep(stepKey, { estimateText: text })}
-                  />
-                );
-              })}
+            <div className="space-y-3 rounded-md border border-slate-200 p-2 dark:border-slate-700">
+              {GROUPED_WORKING_STEPS.map(({ phase, steps }) => (
+                <div key={phase} className="space-y-1">
+                  <div className="flex items-center gap-2 px-1">
+                    <span className={`rounded px-2 py-0.5 text-xs font-medium uppercase tracking-wide ${PHASE_CHIP_TONE[phase]}`}>
+                      {PHASE_LABELS[phase]}
+                    </span>
+                  </div>
+                  {steps.map((stepKey) => {
+                    const draft = stepDrafts[stepKey];
+                    return (
+                      <StepRow
+                        key={stepKey}
+                        stepKey={stepKey}
+                        users={users}
+                        assigneeUuid={draft?.assigneeUuid}
+                        estimateText={draft?.estimateText ?? ''}
+                        onAssigneeChange={(uuid) => updateStep(stepKey, { assigneeUuid: uuid })}
+                        onEstimateChange={(text) => updateStep(stepKey, { estimateText: text })}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -266,7 +353,8 @@ function StepRow({
       <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">{label}</span>
       <Input
         data-cy={`create-task-step-estimate-${stepKey}`}
-        className="h-7 w-24 shrink-0 px-1.5 py-0.5 text-xs"
+        className="h-7 shrink-0 px-1.5 py-0.5 text-xs"
+        style={{ width: '6rem' }}
         value={estimateText}
         onChange={(e) => onEstimateChange(e.target.value)}
         placeholder="Est."
@@ -298,15 +386,50 @@ function StepAssigneePicker({
 }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const containerRef = useClickOutside<HTMLDivElement>(close, open);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   const selected = useMemo(
     () => users.find((u) => u.uuid === selectedUuid),
     [users, selectedUuid],
   );
 
+  useLayoutEffect(() => {
+    if (!open || !buttonRef.current) return;
+    const rect = buttonRef.current.getBoundingClientRect();
+    const WIDTH = 192;
+    const MARGIN = 8;
+    const left = Math.min(
+      Math.max(MARGIN, rect.right - WIDTH),
+      window.innerWidth - WIDTH - MARGIN,
+    );
+    const top = rect.bottom + 4;
+    setPosition({ top, left });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      const t = e.target as Node;
+      if (buttonRef.current?.contains(t)) return;
+      if (popoverRef.current?.contains(t)) return;
+      close();
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') close();
+    }
+    document.addEventListener('mousedown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open, close]);
+
   return (
-    <div className="relative shrink-0" ref={containerRef}>
+    <div className="relative shrink-0">
       <button
+        ref={buttonRef}
         type="button"
         aria-label={ariaLabel}
         data-cy={dataCy}
@@ -325,8 +448,12 @@ function StepAssigneePicker({
           </span>
         )}
       </button>
-      {open && (
-        <div className="absolute right-0 z-50 mt-1 w-48 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+      {open && position && createPortal(
+        <div
+          ref={popoverRef}
+          style={{ position: 'fixed', top: position.top, left: position.left, width: 192 }}
+          className="z-[60] rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+        >
           <ul className="max-h-60 overflow-auto">
             {selected && (
               <li>
@@ -353,7 +480,8 @@ function StepAssigneePicker({
               </li>
             ))}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
