@@ -1,7 +1,8 @@
 import { lazy } from 'react';
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from '@/ui/layouts/app-shell';
 import { LoginPage } from '@/pages/login-page';
+import { AcceptInvitationPage } from '@/pages/accept-invitation-page';
 import { Button } from '@/ui/primitives/button';
 import { ErrorBoundary } from '@/ui/components/shared/error-boundary';
 import { FeatureRoute } from '@/ui/layouts/feature-route';
@@ -29,6 +30,14 @@ const WorkspaceSettingsPermissionsPage = lazy(() => import('@/pages/workspace-se
 const HrRequestsPage = lazy(() => import('@/pages/hr-requests-page').then(m => ({ default: m.HrRequestsPage })));
 const HrCalendarPage = lazy(() => import('@/pages/hr-calendar-page').then(m => ({ default: m.HrCalendarPage })));
 
+function LoginPageWithReturnTo() {
+  // Preserves the current URL so after sign-in the user is routed back to it
+  // (e.g. /invite/:token). LoginPage reads `?returnTo=` for post-login redirect;
+  // when on a protected path, we set it from the current location.
+  const location = useLocation();
+  return <LoginPage defaultReturnTo={location.pathname + location.search} />;
+}
+
 function NotFoundPage() {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
@@ -54,11 +63,17 @@ export function App() {
   }
 
   if (flags.authEnabled && !user) {
-    return <LoginPage />;
+    return (
+      <Routes>
+        <Route path="/invite/:token" element={<AcceptInvitationPage />} />
+        <Route path="*" element={<LoginPageWithReturnTo />} />
+      </Routes>
+    );
   }
 
   return (
     <Routes>
+      <Route path="/invite/:token" element={<AcceptInvitationPage />} />
       <Route element={<AppShell />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
