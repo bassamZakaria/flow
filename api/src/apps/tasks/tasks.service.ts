@@ -206,7 +206,8 @@ export class TasksService {
         await this.lifecycleSync.syncTaskFromSteps(manager, saved.id);
       }
 
-      return saved;
+      // Re-read so the returned task reflects the synced mirror fields.
+      return manager.findOneOrFail(Task, { where: { id: saved.id } });
     });
   }
 
@@ -940,12 +941,15 @@ export class TasksService {
   }
 
   async updateLifecycleStep(stepUuid: string, body: { assigneeUuid?: string; estimatedMinutes?: number }): Promise<TaskLifecycleStep> {
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const step = await manager.findOne(TaskLifecycleStep, { where: { uuid: stepUuid } });
       if (!step) ExceptionUtility.notFound('TaskLifecycleStep', stepUuid);
 
       const oldAssigneeId = step!.assigneeId ?? null;
       const oldEstimate = step!.estimatedMinutes ?? 0;
+
+      const prevTask = await manager.findOneOrFail(Task, { where: { id: step!.taskId } });
+      const prevTaskAssigneeId = prevTask.assigneeId ?? null;
 
       if (body.assigneeUuid !== undefined) {
         const user = await this.usersService.findByUuid(body.assigneeUuid);
@@ -957,6 +961,7 @@ export class TasksService {
       const saved = await manager.save(TaskLifecycleStep, step!);
 
       await this.lifecycleSync.syncTaskFromSteps(manager, step!.taskId);
+      const freshTask = await manager.findOneOrFail(Task, { where: { id: step!.taskId } });
 
       // PR8: log changes when fields actually change.
       const taskRow = await manager.findOne(Task, { where: { id: step!.taskId } });
@@ -983,8 +988,22 @@ export class TasksService {
         });
       }
 
-      return saved;
+      return { saved, freshTask, prevTaskAssigneeId };
     });
+
+    // Notify new task-level assignee (post-commit) when sync flipped it.
+    const { saved, freshTask, prevTaskAssigneeId } = result;
+    if (freshTask.assigneeId && freshTask.assigneeId !== prevTaskAssigneeId) {
+      await this.notifications.notifyMany([freshTask.assigneeId], 'ASSIGNED_TO_ME', {
+        entityType: 'task',
+        entityId: freshTask.id,
+        entityUuid: freshTask.uuid,
+        projectId: freshTask.projectId,
+        payload: { title: freshTask.title },
+      });
+    }
+
+    return saved;
   }
 
   // -----------------------------------------------------------------------
