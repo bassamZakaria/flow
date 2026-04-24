@@ -15,6 +15,7 @@ import { PermissionKey } from '@/common/enums/permission.enums';
 import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
+import { auditContext } from '@/apps/audit/audit-context';
 import { getEnv } from '@/environments';
 import { JwtPayload } from './jwt.util';
 import { REQUIRE_PERMISSION_KEY } from './require-permission.decorator';
@@ -140,6 +141,14 @@ export class WorkspaceScopeGuard implements CanActivate {
     (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceId = workspaceId;
     (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceRole = row.role;
 
+    // Attach workspace context to the AsyncLocalStorage store so services
+    // that emit audit events don't need to thread workspaceUuid through calls.
+    const ctx = auditContext.getStore();
+    if (ctx) {
+      ctx.workspaceId = workspaceId;
+      ctx.workspaceUuid = await this.resolveWorkspaceUuid(workspaceId);
+    }
+
     await this.checkAllowlist(req, row.role as WorkspaceRole);
 
     return true;
@@ -191,6 +200,18 @@ export class WorkspaceScopeGuard implements CanActivate {
 
   private defaultMinRole(method: string): WorkspaceRole {
     return method === 'GET' ? WorkspaceRole.Viewer : WorkspaceRole.Member;
+  }
+
+  private async resolveWorkspaceUuid(workspaceId: number): Promise<string | null> {
+    try {
+      const rows = (await this.dataSource.query(
+        'SELECT uuid FROM workspace WHERE id = ? LIMIT 1',
+        [workspaceId],
+      )) as Array<{ uuid: string }>;
+      return rows[0]?.uuid ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private async resolveUserId(req: Request & { user?: JwtPayload }): Promise<number | null> {
