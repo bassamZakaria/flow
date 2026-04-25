@@ -20,6 +20,7 @@ import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
 import { Spinner } from '@/ui/components/shared/spinner';
+import { InlineTimerButton } from '@/ui/components/shared/inline-timer-button';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/components/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
 import {
@@ -1089,7 +1090,12 @@ function TaskRow({
           </div>
         </td>
         <td className={`px-3 ${cp} font-mono text-xs text-slate-600 dark:text-slate-400`}>
-          {formatTaskNumber(projectKey, task.taskNumber)}
+          <div className="flex items-center gap-1.5">
+            <span onClick={(e) => e.stopPropagation()}>
+              <InlineTimerButton taskUuid={task.uuid} size="xs" />
+            </span>
+            {formatTaskNumber(projectKey, task.taskNumber)}
+          </div>
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
           <div className="flex items-stretch">
