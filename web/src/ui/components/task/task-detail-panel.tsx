@@ -434,6 +434,33 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               </FieldRow>
             </div>
           </div>
+
+          {/* Assignees — union of non-pending lifecycle step assignees */}
+          <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
+            <FieldLabel icon={<Users size={12} />}>Assignees</FieldLabel>
+            <FieldRow>
+              {(() => {
+                const list = task.assignees ?? (task.assignee ? [task.assignee] : []);
+                if (list.length === 0) {
+                  return <span className="text-xs text-slate-400">Assign via lifecycle steps below</span>;
+                }
+                return (
+                  <span className="flex items-center gap-2 flex-wrap">
+                    {list.map((u) => (
+                      <span
+                        key={u.uuid}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                        title={`${u.firstName} ${u.lastName}`}
+                      >
+                        <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                        <span className="truncate max-w-[140px]">{u.firstName} {u.lastName}</span>
+                      </span>
+                    ))}
+                  </span>
+                );
+              })()}
+            </FieldRow>
+          </div>
         </div>
 
         {/* ── Description ── */}
