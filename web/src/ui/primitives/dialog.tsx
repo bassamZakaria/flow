@@ -92,7 +92,7 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md', heade
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm md:items-center md:p-4"
       onClick={() => onOpenChange(false)}
       role="presentation"
       aria-hidden="true"
@@ -102,7 +102,8 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md', heade
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`w-full ${sizes[size]} rounded-lg bg-white shadow-xl dark:bg-slate-800 max-h-[90vh] flex flex-col`}
+        className={`w-full ${sizes[size]} flex flex-col rounded-t-xl bg-white shadow-xl max-h-[92vh] md:max-h-[90vh] md:rounded-lg dark:bg-slate-800`}
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-700 shrink-0">
