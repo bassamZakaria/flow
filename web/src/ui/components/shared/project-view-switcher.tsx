@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Calendar, LayoutGrid, List as ListIcon } from 'lucide-react';
+import { BarChart3, Calendar, LayoutGrid, List as ListIcon, Network } from 'lucide-react';
 
 interface Props {
   projectUuid: string;
@@ -10,6 +10,7 @@ const VIEWS = [
   { key: 'list', label: 'List', icon: ListIcon, path: 'list' },
   { key: 'calendar', label: 'Calendar', icon: Calendar, path: 'calendar' },
   { key: 'gantt', label: 'Gantt', icon: BarChart3, path: 'gantt' },
+  { key: 'mindmap', label: 'Mind Map', icon: Network, path: 'mindmap' },
 ] as const;
 
 /**
