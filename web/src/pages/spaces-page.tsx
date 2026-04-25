@@ -323,9 +323,9 @@ function FolderNode({
         className="flex w-full items-center gap-2 py-2 pl-6 sm:pl-10 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
       >
         {expanded ? (
-          <ChevronDown size={14} className="text-slate-400" />
+          <ChevronDown size={14} className="text-slate-400 dark:text-slate-500" />
         ) : (
-          <ChevronRight size={14} className="text-slate-400" />
+          <ChevronRight size={14} className="text-slate-400 dark:text-slate-500" />
         )}
         {expanded ? (
           <FolderOpen size={14} className="text-amber-500" />
@@ -377,7 +377,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
     <div
       className={`group flex items-center gap-2 py-1.5 pr-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 ${paddingLeft}`}
     >
-      <FileText size={14} className="shrink-0 text-slate-400" />
+      <FileText size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
       <span
         className="h-2.5 w-2.5 rounded-full shrink-0"
         style={{ background: p.color }}

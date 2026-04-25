@@ -55,6 +55,7 @@ export function formatDate(iso: string | null | undefined): string {
 }
 
 export function formatTaskNumber(projectKey: string, taskNumber: number): string {
+  if (!projectKey) return `T-${taskNumber}`;
   return `${projectKey}-${taskNumber}`;
 }
 

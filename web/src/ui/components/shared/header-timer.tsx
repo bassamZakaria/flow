@@ -141,7 +141,7 @@ function StartTimerPopover({
         </div>
         <button
           onClick={onClose}
-          className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700"
+          className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:text-slate-500"
           aria-label="Close"
         >
           <X size={14} />
@@ -149,7 +149,7 @@ function StartTimerPopover({
       </div>
       <div className="p-3">
         <div className="relative">
-          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
             autoFocus
@@ -168,7 +168,7 @@ function StartTimerPopover({
             </div>
           )}
           {query.trim() && isFetching && (
-            <div className="px-2 py-4 text-center text-xs text-slate-400">Searching…</div>
+            <div className="px-2 py-4 text-center text-xs text-slate-400 dark:text-slate-500">Searching…</div>
           )}
           {query.trim() && !isFetching && tasks.length === 0 && (
             <div className="px-2 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
@@ -187,7 +187,7 @@ function StartTimerPopover({
                 <div className="truncate text-sm font-medium text-slate-900 dark:text-white">
                   {t.title}
                 </div>
-                <div className="text-xs text-slate-400">
+                <div className="text-xs text-slate-400 dark:text-slate-500">
                   {t.projectKey}-{t.taskNumber}
                 </div>
               </div>

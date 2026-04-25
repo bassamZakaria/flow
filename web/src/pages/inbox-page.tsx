@@ -37,10 +37,10 @@ function typeIcon(type: NotificationType) {
     case 'COMMENT_ON_WATCHED': return <MessageSquare size={14} className="text-amber-500" />;
     case 'ASSIGNED_TO_ME': return <UserPlus size={14} className="text-purple-500" />;
     case 'STATUS_CHANGED_ON_WATCHED': return <CheckCircle2 size={14} className="text-green-500" />;
-    case 'WATCHER_ADDED': return <Eye size={14} className="text-slate-500" />;
+    case 'WATCHER_ADDED': return <Eye size={14} className="text-slate-500 dark:text-slate-400" />;
     case 'TASK_REMINDER': return <AlarmClock size={14} className="text-rose-500" />;
     case 'TIMER_POMODORO_BREAK': return <Coffee size={14} className="text-orange-500" />;
-    default: return <Activity size={14} className="text-slate-400" />;
+    default: return <Activity size={14} className="text-slate-400 dark:text-slate-500" />;
   }
 }
 
@@ -222,9 +222,14 @@ export function InboxPage() {
                     {body}
                   </Link>
                 ) : (
-                  <div onClick={onClick} className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                  <button
+                    type="button"
+                    onClick={onClick}
+                    aria-label="Mark notification as read"
+                    className="block w-full text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  >
                     {body}
-                  </div>
+                  </button>
                 )}
               </li>
             );

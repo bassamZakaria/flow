@@ -8,15 +8,9 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISSED_KEY = 'pwa-install-dismissed';
-const DISMISSAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function isDismissed(): boolean {
-  const raw = localStorage.getItem(DISMISSED_KEY);
-  if (!raw) return false;
-  // Legacy value: anything other than a numeric timestamp = permanently dismissed.
-  const ts = Number(raw);
-  if (!Number.isFinite(ts) || ts <= 0) return true;
-  return Date.now() - ts < DISMISSAL_TTL_MS;
+  return localStorage.getItem(DISMISSED_KEY) !== null;
 }
 
 export function InstallPrompt() {
@@ -46,7 +40,7 @@ export function InstallPrompt() {
   }
 
   function handleDismiss() {
-    localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+    localStorage.setItem(DISMISSED_KEY, '1');
     setDismissed(true);
   }
 

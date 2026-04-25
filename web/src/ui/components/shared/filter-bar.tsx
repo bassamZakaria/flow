@@ -293,7 +293,7 @@ function SearchControl({ value, onChange }: { value: string; onChange: (v: strin
 
   return (
     <div className="relative h-7 w-44 shrink-0">
-      <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+      <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
       <Input
         ref={inputRef}
         data-search-input
@@ -397,7 +397,7 @@ function AssigneeControl({
             Assignee
           </>
         )}
-        <ChevronDown size={11} className="text-slate-400" />
+        <ChevronDown size={11} className="text-slate-400 dark:text-slate-500" />
       </button>
       {open && (
         <div className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
@@ -517,7 +517,7 @@ function AddFilterControl({
                         onClick={() => setField(k)}
                         className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
                       >
-                        <Icon size={12} className="text-slate-400" />
+                        <Icon size={12} className="text-slate-400 dark:text-slate-500" />
                         <span className="text-slate-900 dark:text-white">
                           {FIELD_OPTIONS[k].label}
                         </span>
@@ -587,7 +587,7 @@ function GroupByControl({
         aria-pressed={active}
       >
         <Group size={12} /> {active ? `Group: ${current.label}` : 'Group'}
-        <ChevronDown size={11} className="text-slate-400" />
+        <ChevronDown size={11} className="text-slate-400 dark:text-slate-500" />
       </button>
       {open && (
         <div className="absolute left-0 top-full z-40 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
@@ -650,7 +650,7 @@ function SortControl({
         >
           <ArrowUpDown size={12} />
           {active ? `Sort: ${current.label}` : 'Sort'}
-          <ChevronDown size={11} className="text-slate-400" />
+          <ChevronDown size={11} className="text-slate-400 dark:text-slate-500" />
         </button>
         {active && (
           <button
