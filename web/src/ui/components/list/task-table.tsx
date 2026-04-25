@@ -602,34 +602,7 @@ export function TaskTable({
                 </div>
               )}
             </div>
-            {/* Assignee dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setBulkDropdown(bulkDropdown === 'assignee' ? null : 'assignee')}
-                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
-              >
-                Set Assignee
-              </button>
-              {bulkDropdown === 'assignee' && (
-                <div className="absolute right-0 top-full mt-1 max-h-48 min-w-[180px] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                  <button
-                    className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                    onClick={() => { handleBulkAction({ assigneeUuid: null }); setBulkDropdown(null); }}
-                  >
-                    Unassigned
-                  </button>
-                  {users.map((u: User) => (
-                    <button
-                      key={u.uuid}
-                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                      onClick={() => { handleBulkAction({ assigneeUuid: u.uuid }); setBulkDropdown(null); }}
-                    >
-                      {u.firstName} {u.lastName}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Assignee bulk-edit removed — assignees are owned by lifecycle steps. */}
             {/* Type */}
             <div className="relative">
               <button
@@ -1236,40 +1209,37 @@ function TaskRow({
         {/* Assignee — inline editable */}
         {vc('assignee') && (
         <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
-          {editingField === 'assignee' ? (
-            <select
-              autoFocus
-              value={task.assignee?.uuid ?? ''}
-              onChange={(e) => handleInlineChange('assigneeUuid', e.target.value)}
-              onBlur={() => setEditingField(null)}
-              onKeyDown={(e) => { if (e.key === 'Escape') setEditingField(null); }}
-              className="h-7 w-full rounded border border-slate-300 bg-white px-1 text-xs focus:outline-none focus:ring-2 focus:ring-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option value="">Unassigned</option>
-              {users.map((u: User) => (
-                <option key={u.uuid} value={u.uuid}>{u.firstName} {u.lastName}</option>
-              ))}
-            </select>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                className="cursor-pointer rounded px-1.5 py-0.5 -mx-1.5 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 dark:hover:bg-slate-700/50"
-                onClick={() => setEditingField('assignee')}
-                title="Click to change assignee"
+          {(() => {
+            const list = task.assignees ?? (task.assignee ? [task.assignee] : []);
+            if (list.length === 0) return <span className="text-xs text-slate-400">--</span>;
+            return (
+              <span
+                className="flex items-center gap-1.5"
+                title={list.map((u) => `${u.firstName} ${u.lastName}`).join(', ')}
               >
-                {task.assignee ? (
-                  <span className="flex items-center gap-1.5">
-                    <Avatar name={`${task.assignee.firstName} ${task.assignee.lastName}`} size="sm" />
-                    <span className="text-xs text-slate-600 dark:text-slate-400">{task.assignee.firstName}</span>
+                <span className="flex -space-x-1.5 shrink-0">
+                  {list.slice(0, 3).map((u) => (
+                    <Avatar
+                      key={u.uuid}
+                      name={`${u.firstName} ${u.lastName}`}
+                      src={u.avatarUrl}
+                      size="sm"
+                    />
+                  ))}
+                  {list.length > 3 && (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                      +{list.length - 3}
+                    </span>
+                  )}
+                </span>
+                {list.length === 1 && (
+                  <span className="text-xs text-slate-600 dark:text-slate-400">
+                    {list[0].firstName}
                   </span>
-                ) : (
-                  <span className="text-xs text-slate-400">--</span>
                 )}
-              </button>
-              {showSpinnerFor('assignee') && <Spinner size="sm" />}
-            </div>
-          )}
+              </span>
+            );
+          })()}
         </td>
         )}
 
