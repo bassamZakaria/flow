@@ -1,12 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, Play, Search, Square, X } from 'lucide-react';
+import { Clock, Hourglass, Play, Search, Square, X } from 'lucide-react';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useUsers } from '@/core/hooks/use-users';
+import {
+  formatCountdown,
+  POMODORO_DONE_EVENT,
+  readFocusPref,
+  usePomodoro,
+  writeFocusPref,
+} from '@/core/hooks/use-pomodoro';
 
 function elapsedLabel(startIso: string): string {
   const start = new Date(startIso).getTime();
@@ -21,11 +28,12 @@ function elapsedLabel(startIso: string): string {
 
 export function HeaderTimer() {
   const { user } = useAuth();
-  const authUuid = (user as any)?.uuid as string | undefined;
+  const authUuid = (user as { uuid?: string } | null)?.uuid;
   const { data: usersData } = useUsers();
   const userUuid = authUuid ?? usersData?.items?.[0]?.uuid;
   const { data: running } = useRunningTimer(userUuid);
   const stopTimer = useStopTimer();
+  const pomodoro = usePomodoro();
 
   const [tick, setTick] = useState(0);
   const [popoverOpen, setPopoverOpen] = useState(false);
@@ -36,6 +44,22 @@ export function HeaderTimer() {
     const id = window.setInterval(() => setTick((t) => t + 1), 1000);
     return () => window.clearInterval(id);
   }, [running]);
+
+  // Auto-stop the running timer when a focus countdown finishes.
+  useEffect(() => {
+    function onDone() {
+      if (running) stopTimer.mutate(running.uuid);
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('Focus session done', { body: 'Timer stopped — take a break ☕' });
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    window.addEventListener(POMODORO_DONE_EVENT, onDone);
+    return () => window.removeEventListener(POMODORO_DONE_EVENT, onDone);
+  }, [running, stopTimer]);
 
   useEffect(() => {
     if (!popoverOpen) return;
@@ -49,6 +73,7 @@ export function HeaderTimer() {
   }, [popoverOpen]);
 
   if (running) {
+    const focusActive = pomodoro.running && pomodoro.taskUuid === running.task?.uuid;
     return (
       <div className="flex items-center gap-1 rounded-md border border-red-200 bg-red-50 pl-2.5 pr-1 py-1 dark:border-red-900/50 dark:bg-red-950/30">
         <span className="relative flex h-2 w-2 shrink-0">
@@ -68,8 +93,21 @@ export function HeaderTimer() {
             {running.task?.title ?? 'Task'}
           </span>
         </Link>
+        {focusActive && (
+          <span
+            className="ml-1 inline-flex shrink-0 items-center gap-1 rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+            title={`Focus session — ${formatCountdown(pomodoro.remainingMs)} left`}
+            data-cy="focus-countdown"
+          >
+            <Hourglass size={10} />
+            {formatCountdown(pomodoro.remainingMs)}
+          </span>
+        )}
         <button
-          onClick={() => stopTimer.mutate(running.uuid)}
+          onClick={() => {
+            stopTimer.mutate(running.uuid);
+            pomodoro.stop();
+          }}
           disabled={stopTimer.isPending}
           className="ml-1 rounded p-1 text-red-600 hover:bg-red-100 dark:text-red-400 dark:hover:bg-red-900/40"
           title="Stop timer"
@@ -77,7 +115,6 @@ export function HeaderTimer() {
         >
           <Square size={12} className="fill-current" />
         </button>
-        {/* Hidden element forces re-render each second */}
         <span className="sr-only">{tick}</span>
       </div>
     );
@@ -112,6 +149,10 @@ function StartTimerPopover({
   const debouncedQuery = useDebounce(query, 200);
   const startTimer = useStartTimer();
   const navigate = useNavigate();
+  const pomodoro = usePomodoro();
+  const initialPref = readFocusPref();
+  const [focusOn, setFocusOn] = useState(initialPref.enabled);
+  const [focusMin, setFocusMin] = useState<string>(String(initialPref.durationMinutes));
 
   const { data, isFetching } = useQuery({
     queryKey: ['header-timer-search', debouncedQuery],
@@ -121,12 +162,20 @@ function StartTimerPopover({
 
   const tasks = data?.tasks ?? [];
 
-  const handleStart = (taskUuid: string) => {
+  const handleStart = (taskUuid: string, taskTitle: string) => {
     if (!userUuid) return;
+    const dur = Math.max(1, Math.min(120, Number(focusMin) || 25));
+    writeFocusPref({ enabled: focusOn, durationMinutes: dur });
     startTimer.mutate(
       { taskUuid, userUuid },
       {
         onSuccess: () => {
+          if (focusOn) {
+            pomodoro.start(dur, { label: taskTitle, taskUuid });
+            if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+              Notification.requestPermission().catch(() => undefined);
+            }
+          }
           onClose();
         },
       },
@@ -161,6 +210,34 @@ function StartTimerPopover({
           />
         </div>
 
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900/40">
+          <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-slate-700 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={focusOn}
+              onChange={(e) => setFocusOn(e.target.checked)}
+              data-cy="focus-toggle"
+              className="rounded border-slate-300 dark:border-slate-600"
+            />
+            <Hourglass size={12} className="text-emerald-600 dark:text-emerald-400" />
+            Focus session
+          </label>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 text-slate-500 dark:text-slate-400">
+            <input
+              type="number"
+              min={1}
+              max={120}
+              value={focusMin}
+              onChange={(e) => setFocusMin(e.target.value)}
+              disabled={!focusOn}
+              data-cy="focus-duration"
+              aria-label="Focus session duration in minutes"
+              className="h-6 w-12 rounded border border-slate-200 bg-white px-1.5 text-right text-xs disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+            />
+            <span>min</span>
+          </div>
+        </div>
+
         <div className="mt-2 max-h-72 overflow-y-auto">
           {!query.trim() && (
             <div className="px-2 py-6 text-center text-xs text-slate-400 dark:text-slate-500">
@@ -178,11 +255,15 @@ function StartTimerPopover({
           {tasks.map((t) => (
             <button
               key={t.uuid}
-              onClick={() => handleStart(t.uuid)}
+              onClick={() => handleStart(t.uuid, t.title)}
               disabled={startTimer.isPending || !userUuid}
               className="flex w-full items-start gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-700/50"
             >
-              <Play size={12} className="mt-1 shrink-0 text-brand-500" />
+              {focusOn ? (
+                <Hourglass size={12} className="mt-1 shrink-0 text-emerald-500" />
+              ) : (
+                <Play size={12} className="mt-1 shrink-0 text-brand-500" />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-slate-900 dark:text-white">
                   {t.title}
