@@ -302,13 +302,13 @@ export function WorkloadPage() {
                 </span>
 
                 {/* Avatar + name */}
-                <div className="flex items-center gap-3 min-w-[160px]">
+                <div className="flex min-w-0 flex-1 items-center gap-3 sm:min-w-[160px] sm:flex-none">
                   <Avatar
                     name={`${wl.user.firstName} ${wl.user.lastName}`}
                     src={wl.user.avatarUrl}
                     size="md"
                   />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium text-slate-900 dark:text-white">
                       {wl.user.firstName} {wl.user.lastName}
                     </div>

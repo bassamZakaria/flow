@@ -48,7 +48,29 @@ export function SearchPage() {
       </div>
 
       {debounced.trim().length < 2 ? (
-        <p className="text-sm text-slate-400 dark:text-slate-500">Type at least 2 characters to search.</p>
+        <div className="space-y-3">
+          <p className="text-sm text-slate-400 dark:text-slate-500">Type at least 2 characters to search.</p>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/everything?assignee=me&status=open"
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
+            >
+              My open tasks
+            </Link>
+            <Link
+              to="/inbox?tab=mentions"
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
+            >
+              Mentioned me
+            </Link>
+            <Link
+              to="/everything?dueWithin=7"
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
+            >
+              Due this week
+            </Link>
+          </div>
+        </div>
       ) : total === 0 && !isFetching ? (
         <p className="text-sm text-slate-400 dark:text-slate-500">No matches for "{debounced}".</p>
       ) : (

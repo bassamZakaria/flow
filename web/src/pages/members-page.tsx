@@ -152,7 +152,7 @@ export function MembersPage() {
 
           <div className="space-y-2">
             {filteredMembers.map((member: WorkspaceMember) => (
-              <Card key={member.uuid} className="flex items-center gap-3 p-3">
+              <Card key={member.uuid} className="flex flex-wrap items-center gap-3 p-3">
                 <Avatar
                   name={`${member.user.firstName} ${member.user.lastName}`}
                   src={member.user.avatarUrl}

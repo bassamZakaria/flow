@@ -28,7 +28,7 @@ const variants: Record<Variant, string> = {
 // touch-first CTAs.
 const sizes: Record<Size, string> = {
   sm: 'h-8 px-2.5 text-xs sm:h-7',
-  md: 'h-9 px-3.5 text-sm',
+  md: 'min-h-[44px] px-3.5 text-sm md:min-h-0 md:h-9',
   lg: 'h-11 px-5 text-sm',
 };
 

@@ -96,7 +96,7 @@ function KpiTile({ label, value, sub, icon: Icon, tone = 'default', delta, delta
   })();
 
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm md:py-2.5 dark:border-slate-700 dark:bg-slate-800">
       <div className={clsx('mt-0.5 shrink-0', toneClasses[tone])}>
         <Icon size={15} />
       </div>
