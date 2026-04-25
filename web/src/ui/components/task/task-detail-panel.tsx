@@ -406,12 +406,16 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           {/* Estimate + Tracked — two columns */}
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
-              <FieldLabel icon={<Hourglass size={12} />}>Estimate</FieldLabel>
+              <FieldLabel
+                icon={<Hourglass size={12} />}
+                title="Sum of non-pending lifecycle step estimates"
+              >
+                Estimate
+              </FieldLabel>
               <FieldRow>
                 <span data-cy="task-estimate-total" className="font-medium text-slate-700 dark:text-slate-200">
                   {formatDuration(displayedEstimate)}
                 </span>
-                <span className="ml-2 text-xs text-slate-400">(lifecycle sum)</span>
               </FieldRow>
             </div>
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">

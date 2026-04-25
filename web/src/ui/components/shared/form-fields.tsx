@@ -10,9 +10,9 @@ import { Select, Input } from '@/ui/primitives/input';
 // detail panel. Use a parent `grid-cols-[<label>px_1fr]` wrapper to align them.
 // -----------------------------------------------------------------------------
 
-export function FieldLabel({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
+export function FieldLabel({ icon, children, title }: { icon?: ReactNode; children: ReactNode; title?: string }) {
   return (
-    <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+    <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400" title={title}>
       {icon && <span className="text-slate-400 dark:text-slate-500">{icon}</span>}
       <span>{children}</span>
     </div>

@@ -750,7 +750,7 @@ function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit
     }
   }, [open, projects]);
 
-  const { data: projectTasksData } = useTasksForProject(projectUuid || undefined, { pageSize: 200 });
+  const { data: projectTasksData } = useTasksForProject(projectUuid || undefined, { pageSize: 100 });
   const projectTasks = projectTasksData?.items ?? [];
 
   const canSubmit = Boolean(taskUuid && defaultUserUuid && startTime && endTime && new Date(endTime) > new Date(startTime));

@@ -97,6 +97,16 @@ export function InboxPage() {
     pageSize: 50,
   });
   const { data: unread } = useUnreadCount();
+  // Pull a snapshot of unread notifications across all types to compute the
+  // per-tab count badges without a dedicated backend endpoint.
+  const { data: unreadSnapshot } = useNotifications({ unread: true, pageSize: 100 });
+  const tabCounts = useMemo(() => {
+    const counts: Record<string, number> = { all: unread?.count ?? 0 };
+    for (const n of unreadSnapshot?.items ?? []) {
+      counts[n.type] = (counts[n.type] ?? 0) + 1;
+    }
+    return counts;
+  }, [unreadSnapshot, unread]);
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkAllNotificationsRead();
 
@@ -129,6 +139,7 @@ export function InboxPage() {
         <div className="inline-flex gap-0.5 rounded-md bg-slate-100 p-0.5 dark:bg-slate-800">
           {TABS.map((t) => {
             const active = t.id === tab;
+            const count = t.id === 'all' ? tabCounts.all : (t.type ? tabCounts[t.type] ?? 0 : 0);
             return (
               <button
                 key={t.id}
@@ -141,6 +152,11 @@ export function InboxPage() {
                 }
               >
                 {t.label}
+                {count > 0 && (
+                  <span className="ml-1 rounded-full bg-slate-200 px-1.5 text-[10px] font-medium text-slate-700 dark:bg-slate-600 dark:text-slate-100">
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}

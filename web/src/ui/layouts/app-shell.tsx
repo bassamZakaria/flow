@@ -177,7 +177,7 @@ export function AppShell() {
               onClick={() => setShowCommandPalette(true)}
               data-cy="search-button"
               className="group hidden items-center gap-2 rounded-md bg-slate-100 px-3 py-1.5 text-sm text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 sm:flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700/80 dark:hover:text-slate-200"
-              aria-label="Search"
+              aria-label="Search tasks, projects (Cmd+K)"
             >
               <Search size={14} />
               <span>Search tasks, projects…</span>

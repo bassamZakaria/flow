@@ -136,7 +136,7 @@ export function PomodoroWidget() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium ring-1 ring-inset transition-colors ${pillClasses}`}
-        aria-label="Pomodoro timer"
+        aria-label={`Pomodoro timer: ${label}`}
       >
         {phase === 'break' ? <Coffee size={13} /> : <Hourglass size={13} />}
         {label}

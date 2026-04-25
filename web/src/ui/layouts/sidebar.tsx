@@ -42,7 +42,7 @@ const NAV: NavItem[] = [
   { to: '/workload',    label: 'Workload',        icon: Users, flag: 'workloadEnabled' },
   { to: '/standup',     label: 'Daily Standup',   icon: CalendarClock, flag: 'standupEnabled' },
   { to: '/members',     label: 'Members',         icon: Users },
-  { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield },
+  { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield, requiresSettingsView: true },
   { to: '/workspace/settings/audit-log', label: 'Audit log', icon: ScrollText, requiresSettingsView: true },
   { to: '/import',      label: 'Import ClickUp',  icon: Download, flag: 'importEnabled' },
   { to: '/trash',       label: 'Trash',           icon: Trash2 },
@@ -63,7 +63,7 @@ const SUB_LINK_BASE = 'flex items-center gap-2 rounded-md px-3 py-1 text-xs tran
 const SUB_LINK_ACTIVE = 'bg-white/10 text-white font-medium';
 const SUB_LINK_IDLE = 'text-slate-400 hover:bg-white/5 hover:text-slate-100';
 
-const SECTION_LABEL = 'mb-1 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500';
+const SECTION_LABEL = 'mb-1 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400';
 
 export function Sidebar() {
   const location = useLocation();
@@ -176,7 +176,7 @@ export function Sidebar() {
                       <button
                         onClick={() => removeFavorite(fav.path)}
                         data-cy="sidebar-favorite-remove"
-                        className="mr-1 rounded p-0.5 text-slate-500 opacity-0 transition hover:bg-white/5 hover:text-red-400 group-hover:opacity-100"
+                        className="mr-1 rounded p-0.5 text-slate-500 dark:text-slate-400 opacity-0 transition hover:bg-white/5 hover:text-red-400 group-hover:opacity-100"
                         aria-label={`Remove ${fav.label} from favorites`}
                         title={`Remove ${fav.label} from favorites`}
                       >
@@ -216,7 +216,7 @@ export function Sidebar() {
         )}
       </nav>
 
-      <div className="border-t border-slate-800 px-3 py-2 text-[10px] text-slate-500">
+      <div className="border-t border-slate-800 px-3 py-2 text-[10px] text-slate-500 dark:text-slate-400">
         v0.1.0
       </div>
     </aside>
@@ -291,12 +291,12 @@ function SidebarSpaceItem({
         data-cy={`sidebar-space-toggle-${space.uuid}`}
         onClick={() => setExpanded(!expanded)}
         className={clsx(SUB_LINK_BASE, 'w-full font-medium', SUB_LINK_IDLE)}
-        aria-label={`${expanded ? 'Collapse' : 'Expand'} space ${space.name}`}
+        aria-expanded={expanded}
       >
         {expanded ? <ChevronDown size={11} aria-hidden="true" /> : <ChevronRight size={11} aria-hidden="true" />}
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: space.color }} aria-hidden />
         <span className="truncate">{space.name}</span>
-        <span className="ml-auto text-[10px] text-slate-500">{totalProjects}</span>
+        <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">{totalProjects}</span>
       </button>
       {expanded && (
         <ul className="ml-3 space-y-0.5" role="list">
@@ -316,7 +316,7 @@ function SidebarSpaceItem({
             />
           ))}
           {totalProjects === 0 && (
-            <li className="px-3 py-1 text-[10px] text-slate-500">No projects</li>
+            <li className="px-3 py-1 text-[10px] text-slate-500 dark:text-slate-400">No projects</li>
           )}
         </ul>
       )}
@@ -348,7 +348,7 @@ function SidebarFolderItem({
           <FolderClosed size={11} className="shrink-0 text-amber-400" aria-hidden="true" />
         )}
         <span className="truncate">{folder.name}</span>
-        <span className="ml-auto text-[10px] text-slate-500">{folder.projects.length}</span>
+        <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">{folder.projects.length}</span>
       </button>
       {expanded && (
         <ul className="ml-3 space-y-0.5" role="list">
@@ -361,7 +361,7 @@ function SidebarFolderItem({
             />
           ))}
           {folder.projects.length === 0 && (
-            <li className="px-3 py-1 text-[10px] text-slate-500">Empty folder</li>
+            <li className="px-3 py-1 text-[10px] text-slate-500 dark:text-slate-400">Empty folder</li>
           )}
         </ul>
       )}

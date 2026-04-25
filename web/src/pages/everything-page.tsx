@@ -63,7 +63,7 @@ export function EverythingPage() {
   const filters = localConfig.filters;
   const debouncedSearch = useDebounce(filters.q ?? '', 300);
   const { data: tasksData, isLoading } = useTasksForWorkspace(workspaceUuid, {
-    pageSize: 200,
+    pageSize: 100,
     q: debouncedSearch || undefined,
     status: filters.status || undefined,
     priority: filters.priority || undefined,

@@ -197,7 +197,7 @@ export function CalendarPage() {
   const filters = localConfig.filters;
   const debouncedSearch = useDebounce(filters.q ?? '', 300);
   const { data: tasksData } = useTasksForProject(projectUuid, {
-    pageSize: 200,
+    pageSize: 100,
     q: debouncedSearch || undefined,
     status: filters.status || undefined,
     priority: filters.priority || undefined,

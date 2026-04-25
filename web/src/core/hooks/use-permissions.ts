@@ -37,7 +37,10 @@ export function useWorkspacePermissions(
   const { data, isLoading } = usePermissionsMatrix(workspaceUuid);
   const matrix = data?.matrix ?? [];
   const can = (key: PermissionKey): boolean => {
-    if (!currentUserRole) return false;
+    // Dev mode / no membership row: backend WorkspaceScopeGuard short-circuits when
+    // FEATURE_AUTH_ENABLED=false. Mirror that on the frontend so admin-only pages
+    // remain reachable instead of self-403'ing.
+    if (currentUserRole == null) return true;
     if (currentUserRole === WorkspaceRole.Owner) return true;
     const row = matrix.find(
       (r) => r.role === currentUserRole && r.permissionKey === key,
