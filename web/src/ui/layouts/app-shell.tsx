@@ -1,8 +1,9 @@
 import { Suspense, useState, useEffect, useRef } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
-import { Contrast, LogOut, Menu, Moon, Search, Settings, Sun, User, X } from 'lucide-react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Contrast, LogOut, Menu, Moon, MoreVertical, Search, Settings, Sun, User } from 'lucide-react';
 import { Sidebar } from './sidebar';
 import { HealthBadge } from './health-badge';
+import { MobileBottomNav } from './mobile-bottom-nav';
 import { useTheme } from '@/core/hooks/use-theme';
 import { useHotkey } from '@/core/hooks/use-hotkeys';
 import { useAuth } from '@/core/hooks/use-auth';
@@ -19,15 +20,25 @@ import { InstallPrompt } from '@/ui/components/shared/install-prompt';
 export function AppShell() {
   const { theme, toggle, highContrast, toggleHighContrast } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, logout } = useAuth();
   const flags = useFeatureFlags();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
-  const [mobileNav, setMobileNav] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showOverflow, setShowOverflow] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const userMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const userMenuPanelRef = useRef<HTMLDivElement>(null);
+  const overflowRef = useRef<HTMLDivElement>(null);
+
+  // Close drawer/menus on route change
+  useEffect(() => {
+    setDrawerOpen(false);
+    setShowOverflow(false);
+    setShowUserMenu(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!showUserMenu) return;
@@ -39,6 +50,17 @@ export function AppShell() {
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showUserMenu]);
+
+  useEffect(() => {
+    if (!showOverflow) return;
+    function handleClick(e: MouseEvent) {
+      if (overflowRef.current && !overflowRef.current.contains(e.target as Node)) {
+        setShowOverflow(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [showOverflow]);
 
   // User menu: keyboard nav + focus trap + focus restoration
   useEffect(() => {
@@ -52,7 +74,6 @@ export function AppShell() {
       );
     }
 
-    // Focus first item on open
     const items = getMenuItems();
     items[0]?.focus();
 
@@ -79,7 +100,6 @@ export function AppShell() {
         e.preventDefault();
         menuItems[menuItems.length - 1]?.focus();
       } else if (e.key === 'Tab') {
-        // trap focus inside the menu
         e.preventDefault();
         const next = e.shiftKey
           ? (currentIndex <= 0 ? menuItems.length - 1 : currentIndex - 1)
@@ -91,7 +111,6 @@ export function AppShell() {
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      // Restore focus to trigger on close
       userMenuTriggerRef.current?.focus();
     };
   }, [showUserMenu]);
@@ -108,7 +127,6 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Global keyboard shortcuts — Navigation
   useHotkey('?', () => setShowShortcuts(true), { description: 'Show keyboard shortcuts' });
   useHotkey('d', () => toggle(), { shift: true, description: 'Toggle dark/light mode' });
   useHotkey('g', () => navigate('/dashboard'), { shift: true, description: 'Go to Dashboard' });
@@ -120,7 +138,6 @@ export function AppShell() {
   useHotkey('i', () => navigate('/import'), { shift: true, description: 'Go to Import' });
   useHotkey('u', () => navigate('/profile'), { shift: true, description: 'Go to Profile' });
 
-  // Global — Actions
   useHotkey('f', () => {
     const input = document.querySelector<HTMLInputElement>('[data-search-input]');
     if (input) { input.focus(); input.select(); }
@@ -129,7 +146,6 @@ export function AppShell() {
 
   return (
     <div className="flex h-full bg-slate-50 dark:bg-slate-950">
-      {/* Skip to content (keyboard/screen reader) */}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[200] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
@@ -142,33 +158,36 @@ export function AppShell() {
         <Sidebar />
       </div>
 
-      {/* Mobile sidebar overlay */}
-      {mobileNav && (
-        <div className="fixed inset-0 z-40 flex md:hidden" role="presentation">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setMobileNav(false)} />
-          <div className="relative z-50 w-60">
-            <Sidebar />
-          </div>
-          <button
-            className="absolute right-4 top-4 z-50 rounded-md bg-slate-800 p-2.5 text-white"
-            onClick={() => setMobileNav(false)}
-            aria-label="Close navigation"
-          >
-            <X size={20} />
-          </button>
-        </div>
-      )}
+      {/* Mobile drawer backdrop */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/40 transition-opacity md:hidden ${
+          drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden="true"
+      />
+      {/* Mobile drawer */}
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-72 transform transition-transform duration-200 md:hidden ${
+          drawerOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation"
+      >
+        <Sidebar />
+      </div>
 
       <div className="flex flex-1 flex-col overflow-hidden">
         <header
-          className="flex h-14 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-800 dark:bg-slate-900"
+          className="flex min-h-[56px] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3 md:h-14 md:min-h-0 md:px-6 dark:border-slate-800 dark:bg-slate-900"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
           role="banner"
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 md:gap-3">
             <button
-              className="-ml-1 rounded-md p-2.5 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
-              onClick={() => setMobileNav(true)}
+              className="-ml-1 flex h-11 w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+              onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
             >
               <Menu size={22} />
@@ -185,16 +204,16 @@ export function AppShell() {
             </button>
             <button
               onClick={() => setShowCommandPalette(true)}
-              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 sm:hidden dark:text-slate-400 dark:hover:bg-slate-800"
+              className="flex h-11 w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 sm:hidden dark:text-slate-400 dark:hover:bg-slate-800"
               aria-label="Search"
             >
-              <Search size={18} />
+              <Search size={20} />
             </button>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={() => setShowShortcuts(true)}
-              className="hidden rounded-md p-2 text-slate-500 hover:bg-slate-100 sm:block dark:text-slate-400 dark:hover:bg-slate-800"
+              className="hidden rounded-md p-2 text-slate-500 hover:bg-slate-100 md:block dark:text-slate-400 dark:hover:bg-slate-800"
               aria-label="Keyboard shortcuts"
               title="Keyboard shortcuts (?)"
             >
@@ -203,11 +222,13 @@ export function AppShell() {
             <HeaderTimer />
             <PomodoroWidget />
             <NotificationInbox />
-            <div className="mx-1 h-5 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
+            <div className="mx-1 hidden h-5 w-px bg-slate-200 md:block dark:bg-slate-700" aria-hidden />
+
+            {/* Desktop-only chrome: theme toggle, contrast, health badge */}
             <button
               onClick={toggle}
               data-cy="theme-toggle"
-              className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="hidden rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 md:block dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               title={theme === 'dark' ? 'Switch to light mode (Shift+D)' : 'Switch to dark mode (Shift+D)'}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
@@ -217,7 +238,7 @@ export function AppShell() {
               onClick={toggleHighContrast}
               data-cy="high-contrast-toggle"
               data-pressed={highContrast}
-              className={`rounded-md p-2 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
+              className={`hidden rounded-md p-2 transition-colors hover:bg-slate-100 md:block dark:hover:bg-slate-800 ${
                 highContrast
                   ? 'bg-brand-500/10 text-brand-500 dark:text-brand-400'
                   : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
@@ -228,12 +249,57 @@ export function AppShell() {
             >
               <Contrast size={16} />
             </button>
+
+            {/* Mobile overflow menu */}
+            <div className="relative md:hidden" ref={overflowRef}>
+              <button
+                onClick={() => setShowOverflow((v) => !v)}
+                className="flex h-11 w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                aria-label="More options"
+                aria-haspopup="menu"
+                aria-expanded={showOverflow}
+              >
+                <MoreVertical size={20} />
+              </button>
+              {showOverflow && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg z-50 dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowOverflow(false); toggle(); }}
+                    className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
+                  >
+                    {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                    {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowOverflow(false); toggleHighContrast(); }}
+                    className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
+                  >
+                    <Contrast size={16} />
+                    {highContrast ? 'Disable high contrast' : 'High contrast'}
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowOverflow(false); setShowShortcuts(true); }}
+                    className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
+                  >
+                    <kbd className="font-mono text-xs">?</kbd>
+                    Keyboard shortcuts
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div className="relative" ref={userMenuRef}>
               <button
                 ref={userMenuTriggerRef}
                 onClick={() => setShowUserMenu((v) => !v)}
                 data-cy="user-menu-button"
-                className="rounded-full ring-2 ring-transparent hover:ring-brand-400 transition-shadow focus:outline-none focus:ring-brand-400"
+                className="flex h-11 w-11 items-center justify-center rounded-full ring-2 ring-transparent hover:ring-brand-400 transition-shadow focus:outline-none focus:ring-brand-400 md:h-auto md:w-auto"
                 aria-label="User menu"
                 aria-haspopup="menu"
                 aria-expanded={showUserMenu}
@@ -294,15 +360,19 @@ export function AppShell() {
                 </div>
               )}
             </div>
-            <HealthBadge />
+            <div className="hidden md:block">
+              <HealthBadge />
+            </div>
           </div>
         </header>
-        <main id="main-content" data-cy="main-content" className="flex-1 overflow-auto p-4 md:p-6" role="main" tabIndex={-1}>
+        <main id="main-content" data-cy="main-content" className="flex-1 overflow-auto p-4 pb-20 md:p-6 md:pb-6" role="main" tabIndex={-1}>
           <Suspense fallback={<PageSpinner label="Loading..." />}>
             <Outlet />
           </Suspense>
         </main>
       </div>
+
+      <MobileBottomNav />
 
       <ShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} />
       <CommandPalette open={showCommandPalette} onOpenChange={setShowCommandPalette} />
