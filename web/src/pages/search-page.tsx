@@ -37,7 +37,7 @@ export function SearchPage() {
       <PageHeader breadcrumbs={[{ label: 'Search' }]} />
 
       <div className="relative">
-        <SearchIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <SearchIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
         <Input
           autoFocus
           value={q}
@@ -107,7 +107,7 @@ export function SearchPage() {
                       to={`/list/${p.uuid}`}
                       className="flex items-center gap-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     >
-                      <FolderOpen size={13} className="text-slate-400" />
+                      <FolderOpen size={13} className="text-slate-400 dark:text-slate-500" />
                       <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
                         {p.key}
                       </span>

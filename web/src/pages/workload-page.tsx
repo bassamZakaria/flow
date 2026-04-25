@@ -128,6 +128,7 @@ export function WorkloadPage() {
   const [customFrom, setCustomFrom] = useState<string>(() => isoOffsetDays(todayIsoDate(), -4));
   const [customTo, setCustomTo] = useState<string>(todayIsoDate);
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
+  const [showUnassigned, setShowUnassigned] = useState(false);
 
   const customDays = dateRange === 'custom' ? countBusinessDays(customFrom, customTo) : undefined;
   const customRangeInvalid = dateRange === 'custom' && (!customFrom || !customTo || customFrom > customTo);
@@ -213,9 +214,11 @@ export function WorkloadPage() {
       };
     });
 
+    // Hide users with no tasks unless toggled on
+    const filtered = showUnassigned ? result : result.filter((wl) => wl.tasks.length > 0);
     // Sort by utilization descending
-    return result.sort((a, b) => b.utilization - a.utilization);
-  }, [allTasksData, users, dateRange, customDays]);
+    return filtered.sort((a, b) => b.utilization - a.utilization);
+  }, [allTasksData, users, dateRange, customDays, showUnassigned]);
 
   const capacityHours = getCapacityMinutes(dateRange, customDays) / 60;
 
@@ -259,6 +262,15 @@ export function WorkloadPage() {
                   </div>
                 </>
               )}
+              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                <input
+                  type="checkbox"
+                  checked={showUnassigned}
+                  onChange={(e) => setShowUnassigned(e.target.checked)}
+                  className="rounded border-slate-300 dark:border-slate-600"
+                />
+                Show unassigned
+              </label>
             </>
           }
         />
@@ -297,7 +309,7 @@ export function WorkloadPage() {
                 aria-expanded={isExpanded}
               >
                 {/* Expand icon */}
-                <span className="text-slate-400">
+                <span className="text-slate-400 dark:text-slate-500">
                   {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 </span>
 

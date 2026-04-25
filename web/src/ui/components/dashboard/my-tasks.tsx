@@ -77,7 +77,7 @@ export function MyTasks({ tasks, projects, currentUserId }: MyTasksProps) {
             return (
               <div key={status}>
                 <div className="mb-2 flex items-center gap-2">
-                  <Icon size={14} className="text-slate-400" />
+                  <Icon size={14} className="text-slate-400 dark:text-slate-500" />
                   <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {humanizeStatus(status)}
                   </span>
@@ -92,7 +92,7 @@ export function MyTasks({ tasks, projects, currentUserId }: MyTasksProps) {
                         className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-700/50"
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <span className="shrink-0 font-mono text-xs text-slate-400">
+                          <span className="shrink-0 font-mono text-xs text-slate-400 dark:text-slate-500">
                             {projectKey}-{t.taskNumber}
                           </span>
                           <span className="truncate text-sm text-slate-900 dark:text-slate-100">{t.title}</span>

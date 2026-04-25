@@ -84,7 +84,7 @@ export function GanttPage() {
   }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const scheduled = useMemo(() => {
-    if (!data) return [];
+    if (!data?.steps) return [];
     return data.steps.filter((s) => s.plannedStart && s.plannedFinish);
   }, [data]);
 

@@ -38,7 +38,7 @@ function typeIcon(type: NotificationType) {
     case 'TIMER_POMODORO_BREAK':
       return <Coffee size={14} className="text-orange-500" />;
     default:
-      return <Activity size={14} className="text-slate-400" />;
+      return <Activity size={14} className="text-slate-400 dark:text-slate-500" />;
   }
 }
 

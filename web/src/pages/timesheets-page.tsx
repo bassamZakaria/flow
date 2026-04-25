@@ -298,7 +298,7 @@ export function TimesheetsPage() {
                 <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
                   {formatHours(tsData.grandTotal)}
                 </div>
-                <div className="mt-1 text-xs text-slate-400">
+                <div className="mt-1 text-xs text-slate-400 dark:text-slate-500">
                   {tsData.members.length} member{tsData.members.length !== 1 ? 's' : ''}
                 </div>
               </Card>
@@ -309,7 +309,7 @@ export function TimesheetsPage() {
                 <div className="mt-1 text-2xl font-bold text-brand-500">
                   {formatHours(tsData.members.length > 0 ? Math.round(tsData.grandTotal / 7) : 0)}
                 </div>
-                <div className="mt-1 text-xs text-slate-400">per day</div>
+                <div className="mt-1 text-xs text-slate-400 dark:text-slate-500">per day</div>
               </Card>
               <Card className="p-4">
                 <div className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -318,7 +318,7 @@ export function TimesheetsPage() {
                 <div className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
                   {formatHours(tsData.members.length > 0 ? Math.round(tsData.grandTotal / tsData.members.length) : 0)}
                 </div>
-                <div className="mt-1 text-xs text-slate-400">this week</div>
+                <div className="mt-1 text-xs text-slate-400 dark:text-slate-500">this week</div>
               </Card>
             </div>
           )}
@@ -505,7 +505,7 @@ export function TimesheetsPage() {
                         <td className="py-1.5 pr-3 font-medium text-slate-700 dark:text-slate-300">
                           {formatDuration(e.durationMinutes)}
                         </td>
-                        <td className="py-1.5 text-xs text-slate-400">{e.isManual ? 'Manual' : 'Timer'}</td>
+                        <td className="py-1.5 text-xs text-slate-400 dark:text-slate-500">{e.isManual ? 'Manual' : 'Timer'}</td>
                       </tr>
                     ))}
                     {row.entries.length === 0 && (
@@ -921,7 +921,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
             <div className="truncate text-sm font-medium text-slate-900 dark:text-white">
               {member.firstName} {member.lastName}
             </div>
-            <div className="truncate text-xs text-slate-400">{member.email}</div>
+            <div className="truncate text-xs text-slate-400 dark:text-slate-500">{member.email}</div>
           </div>
         </div>
         {days.map((day) => {
@@ -946,7 +946,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
       {expanded && (
         <div className="border-b border-slate-100 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800/30">
           {member.entries.length === 0 ? (
-            <div className="px-4 py-4 text-center text-xs text-slate-400">No entries</div>
+            <div className="px-4 py-4 text-center text-xs text-slate-400 dark:text-slate-500">No entries</div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-700">
               {member.entries.map((entry) => (
@@ -956,7 +956,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
                   style={{ gridTemplateColumns: '1fr repeat(7, 80px) 90px' }}
                 >
                   <div className="flex items-center gap-2 pl-9">
-                    <FileText size={12} className="shrink-0 text-slate-400" />
+                    <FileText size={12} className="shrink-0 text-slate-400 dark:text-slate-500" />
                     <div className="min-w-0">
                       <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
                         {entry.projectKey && entry.taskNumber
@@ -965,7 +965,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
                         {entry.taskTitle}
                       </span>
                       {entry.description && (
-                        <span className="ml-2 text-xs text-slate-400">{entry.description}</span>
+                        <span className="ml-2 text-xs text-slate-400 dark:text-slate-500">{entry.description}</span>
                       )}
                     </div>
                     <span className={`ml-1 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium ${
@@ -981,7 +981,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
                         deleteEntry.mutate(entry.uuid);
                       }}
                       disabled={deleteEntry.isPending}
-                      className="ml-1 shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400"
+                      className="ml-1 shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 dark:text-slate-500"
                       aria-label="Delete entry"
                     >
                       <Trash2 size={12} />

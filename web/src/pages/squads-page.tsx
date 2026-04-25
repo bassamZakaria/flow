@@ -183,7 +183,7 @@ function SquadCard({
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
-        <span className="text-slate-400">
+        <span className="text-slate-400 dark:text-slate-500">
           {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </span>
         <div
@@ -220,14 +220,14 @@ function SquadCard({
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <button
             onClick={() => onEdit(squad)}
-            className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300 transition-colors"
+            className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300 transition-colors dark:text-slate-500"
             aria-label="Edit squad"
           >
             <Edit2 size={14} />
           </button>
           <button
             onClick={() => onDelete(squad)}
-            className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors"
+            className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors dark:text-slate-500"
             aria-label="Delete squad"
           >
             <Trash2 size={14} />
@@ -242,7 +242,7 @@ function SquadCard({
           <div className="flex items-center gap-2 px-4 pt-3 pb-2">
             {members.length > 3 && (
               <div className="relative flex-1 max-w-xs">
-                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                 <input
                   type="text"
                   value={memberSearch}
@@ -317,7 +317,7 @@ function SquadCard({
                       <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={() => handleToggleRole(m)}
-                          className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-amber-600 dark:hover:bg-slate-600 dark:hover:text-amber-400 transition-colors"
+                          className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-amber-600 dark:hover:bg-slate-600 dark:hover:text-amber-400 transition-colors dark:text-slate-500"
                           title={m.role === SquadRole.Lead ? 'Demote to member' : 'Promote to lead'}
                         >
                           <Crown size={13} />
@@ -328,7 +328,7 @@ function SquadCard({
                               setMoveTarget({ member: m, open: true });
                               setMoveToSquadUuid('');
                             }}
-                            className="rounded p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20 dark:hover:text-blue-400 transition-colors"
+                            className="rounded p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20 dark:hover:text-blue-400 transition-colors dark:text-slate-500"
                             title="Move to another squad"
                           >
                             <ArrowRightLeft size={13} />
@@ -336,7 +336,7 @@ function SquadCard({
                         )}
                         <button
                           onClick={() => handleRemoveMember(m)}
-                          className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors"
+                          className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors dark:text-slate-500"
                           title="Remove from squad"
                         >
                           <UserMinus size={13} />
@@ -457,7 +457,7 @@ function SquadCard({
                   {squad.name.charAt(0)}
                 </div>
                 <span className="text-sm text-slate-600 dark:text-slate-400">{squad.name}</span>
-                <ArrowRightLeft size={14} className="text-slate-400 mx-1" />
+                <ArrowRightLeft size={14} className="text-slate-400 mx-1 dark:text-slate-500" />
                 <span className="text-sm font-medium text-slate-900 dark:text-white">
                   {moveToSquadUuid
                     ? otherSquads.find((s) => s.uuid === moveToSquadUuid)?.name
@@ -614,9 +614,11 @@ export function SquadsPage() {
         breadcrumbs={[{ label: 'Squads' }]}
         subtitle="Organize your team into squads — move members easily between them"
         primaryAction={
-          <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
-            <Plus size={14} /> New Squad
-          </Button>
+          squads.length > 0 ? (
+            <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
+              <Plus size={14} /> New Squad
+            </Button>
+          ) : undefined
         }
       />
 
@@ -652,7 +654,7 @@ export function SquadsPage() {
       {/* Search bar (only if squads exist and list view) */}
       {squads.length > 0 && viewMode === 'list' && (
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
             value={searchQuery}
