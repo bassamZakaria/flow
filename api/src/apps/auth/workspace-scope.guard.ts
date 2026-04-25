@@ -165,7 +165,6 @@ export class WorkspaceScopeGuard implements CanActivate {
     const attempts: Array<{ type: AllowlistResourceType; uuid?: string }> = [
       { type: AllowlistResourceType.Space, uuid: params.spaceUuid },
       { type: AllowlistResourceType.Project, uuid: params.projectUuid },
-      { type: AllowlistResourceType.List, uuid: params.listUuid },
     ];
 
     if (params.uuid && !attempts.some((a) => a.uuid)) {
@@ -175,8 +174,6 @@ export class WorkspaceScopeGuard implements CanActivate {
         attempts.push({ type: AllowlistResourceType.Space, uuid: params.uuid });
       else if (segs.includes('projects'))
         attempts.push({ type: AllowlistResourceType.Project, uuid: params.uuid });
-      else if (segs.includes('lists'))
-        attempts.push({ type: AllowlistResourceType.List, uuid: params.uuid });
     }
 
     for (const a of attempts) {

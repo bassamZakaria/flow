@@ -65,30 +65,4 @@ export class AllowlistsController {
     return { ok: true };
   }
 
-  // -- Lists
-  @Get('lists/:uuid/allowlist')
-  @MinRole(WorkspaceRole.Admin)
-  listList(@Param('uuid') uuid: string) {
-    return this.service
-      .list(AllowlistResourceType.List, uuid)
-      .then((rows) => ({ domains: rows }));
-  }
-
-  @Post('lists/:uuid/allowlist')
-  @MinRole(WorkspaceRole.Admin)
-  @RequirePermission(PermissionKey.SettingsEdit)
-  addList(@Param('uuid') uuid: string, @Body() dto: AddAllowlistDomainDto) {
-    return this.service.add(AllowlistResourceType.List, uuid, dto.domain);
-  }
-
-  @Delete('lists/:uuid/allowlist/:domainUuid')
-  @MinRole(WorkspaceRole.Admin)
-  @RequirePermission(PermissionKey.SettingsEdit)
-  async removeList(
-    @Param('uuid') uuid: string,
-    @Param('domainUuid') domainUuid: string,
-  ) {
-    await this.service.remove(AllowlistResourceType.List, uuid, domainUuid);
-    return { ok: true };
-  }
 }
