@@ -12,7 +12,6 @@ import { ShortcutsDialog } from '@/ui/components/shared/shortcuts-dialog';
 import { CommandPalette } from '@/ui/components/shared/command-palette';
 import { NotificationInbox } from '@/ui/components/shared/notification-inbox';
 import { HeaderTimer } from '@/ui/components/shared/header-timer';
-import { PomodoroWidget } from '@/ui/components/shared/pomodoro-widget';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { InstallPrompt } from '@/ui/components/shared/install-prompt';
@@ -238,9 +237,6 @@ export function AppShell() {
               Me
             </button>
             <HeaderTimer />
-            <div className="hidden md:flex">
-              <PomodoroWidget />
-            </div>
             <NotificationInbox />
             <div className="mx-1 hidden h-5 w-px bg-slate-200 md:block dark:bg-slate-700" aria-hidden />
 
