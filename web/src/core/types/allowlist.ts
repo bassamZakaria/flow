@@ -1,4 +1,4 @@
-export type AllowlistResourceType = 'Space' | 'Project' | 'List';
+export type AllowlistResourceType = 'Space' | 'Project';
 
 export interface AllowlistDomain {
   uuid: string;
