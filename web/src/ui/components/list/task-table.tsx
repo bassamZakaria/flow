@@ -33,6 +33,7 @@ import {
   Hash,
   Layers,
   Link as LinkIcon,
+  Plus,
   Trash2,
   X,
 } from 'lucide-react';
