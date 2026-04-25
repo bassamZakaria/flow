@@ -7,6 +7,7 @@ import {
   MiniMap,
   useNodesState,
   useEdgesState,
+  useReactFlow,
   Handle,
   Position,
   MarkerType,
@@ -104,6 +105,12 @@ function Inner({ tasks, projectKey, onTaskClick }: Props) {
     })),
   });
 
+  // Stable signature of the dep data so the memo doesn't churn on every
+  // render (useQueries returns a fresh array reference each time).
+  const depDataSignature = depQueries
+    .map((q) => (q.data ?? []).map((d) => d.uuid).join(','))
+    .join('|');
+
   const allDeps = useMemo<TaskDependency[]>(() => {
     const seen = new Set<string>();
     const out: TaskDependency[] = [];
@@ -118,7 +125,8 @@ function Inner({ tasks, projectKey, onTaskClick }: Props) {
       }
     }
     return out;
-  }, [depQueries]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [depDataSignature]);
 
   // Map taskId → uuid for dependency edges (deps reference task ids).
   const idToUuid = useMemo(() => {
@@ -179,12 +187,17 @@ function Inner({ tasks, projectKey, onTaskClick }: Props) {
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<TaskNodeData>>(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges);
+  const { fitView } = useReactFlow();
 
   // Re-layout whenever the upstream node/edge sets change.
   useEffect(() => {
     setNodes(layout(initialNodes, initialEdges) as Node<TaskNodeData>[]);
     setEdges(initialEdges);
-  }, [initialNodes, initialEdges, setNodes, setEdges]);
+    // Re-fit on next paint so the freshly laid-out nodes are framed.
+    requestAnimationFrame(() => {
+      fitView({ padding: 0.2, duration: 250 });
+    });
+  }, [initialNodes, initialEdges, setNodes, setEdges, fitView]);
 
   if (tasks.length === 0) {
     return (
