@@ -158,7 +158,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     req: Request & { user?: JwtPayload },
     workspaceRole: WorkspaceRole,
   ): Promise<void> {
-    if (workspaceRole === WorkspaceRole.Owner) return;
+    if (workspaceRole === WorkspaceRole.Owner || workspaceRole === WorkspaceRole.Admin) return;
     const params = (req.params ?? {}) as Record<string, string | undefined>;
     const email = req.user?.email ?? (await this.resolveUserEmail(req));
 
@@ -167,13 +167,20 @@ export class WorkspaceScopeGuard implements CanActivate {
       { type: AllowlistResourceType.Project, uuid: params.projectUuid },
     ];
 
+    const path = req.path ?? req.url ?? '';
+    const segs = path.split('/').filter(Boolean);
     if (params.uuid && !attempts.some((a) => a.uuid)) {
-      const path = req.path ?? req.url ?? '';
-      const segs = path.split('/').filter(Boolean);
       if (segs.includes('spaces'))
         attempts.push({ type: AllowlistResourceType.Space, uuid: params.uuid });
       else if (segs.includes('projects'))
         attempts.push({ type: AllowlistResourceType.Project, uuid: params.uuid });
+    }
+
+    // Resolve the containing space for project/task/board/etc., so a denied
+    // space also denies access to anything underneath it.
+    const ancestorSpaceUuid = await this.resolveContainingSpaceUuid(req, segs);
+    if (ancestorSpaceUuid && !attempts.some((a) => a.type === AllowlistResourceType.Space && a.uuid === ancestorSpaceUuid)) {
+      attempts.push({ type: AllowlistResourceType.Space, uuid: ancestorSpaceUuid });
     }
 
     for (const a of attempts) {
@@ -181,6 +188,42 @@ export class WorkspaceScopeGuard implements CanActivate {
       const allowed = await this.allowlists.isAllowed(a.type, a.uuid, email);
       if (!allowed) throw new NotFoundException();
     }
+  }
+
+  private async resolveContainingSpaceUuid(
+    req: Request,
+    segs: string[],
+  ): Promise<string | null> {
+    const params = (req.params ?? {}) as Record<string, string | undefined>;
+    const body = (req.body ?? {}) as Record<string, string | undefined>;
+    const projectUuid =
+      params.projectUuid ||
+      body.projectUuid ||
+      (params.uuid && segs.includes('projects') ? params.uuid : undefined);
+    if (projectUuid) {
+      try {
+        const rows = (await this.dataSource.query(
+          'SELECT s.uuid FROM project p LEFT JOIN space s ON s.id = p.space_id WHERE p.uuid = ? LIMIT 1',
+          [projectUuid],
+        )) as Array<{ uuid: string | null }>;
+        return rows[0]?.uuid ?? null;
+      } catch { return null; }
+    }
+    const taskUuid =
+      params.taskUuid || (params.uuid && segs.includes('tasks') ? params.uuid : undefined);
+    if (taskUuid) {
+      try {
+        const rows = (await this.dataSource.query(
+          `SELECT s.uuid FROM task t
+             JOIN project p ON p.id = t.project_id
+             LEFT JOIN space s ON s.id = p.space_id
+            WHERE t.uuid = ? LIMIT 1`,
+          [taskUuid],
+        )) as Array<{ uuid: string | null }>;
+        return rows[0]?.uuid ?? null;
+      } catch { return null; }
+    }
+    return null;
   }
 
   private async resolveUserEmail(

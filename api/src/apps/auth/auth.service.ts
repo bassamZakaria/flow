@@ -5,7 +5,6 @@ import { OAuth2Client } from 'google-auth-library';
 import { UsersService } from '../users/users.service';
 import { InvitationsService } from '../invitations/invitations.service';
 import { signJwt, verifyJwt, JwtPayload } from './jwt.util';
-import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { getEnv } from '@/environments';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
@@ -38,17 +37,26 @@ export class AuthService {
 
   /** Look up or create user by email, issue a JWT. No password for MVP. */
   async loginByEmail(email: string): Promise<AuthResult> {
+    const normalized = email.trim().toLowerCase();
+    this.assertDomainAllowed(normalized);
+
     const list = await this.usersService.findAll({
-      q: email,
+      q: normalized,
       page: 1,
       pageSize: 10,
       skip: 0,
       take: 10,
     } as Parameters<UsersService['findAll']>[0]);
-    const user = list.items.find((u) => u.email.toLowerCase() === email.toLowerCase());
+    let user = list.items.find((u) => u.email.toLowerCase() === normalized);
 
     if (!user) {
-      ExceptionUtility.notFound('User', email);
+      const local = normalized.split('@')[0] ?? '';
+      const created = await this.usersService.create({
+        email: normalized,
+        firstName: local || normalized,
+        lastName: '',
+      });
+      user = created as unknown as typeof user;
     }
 
     await this.applyLoginSideEffects(user! as unknown as User);
@@ -59,6 +67,18 @@ export class AuthService {
       metadata: { email: user!.email },
     });
     return this.issueToken(user!);
+  }
+
+  private assertDomainAllowed(email: string): void {
+    const env = getEnv();
+    if (!env.AUTH_ALLOWED_DOMAIN) return;
+    const domain = email.split('@')[1]?.toLowerCase();
+    const allowed = env.AUTH_ALLOWED_DOMAIN.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+    if (!domain || !allowed.includes(domain)) {
+      throw new ForbiddenException(
+        `Email domain @${domain ?? ''} is not allowed. Only ${env.AUTH_ALLOWED_DOMAIN} can sign in.`,
+      );
+    }
   }
 
   /** Verify a Google ID token, enforce domain restriction, find-or-create user. */
@@ -94,13 +114,7 @@ export class AuthService {
       throw new ForbiddenException('Invalid Google token');
     }
 
-    if (env.AUTH_ALLOWED_DOMAIN) {
-      const domain = payload.email.split('@')[1]?.toLowerCase();
-      const allowed = env.AUTH_ALLOWED_DOMAIN.split(',').map((d) => d.trim().toLowerCase());
-      if (!allowed.includes(domain)) {
-        throw new ForbiddenException(`Email domain @${domain} is not allowed. Only ${env.AUTH_ALLOWED_DOMAIN} can sign in.`);
-      }
-    }
+    this.assertDomainAllowed(payload.email);
 
     const user = await this.findOrCreateGoogleUser(payload);
     await this.applyLoginSideEffects(user as unknown as User);
@@ -121,8 +135,18 @@ export class AuthService {
     // Auto-accept pending invitations for this email
     await this.invitations.autoAcceptPendingForUser(user);
 
-    // @acme.test auto-admit as Viewer into workspaces that opt in
-    if (user.email.toLowerCase().endsWith('@acme.test')) {
+    // Auto-admit allowed-domain users into workspaces that opt in.
+    // partner.test defaults to VIEWER (project-scoped via space allowlists),
+    // everyone else defaults to MEMBER.
+    const emailLc = user.email.toLowerCase();
+    const domain = emailLc.split('@')[1] ?? '';
+    const env = getEnv();
+    const allowedDomains = (env.AUTH_ALLOWED_DOMAIN || '')
+      .split(',')
+      .map((d) => d.trim().toLowerCase())
+      .filter(Boolean);
+    if (allowedDomains.length === 0 || allowedDomains.includes(domain)) {
+      const role = domain === 'partner.test' ? WorkspaceRole.Viewer : WorkspaceRole.Member;
       const workspaces = await this.workspaces.find({ where: { autoAdmitAcmeDomain: true } });
       for (const ws of workspaces) {
         const existing = await this.members.findOne({ where: { workspaceId: ws.id, userId: user.id } });
@@ -131,7 +155,7 @@ export class AuthService {
           this.members.create({
             workspaceId: ws.id,
             userId: user.id,
-            role: WorkspaceRole.Viewer,
+            role,
           }),
         );
         await this.audit.log({
@@ -140,7 +164,7 @@ export class AuthService {
           actorUserUuid: user.uuid,
           resourceType: 'Member',
           resourceUuid: user.uuid,
-          metadata: { role: WorkspaceRole.Viewer, reason: '@acme' },
+          metadata: { role, reason: `@${domain}` },
         });
       }
     }

@@ -103,19 +103,52 @@ export class ProjectsService {
       skip: dto.skip,
       take: dto.take,
     });
-    if (caller && caller.role !== WorkspaceRole.Owner) {
-      const allowed = await this.allowlists.filterAllowedUuids(
+    if (caller && caller.role !== WorkspaceRole.Owner && caller.role !== WorkspaceRole.Admin) {
+      const projectAllowed = await this.allowlists.filterAllowedUuids(
         AllowlistResourceType.Project,
         items.map((p) => p.uuid),
         caller.email ?? null,
       );
-      const filtered = items.filter((p) => allowed.has(p.uuid));
+      const spaceUuids = await this.spaceUuidsForProjects(items);
+      const spaceAllowed = await this.allowlists.filterAllowedUuids(
+        AllowlistResourceType.Space,
+        Array.from(new Set(Array.from(spaceUuids.values()).filter(Boolean) as string[])),
+        caller.email ?? null,
+      );
+      const filtered = items.filter((p) => {
+        if (!projectAllowed.has(p.uuid)) return false;
+        const sUuid = spaceUuids.get(p.uuid);
+        if (sUuid && !spaceAllowed.has(sUuid)) return false;
+        return true;
+      });
       return {
         items: filtered,
         meta: { page: dto.page, pageSize: dto.pageSize, total: filtered.length },
       };
     }
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
+  }
+
+  private async spaceUuidsForProjects(
+    projects: Project[],
+  ): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    if (projects.length === 0) return out;
+    const spaceIds = Array.from(
+      new Set(projects.map((p) => p.spaceId).filter((id): id is number => typeof id === 'number')),
+    );
+    const idToUuid = new Map<number, string>();
+    if (spaceIds.length > 0) {
+      const rows = (await this.projectRepo.manager.query(
+        `SELECT id, uuid FROM space WHERE id IN (${spaceIds.map(() => '?').join(',')})`,
+        spaceIds,
+      )) as Array<{ id: number; uuid: string }>;
+      for (const r of rows) idToUuid.set(r.id, r.uuid);
+    }
+    for (const p of projects) {
+      out.set(p.uuid, p.spaceId ? idToUuid.get(p.spaceId) ?? null : null);
+    }
+    return out;
   }
 
   async findByUuid(uuid: string): Promise<Project> {

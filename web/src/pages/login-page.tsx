@@ -37,14 +37,30 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
-  const { login } = useAuth();
+  const { login, loginWithEmail } = useAuth();
   const flags = useFeatureFlags();
   const btnRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [emailValue, setEmailValue] = useState('');
   const initialized = useRef(false);
   const [searchParams] = useSearchParams();
   const returnTo = searchParams.get('returnTo') ?? defaultReturnTo ?? null;
+
+  const goReturnTo = useCallback(() => {
+    if (returnTo) {
+      try {
+        const decoded = decodeURIComponent(returnTo);
+        if (decoded.startsWith('/')) {
+          window.location.assign(decoded);
+          return;
+        }
+      } catch {
+        // ignore malformed returnTo
+      }
+    }
+    window.location.assign('/');
+  }, [returnTo]);
 
   const handleCredentialResponse = useCallback(
     async (response: { credential: string }) => {
@@ -52,17 +68,7 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
       setLoading(true);
       try {
         await login(response.credential);
-        if (returnTo) {
-          try {
-            const decoded = decodeURIComponent(returnTo);
-            if (decoded.startsWith('/')) {
-              window.location.assign(decoded);
-              return;
-            }
-          } catch {
-            // ignore malformed returnTo; fall through to default landing
-          }
-        }
+        goReturnTo();
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Sign-in failed';
         setError(msg);
@@ -70,7 +76,27 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
         setLoading(false);
       }
     },
-    [login, returnTo],
+    [login, goReturnTo],
+  );
+
+  const handleEmailSubmit = useCallback(
+    async (ev: React.FormEvent<HTMLFormElement>) => {
+      ev.preventDefault();
+      const trimmed = emailValue.trim();
+      if (!trimmed) return;
+      setError(null);
+      setLoading(true);
+      try {
+        await loginWithEmail(trimmed);
+        goReturnTo();
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Sign-in failed';
+        setError(msg);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [emailValue, loginWithEmail, goReturnTo],
   );
 
   useEffect(() => {
@@ -117,17 +143,40 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
         </div>
 
         <div className="flex flex-col items-center gap-4">
-          <div ref={btnRef} className="flex justify-center" />
+          {flags.googleClientId && <div ref={btnRef} className="flex justify-center" />}
           {!flags.googleClientId && (
-            <div
-              data-cy="login-not-configured"
-              className="w-full rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
+            <form
+              onSubmit={handleEmailSubmit}
+              className="flex w-full flex-col gap-3"
+              data-cy="login-email-form"
             >
-              Google sign-in is not configured. Set <code>GOOGLE_CLIENT_ID</code> and
-              <code> FEATURE_AUTH_ENABLED=true</code> in <code>api/.env</code>, then restart the API.
-            </div>
+              <label
+                htmlFor="login-email"
+                className="text-xs font-medium text-slate-600 dark:text-slate-300"
+              >
+                Work email
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                required
+                autoFocus
+                autoComplete="email"
+                value={emailValue}
+                onChange={(e) => setEmailValue(e.target.value)}
+                placeholder="you@acme.test"
+                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+              <button
+                type="submit"
+                disabled={loading || !emailValue.trim()}
+                className="w-full whitespace-nowrap rounded-md bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {loading ? 'Signing in…' : 'Continue with email'}
+              </button>
+            </form>
           )}
-          {loading && (
+          {loading && flags.googleClientId && (
             <p className="text-sm text-slate-500 dark:text-slate-400">Signing in...</p>
           )}
           {error && (
