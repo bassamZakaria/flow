@@ -59,6 +59,21 @@ export function TimeSummary() {
   const weekMinutes = computeMinutes(weekEntries);
   const monthMinutes = computeMinutes(monthEntries);
   const runningCount = weekEntries.filter((e) => !e.endTime).length;
+  const isEmpty = !isLoading && weekMinutes === 0 && monthMinutes === 0 && runningCount === 0;
+
+  if (isEmpty) {
+    return (
+      <Card className="p-5">
+        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
+          <Clock size={16} className="text-brand-500" />
+          Time Tracking
+        </div>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          No time logged this week — start a timer.
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <Card className="p-5">

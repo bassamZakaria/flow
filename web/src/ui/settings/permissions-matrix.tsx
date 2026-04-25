@@ -62,6 +62,35 @@ export function PermissionsMatrix({ matrix, isLoading, canEdit, onSave, isSaving
 
   const colCount = 2 + STORED_ROLES.length;
 
+  function handleGridKeyDown(e: React.KeyboardEvent<HTMLTableSectionElement>) {
+    const key = e.key;
+    if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) return;
+    const target = e.target as HTMLElement;
+    if (target.tagName !== 'INPUT') return;
+    const cell = target.closest('td');
+    const row = cell?.parentElement as HTMLTableRowElement | null;
+    const tbody = row?.parentElement as HTMLTableSectionElement | null;
+    if (!cell || !row || !tbody) return;
+    const cells = Array.from(row.children) as HTMLTableCellElement[];
+    const colIndex = cells.indexOf(cell);
+    const rows = Array.from(tbody.querySelectorAll('tr')).filter(
+      (r) => r.querySelector('input[type="checkbox"]'),
+    );
+    const rowIndex = rows.indexOf(row);
+    let nextRow = rowIndex;
+    let nextCol = colIndex;
+    if (key === 'ArrowUp') nextRow = Math.max(0, rowIndex - 1);
+    if (key === 'ArrowDown') nextRow = Math.min(rows.length - 1, rowIndex + 1);
+    if (key === 'ArrowLeft') nextCol = Math.max(1, colIndex - 1);
+    if (key === 'ArrowRight') nextCol = Math.min(cells.length - 1, colIndex + 1);
+    if (nextRow === rowIndex && nextCol === colIndex) return;
+    e.preventDefault();
+    const targetRow = rows[nextRow];
+    const targetCells = Array.from(targetRow.children) as HTMLTableCellElement[];
+    const input = targetCells[nextCol]?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    input?.focus();
+  }
+
   return (
     <div className="space-y-6">
       <div className="overflow-x-auto">
@@ -77,7 +106,7 @@ export function PermissionsMatrix({ matrix, isLoading, canEdit, onSave, isSaving
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody onKeyDown={handleGridKeyDown}>
             {PERMISSION_GROUPS.map((group) => (
               <Fragment key={group.label}>
                 <tr>
