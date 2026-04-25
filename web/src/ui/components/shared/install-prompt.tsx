@@ -51,7 +51,10 @@ export function InstallPrompt() {
   }
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-md rounded-lg border border-slate-200 bg-white p-3 shadow-lg md:left-auto md:right-6 dark:border-slate-700 dark:bg-slate-800">
+    <div
+      className="fixed left-4 right-4 z-50 mx-auto max-w-md rounded-lg border border-slate-200 bg-white p-3 shadow-lg md:left-auto md:right-6 md:bottom-4 dark:border-slate-700 dark:bg-slate-800"
+      style={{ bottom: 'calc(env(safe-area-inset-bottom) + 72px)' }}
+    >
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400">
           <Download size={18} />

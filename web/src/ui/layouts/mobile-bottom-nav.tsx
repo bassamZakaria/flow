@@ -1,12 +1,12 @@
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, Inbox, Layers, LayoutDashboard, User } from 'lucide-react';
+import { CalendarClock, FolderKanban, Inbox, LayoutDashboard, User } from 'lucide-react';
 import clsx from 'clsx';
 
 const ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/inbox', label: 'Inbox', icon: Inbox },
   { to: '/standup', label: 'Standup', icon: CalendarClock },
-  { to: '/projects', label: 'Spaces', icon: Layers },
+  { to: '/projects', label: 'Projects', icon: FolderKanban },
   { to: '/profile', label: 'Profile', icon: User },
 ];
 
