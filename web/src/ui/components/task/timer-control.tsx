@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock, Play, Square } from 'lucide-react';
+import { Clock, Hourglass, Play, Square } from 'lucide-react';
 import { LIFECYCLE_STEP_ORDER, LifecycleStepKey, PENDING_STEPS } from '@/core/types/domain';
 import { humanizeStatus } from '@/core/utils/formatters';
 import { Button } from '@/ui/primitives/button';
 import { Select } from '@/ui/primitives/input';
+import {
+  formatCountdown,
+  readFocusPref,
+  usePomodoro,
+  writeFocusPref,
+} from '@/core/hooks/use-pomodoro';
 
 interface RunningTimer {
   uuid: string;
@@ -48,8 +54,13 @@ export function TimerControl({
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
+  const pomodoro = usePomodoro();
+  const initialPref = readFocusPref();
+  const [focusOn, setFocusOn] = useState(initialPref.enabled);
+  const [focusMin, setFocusMin] = useState<string>(String(initialPref.durationMinutes));
 
   const isRunning = !!runningTimer;
+  const focusActiveOnThis = pomodoro.running && pomodoro.taskUuid === taskUuid;
 
   // Tick every second so the elapsed time updates while running.
   const [, setTick] = useState(0);
@@ -79,12 +90,20 @@ export function TimerControl({
     if (!userUuid || !target) return;
     const isStep = target.startsWith('step:');
     const isCat = target.startsWith('category:');
+    const dur = Math.max(1, Math.min(120, Number(focusMin) || 25));
+    writeFocusPref({ enabled: focusOn, durationMinutes: dur });
     onStart({
       taskUuid,
       userUuid,
       ...(isStep ? { lifecycleStepKey: target.split(':')[1] } : {}),
       ...(isCat ? { category: target.split(':')[1] } : {}),
     });
+    if (focusOn) {
+      pomodoro.start(dur, { taskUuid });
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission().catch(() => undefined);
+      }
+    }
     setOpen(false);
     setTarget('');
   }
@@ -92,6 +111,7 @@ export function TimerControl({
   function handleStop() {
     if (!runningTimer) return;
     onStop(runningTimer.uuid);
+    pomodoro.stop();
     setOpen(false);
   }
 
@@ -116,6 +136,15 @@ export function TimerControl({
               <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500" />
             </span>
             <span className="tabular-nums">{formatElapsed(runningTimer!.startTime)}</span>
+            {focusActiveOnThis && (
+              <span
+                className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                title={`Focus session — ${formatCountdown(pomodoro.remainingMs)} left`}
+              >
+                <Hourglass size={9} />
+                {formatCountdown(pomodoro.remainingMs)}
+              </span>
+            )}
           </>
         ) : (
           <Play size={14} />
@@ -143,6 +172,12 @@ export function TimerControl({
               <div className="rounded-md bg-slate-50 px-2 py-1.5 text-center font-mono text-lg tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
                 {formatElapsed(runningTimer!.startTime)}
               </div>
+              {focusActiveOnThis && (
+                <div className="flex items-center justify-center gap-2 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
+                  <Hourglass size={12} />
+                  Focus ends in <span className="font-mono font-semibold">{formatCountdown(pomodoro.remainingMs)}</span>
+                </div>
+              )}
               <Button
                 data-cy="timer-stop"
                 variant="danger"
@@ -176,6 +211,33 @@ export function TimerControl({
                 <option value="category:SUPPORT">Support</option>
                 <option value="category:DOCUMENTATION">Documentation</option>
               </Select>
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900/40">
+                <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-slate-700 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={focusOn}
+                    onChange={(e) => setFocusOn(e.target.checked)}
+                    data-cy="focus-toggle"
+                    className="rounded border-slate-300 dark:border-slate-600"
+                  />
+                  <Hourglass size={12} className="text-emerald-600 dark:text-emerald-400" />
+                  Focus session
+                </label>
+                <div className="ml-auto flex shrink-0 items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                  <input
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={focusMin}
+                    onChange={(e) => setFocusMin(e.target.value)}
+                    disabled={!focusOn}
+                    data-cy="focus-duration"
+                    aria-label="Focus session duration in minutes"
+                    className="h-6 w-12 rounded border border-slate-200 bg-white px-1.5 text-right text-xs disabled:opacity-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                  <span>min</span>
+                </div>
+              </div>
               <Button
                 data-cy="timer-start"
                 size="sm"
@@ -183,7 +245,8 @@ export function TimerControl({
                 disabled={startPending || !userUuid || !target}
                 onClick={handleStart}
               >
-                <Play size={12} /> Start timer
+                {focusOn ? <Hourglass size={12} /> : <Play size={12} />}
+                {focusOn ? 'Start focus session' : 'Start timer'}
               </Button>
             </div>
           )}
