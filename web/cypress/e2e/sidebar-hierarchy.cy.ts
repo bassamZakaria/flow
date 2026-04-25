@@ -252,15 +252,15 @@ describe('Sidebar Hierarchy', () => {
     it('main nav links are still visible alongside hierarchy', () => {
       cy.get('[data-cy="main-nav"]').within(() => {
         cy.contains('Dashboard').should('exist');
-        cy.contains('Projects').should('exist');
+        cy.contains('Spaces').should('exist');
         cy.contains('Timesheets').should('exist');
         cy.contains('Squads').should('exist');
       });
     });
 
     it('clicking a main nav link still navigates correctly', () => {
-      cy.get('[data-cy="nav-projects"]').click();
-      cy.url().should('include', '/projects');
+      cy.get('[data-cy="nav-spaces"]').click();
+      cy.url().should('include', '/spaces');
     });
   });
 

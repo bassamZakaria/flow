@@ -17,14 +17,14 @@ describe('Gantt Page', () => {
 
   it('renders gantt page with breadcrumbs', () => {
     cy.get('[data-cy="main-content"]').within(() => {
-      cy.contains('Projects').should('be.visible');
+      cy.contains('Spaces').should('be.visible');
       cy.contains('Gantt').should('be.visible');
     });
   });
 
   it('shows project key in breadcrumbs', () => {
     cy.get('[data-cy="main-content"]').within(() => {
-      cy.contains('Projects').should('have.attr', 'href', '/projects');
+      cy.contains('Spaces').should('have.attr', 'href', '/spaces');
     });
   });
 
@@ -122,7 +122,7 @@ describe('Calendar Page', () => {
 
   it('renders calendar page with breadcrumbs', () => {
     cy.get('[data-cy="main-content"]').within(() => {
-      cy.contains('Projects').should('be.visible');
+      cy.contains('Spaces').should('be.visible');
       cy.contains('Calendar').should('be.visible');
     });
   });

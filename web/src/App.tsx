@@ -14,7 +14,7 @@ const InboxPage = lazy(() => import('@/pages/inbox-page').then(m => ({ default: 
 const SearchPage = lazy(() => import('@/pages/search-page').then(m => ({ default: m.SearchPage })));
 const TrashPage = lazy(() => import('@/pages/trash-page').then(m => ({ default: m.TrashPage })));
 const EverythingPage = lazy(() => import('@/pages/everything-page').then(m => ({ default: m.EverythingPage })));
-const ProjectsPage = lazy(() => import('@/pages/projects-page').then(m => ({ default: m.ProjectsPage })));
+const SpacesPage = lazy(() => import('@/pages/spaces-page').then(m => ({ default: m.SpacesPage })));
 const BoardPage = lazy(() => import('@/pages/board-page').then(m => ({ default: m.BoardPage })));
 const ListPage = lazy(() => import('@/pages/list-page').then(m => ({ default: m.ListPage })));
 const GanttPage = lazy(() => import('@/pages/gantt-page').then(m => ({ default: m.GanttPage })));
@@ -84,7 +84,7 @@ export function App() {
         <Route path="/workspace/:workspaceUuid" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
         <Route path="/workspace/:workspaceUuid/v/:viewUuid" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
         <Route path="/everything" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
-        <Route path="/projects" element={<ErrorBoundary><ProjectsPage /></ErrorBoundary>} />
+        <Route path="/spaces" element={<ErrorBoundary><SpacesPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid/v/:viewUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/list/:projectUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />

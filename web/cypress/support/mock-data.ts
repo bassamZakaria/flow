@@ -186,7 +186,7 @@ export const GROUPED_LIFECYCLE = {
 };
 
 /** @deprecated — kept for older tests that haven't migrated to GROUPED_LIFECYCLE */
-export const LIFECYCLE_STEPS = GROUPED_LIFECYCLE.phases.flatMap((p) => p.steps);
+export const LIFECYCLE_STEPS = GROUPED_LIFECYCLE.phases.flatMap((p) => [...p.steps]);
 
 export const COMMENT_1 = {
   id: 1,

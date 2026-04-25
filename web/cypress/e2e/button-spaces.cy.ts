@@ -1,10 +1,10 @@
 /**
- * Projects page — every button works correctly
+ * Spaces page — every button works correctly
  */
-describe('Projects Page Buttons', () => {
+describe('Spaces Page Buttons', () => {
   beforeEach(() => {
     cy.interceptApi();
-    cy.visit('/projects');
+    cy.visit('/spaces');
     cy.waitForApp();
   });
 
@@ -226,7 +226,7 @@ describe('Projects Page Buttons', () => {
   describe('Empty state', () => {
     it('shows create workspace button when no workspace exists', () => {
       cy.intercept('GET', '/api/v1/workspaces', { body: { items: [] } }).as('emptyWs');
-      cy.visit('/projects');
+      cy.visit('/spaces');
       cy.waitForApp();
       cy.wait('@emptyWs');
       cy.contains('button', 'Create workspace').should('be.visible');
@@ -234,7 +234,7 @@ describe('Projects Page Buttons', () => {
 
     it('create workspace button opens dialog', () => {
       cy.intercept('GET', '/api/v1/workspaces', { body: { items: [] } }).as('emptyWs');
-      cy.visit('/projects');
+      cy.visit('/spaces');
       cy.waitForApp();
       cy.wait('@emptyWs');
       cy.contains('button', 'Create workspace').click();

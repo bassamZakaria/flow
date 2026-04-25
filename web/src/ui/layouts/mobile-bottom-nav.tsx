@@ -6,7 +6,7 @@ const ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/inbox', label: 'Inbox', icon: Inbox },
   { to: '/standup', label: 'Standup', icon: CalendarClock },
-  { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/spaces', label: 'Spaces', icon: FolderKanban },
   { to: '/profile', label: 'Profile', icon: User },
 ];
 

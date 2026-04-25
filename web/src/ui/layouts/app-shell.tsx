@@ -130,7 +130,7 @@ export function AppShell() {
   useHotkey('?', () => setShowShortcuts(true), { description: 'Show keyboard shortcuts' });
   useHotkey('d', () => toggle(), { shift: true, description: 'Toggle dark/light mode' });
   useHotkey('g', () => navigate('/dashboard'), { shift: true, description: 'Go to Dashboard' });
-  useHotkey('p', () => navigate('/projects'), { shift: true, description: 'Go to Projects' });
+  useHotkey('p', () => navigate('/spaces'), { shift: true, description: 'Go to Spaces' });
   useHotkey('t', () => navigate('/timesheets'), { shift: true, description: 'Go to Timesheets' });
   useHotkey('w', () => navigate('/workload'), { shift: true, description: 'Go to Workload' });
   useHotkey('s', () => navigate('/standup'), { shift: true, description: 'Go to Standup' });

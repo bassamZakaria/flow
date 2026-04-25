@@ -94,7 +94,7 @@ describe('Gantt Page', () => {
   });
 
   it('renders the gantt page with breadcrumbs', () => {
-    cy.contains('Projects').should('be.visible');
+    cy.contains('Spaces').should('be.visible');
     cy.contains('Gantt').should('be.visible');
   });
 
@@ -121,7 +121,7 @@ describe('Calendar Page', () => {
   });
 
   it('renders the calendar page with breadcrumbs', () => {
-    cy.contains('Projects').should('be.visible');
+    cy.contains('Spaces').should('be.visible');
     cy.contains('Calendar').should('be.visible');
   });
 

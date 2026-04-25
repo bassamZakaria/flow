@@ -114,7 +114,7 @@ export function GanttPage() {
     <div className="space-y-4">
       <PageHeader
         breadcrumbs={[
-          { label: 'Projects', href: '/projects' },
+          { label: 'Spaces', href: '/spaces' },
           { label: project.key, href: `/gantt/${project.uuid}` },
           { label: 'Gantt' },
         ]}

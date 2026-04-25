@@ -54,7 +54,7 @@ export function ImportPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: 'Import from ClickUp' }]}
+        breadcrumbs={[{ label: 'Import ClickUp' }]}
         subtitle="Upload a ClickUp JSON export. Re-importing is safe — Flow will update existing entities by their ClickUp ID."
       />
 

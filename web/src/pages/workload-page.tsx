@@ -222,7 +222,7 @@ export function WorkloadPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: 'Team Workload' }]}
+        breadcrumbs={[{ label: 'Workload' }]}
         subtitle={`Capacity based on ${HOURS_PER_DAY}h/day · ${capacityHours}h total`}
         tools={
             <>

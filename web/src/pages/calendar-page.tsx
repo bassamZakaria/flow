@@ -318,7 +318,7 @@ export function CalendarPage() {
     <div className="flex h-full flex-col">
       <PageHeader
         breadcrumbs={[
-          { label: 'Projects', href: '/projects' },
+          { label: 'Spaces', href: '/spaces' },
           { label: project.key, href: `/calendar/${project.uuid}` },
           { label: 'Calendar' },
         ]}

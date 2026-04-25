@@ -11,7 +11,7 @@ const GROUPS: ShortcutGroup[] = [
     title: 'Navigation',
     items: [
       { keys: { key: 'g', shift: true }, label: 'Go to Dashboard' },
-      { keys: { key: 'p', shift: true }, label: 'Go to Projects' },
+      { keys: { key: 'p', shift: true }, label: 'Go to Spaces' },
       { keys: { key: 't', shift: true }, label: 'Go to Timesheets' },
       { keys: { key: 'w', shift: true }, label: 'Go to Workload' },
       { keys: { key: 's', shift: true }, label: 'Go to Standup' },

@@ -19,7 +19,7 @@ import { stubAllApis, PROJECT } from '../support/mock-data';
 
 const GLOBAL_ROUTES = [
   { name: 'Dashboard', path: '/dashboard' },
-  { name: 'Projects', path: '/projects' },
+  { name: 'Spaces', path: '/spaces' },
   { name: 'Timesheets', path: '/timesheets' },
   { name: 'Squads', path: '/squads' },
   { name: 'Workload', path: '/workload' },

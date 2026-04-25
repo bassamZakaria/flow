@@ -41,7 +41,7 @@ import { PageHeader } from '@/ui/layouts/page-header';
 // Main page
 // ---------------------------------------------------------------------------
 
-export function ProjectsPage() {
+export function SpacesPage() {
   const { data: workspacesData, isLoading } = useWorkspaces();
   const workspaces = workspacesData?.items ?? [];
   const primaryWorkspace = workspaces[0];
@@ -62,7 +62,7 @@ export function ProjectsPage() {
   } | null>(null);
 
   if (isLoading) {
-    return <PageSpinner label="Loading projects..." />;
+    return <PageSpinner label="Loading spaces..." />;
   }
 
   const hasHierarchy = spaces.length > 0;
@@ -70,7 +70,7 @@ export function ProjectsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: 'Projects' }]}
+        breadcrumbs={[{ label: 'Spaces' }]}
         subtitle={
           primaryWorkspace
             ? `Workspace: ${primaryWorkspace.name}`

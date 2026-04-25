@@ -17,8 +17,8 @@ describe('Calendar Page — Full Coverage', () => {
   });
 
   describe('Page layout', () => {
-    it('shows breadcrumbs with Projects and Calendar', () => {
-      cy.contains('Projects').should('be.visible');
+    it('shows breadcrumbs with Spaces and Calendar', () => {
+      cy.contains('Spaces').should('be.visible');
       cy.contains('Calendar').should('be.visible');
     });
 

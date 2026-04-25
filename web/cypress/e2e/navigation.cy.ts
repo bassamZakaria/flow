@@ -13,7 +13,7 @@ describe('Navigation & Sidebar', () => {
     cy.get('[data-cy="sidebar"]').should('be.visible');
     cy.get('[data-cy="main-nav"]').within(() => {
       cy.contains('Dashboard').should('exist');
-      cy.contains('Projects').should('exist');
+      cy.contains('Spaces').should('exist');
       cy.contains('Timesheets').should('exist');
       cy.contains('Squads').should('exist');
       cy.contains('Workload').should('exist');
@@ -24,7 +24,7 @@ describe('Navigation & Sidebar', () => {
 
   it('navigates to each page via sidebar links', () => {
     const pages = [
-      { nav: 'Projects', path: '/projects' },
+      { nav: 'Spaces', path: '/spaces' },
       { nav: 'Timesheets', path: '/timesheets' },
       { nav: 'Squads', path: '/squads' },
       { nav: 'Workload', path: '/workload' },
@@ -40,10 +40,10 @@ describe('Navigation & Sidebar', () => {
 
   it('highlights the active navigation link', () => {
     cy.get('[data-cy="nav-dashboard"]').should('have.attr', 'aria-current', 'page');
-    cy.get('[data-cy="nav-projects"]').should('not.have.attr', 'aria-current');
+    cy.get('[data-cy="nav-spaces"]').should('not.have.attr', 'aria-current');
 
-    cy.navigateTo('Projects');
-    cy.get('[data-cy="nav-projects"]').should('have.attr', 'aria-current', 'page');
+    cy.navigateTo('Spaces');
+    cy.get('[data-cy="nav-spaces"]').should('have.attr', 'aria-current', 'page');
   });
 
   it('shows the header with logo and controls', () => {

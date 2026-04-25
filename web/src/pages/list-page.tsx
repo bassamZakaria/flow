@@ -311,7 +311,7 @@ export function ListPage() {
     <div className="flex h-full flex-col space-y-4">
       <PageHeader
         breadcrumbs={[
-          { label: 'Projects', href: '/projects' },
+          { label: 'Spaces', href: '/spaces' },
           { label: project.key, href: `/list/${project.uuid}` },
           { label: 'List' },
         ]}

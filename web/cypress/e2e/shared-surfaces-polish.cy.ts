@@ -21,7 +21,7 @@ describe('Shared Surfaces Polish — Sidebar + App Shell + Filter Bar + Notifica
       cy.window().then((win) => {
         win.localStorage.setItem(
           'fp-favorites',
-          JSON.stringify([{ label: 'My Board', path: '/projects' }]),
+          JSON.stringify([{ label: 'My Board', path: '/spaces' }]),
         );
       });
       cy.visit('/dashboard');
