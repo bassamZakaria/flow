@@ -27,7 +27,7 @@ describe('Command Palette & Global Features', () => {
       cy.get('[role="dialog"][aria-label="Command palette"]').within(() => {
         cy.contains('Navigation').should('be.visible');
         cy.contains('Dashboard').should('be.visible');
-        cy.contains('Projects').should('be.visible');
+        cy.contains('Spaces').should('be.visible');
         cy.contains('Timesheets').should('be.visible');
       });
     });
@@ -48,9 +48,9 @@ describe('Command Palette & Global Features', () => {
 
     it('navigates to page when selecting a navigation item', () => {
       cy.get('[data-cy="search-button"]').click();
-      cy.get('input[role="combobox"]').type('projects');
-      cy.get('[role="option"]').contains('Projects').click();
-      cy.url().should('include', '/projects');
+      cy.get('input[role="combobox"]').type('spaces');
+      cy.get('[role="option"]').contains('Spaces').click();
+      cy.url().should('include', '/spaces');
     });
 
     it('supports keyboard navigation (arrow keys + enter)', () => {

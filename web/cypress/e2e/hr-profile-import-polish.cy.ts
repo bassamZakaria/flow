@@ -11,6 +11,7 @@
  *   5. Import page surfaces a red summary when the backend returns partial
  *      failures.
  */
+export {};
 
 const pendingRequest = {
   uuid: 'vac-pending',

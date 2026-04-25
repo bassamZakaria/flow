@@ -611,7 +611,7 @@ export function SquadsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: 'Squads & Teams' }]}
+        breadcrumbs={[{ label: 'Squads' }]}
         subtitle="Organize your team into squads — move members easily between them"
         primaryAction={
           <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>

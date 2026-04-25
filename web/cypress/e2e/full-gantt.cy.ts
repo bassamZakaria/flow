@@ -16,8 +16,8 @@ describe('Gantt Page — Full Coverage', () => {
     cy.waitForApp();
   });
 
-  it('renders breadcrumbs with Projects and Gantt', () => {
-    cy.contains('Projects').should('be.visible');
+  it('renders breadcrumbs with Spaces and Gantt', () => {
+    cy.contains('Spaces').should('be.visible');
     cy.contains('Gantt').should('be.visible');
   });
 

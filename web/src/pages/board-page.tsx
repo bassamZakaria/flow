@@ -124,7 +124,7 @@ export function BoardPage() {
     <div className="flex h-full flex-col">
       <PageHeader
         breadcrumbs={[
-          { label: 'Projects', href: '/projects' },
+          { label: 'Spaces', href: '/spaces' },
           { label: project.key, href: `/board/${project.uuid}` },
           { label: 'Board' },
         ]}

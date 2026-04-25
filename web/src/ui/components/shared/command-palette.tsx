@@ -80,12 +80,12 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         onSelect: () => navigate('/dashboard'),
       },
       {
-        id: 'nav-projects',
+        id: 'nav-spaces',
         icon: <FolderOpen size={16} />,
-        title: 'Projects',
-        subtitle: 'Browse all projects',
+        title: 'Spaces',
+        subtitle: 'Browse all spaces',
         section: 'navigation',
-        onSelect: () => navigate('/projects'),
+        onSelect: () => navigate('/spaces'),
       },
       {
         id: 'nav-timesheets',
@@ -134,9 +134,9 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         id: 'action-create-task',
         icon: <Plus size={16} />,
         title: 'Create new task',
-        subtitle: 'Open projects to create a task',
+        subtitle: 'Open spaces to create a task',
         section: 'actions',
-        onSelect: () => navigate('/projects'),
+        onSelect: () => navigate('/spaces'),
       },
     ];
 

@@ -25,7 +25,7 @@ describe('App Shell & Application-Wide Features', () => {
     });
 
     it('Shift+G navigates to dashboard', () => {
-      cy.visit('/projects');
+      cy.visit('/spaces');
       cy.waitForApp();
       cy.get('body').type('{shift}G');
       cy.url().should('include', '/dashboard');
@@ -33,7 +33,7 @@ describe('App Shell & Application-Wide Features', () => {
 
     it('Shift+P navigates to projects', () => {
       cy.get('body').type('{shift}P');
-      cy.url().should('include', '/projects');
+      cy.url().should('include', '/spaces');
     });
 
     it('Shift+T navigates to timesheets', () => {
@@ -72,7 +72,7 @@ describe('App Shell & Application-Wide Features', () => {
         cy.contains('Search & Command').should('be.visible');
         cy.contains('Appearance').should('be.visible');
         cy.contains('Go to Dashboard').should('be.visible');
-        cy.contains('Go to Projects').should('be.visible');
+        cy.contains('Go to Spaces').should('be.visible');
         cy.contains('Toggle dark/light mode').should('be.visible');
       });
     });
@@ -208,8 +208,8 @@ describe('App Shell & Application-Wide Features', () => {
       cy.get('html').should('have.class', 'dark');
 
       // Navigate to projects
-      cy.get('[data-cy="nav-projects"]').click();
-      cy.url().should('include', '/projects');
+      cy.get('[data-cy="nav-spaces"]').click();
+      cy.url().should('include', '/spaces');
       cy.get('html').should('have.class', 'dark');
 
       // Navigate to timesheets
@@ -261,7 +261,7 @@ describe('App Shell & Application-Wide Features', () => {
     it('main content area is visible on all pages', () => {
       cy.get('[data-cy="main-content"]').should('be.visible');
 
-      cy.visit('/projects');
+      cy.visit('/spaces');
       cy.waitForApp();
       cy.get('[data-cy="main-content"]').should('be.visible');
 
@@ -274,11 +274,11 @@ describe('App Shell & Application-Wide Features', () => {
       cy.getFirstProjectUuid().then((uuid) => {
         cy.visit(`/board/${uuid}`);
         cy.waitForApp();
-        cy.contains('Projects').should('be.visible');
+        cy.contains('Spaces').should('be.visible');
 
         cy.visit(`/list/${uuid}`);
         cy.waitForApp();
-        cy.contains('Projects').should('be.visible');
+        cy.contains('Spaces').should('be.visible');
         cy.contains('List').should('be.visible');
       });
     });
@@ -288,7 +288,7 @@ describe('App Shell & Application-Wide Features', () => {
       cy.waitForApp();
       cy.title().should('not.be.empty');
 
-      cy.visit('/projects');
+      cy.visit('/spaces');
       cy.waitForApp();
       cy.title().should('not.be.empty');
     });

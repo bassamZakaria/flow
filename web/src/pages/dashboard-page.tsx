@@ -85,7 +85,7 @@ export function DashboardPage() {
       ) : projects.length === 0 ? (
         <Card className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
           No projects yet &mdash;{' '}
-          <Link className="text-brand-600 underline dark:text-brand-400" to="/projects">
+          <Link className="text-brand-600 underline dark:text-brand-400" to="/spaces">
             create one
           </Link>{' '}
           to see metrics.

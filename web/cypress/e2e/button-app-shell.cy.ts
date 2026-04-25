@@ -103,7 +103,7 @@ describe('App Shell Buttons', () => {
 
   describe('Keyboard shortcut navigation', () => {
     it('Shift+G navigates to dashboard', () => {
-      cy.visit('/projects');
+      cy.visit('/spaces');
       cy.waitForApp();
       cy.get('body').type('{shift}G');
       cy.url().should('include', '/dashboard');
@@ -111,7 +111,7 @@ describe('App Shell Buttons', () => {
 
     it('Shift+P navigates to projects', () => {
       cy.get('body').type('{shift}P');
-      cy.url().should('include', '/projects');
+      cy.url().should('include', '/spaces');
     });
 
     it('Shift+T navigates to timesheets', () => {
@@ -151,7 +151,7 @@ describe('App Shell Buttons', () => {
     it('each nav link navigates to the correct page', () => {
       const pages = [
         { cy: 'nav-dashboard', path: '/dashboard' },
-        { cy: 'nav-projects', path: '/projects' },
+        { cy: 'nav-spaces', path: '/spaces' },
         { cy: 'nav-timesheets', path: '/timesheets' },
         { cy: 'nav-squads', path: '/squads' },
         { cy: 'nav-workload', path: '/workload' },
@@ -168,8 +168,8 @@ describe('App Shell Buttons', () => {
 
     it('active nav link has aria-current="page"', () => {
       cy.get('[data-cy="nav-dashboard"]').should('have.attr', 'aria-current', 'page');
-      cy.get('[data-cy="nav-projects"]').click();
-      cy.get('[data-cy="nav-projects"]').should('have.attr', 'aria-current', 'page');
+      cy.get('[data-cy="nav-spaces"]').click();
+      cy.get('[data-cy="nav-spaces"]').should('have.attr', 'aria-current', 'page');
       cy.get('[data-cy="nav-dashboard"]').should('not.have.attr', 'aria-current');
     });
   });

@@ -15,7 +15,7 @@ describe('List (Table) View', () => {
 
   it('renders the list page with breadcrumbs', () => {
     cy.get('[data-cy="main-content"]').within(() => {
-      cy.contains('Projects').should('be.visible');
+      cy.contains('Spaces').should('be.visible');
       cy.contains('List').should('be.visible');
     });
   });

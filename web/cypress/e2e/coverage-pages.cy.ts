@@ -244,7 +244,7 @@ describe('Import Page — Full API Coverage', () => {
 describe('Projects Page CRUD — Full API Coverage', () => {
   beforeEach(() => {
     stubAllApis();
-    cy.visit('/projects');
+    cy.visit('/spaces');
     cy.get('[data-cy="sidebar"]', { timeout: 15000 }).should('be.visible');
   });
 

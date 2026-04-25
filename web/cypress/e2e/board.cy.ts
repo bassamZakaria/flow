@@ -16,7 +16,7 @@ describe('Board (Kanban) View', () => {
   it('renders the board page with breadcrumbs', () => {
     cy.wait('@board');
     cy.get('[data-cy="main-content"]').within(() => {
-      cy.contains('Projects').should('be.visible');
+      cy.contains('Spaces').should('be.visible');
       cy.contains('Board').should('be.visible');
     });
   });

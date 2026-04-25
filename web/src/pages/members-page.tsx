@@ -66,7 +66,7 @@ export function MembersPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: `Workspace Members (${(members ?? []).length})` }]}
+        breadcrumbs={[{ label: `Members (${(members ?? []).length})` }]}
         primaryAction={
           <Button
             size="sm"

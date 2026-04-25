@@ -36,7 +36,7 @@ const NAV: NavItem[] = [
   { to: '/inbox',       label: 'Inbox',           icon: Inbox },
   { to: '/search',      label: 'Search',          icon: Search },
   { to: '/everything',  label: 'Everything',      icon: Globe },
-  { to: '/projects',    label: 'Spaces',          icon: Layers },
+  { to: '/spaces',      label: 'Spaces',          icon: Layers },
   { to: '/timesheets',  label: 'Timesheets',      icon: Clock, flag: 'timesheetsEnabled' },
   { to: '/squads',      label: 'Squads',          icon: Users2, flag: 'squadsEnabled' },
   { to: '/workload',    label: 'Workload',        icon: Users, flag: 'workloadEnabled' },

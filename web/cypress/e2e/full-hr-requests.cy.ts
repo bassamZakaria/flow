@@ -1,6 +1,7 @@
 /**
  * HR — My Time Off (vacation requests) — full coverage
  */
+export {};
 
 const approvedRequest = {
   uuid: 'vac-approved',
