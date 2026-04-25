@@ -269,7 +269,7 @@ export function TaskTable({
   onRowClick,
   groupBy,
   visibleColumns = ALL_COLUMNS,
-  density = 'comfortable',
+  density = 'compact',
   dndEnabled = false,
   onDropReorder,
   onDropNest,
@@ -290,7 +290,7 @@ export function TaskTable({
   const canDeleteTask = can(PermissionKey.TasksDelete);
 
   const col = (name: string) => visibleColumns.has(name);
-  const cellPy = density === 'compact' ? 'py-1' : 'py-2';
+  const cellPy = density === 'compact' ? 'py-0.5' : 'py-1.5';
   const cellText = density === 'compact' ? 'text-xs' : 'text-sm';
 
   // Multi-select state
@@ -779,6 +779,7 @@ export function TaskTable({
                 <GroupSection
                   key={groupName}
                   label={groupLabel}
+                  groupBy={groupBy!}
                   groupName={groupName}
                   groupValue={rawValue}
                   tasks={groupTasks}
@@ -786,6 +787,7 @@ export function TaskTable({
                   onToggleGroup={() => toggleGroup(groupName)}
                   isDragActive={!!dndState.activeUuid && !!onDropGroup}
                   isDropTarget={dndState.overGroupValue === rawValue}
+                  projectUuid={projectUuid}
                   projectKey={projectKey}
                   expanded={expanded}
                   onToggleExpand={toggle}
@@ -831,7 +833,10 @@ export function TaskTable({
               </td>
             </tr>
           )}
-          {tasks.length === 0 && (
+          {!groups && projectUuid && (
+            <FlatAddTaskRow projectUuid={projectUuid} colCount={visibleColCount} />
+          )}
+          {tasks.length === 0 && !projectUuid && (
             <tr>
               <td colSpan={visibleColCount} className="px-6 py-10 text-center text-sm text-slate-500">
                 No tasks yet
@@ -865,8 +870,81 @@ export function TaskTable({
   );
 }
 
+function FlatAddTaskRow({ projectUuid, colCount }: { projectUuid: string; colCount: number }) {
+  const createTask = useCreateTask();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const submit = () => {
+    if (!title.trim()) {
+      setOpen(false);
+      setTitle('');
+      return;
+    }
+    createTask.mutate({ projectUuid, title: title.trim(), type: 'TASK' } as Parameters<typeof createTask.mutate>[0]);
+    setTitle('');
+  };
+  return (
+    <tr className="border-t border-dashed border-slate-200 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/30">
+      <td colSpan={colCount} className="px-3 py-1">
+        {open ? (
+          <input
+            autoFocus
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); submit(); }
+              else if (e.key === 'Escape') { setOpen(false); setTitle(''); }
+            }}
+            onBlur={() => { if (!title.trim()) setOpen(false); else submit(); }}
+            placeholder="Add task…"
+            className="w-full bg-transparent px-1 py-0.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+            data-cy="flat-add-input"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/50 dark:hover:text-slate-200"
+            data-cy="flat-add-button"
+          >
+            <Plus size={11} /> Add task
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function groupAccentColor(groupBy: string, value: string): string {
+  if (groupBy === 'overallStatus') {
+    if (value === 'DONE') return 'bg-emerald-500';
+    if (value === 'ACTIVE') return 'bg-blue-500';
+    if (value === 'CANCELLED') return 'bg-slate-400';
+    return 'bg-amber-500';
+  }
+  if (groupBy === 'priority') {
+    if (value === 'URGENT') return 'bg-red-500';
+    if (value === 'HIGH') return 'bg-orange-500';
+    if (value === 'MEDIUM') return 'bg-amber-500';
+    if (value === 'LOW') return 'bg-blue-400';
+    return 'bg-slate-400';
+  }
+  return 'bg-slate-400';
+}
+
+function formatMinutesShort(min: number): string {
+  if (!min) return '0h';
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m}m`;
+  if (m === 0) return `${h}h`;
+  return `${h}h ${m}m`;
+}
+
 function GroupSection({
   label,
+  groupBy,
   groupName,
   groupValue,
   tasks,
@@ -874,9 +952,11 @@ function GroupSection({
   onToggleGroup,
   isDragActive,
   isDropTarget,
+  projectUuid,
   ...shared
 }: {
   label: string;
+  groupBy: string;
   groupName: string;
   groupValue: string;
   tasks: Task[];
@@ -884,6 +964,7 @@ function GroupSection({
   onToggleGroup: () => void;
   isDragActive?: boolean;
   isDropTarget?: boolean;
+  projectUuid?: string;
 } & SharedRowProps) {
   const [groupLimit, setGroupLimit] = useState(RENDER_BATCH);
   const visible = tasks.slice(0, groupLimit);
@@ -893,21 +974,48 @@ function GroupSection({
     disabled: !isDragActive,
   });
   const highlight = isDragActive && (isOver || isDropTarget);
+  const sumEstimateMin = tasks.reduce((s, t) => s + (t.estimatedTotalMinutes ?? 0), 0);
+  const accent = groupAccentColor(groupBy, groupValue);
+
+  // Inline add-task row (ClickUp-style "+ Add Task" persistent at the bottom of the group)
+  const createTask = useCreateTask();
+  const [addOpen, setAddOpen] = useState(false);
+  const [addTitle, setAddTitle] = useState('');
+  const submitAdd = () => {
+    if (!projectUuid || !addTitle.trim()) {
+      setAddOpen(false);
+      setAddTitle('');
+      return;
+    }
+    const patch: Record<string, unknown> = { projectUuid, title: addTitle.trim(), type: 'TASK' };
+    if (groupBy === 'overallStatus') patch.overallStatus = groupValue;
+    else if (groupBy === 'priority') patch.priority = groupValue;
+    else if (groupBy === 'type') patch.type = groupValue;
+    createTask.mutate(patch as Parameters<typeof createTask.mutate>[0]);
+    setAddTitle('');
+    // keep open for rapid entry, like ClickUp
+  };
 
   return (
     <>
       <tr
         ref={setNodeRef}
-        className={`cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-900/60 ${
+        className={`sticky top-7 z-10 cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-800 ${
           highlight ? 'ring-2 ring-inset ring-brand-400' : ''
         }`}
         onClick={onToggleGroup}
       >
-        <td colSpan={shared.colCount} className="px-4 py-2">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-            {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-            {label}: {humanizeStatus(groupName)}
-            <span className="font-normal text-slate-400 dark:text-slate-500">({tasks.length})</span>
+        <td colSpan={shared.colCount} className="px-3 py-1.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+            <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${accent}`} aria-hidden />
+            <span className="uppercase tracking-wide">{humanizeStatus(groupName)}</span>
+            <span className="font-normal text-slate-500 dark:text-slate-400">{tasks.length}</span>
+            {sumEstimateMin > 0 && (
+              <span className="ml-auto font-mono text-[11px] font-normal text-slate-500 dark:text-slate-400" title="Sum of estimates">
+                {formatMinutesShort(sumEstimateMin)}
+              </span>
+            )}
           </div>
         </td>
       </tr>
@@ -916,13 +1024,44 @@ function GroupSection({
       ))}
       {!collapsed && hasMore && (
         <tr>
-          <td colSpan={shared.colCount} className="px-6 py-2 text-center">
+          <td colSpan={shared.colCount} className="px-3 py-1.5 text-center">
             <button
               onClick={(e) => { e.stopPropagation(); setGroupLimit((l) => l + RENDER_BATCH); }}
-              className="rounded-md bg-slate-100 px-4 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+              className="rounded-md bg-slate-100 px-3 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
             >
               Show {Math.min(RENDER_BATCH, tasks.length - groupLimit)} more ({tasks.length - groupLimit} remaining)
             </button>
+          </td>
+        </tr>
+      )}
+      {!collapsed && projectUuid && (
+        <tr className="border-t border-dashed border-slate-200 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/30">
+          <td colSpan={shared.colCount} className="px-3 py-1">
+            {addOpen ? (
+              <input
+                autoFocus
+                type="text"
+                value={addTitle}
+                onChange={(e) => setAddTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); submitAdd(); }
+                  else if (e.key === 'Escape') { setAddOpen(false); setAddTitle(''); }
+                }}
+                onBlur={() => { if (!addTitle.trim()) setAddOpen(false); else submitAdd(); }}
+                placeholder={`Add task to ${humanizeStatus(groupName)}…`}
+                className="w-full bg-transparent px-1 py-0.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+                data-cy={`group-add-input-${groupValue}`}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setAddOpen(true); }}
+                className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/50 dark:hover:text-slate-200"
+                data-cy={`group-add-button-${groupValue}`}
+              >
+                <Plus size={11} /> Add task
+              </button>
+            )}
           </td>
         </tr>
       )}
@@ -978,10 +1117,21 @@ function TaskRow({
   const users = usersData?.items ?? [];
 
   const vc = (name: string) => visibleColumns.has(name);
-  const cp = density === 'compact' ? 'py-1' : 'py-2';
+  const cp = density === 'compact' ? 'py-0.5' : 'py-1.5';
 
   // Inline editing state
   const [editingField, setEditingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
+  const [titleEditing, setTitleEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(task.title);
+  const commitTitle = () => {
+    const next = titleDraft.trim();
+    setTitleEditing(false);
+    if (!next || next === task.title) {
+      setTitleDraft(task.title);
+      return;
+    }
+    updateTask.mutate({ uuid: task.uuid, patch: { title: next } as Parameters<typeof updateTask.mutate>[0]['patch'] });
+  };
   // Field last edited — used to render a pending spinner next to that cell until the mutation settles.
   const [pendingField, setPendingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
 
@@ -1056,7 +1206,7 @@ function TaskRow({
             </button>
           ) : null}
         </td>
-        {/* Checkbox column */}
+        {/* Checkbox column — hidden until row hover OR when any task is selected */}
         <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
           <input
             type="checkbox"
@@ -1066,7 +1216,9 @@ function TaskRow({
               onToggleSelect(task.uuid, e.nativeEvent instanceof MouseEvent ? e.nativeEvent.shiftKey : false);
             }}
             onClick={(e) => e.stopPropagation()}
-            className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
+            className={`h-4 w-4 rounded border-slate-300 text-brand-500 transition-opacity focus:ring-brand focus-visible:opacity-100 dark:border-slate-600 ${
+              isSelected || selected.size > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+            }`}
             aria-label={`Select ${task.title}`}
           />
         </td>
@@ -1108,7 +1260,31 @@ function TaskRow({
             )}
             <div className={`flex flex-wrap items-center gap-1.5 ${depth > 0 ? 'pl-2' : ''}`}>
               <TaskTypeIcon type={task.type} size={13} />
-              <span className="truncate">{task.title}</span>
+              {titleEditing ? (
+                <input
+                  autoFocus
+                  type="text"
+                  value={titleDraft}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') { e.preventDefault(); commitTitle(); }
+                    else if (e.key === 'Escape') { setTitleEditing(false); setTitleDraft(task.title); }
+                  }}
+                  onBlur={commitTitle}
+                  className="min-w-0 flex-1 rounded border border-brand-400 bg-white px-1 py-0 text-xs font-medium text-slate-900 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-brand-500 dark:bg-slate-900 dark:text-slate-100"
+                  data-cy="task-title-edit"
+                />
+              ) : (
+                <span
+                  className="truncate"
+                  onDoubleClick={(e) => { e.stopPropagation(); setTitleDraft(task.title); setTitleEditing(true); }}
+                  title="Double-click to rename"
+                >
+                  {task.title}
+                </span>
+              )}
             {hasSubtasks && (
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-brand-500">
                 <Layers size={12} /> {task.subtaskCount}
