@@ -220,7 +220,9 @@ export function AppShell() {
               <kbd className="font-mono text-xs">?</kbd>
             </button>
             <HeaderTimer />
-            <PomodoroWidget />
+            <div className="hidden md:flex">
+              <PomodoroWidget />
+            </div>
             <NotificationInbox />
             <div className="mx-1 hidden h-5 w-px bg-slate-200 md:block dark:bg-slate-700" aria-hidden />
 
