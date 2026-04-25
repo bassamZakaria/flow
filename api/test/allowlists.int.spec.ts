@@ -1,9 +1,8 @@
 /**
  * Integration tests for domain allowlists:
- * - CRUD on spaces/projects/lists allowlist endpoints.
+ * - CRUD on spaces/projects allowlist endpoints.
  * - Hidden-entirely semantics: non-matching caller → 404, not 403.
  * - Owner bypass.
- * - List-endpoint filtering: excluded resources disappear from index responses.
  */
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -12,7 +11,6 @@ import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
-import { ProjectListsService } from '@/apps/projects/project-lists.service';
 import { AuthService } from '@/apps/auth/auth.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 
@@ -26,7 +24,6 @@ describe('Domain allowlists', () => {
   let spaceUuid: string;
   let spaceUuidUnrestricted: string;
   let projectUuid: string;
-  let listUuid: string;
 
   beforeAll(async () => {
     app = await createTestApp({ authEnabled: true });
@@ -34,7 +31,6 @@ describe('Domain allowlists', () => {
     const workspaces = app.get(WorkspacesService);
     const spaces = app.get(SpacesService);
     const projects = app.get(ProjectsService);
-    const lists = app.get(ProjectListsService);
     const auth = app.get(AuthService);
 
     const owner = await users.create({ email: 'aw-owner@acme.test', firstName: 'Own', lastName: 'Er' });
@@ -74,9 +70,6 @@ describe('Domain allowlists', () => {
       key: 'AWP',
     } as Parameters<ProjectsService['create']>[0]);
     projectUuid = project.uuid;
-
-    const list = await lists.create(project.uuid, { name: 'AW List' });
-    listUuid = list.uuid;
 
     ownerToken = (await auth.loginByEmail('aw-owner@acme.test')).token;
     adminToken = (await auth.loginByEmail('aw-admin@acme.test')).token;
@@ -232,29 +225,4 @@ describe('Domain allowlists', () => {
     });
   });
 
-  describe('List allowlist', () => {
-    it('non-matching → filtered out of list index', async () => {
-      const addRes = await request(app.getHttpServer())
-        .post(`/lists/${listUuid}/allowlist`)
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({ domain: 'acme.test' });
-      expect(addRes.status).toBeLessThan(400);
-
-      const res = await request(app.getHttpServer())
-        .get(`/projects/${projectUuid}/lists`)
-        .set('Authorization', `Bearer ${memberAcmeToken}`);
-      expect(res.status).toBe(200);
-      const items = res.body?.data ?? [];
-      expect(items.some((l: { uuid: string }) => l.uuid === listUuid)).toBe(true);
-    });
-
-    it('matching → list visible in index', async () => {
-      const res = await request(app.getHttpServer())
-        .get(`/projects/${projectUuid}/lists`)
-        .set('Authorization', `Bearer ${memberAcmeToken}`);
-      expect(res.status).toBe(200);
-      const items = res.body?.data ?? [];
-      expect(items.some((l: { uuid: string }) => l.uuid === listUuid)).toBe(true);
-    });
-  });
 });

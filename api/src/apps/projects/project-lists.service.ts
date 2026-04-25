@@ -3,10 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProjectList } from '@/data-service/entities/project/project-list.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
-import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
-import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { ProjectsService } from './projects.service';
-import { AllowlistsService } from '../allowlists/allowlists.service';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 
@@ -15,7 +12,6 @@ export class ProjectListsService {
   constructor(
     @InjectRepository(ProjectList) private readonly listRepo: Repository<ProjectList>,
     private readonly projectsService: ProjectsService,
-    private readonly allowlists: AllowlistsService,
     private readonly audit: AuditService,
   ) {}
 
@@ -45,24 +41,12 @@ export class ProjectListsService {
     return saved;
   }
 
-  async listForProject(
-    projectUuid: string,
-    caller?: { email?: string | null; role?: string | null },
-  ): Promise<ProjectList[]> {
+  async listForProject(projectUuid: string): Promise<ProjectList[]> {
     const project = await this.projectsService.findByUuid(projectUuid);
-    const items = await this.listRepo.find({
+    return this.listRepo.find({
       where: { projectId: project.id },
       order: { position: 'ASC' },
     });
-    if (caller && caller.role !== WorkspaceRole.Owner) {
-      const allowed = await this.allowlists.filterAllowedUuids(
-        AllowlistResourceType.List,
-        items.map((l) => l.uuid),
-        caller.email ?? null,
-      );
-      return items.filter((l) => allowed.has(l.uuid));
-    }
-    return items;
   }
 
   async findByUuid(uuid: string): Promise<ProjectList> {

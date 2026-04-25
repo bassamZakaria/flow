@@ -75,14 +75,8 @@ export class ProjectsController {
 
   // ---------- Sub-lists ----------
   @Get('projects/:projectUuid/lists')
-  listLists(
-    @Param('projectUuid') projectUuid: string,
-    @CurrentUser() user?: AuthenticatedUser,
-  ) {
-    return this.listsService.listForProject(
-      projectUuid,
-      user ? { email: user.email, role: user.workspaceRole } : undefined,
-    );
+  listLists(@Param('projectUuid') projectUuid: string) {
+    return this.listsService.listForProject(projectUuid);
   }
 
   @Post('projects/:projectUuid/lists')
