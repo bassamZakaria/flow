@@ -8,11 +8,13 @@ import {
 } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
+import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
+import { Dialog } from '@/ui/primitives/dialog';
 import { FilterBar } from '@/ui/components/shared/filter-bar';
 import { TaskTypeIcon } from '@/ui/components/shared/task-type-icon';
 import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
@@ -204,11 +206,13 @@ export function CalendarPage() {
     type: filters.type || undefined,
     phase: filters.phase || undefined,
   });
-  const tasks = tasksData?.items ?? [];
+  const tasks = useMeFilter(tasksData?.items ?? []);
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const [daySheetKey, setDaySheetKey] = useState<string | null>(null);
+  const isMobileView = containerWidth < 640;
 
   const { addRecent } = useRecents();
   const pagePath = `/calendar/${projectUuid}`;
@@ -471,8 +475,9 @@ export function CalendarPage() {
             days={calendarDays}
             tasksByDate={tasksByDate}
             expandedDay={expandedDay}
-            onExpand={setExpandedDay}
+            onExpand={(key) => (isMobileView ? setDaySheetKey(key) : setExpandedDay(key))}
             onCollapse={() => setExpandedDay(null)}
+            onDayClick={isMobileView ? (key) => setDaySheetKey(key) : undefined}
             onTaskClick={setSelectedTask}
             containerWidth={containerWidth}
           />
@@ -506,6 +511,37 @@ export function CalendarPage() {
         open={showCreate}
         onOpenChange={setShowCreate}
       />
+
+      {/* Mobile day sheet — full task list for the tapped day */}
+      <Dialog
+        open={!!daySheetKey}
+        onOpenChange={(v) => !v && setDaySheetKey(null)}
+        title={daySheetKey ? new Date(daySheetKey).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : ''}
+        size="md"
+      >
+        <ul className="space-y-1.5">
+          {(daySheetKey ? tasksByDate.get(daySheetKey) ?? [] : []).map((task) => (
+            <li key={task.uuid}>
+              <button
+                type="button"
+                onClick={() => { setDaySheetKey(null); setSelectedTask(task); }}
+                className="flex w-full items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${priorityDotColor(task.priority)}`} />
+                <span className="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">
+                  {project.key}-{task.taskNumber}
+                </span>
+                <span className="line-clamp-2 flex-1 text-slate-900 dark:text-slate-100">{task.title}</span>
+              </button>
+            </li>
+          ))}
+          {daySheetKey && (tasksByDate.get(daySheetKey) ?? []).length === 0 && (
+            <li className="rounded-md p-3 text-center text-sm text-slate-500 dark:text-slate-400">
+              No tasks scheduled.
+            </li>
+          )}
+        </ul>
+      </Dialog>
     </div>
   );
 }
@@ -520,11 +556,12 @@ interface MonthGridProps {
   expandedDay: string | null;
   onExpand: (dateKey: string) => void;
   onCollapse: () => void;
+  onDayClick?: (dateKey: string) => void;
   onTaskClick: (task: Task) => void;
   containerWidth: number;
 }
 
-function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onTaskClick, containerWidth }: MonthGridProps) {
+function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onDayClick, onTaskClick, containerWidth }: MonthGridProps) {
   const isMobile = containerWidth < 640;
   const maxVisible = isMobile ? MAX_VISIBLE_TASKS_MOBILE : MAX_VISIBLE_TASKS;
 
@@ -568,17 +605,34 @@ function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onTas
                   : ''
               }`}
             >
-              <div
-                className={`mb-1 text-right text-xs font-medium ${
-                  day.isToday
-                    ? 'text-brand-600 dark:text-brand-400'
-                    : day.isCurrentMonth
-                      ? 'text-slate-700 dark:text-slate-300'
-                      : 'text-slate-400 dark:text-slate-600'
-                }`}
-              >
-                {day.date.getDate()}
-              </div>
+              {onDayClick ? (
+                <button
+                  type="button"
+                  onClick={() => onDayClick(day.dateKey)}
+                  className={`mb-1 block w-full text-right text-xs font-medium ${
+                    day.isToday
+                      ? 'text-brand-600 dark:text-brand-400'
+                      : day.isCurrentMonth
+                        ? 'text-slate-700 dark:text-slate-300'
+                        : 'text-slate-400 dark:text-slate-600'
+                  }`}
+                  aria-label={`View tasks for ${day.dateKey}`}
+                >
+                  {day.date.getDate()}
+                </button>
+              ) : (
+                <div
+                  className={`mb-1 text-right text-xs font-medium ${
+                    day.isToday
+                      ? 'text-brand-600 dark:text-brand-400'
+                      : day.isCurrentMonth
+                        ? 'text-slate-700 dark:text-slate-300'
+                        : 'text-slate-400 dark:text-slate-600'
+                  }`}
+                >
+                  {day.date.getDate()}
+                </div>
+              )}
 
               <div className="space-y-0.5">
                 {visibleTasks.map((task) => (

@@ -6,6 +6,7 @@ import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useUsers } from '@/core/hooks/use-users';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
+import { useUpdateTask } from '@/core/hooks/use-tasks';
 import { Card } from '@/ui/primitives/card';
 import { Select } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/components/shared/avatar';
@@ -129,6 +130,8 @@ export function WorkloadPage() {
   const [customTo, setCustomTo] = useState<string>(todayIsoDate);
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
   const [showUnassigned, setShowUnassigned] = useState(false);
+  const [dropTargetUserUuid, setDropTargetUserUuid] = useState<string | null>(null);
+  const updateTask = useUpdateTask();
 
   const customDays = dateRange === 'custom' ? countBusinessDays(customFrom, customTo) : undefined;
   const customRangeInvalid = dateRange === 'custom' && (!customFrom || !customTo || customFrom > customTo);
@@ -300,8 +303,26 @@ export function WorkloadPage() {
           const barWidth = Math.min(wl.utilization, 120);
           const allocatedHours = wl.totalEstimateMinutes / 60;
 
+          const isDropTarget = dropTargetUserUuid === wl.user.uuid;
           return (
-            <Card key={wl.user.uuid} className="overflow-hidden">
+            <Card
+              key={wl.user.uuid}
+              className={`overflow-hidden transition-shadow ${isDropTarget ? 'ring-2 ring-brand-500 dark:ring-brand-400' : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dropTargetUserUuid !== wl.user.uuid) setDropTargetUserUuid(wl.user.uuid);
+              }}
+              onDragLeave={() => setDropTargetUserUuid((cur) => (cur === wl.user.uuid ? null : cur))}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDropTargetUserUuid(null);
+                const taskUuid = e.dataTransfer.getData('application/x-flow-task');
+                const fromUserUuid = e.dataTransfer.getData('application/x-flow-from-user');
+                if (!taskUuid || fromUserUuid === wl.user.uuid) return;
+                const patch = { assigneeUuid: wl.user.uuid } as Parameters<typeof updateTask.mutate>[0]['patch'];
+                updateTask.mutate({ uuid: taskUuid, patch });
+              }}
+            >
               {/* Main row */}
               <button
                 className="flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30"
@@ -418,7 +439,14 @@ export function WorkloadPage() {
                       {wl.tasks.map((task) => (
                         <div
                           key={task.uuid}
-                          className="flex items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-700/50"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('application/x-flow-task', task.uuid);
+                            e.dataTransfer.setData('application/x-flow-from-user', wl.user.uuid);
+                          }}
+                          className="flex cursor-grab items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 active:cursor-grabbing dark:border-slate-600 dark:bg-slate-700/50"
+                          title="Drag to reassign to another teammate"
                         >
                           <div className="flex items-center gap-2 min-w-0 flex-1">
                             <span className="shrink-0 font-mono text-xs text-slate-400 dark:text-slate-500">

@@ -5,6 +5,7 @@ import { Badge } from '../shared/badge';
 import { Avatar } from '../shared/avatar';
 import { TaskTypeIcon } from '../shared/task-type-icon';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
+import { InlineTimerButton } from '@/ui/components/shared/inline-timer-button';
 import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Hash, Layers, Link as LinkIcon, Repeat, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
@@ -223,20 +224,23 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
               </span>
             )}
           </div>
-          {(task.assignees ?? (task.assignee ? [task.assignee] : [])).length > 0 && (
-            <div className="flex -space-x-1.5">
-              {(task.assignees ?? (task.assignee ? [task.assignee] : [])).slice(0, 3).map((u) => (
-                <div key={u.uuid} className="ring-2 ring-white dark:ring-slate-800 rounded-full">
-                  <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
-                </div>
-              ))}
-              {(task.assignees ?? []).length > 3 && (
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[10px] font-medium text-slate-600 ring-2 ring-white dark:bg-slate-600 dark:text-slate-300 dark:ring-slate-800">
-                  +{(task.assignees ?? []).length - 3}
-                </span>
-              )}
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            {(task.assignees ?? (task.assignee ? [task.assignee] : [])).length > 0 && (
+              <div className="flex -space-x-1.5">
+                {(task.assignees ?? (task.assignee ? [task.assignee] : [])).slice(0, 3).map((u) => (
+                  <div key={u.uuid} className="ring-2 ring-white dark:ring-slate-800 rounded-full">
+                    <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                  </div>
+                ))}
+                {(task.assignees ?? []).length > 3 && (
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[10px] font-medium text-slate-600 ring-2 ring-white dark:bg-slate-600 dark:text-slate-300 dark:ring-slate-800">
+                    +{(task.assignees ?? []).length - 3}
+                  </span>
+                )}
+              </div>
+            )}
+            <InlineTimerButton taskUuid={task.uuid} size="xs" />
+          </div>
         </div>
       </div>
     </div>
