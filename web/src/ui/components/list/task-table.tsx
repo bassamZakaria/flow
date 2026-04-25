@@ -542,7 +542,7 @@ export function TaskTable({
   return (
     <div
       ref={tableRef}
-      className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand"
+      className="overflow-x-auto md:overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-brand"
       tabIndex={0}
       onKeyDown={handleTableKeyDown}
     >
