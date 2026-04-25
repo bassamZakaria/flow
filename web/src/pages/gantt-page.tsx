@@ -14,6 +14,7 @@ import { humanizeStatus } from '@/core/utils/formatters';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
+import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
 
 interface GanttStep {
   stepUuid: string;
@@ -120,14 +121,17 @@ export function GanttPage() {
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Gantt` }}
         viewSwitcher={
-          projectUuid && views ? (
-            <ViewTabBar
-              projectUuid={projectUuid}
-              views={views}
-              activeUuid={activeView?.uuid}
-              isDirty={false}
-            />
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {projectUuid && <ProjectViewSwitcher projectUuid={projectUuid} />}
+            {projectUuid && views && (
+              <ViewTabBar
+                projectUuid={projectUuid}
+                views={views}
+                activeUuid={activeView?.uuid}
+                isDirty={false}
+              />
+            )}
+          </div>
         }
         primaryAction={
           flags.schedulerEnabled ? (

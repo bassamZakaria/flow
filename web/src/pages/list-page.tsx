@@ -14,6 +14,7 @@ import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { TaskTable } from '@/ui/components/list/task-table';
 import { TaskMobileList } from '@/ui/components/list/task-mobile-list';
+import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
@@ -320,14 +321,17 @@ export function ListPage() {
         ]}
         favorite={{ path: pagePath, label: `${project.name} / List` }}
         viewSwitcher={
-          projectUuid && views ? (
-            <ViewTabBar
-              projectUuid={projectUuid}
-              views={views}
-              activeUuid={activeView?.uuid}
-              isDirty={isDirty}
-            />
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {projectUuid && <ProjectViewSwitcher projectUuid={projectUuid} />}
+            {projectUuid && views && (
+              <ViewTabBar
+                projectUuid={projectUuid}
+                views={views}
+                activeUuid={activeView?.uuid}
+                isDirty={isDirty}
+              />
+            )}
+          </div>
         }
         tools={
           <>

@@ -18,6 +18,7 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { FilterBar } from '@/ui/components/shared/filter-bar';
 import { TaskTypeIcon } from '@/ui/components/shared/task-type-icon';
 import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
+import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
 import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
 import { Button } from '@/ui/primitives/button';
 import { Task } from '@/core/types/domain';
@@ -328,14 +329,17 @@ export function CalendarPage() {
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Calendar` }}
         viewSwitcher={
-          projectUuid && views ? (
-            <ViewTabBar
-              projectUuid={projectUuid}
-              views={views}
-              activeUuid={activeView?.uuid}
-              isDirty={isDirty}
-            />
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {projectUuid && <ProjectViewSwitcher projectUuid={projectUuid} />}
+            {projectUuid && views && (
+              <ViewTabBar
+                projectUuid={projectUuid}
+                views={views}
+                activeUuid={activeView?.uuid}
+                isDirty={isDirty}
+              />
+            )}
+          </div>
         }
         primaryAction={
           <Button size="sm" onClick={() => setShowCreate(true)}>
