@@ -1,6 +1,6 @@
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Contrast, LogOut, Menu, Moon, MoreVertical, Search, Settings, Sun, User } from 'lucide-react';
+import { Contrast, LogOut, Menu, Moon, MoreVertical, Search, Settings, Sun, User, UserCircle } from 'lucide-react';
 import { Sidebar } from './sidebar';
 import { HealthBadge } from './health-badge';
 import { MobileBottomNav } from './mobile-bottom-nav';
@@ -16,6 +16,7 @@ import { PomodoroWidget } from '@/ui/components/shared/pomodoro-widget';
 import { Avatar } from '@/ui/components/shared/avatar';
 import { PageSpinner } from '@/ui/components/shared/spinner';
 import { InstallPrompt } from '@/ui/components/shared/install-prompt';
+import { useMeMode } from '@/core/hooks/use-me-mode';
 
 export function AppShell() {
   const { theme, toggle, highContrast, toggleHighContrast } = useTheme();
@@ -23,6 +24,7 @@ export function AppShell() {
   const location = useLocation();
   const { user, logout } = useAuth();
   const flags = useFeatureFlags();
+  const [meMode, setMeMode] = useMeMode();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -218,6 +220,22 @@ export function AppShell() {
               title="Keyboard shortcuts (?)"
             >
               <kbd className="font-mono text-xs">?</kbd>
+            </button>
+            <button
+              onClick={() => setMeMode(!meMode)}
+              data-cy="me-mode-toggle"
+              data-pressed={meMode}
+              className={`hidden items-center gap-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-colors md:inline-flex ${
+                meMode
+                  ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400'
+                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+              }`}
+              title={meMode ? 'Showing only your tasks — click to show all' : 'Show only my tasks'}
+              aria-label={meMode ? 'Disable me mode' : 'Enable me mode'}
+              aria-pressed={meMode}
+            >
+              <UserCircle size={14} />
+              Me
             </button>
             <HeaderTimer />
             <div className="hidden md:flex">

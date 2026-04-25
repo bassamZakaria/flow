@@ -13,6 +13,8 @@ import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { TaskTable } from '@/ui/components/list/task-table';
+import { TaskMobileList } from '@/ui/components/list/task-mobile-list';
+import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
 import { FilterBar } from '@/ui/components/shared/filter-bar';
@@ -130,10 +132,11 @@ export function ListPage() {
     topLevelOnly: debouncedSearch ? undefined : true,
   });
   const rawTasks = tasksData?.items ?? [];
-  const tasks = useMemo(
+  const sortedTasks = useMemo(
     () => sortTasksBy(rawTasks, localConfig.sort.field, localConfig.sort.order),
     [rawTasks, localConfig.sort.field, localConfig.sort.order],
   );
+  const tasks = useMeFilter(sortedTasks);
   const total = tasksData?.meta?.total ?? 0;
 
   const moveTask = useMoveTask();
@@ -417,20 +420,27 @@ export function ListPage() {
       {tasksLoading ? (
         <SkeletonTable rows={8} />
       ) : (
-        <TaskTable
-          tasks={tasks}
-          projectKey={project.key}
-          projectUuid={projectUuid}
-          onRowClick={openTask}
-          groupBy={localConfig.groupBy || undefined}
-          visibleColumns={visibleColumns}
-          density={density}
-          dndEnabled={dndEnabled}
-          onDropReorder={handleDropReorder}
-          onDropNest={handleDropNest}
-          onDropUnparent={handleDropUnparent}
-          onDropGroup={handleDropGroup}
-        />
+        <>
+          <div className="hidden md:block">
+            <TaskTable
+              tasks={tasks}
+              projectKey={project.key}
+              projectUuid={projectUuid}
+              onRowClick={openTask}
+              groupBy={localConfig.groupBy || undefined}
+              visibleColumns={visibleColumns}
+              density={density}
+              dndEnabled={dndEnabled}
+              onDropReorder={handleDropReorder}
+              onDropNest={handleDropNest}
+              onDropUnparent={handleDropUnparent}
+              onDropGroup={handleDropGroup}
+            />
+          </div>
+          <div className="md:hidden">
+            <TaskMobileList tasks={tasks} projectKey={project.key} onRowClick={openTask} />
+          </div>
+        </>
       )}
 
       <Pagination page={page} pageSize={25} total={total} onPageChange={setPage} />

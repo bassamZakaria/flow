@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Globe } from 'lucide-react';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useTasksForWorkspace, useMoveTask, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useMeFilter } from '@/core/hooks/use-me-filter';
 import {
   useCreateWorkspaceView,
   useUpdateView,
@@ -10,6 +11,7 @@ import {
 } from '@/core/hooks/use-views';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskTable } from '@/ui/components/list/task-table';
+import { TaskMobileList } from '@/ui/components/list/task-mobile-list';
 import { FilterBar } from '@/ui/components/shared/filter-bar';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { PageHeader } from '@/ui/layouts/page-header';
@@ -72,7 +74,7 @@ export function EverythingPage() {
     sort: localConfig.sort.field || undefined,
     order: localConfig.sort.order || undefined,
   });
-  const tasks = tasksData?.items ?? [];
+  const tasks = useMeFilter(tasksData?.items ?? []);
 
   const moveTask = useMoveTask();
   const updateTask = useUpdateTask();
@@ -142,29 +144,36 @@ export function EverythingPage() {
           {isLoading ? (
             <PageSpinner label="Loading tasks…" />
           ) : (
-            <TaskTable
-              tasks={tasks}
-              projectKey=""
-              onRowClick={setSelected}
-              groupBy={localConfig.groupBy || undefined}
-              density="comfortable"
-              dndEnabled={dndEnabled}
-              onDropReorder={(dragged, target, where) => {
-                const payload = where === 'before' ? { afterUuid: target } : { beforeUuid: target };
-                moveTask.mutate({ uuid: dragged, ...payload });
-              }}
-              onDropNest={(dragged, parent) => moveTask.mutate({ uuid: dragged, parentTaskUuid: parent })}
-              onDropUnparent={(dragged) => moveTask.mutate({ uuid: dragged, parentTaskUuid: null })}
-              onDropGroup={(dragged, field, value) => {
-                const patch: Record<string, unknown> = {};
-                if (field === 'overallStatus') patch.overallStatus = value || null;
-                else if (field === 'priority') patch.priority = value || null;
-                else if (field === 'type') patch.type = value || null;
-                else if (field === 'assignee') patch.assigneeUuid = value || null;
-                else return;
-                updateTask.mutate({ uuid: dragged, patch: patch as Parameters<typeof updateTask.mutate>[0]['patch'] });
-              }}
-            />
+            <>
+              <div className="hidden md:block">
+                <TaskTable
+                  tasks={tasks}
+                  projectKey=""
+                  onRowClick={setSelected}
+                  groupBy={localConfig.groupBy || undefined}
+                  density="comfortable"
+                  dndEnabled={dndEnabled}
+                  onDropReorder={(dragged, target, where) => {
+                    const payload = where === 'before' ? { afterUuid: target } : { beforeUuid: target };
+                    moveTask.mutate({ uuid: dragged, ...payload });
+                  }}
+                  onDropNest={(dragged, parent) => moveTask.mutate({ uuid: dragged, parentTaskUuid: parent })}
+                  onDropUnparent={(dragged) => moveTask.mutate({ uuid: dragged, parentTaskUuid: null })}
+                  onDropGroup={(dragged, field, value) => {
+                    const patch: Record<string, unknown> = {};
+                    if (field === 'overallStatus') patch.overallStatus = value || null;
+                    else if (field === 'priority') patch.priority = value || null;
+                    else if (field === 'type') patch.type = value || null;
+                    else if (field === 'assignee') patch.assigneeUuid = value || null;
+                    else return;
+                    updateTask.mutate({ uuid: dragged, patch: patch as Parameters<typeof updateTask.mutate>[0]['patch'] });
+                  }}
+                />
+              </div>
+              <div className="md:hidden">
+                <TaskMobileList tasks={tasks} projectKey="" onRowClick={setSelected} />
+              </div>
+            </>
           )}
         </>
       )}
