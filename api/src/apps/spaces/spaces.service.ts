@@ -65,7 +65,7 @@ export class SpacesService {
       skip: dto.skip,
       take: dto.take,
     });
-    if (caller && caller.role !== WorkspaceRole.Owner) {
+    if (caller && caller.role !== WorkspaceRole.Owner && caller.role !== WorkspaceRole.Admin) {
       const allowed = await this.allowlists.filterAllowedUuids(
         AllowlistResourceType.Space,
         items.map((s) => s.uuid),
