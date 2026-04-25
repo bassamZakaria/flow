@@ -267,7 +267,7 @@ export function ListPage() {
   });
 
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
-    return (localStorage.getItem('fp-table-density') as 'comfortable' | 'compact') || 'comfortable';
+    return (localStorage.getItem('fp-table-density') as 'comfortable' | 'compact') || 'compact';
   });
 
   const [colDropdownOpen, setColDropdownOpen] = useState(false);
