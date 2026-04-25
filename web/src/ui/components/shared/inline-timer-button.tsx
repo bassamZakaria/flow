@@ -1,6 +1,7 @@
 import { Pause, Play } from 'lucide-react';
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
 import { useAuth } from '@/core/hooks/use-auth';
+import { useUsers } from '@/core/hooks/use-users';
 
 interface Props {
   taskUuid: string;
@@ -10,49 +11,55 @@ interface Props {
 
 /**
  * Inline play/stop button for starting or stopping a time-tracking timer
- * scoped to a single task. Disabled when the user has a timer running on a
- * different task to prevent accidental cross-task timing.
+ * scoped to a single task. Falls back to the first workspace user when no
+ * authenticated user is present (mirrors HeaderTimer's behaviour) so the
+ * button stays usable in dev/preview sessions.
  */
 export function InlineTimerButton({ taskUuid, size = 'sm', onClickIntercept }: Props) {
   const { user } = useAuth();
-  const { data: running } = useRunningTimer(user?.uuid);
+  const authUuid = (user as { uuid?: string } | null)?.uuid;
+  const { data: usersData } = useUsers();
+  const userUuid = authUuid ?? usersData?.items?.[0]?.uuid;
+  const { data: running } = useRunningTimer(userUuid);
   const start = useStartTimer();
   const stop = useStopTimer();
-
-  if (!user) return null;
 
   const runningOnThis = !!running && running.task?.uuid === taskUuid;
   const runningOnOther = !!running && !runningOnThis;
   const dim = size === 'xs' ? 'h-5 w-5' : 'h-6 w-6';
   const icon = size === 'xs' ? 11 : 13;
+  const noUser = !userUuid;
 
   function handleClick(e: React.MouseEvent) {
     e.stopPropagation();
     onClickIntercept?.(e);
+    if (!userUuid) return;
     if (runningOnThis && running) {
       stop.mutate(running.uuid);
     } else if (!runningOnOther) {
-      start.mutate({ taskUuid, userUuid: user!.uuid });
+      start.mutate({ taskUuid, userUuid });
     }
   }
 
-  const label = runningOnThis
-    ? 'Stop timer'
-    : runningOnOther
-      ? 'Stop the running timer first'
-      : 'Start timer';
+  const label = noUser
+    ? 'Sign in to track time'
+    : runningOnThis
+      ? 'Stop timer'
+      : runningOnOther
+        ? 'Stop the running timer first'
+        : 'Start timer';
 
   return (
     <button
       type="button"
       onClick={handleClick}
-      disabled={runningOnOther || start.isPending || stop.isPending}
+      disabled={noUser || runningOnOther || start.isPending || stop.isPending}
       title={label}
       aria-label={label}
       className={`${dim} inline-flex shrink-0 items-center justify-center rounded ${
         runningOnThis
           ? 'bg-red-500 text-white hover:bg-red-600'
-          : runningOnOther
+          : noUser || runningOnOther
             ? 'cursor-not-allowed text-slate-300 dark:text-slate-600'
             : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200'
       }`}
