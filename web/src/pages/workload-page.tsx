@@ -118,7 +118,7 @@ export function WorkloadPage() {
       const results = await Promise.allSettled(
         projects.map((project) =>
           tasksApi
-            .listForProject(project.uuid, { pageSize: 200 })
+            .listForProject(project.uuid, { pageSize: 100 })
             .then((res) => ({ project, tasks: res.items })),
         ),
       );

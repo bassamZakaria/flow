@@ -41,7 +41,7 @@ export function DashboardPage() {
   // calls in useCreateTask / useUpdateTask / useMoveTask refresh this view automatically.
   const { data: allTasksResult, isLoading: tasksLoading } = useQuery({
     queryKey: ['tasks', 'dashboard-all', workspace?.uuid],
-    queryFn: () => tasksApi.listForWorkspace(workspace!.uuid, { pageSize: 500 }),
+    queryFn: () => tasksApi.listForWorkspace(workspace!.uuid, { pageSize: 100 }),
     enabled: !!workspace,
   });
   const allTasks: Task[] = allTasksResult?.items ?? [];

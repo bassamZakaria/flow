@@ -38,8 +38,8 @@ export function TimeSummary() {
     queryKey: ['dashboard-time-week'],
     queryFn: () =>
       apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', {
-        pageSize: 200,
-        startAfter: startOfWeek(),
+        pageSize: 100,
+        from: startOfWeek(),
       }),
   });
 
@@ -47,8 +47,8 @@ export function TimeSummary() {
     queryKey: ['dashboard-time-month'],
     queryFn: () =>
       apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', {
-        pageSize: 500,
-        startAfter: startOfMonth(),
+        pageSize: 100,
+        from: startOfMonth(),
       }),
   });
 
