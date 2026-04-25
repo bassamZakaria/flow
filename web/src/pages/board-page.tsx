@@ -13,6 +13,7 @@ import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
 import { FilterBar } from '@/ui/components/shared/filter-bar';
 import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
+import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
 import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
 import { Button } from '@/ui/primitives/button';
 import { Task } from '@/core/types/domain';
@@ -131,14 +132,17 @@ export function BoardPage() {
         ]}
         favorite={{ path: pagePath, label: `${project.name} / Board` }}
         viewSwitcher={
-          projectUuid && views ? (
-            <ViewTabBar
-              projectUuid={projectUuid}
-              views={views}
-              activeUuid={activeView?.uuid}
-              isDirty={isDirty}
-            />
-          ) : null
+          <div className="flex flex-wrap items-center gap-2">
+            {projectUuid && <ProjectViewSwitcher projectUuid={projectUuid} />}
+            {projectUuid && views && (
+              <ViewTabBar
+                projectUuid={projectUuid}
+                views={views}
+                activeUuid={activeView?.uuid}
+                isDirty={isDirty}
+              />
+            )}
+          </div>
         }
         primaryAction={
           <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
