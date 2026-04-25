@@ -112,8 +112,9 @@ export function ViewTabBar({ projectUuid, views, activeUuid, isDirty }: Props) {
     <>
       <div
         className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-md bg-slate-100 p-0.5 dark:bg-slate-800"
-        role="tablist"
-        aria-label="Views"
+        {...(visibleTabs.length > 0
+          ? { role: 'tablist', 'aria-label': 'Views' }
+          : {})}
       >
         {visibleTabs.map((v) => (
           <div

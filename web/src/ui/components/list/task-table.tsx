@@ -1088,7 +1088,7 @@ function TaskRow({
             )}
           </div>
         </td>
-        <td className={`px-3 ${cp} font-mono text-xs text-slate-500`}>
+        <td className={`px-3 ${cp} font-mono text-xs text-slate-600 dark:text-slate-400`}>
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
@@ -1108,9 +1108,18 @@ function TaskRow({
                 <Layers size={12} /> {task.subtaskCount}
               </span>
             )}
-            {getTaskWarnings(task).map((w) => (
-              <Badge key={w.key} tone={w.color}>{w.label}</Badge>
-            ))}
+            {(() => {
+              const warnings = getTaskWarnings(task);
+              if (warnings.length === 0) return null;
+              const [primary, ...rest] = warnings;
+              const tooltip =
+                rest.length > 0 ? `Also: ${rest.map((w) => w.label).join(', ')}` : undefined;
+              return (
+                <span title={tooltip} className="inline-flex shrink-0">
+                  <Badge tone={primary.color}>{primary.label}</Badge>
+                </span>
+              );
+            })()}
             </div>
           </div>
         </td>

@@ -29,7 +29,7 @@ interface UserWorkload {
   doneCount: number;
   capacityMinutes: number;
   utilization: number;
-  status: 'under' | 'optimal' | 'over';
+  status: 'light' | 'on-track' | 'near-capacity' | 'overloaded';
 }
 
 // ---------------------------------------------------------------------------
@@ -69,27 +69,54 @@ function isoOffsetDays(baseStr: string, delta: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function getWorkloadStatus(utilization: number): 'under' | 'optimal' | 'over' {
-  if (utilization > 100) return 'over';
-  if (utilization >= 80) return 'optimal';
-  return 'under';
+type WorkloadStatus = 'light' | 'on-track' | 'near-capacity' | 'overloaded';
+
+function getWorkloadStatus(utilization: number): WorkloadStatus {
+  if (utilization > 100) return 'overloaded';
+  if (utilization >= 86) return 'near-capacity';
+  if (utilization >= 61) return 'on-track';
+  return 'light';
 }
 
-function statusTone(status: 'under' | 'optimal' | 'over'): string {
+function statusLabel(status: WorkloadStatus): string {
   switch (status) {
-    case 'under':
-      return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-    case 'optimal':
+    case 'light': return 'Light';
+    case 'on-track': return 'On track';
+    case 'near-capacity': return 'Near capacity';
+    case 'overloaded': return 'Overloaded';
+  }
+}
+
+function statusTone(status: WorkloadStatus): string {
+  switch (status) {
+    case 'light':
+      return 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+    case 'on-track':
       return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
-    case 'over':
+    case 'near-capacity':
+      return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
+    case 'overloaded':
       return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
   }
 }
 
+function statusTextClass(status: WorkloadStatus): string {
+  switch (status) {
+    case 'light': return 'text-slate-600 dark:text-slate-300';
+    case 'on-track': return 'text-blue-600 dark:text-blue-400';
+    case 'near-capacity': return 'text-amber-600 dark:text-amber-400';
+    case 'overloaded': return 'text-red-600 dark:text-red-400';
+  }
+}
+
 function barColor(utilization: number): string {
-  if (utilization > 100) return 'bg-red-500';
-  if (utilization >= 80) return 'bg-yellow-500';
-  return 'bg-green-500';
+  const status = getWorkloadStatus(utilization);
+  switch (status) {
+    case 'light': return 'bg-slate-400';
+    case 'on-track': return 'bg-blue-500';
+    case 'near-capacity': return 'bg-amber-500';
+    case 'overloaded': return 'bg-red-500';
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -319,15 +346,7 @@ export function WorkloadPage() {
 
                 {/* Utilization percentage */}
                 <div className="w-16 text-right">
-                  <span
-                    className={`text-lg font-bold ${
-                      wl.status === 'over'
-                        ? 'text-red-600 dark:text-red-400'
-                        : wl.status === 'optimal'
-                          ? 'text-blue-600 dark:text-blue-400'
-                          : 'text-green-600 dark:text-green-400'
-                    }`}
-                  >
+                  <span className={`text-lg font-bold ${statusTextClass(wl.status)}`}>
                     {wl.utilization}%
                   </span>
                 </div>
@@ -342,7 +361,7 @@ export function WorkloadPage() {
                 {/* Status badge */}
                 <div className="hidden sm:block w-20">
                   <Badge tone={statusTone(wl.status)}>
-                    {wl.status === 'under' ? 'Under' : wl.status === 'optimal' ? 'Optimal' : 'Over'}
+                    {statusLabel(wl.status)}
                   </Badge>
                 </div>
               </button>

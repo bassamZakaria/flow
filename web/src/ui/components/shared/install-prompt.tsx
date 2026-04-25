@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Download, X } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -7,10 +8,21 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISSED_KEY = 'pwa-install-dismissed';
+const DISMISSAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isDismissed(): boolean {
+  const raw = localStorage.getItem(DISMISSED_KEY);
+  if (!raw) return false;
+  // Legacy value: anything other than a numeric timestamp = permanently dismissed.
+  const ts = Number(raw);
+  if (!Number.isFinite(ts) || ts <= 0) return true;
+  return Date.now() - ts < DISMISSAL_TTL_MS;
+}
 
 export function InstallPrompt() {
+  const location = useLocation();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED_KEY) === '1');
+  const [dismissed, setDismissed] = useState(() => isDismissed());
 
   useEffect(() => {
     function handler(e: Event) {
@@ -22,6 +34,7 @@ export function InstallPrompt() {
   }, []);
 
   if (!deferredPrompt || dismissed) return null;
+  if (location.pathname.startsWith('/login')) return null;
 
   async function handleInstall() {
     if (!deferredPrompt) return;
@@ -33,7 +46,7 @@ export function InstallPrompt() {
   }
 
   function handleDismiss() {
-    localStorage.setItem(DISMISSED_KEY, '1');
+    localStorage.setItem(DISMISSED_KEY, String(Date.now()));
     setDismissed(true);
   }
 
