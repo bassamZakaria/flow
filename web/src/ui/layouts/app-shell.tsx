@@ -212,14 +212,7 @@ export function AppShell() {
             </button>
           </div>
           <div className="flex items-center gap-1">
-            <button
-              onClick={() => setShowShortcuts(true)}
-              className="hidden rounded-md p-2 text-slate-500 hover:bg-slate-100 md:block dark:text-slate-400 dark:hover:bg-slate-800"
-              aria-label="Keyboard shortcuts"
-              title="Keyboard shortcuts (?)"
-            >
-              <kbd className="font-mono text-xs">?</kbd>
-            </button>
+            {/* Me-mode stays in the bar — it's a frequent toggle while triaging. */}
             <button
               onClick={() => setMeMode(!meMode)}
               data-cy="me-mode-toggle"
@@ -238,33 +231,6 @@ export function AppShell() {
             </button>
             <HeaderTimer />
             <NotificationInbox />
-            <div className="mx-1 hidden h-5 w-px bg-slate-200 md:block dark:bg-slate-700" aria-hidden />
-
-            {/* Desktop-only chrome: theme toggle, contrast, health badge */}
-            <button
-              onClick={toggle}
-              data-cy="theme-toggle"
-              className="hidden rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 md:block dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-              title={theme === 'dark' ? 'Switch to light mode (Shift+D)' : 'Switch to dark mode (Shift+D)'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
-            <button
-              onClick={toggleHighContrast}
-              data-cy="high-contrast-toggle"
-              data-pressed={highContrast}
-              className={`hidden rounded-md p-2 transition-colors hover:bg-slate-100 md:block dark:hover:bg-slate-800 ${
-                highContrast
-                  ? 'bg-brand-500/10 text-brand-500 dark:text-brand-400'
-                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-              title={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
-              aria-label={highContrast ? 'Disable high contrast' : 'Enable high contrast'}
-              aria-pressed={highContrast}
-            >
-              <Contrast size={16} />
-            </button>
 
             {/* Mobile overflow menu */}
             <div className="relative md:hidden" ref={overflowRef}>
@@ -359,6 +325,38 @@ export function AppShell() {
                   >
                     <Settings size={14} />
                     Profile & Preferences
+                  </button>
+                  <div className="my-1 hidden border-t border-slate-100 md:block dark:border-slate-700" />
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowUserMenu(false); toggle(); }}
+                    className="hidden w-full items-center justify-between gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none md:flex dark:text-slate-300 dark:hover:bg-slate-700/50 dark:focus:bg-slate-700"
+                  >
+                    <span className="flex items-center gap-2">
+                      {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                      {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    </span>
+                    <kbd className="rounded border border-slate-300 bg-white px-1 text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⇧D</kbd>
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowUserMenu(false); toggleHighContrast(); }}
+                    aria-pressed={highContrast}
+                    className="hidden w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none md:flex dark:text-slate-300 dark:hover:bg-slate-700/50 dark:focus:bg-slate-700"
+                  >
+                    <Contrast size={14} />
+                    {highContrast ? 'Disable high contrast' : 'High contrast'}
+                  </button>
+                  <button
+                    role="menuitem"
+                    onClick={() => { setShowUserMenu(false); setShowShortcuts(true); }}
+                    className="hidden w-full items-center justify-between gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none md:flex dark:text-slate-300 dark:hover:bg-slate-700/50 dark:focus:bg-slate-700"
+                  >
+                    <span className="flex items-center gap-2">
+                      <kbd className="font-mono text-xs">?</kbd>
+                      Keyboard shortcuts
+                    </span>
+                    <kbd className="rounded border border-slate-300 bg-white px-1 text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">?</kbd>
                   </button>
                   {flags.authEnabled && user && (
                     <button
