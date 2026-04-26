@@ -5,7 +5,7 @@ import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Select } from '@/ui/primitives/input';
 import { Skeleton } from '@/ui/primitives/skeleton';
-import { TeamCalendar } from '@/ui/components/hr/team-calendar';
+import { TeamCalendar } from '@/ui/composites/hr/team-calendar';
 import { useVacationCalendar } from '@/core/hooks/use-hr';
 import { VacationType } from '@/core/types/domain';
 

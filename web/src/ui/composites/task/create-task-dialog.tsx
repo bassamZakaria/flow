@@ -16,7 +16,7 @@ import {
   TaskPriority,
   User,
 } from '@/core/types/domain';
-import { PriorityChip } from '@/ui/components/shared/form-fields';
+import { PriorityChip } from '@/ui/composites/shared/form-fields';
 import { Avatar } from '@/ui/primitives/avatar';
 import { LIFECYCLE_STEP_LABELS, PHASE_LABELS, PHASE_CHIP_TONE } from './lifecycle-labels';
 import { formatDuration, parseDurationToMinutes } from '@/core/utils/formatters';

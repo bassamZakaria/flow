@@ -4,7 +4,7 @@ import { Crown, AlertTriangle } from 'lucide-react';
 import { Avatar } from '@/ui/primitives/avatar';
 import { SquadRole } from '@/core/types/domain';
 import { useUpdateMemberCapacity } from '@/core/hooks/use-squads';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/ui/composites/shared/toast';
 import type { UserNodeData } from './tree-layout';
 
 interface UserLeafProps extends NodeProps {

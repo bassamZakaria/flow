@@ -14,7 +14,7 @@ import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/primitives/avatar';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/ui/composites/shared/toast';
 
 export function ProfilePage() {
   const { user: authUser, logout } = useAuth();

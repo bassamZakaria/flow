@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Button } from '@/ui/primitives/button';
-import { Input } from '@/ui/primitives/input';
+import { Badge, Button, Input, Skeleton } from '@/ui/primitives';
 import {
   useAllowlist,
   useAddAllowlistDomain,
@@ -49,27 +48,28 @@ export function AllowlistSection({ resourceType, resourceUuid, canEdit }: Props)
       </header>
 
       {isLoading ? (
-        <div className="h-8 w-full animate-pulse rounded bg-gray-200 dark:bg-gray-700" />
+        <Skeleton className="h-8 w-full" />
       ) : domains.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {domains.map(d => (
-            <span
+            <Badge
               key={d.uuid}
-              className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-1 text-xs text-blue-700 shrink-0 dark:bg-blue-950/30 dark:text-blue-300"
+              tone="bg-blue-50 text-blue-700 dark:bg-blue-950/30 dark:text-blue-300"
+              className="shrink-0"
             >
               <span className="truncate max-w-[200px]">@{d.domain}</span>
               {canEdit && (
                 <button
                   type="button"
                   aria-label={`Remove ${d.domain}`}
-                  className="text-blue-500 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-200"
+                  className="ml-1 text-blue-500 hover:text-blue-700 disabled:opacity-50 dark:text-blue-400 dark:hover:text-blue-200"
                   onClick={() => remove.mutate(d.uuid)}
                   disabled={remove.isPending}
                 >
                   ×
                 </button>
               )}
-            </span>
+            </Badge>
           ))}
         </div>
       ) : null}

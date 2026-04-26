@@ -6,7 +6,7 @@ import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { Input } from '@/ui/primitives/input';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { TaskTypeIcon } from '@/ui/components/shared/task-type-icon';
+import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 
 export function SearchPage() {
   const [params, setParams] = useSearchParams();

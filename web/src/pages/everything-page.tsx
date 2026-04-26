@@ -10,15 +10,15 @@ import {
   useViewsForWorkspace,
 } from '@/core/hooks/use-views';
 import { useDebounce } from '@/core/hooks/use-debounce';
-import { TaskTable } from '@/ui/components/list/task-table';
-import { TaskMobileList } from '@/ui/components/list/task-mobile-list';
-import { FilterBar } from '@/ui/components/shared/filter-bar';
-import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
+import { TaskTable } from '@/ui/composites/list/task-table';
+import { TaskMobileList } from '@/ui/composites/list/task-mobile-list';
+import { FilterBar } from '@/ui/composites/shared/filter-bar';
+import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { PageSpinner } from '@/ui/primitives/spinner';
 import type { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type SavedView, type ViewConfig } from '@/core/types/view';
-import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
+import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
 
 /**
  * Workspace-level "Everything" page. Flat list view that spans every project

@@ -8,8 +8,8 @@ import { Select, Textarea } from '@/ui/primitives/input';
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { EmptyState } from '@/ui/primitives/empty-state';
 import { Dialog } from '@/ui/primitives/dialog';
-import { VacationRequestForm } from '@/ui/components/hr/vacation-request-form';
-import { VacationRequestRow } from '@/ui/components/hr/vacation-request-row';
+import { VacationRequestForm } from '@/ui/composites/hr/vacation-request-form';
+import { VacationRequestRow } from '@/ui/composites/hr/vacation-request-row';
 import {
   useApproveVacation,
   useCancelVacationRequest,

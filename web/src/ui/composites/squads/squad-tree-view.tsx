@@ -25,7 +25,7 @@ import {
   SquadTreeNode,
   SquadRole,
 } from '@/core/types/domain';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/ui/composites/shared/toast';
 import { SquadNodeView, SquadRootNodeView } from './squad-node';
 import { UserLeafNodeView } from './user-leaf-node';
 import { buildTree, isDescendant, type AnyNodeData } from './tree-layout';

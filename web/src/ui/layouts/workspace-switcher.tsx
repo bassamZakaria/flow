@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useCreateWorkspace } from '@/core/hooks/use-workspaces';
 import { useAuth } from '@/core/hooks/use-auth';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/ui/composites/shared/toast';
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);

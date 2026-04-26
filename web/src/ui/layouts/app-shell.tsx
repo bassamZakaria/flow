@@ -8,13 +8,13 @@ import { useTheme } from '@/core/hooks/use-theme';
 import { useHotkey } from '@/core/hooks/use-hotkeys';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
-import { ShortcutsDialog } from '@/ui/components/shared/shortcuts-dialog';
-import { CommandPalette } from '@/ui/components/shared/command-palette';
-import { NotificationInbox } from '@/ui/components/shared/notification-inbox';
-import { HeaderTimer } from '@/ui/components/shared/header-timer';
+import { ShortcutsDialog } from '@/ui/composites/shared/shortcuts-dialog';
+import { CommandPalette } from '@/ui/composites/shared/command-palette';
+import { NotificationInbox } from '@/ui/composites/shared/notification-inbox';
+import { HeaderTimer } from '@/ui/composites/shared/header-timer';
 import { Avatar } from '@/ui/primitives/avatar';
 import { PageSpinner } from '@/ui/primitives/spinner';
-import { InstallPrompt } from '@/ui/components/shared/install-prompt';
+import { InstallPrompt } from '@/ui/composites/shared/install-prompt';
 import { useMeMode } from '@/core/hooks/use-me-mode';
 
 export function AppShell() {

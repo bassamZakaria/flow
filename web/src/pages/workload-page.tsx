@@ -11,7 +11,7 @@ import { Card } from '@/ui/primitives/card';
 import { Select } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/primitives/avatar';
 import { Badge } from '@/ui/primitives/badge';
-import { DateField } from '@/ui/components/shared/form-fields';
+import { DateField } from '@/ui/composites/shared/form-fields';
 import { formatDuration, humanizeStatus, statusColor } from '@/core/utils/formatters';
 import { Project, Task, User } from '@/core/types/domain';
 

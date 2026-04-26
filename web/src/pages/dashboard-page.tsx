@@ -18,13 +18,13 @@ import { formatDuration } from '@/core/utils/formatters';
 import { Project, Task, User } from '@/core/types/domain';
 
 // Dashboard widgets
-import { StatusChart } from '@/ui/components/dashboard/status-chart';
-import { PriorityBar } from '@/ui/components/dashboard/priority-bar';
-import { OverdueTasks } from '@/ui/components/dashboard/overdue-tasks';
-import { RecentActivity } from '@/ui/components/dashboard/recent-activity';
-import { MyTasks } from '@/ui/components/dashboard/my-tasks';
-import { TimeSummary } from '@/ui/components/dashboard/time-summary';
-import { MyUpcomingTimeOff, TeamOutToday } from '@/ui/components/dashboard/time-off-widgets';
+import { StatusChart } from '@/ui/composites/dashboard/status-chart';
+import { PriorityBar } from '@/ui/composites/dashboard/priority-bar';
+import { OverdueTasks } from '@/ui/composites/dashboard/overdue-tasks';
+import { RecentActivity } from '@/ui/composites/dashboard/recent-activity';
+import { MyTasks } from '@/ui/composites/dashboard/my-tasks';
+import { TimeSummary } from '@/ui/composites/dashboard/time-summary';
+import { MyUpcomingTimeOff, TeamOutToday } from '@/ui/composites/dashboard/time-off-widgets';
 import { SkeletonDashboard } from '@/ui/primitives/skeleton';
 import { useAuth } from '@/core/hooks/use-auth';
 

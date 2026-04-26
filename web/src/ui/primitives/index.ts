@@ -9,6 +9,7 @@
 export { Avatar } from './avatar';
 export { Badge } from './badge';
 export { Button } from './button';
+export { Callout } from './callout';
 export { Card } from './card';
 export { Checkbox } from './checkbox';
 export { Chip } from './chip';

@@ -4,11 +4,11 @@ import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useProject } from '@/core/hooks/use-projects';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
-import { TaskMindMap } from '@/ui/components/mindmap/task-mindmap';
-import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
+import { TaskMindMap } from '@/ui/composites/mindmap/task-mindmap';
+import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { PageSpinner } from '@/ui/primitives/spinner';
-import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
+import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 import type { Task } from '@/core/types/domain';
 
 export function MindMapPage() {

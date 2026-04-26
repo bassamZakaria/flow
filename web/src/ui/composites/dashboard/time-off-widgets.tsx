@@ -3,8 +3,8 @@ import { CalendarDays, Plane } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { Avatar } from '@/ui/primitives/avatar';
-import { VacationTypeBadge } from '@/ui/components/hr/vacation-type-badge';
-import { VacationStatusBadge } from '@/ui/components/hr/vacation-status-badge';
+import { VacationTypeBadge } from '@/ui/composites/hr/vacation-type-badge';
+import { VacationStatusBadge } from '@/ui/composites/hr/vacation-status-badge';
 import { useMyUpcomingVacations, useOutToday } from '@/core/hooks/use-hr';
 import { VacationRequest } from '@/core/types/domain';
 

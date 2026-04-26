@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, History, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { Button } from '@/ui/primitives/button';
-import { DateField } from '@/ui/components/shared/form-fields';
+import { DateField } from '@/ui/composites/shared/form-fields';
 import { StandupViewMode } from '@/core/types/standup';
 import { StandupViewSwitcher } from './view-switcher';
 

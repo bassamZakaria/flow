@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, Clock, Copy, GitMerge, Target } from 'lucide-react';
+import { Callout } from '../../primitives';
 import { StandupConsolidatedAsk } from '@/core/types/standup';
 
 interface Props {
@@ -41,11 +42,7 @@ const KIND_ORDER: StandupConsolidatedAsk['kind'][] = [
 
 export function StandupAsksSection({ asks }: Props) {
   if (asks.length === 0) {
-    return (
-      <section className="rounded-md border border-emerald-200 bg-emerald-50/40 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-900/10 dark:text-emerald-300">
-        No consolidated asks — everything looks clean.
-      </section>
-    );
+    return <Callout tone="success">No consolidated asks — everything looks clean.</Callout>;
   }
 
   // Group asks by kind, preserving original index for stable display

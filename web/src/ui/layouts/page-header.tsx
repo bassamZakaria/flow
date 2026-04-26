@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Star } from 'lucide-react';
-import { Breadcrumbs, BreadcrumbItem } from '@/ui/components/shared/breadcrumbs';
+import { Breadcrumbs, BreadcrumbItem } from '@/ui/composites/shared/breadcrumbs';
 import { useFavorites } from '@/core/hooks/use-favorites';
 
 interface Props {

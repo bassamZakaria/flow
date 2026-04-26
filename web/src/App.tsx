@@ -4,7 +4,7 @@ import { AppShell } from '@/ui/layouts/app-shell';
 import { LoginPage } from '@/pages/login-page';
 import { AcceptInvitationPage } from '@/pages/accept-invitation-page';
 import { Button } from '@/ui/primitives/button';
-import { ErrorBoundary } from '@/ui/components/shared/error-boundary';
+import { ErrorBoundary } from '@/ui/composites/shared/error-boundary';
 import { FeatureRoute } from '@/ui/layouts/feature-route';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';

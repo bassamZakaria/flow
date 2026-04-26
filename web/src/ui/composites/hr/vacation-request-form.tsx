@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { Button } from '@/ui/primitives/button';
 import { Select, Textarea } from '@/ui/primitives/input';
-import { DateField } from '@/ui/components/shared/form-fields';
+import { DateField } from '@/ui/composites/shared/form-fields';
 import { VacationType } from '@/core/types/domain';
 
 export interface VacationFormSubmit {

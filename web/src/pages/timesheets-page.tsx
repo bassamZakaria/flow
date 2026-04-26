@@ -32,7 +32,7 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Select, Textarea } from '@/ui/primitives/input';
 import { Avatar } from '@/ui/primitives/avatar';
 import { Skeleton } from '@/ui/primitives/skeleton';
-import { DateField, FieldRow } from '@/ui/components/shared/form-fields';
+import { DateField, FieldRow } from '@/ui/composites/shared/form-fields';
 import { formatDuration } from '@/core/utils/formatters';
 import { TimeEntry, User } from '@/core/types/domain';
 

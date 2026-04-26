@@ -13,8 +13,8 @@ import { Badge } from '@/ui/primitives/badge';
 import { humanizeStatus } from '@/core/utils/formatters';
 import { PageSpinner } from '@/ui/primitives/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
-import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
+import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
+import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 
 interface GanttStep {
   stepUuid: string;

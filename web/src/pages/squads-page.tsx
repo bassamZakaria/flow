@@ -16,7 +16,7 @@ import {
   UserPlus,
   Users2,
 } from 'lucide-react';
-import { SquadTreeView } from '@/ui/components/squads/squad-tree-view';
+import { SquadTreeView } from '@/ui/composites/squads/squad-tree-view';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
 import {
@@ -38,7 +38,7 @@ import { Avatar } from '@/ui/primitives/avatar';
 import { Badge } from '@/ui/primitives/badge';
 import { EmptyState } from '@/ui/primitives/empty-state';
 import { Skeleton } from '@/ui/primitives/skeleton';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/ui/composites/shared/toast';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 const SQUAD_COLORS = [

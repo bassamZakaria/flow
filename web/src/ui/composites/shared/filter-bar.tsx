@@ -20,7 +20,7 @@ import {
 import { Input } from '@/ui/primitives/input';
 import { useUsers } from '@/core/hooks/use-users';
 import { useAuth } from '@/core/hooks/use-auth';
-import { priorityIconColor } from '@/ui/components/shared/form-fields';
+import { priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { Avatar } from '@/ui/primitives/avatar';
 import type { GroupBy, SortOrder, ViewConfig, ViewFilters } from '@/core/types/view';
 
