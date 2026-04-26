@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Plus, Search, X } from 'lucide-react';
 import type { User } from '@/core/types/domain';
-import { Avatar } from '../../primitives/avatar';
+import { Avatar } from '@/ui/primitives';
 
 interface Props {
   users: User[];

@@ -1,12 +1,11 @@
 import { useState, useRef } from 'react';
-import { MessageSquare, Send, Trash2, SmilePlus } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useComments, useAddComment, useRemoveComment } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useReactions } from '@/core/hooks/use-reactions';
-import { Avatar } from '../../primitives/avatar';
+import { Avatar, Button } from '@/ui/primitives';
 import { MentionInput } from '../shared/mention-input';
 import { renderCommentBody } from '../shared/render-comment-body';
-import { Button } from '@/ui/primitives/button';
 import clsx from 'clsx';
 
 interface Props {
@@ -64,7 +63,7 @@ function CommentReactions({ commentUuid, currentUserName }: { commentUuid: strin
           className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-200 text-slate-400 transition-colors hover:border-slate-400 hover:text-slate-600 dark:border-slate-600 dark:text-slate-500 dark:hover:border-slate-500 dark:hover:text-slate-400"
           aria-label="Add reaction"
         >
-          <SmilePlus size={12} />
+          <Icon name="SmilePlus" size={12} />
         </button>
 
         {showPicker && (
@@ -138,7 +137,7 @@ export function CommentsSection({ taskUuid }: Props) {
               type="submit"
               disabled={addComment.isPending || !draft.trim()}
             >
-              <Send size={14} /> Comment
+              <Icon name="Send" size="sm" /> Comment
             </Button>
           </div>
         </div>
@@ -176,7 +175,7 @@ export function CommentsSection({ taskUuid }: Props) {
                   className="shrink-0 rounded p-1 text-slate-300 opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:text-red-400"
                   aria-label="Delete comment"
                 >
-                  <Trash2 size={14} />
+                  <Icon name="Trash2" size="sm" />
                 </button>
               </li>
             );
@@ -184,7 +183,7 @@ export function CommentsSection({ taskUuid }: Props) {
         </ul>
       ) : (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <MessageSquare size={22} className="text-slate-300 dark:text-slate-600" />
+          <Icon name="MessageSquare" size={22} className="text-slate-300 dark:text-slate-600" />
           <p className="text-sm text-slate-400 dark:text-slate-500">No comments yet</p>
         </div>
       )}

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Pencil, ShieldCheck } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { LifecycleStepKey, PhaseType } from '@/core/types/domain';
 import { useReviewRounds } from '@/core/hooks/use-review-rounds';
 import { useSetReviewRoundCount } from '@/core/hooks/use-lifecycle';
-import { Skeleton } from '../../primitives/skeleton';
+import { Skeleton } from '@/ui/primitives';
 
 interface Props {
   taskUuid: string;
@@ -67,7 +67,7 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
       data-cy="review-rounds-section"
       className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
     >
-      <ShieldCheck size={12} className="shrink-0" />
+      <Icon name="ShieldCheck" size={12} className="shrink-0" />
       <span>Review Rounds</span>
       {isLoading ? (
         <Skeleton className="h-4 w-6" />
@@ -98,7 +98,7 @@ export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
           title="Click to override round count"
         >
           {count}
-          <Pencil size={9} className="opacity-0 transition-opacity group-hover:opacity-60" />
+          <Icon name="Pencil" size={9} className="opacity-0 transition-opacity group-hover:opacity-60" />
         </button>
       )}
     </div>

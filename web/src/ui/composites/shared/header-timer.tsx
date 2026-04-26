@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, Hourglass, Play, Search, Square, X } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
@@ -99,7 +99,7 @@ export function HeaderTimer() {
             title={`Focus session — ${formatCountdown(pomodoro.remainingMs)} left`}
             data-cy="focus-countdown"
           >
-            <Hourglass size={10} />
+            <Icon name="Hourglass" size={10} />
             {formatCountdown(pomodoro.remainingMs)}
           </span>
         )}
@@ -113,7 +113,7 @@ export function HeaderTimer() {
           title="Stop timer"
           aria-label="Stop timer"
         >
-          <Square size={12} className="fill-current" />
+          <Icon name="Square" size={12} className="fill-current" />
         </button>
         <span className="sr-only">{tick}</span>
       </div>
@@ -129,7 +129,7 @@ export function HeaderTimer() {
         title="Track time"
         aria-label="Track time"
       >
-        <Clock size={16} />
+        <Icon name="Clock" size="md" />
       </button>
       {popoverOpen && (
         <StartTimerPopover onClose={() => setPopoverOpen(false)} userUuid={userUuid} />
@@ -186,19 +186,19 @@ function StartTimerPopover({
     <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
       <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-700">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-          <Clock size={12} /> Start timer
+          <Icon name="Clock" size={12} /> Start timer
         </div>
         <button
           onClick={onClose}
           className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:text-slate-500"
           aria-label="Close"
         >
-          <X size={14} />
+          <Icon name="X" size="sm" />
         </button>
       </div>
       <div className="p-3">
         <div className="relative">
-          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+          <Icon name="Search" size="sm" className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
             autoFocus
@@ -219,7 +219,7 @@ function StartTimerPopover({
               data-cy="focus-toggle"
               className="rounded border-slate-300 dark:border-slate-600"
             />
-            <Hourglass size={12} className="text-emerald-600 dark:text-emerald-400" />
+            <Icon name="Hourglass" size={12} className="text-emerald-600 dark:text-emerald-400" />
             Focus session
           </label>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 text-slate-500 dark:text-slate-400">
@@ -260,9 +260,9 @@ function StartTimerPopover({
               className="flex w-full items-start gap-2 rounded-md px-2 py-2 text-left hover:bg-slate-100 disabled:opacity-50 dark:hover:bg-slate-700/50"
             >
               {focusOn ? (
-                <Hourglass size={12} className="mt-1 shrink-0 text-emerald-500" />
+                <Icon name="Hourglass" size={12} className="mt-1 shrink-0 text-emerald-500" />
               ) : (
-                <Play size={12} className="mt-1 shrink-0 text-brand-500" />
+                <Icon name="Play" size={12} className="mt-1 shrink-0 text-brand-500" />
               )}
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-slate-900 dark:text-white">

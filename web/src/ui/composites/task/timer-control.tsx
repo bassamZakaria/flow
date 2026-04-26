@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock, Hourglass, Play, Square } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { LIFECYCLE_STEP_ORDER, LifecycleStepKey, PENDING_STEPS } from '@/core/types/domain';
 import { humanizeStatus } from '@/core/utils/formatters';
-import { Button } from '@/ui/primitives/button';
-import { Select } from '@/ui/primitives/input';
+import { Button, Select } from '@/ui/primitives';
 import {
   formatCountdown,
   readFocusPref,
@@ -141,13 +140,13 @@ export function TimerControl({
                 className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-500/15 px-1 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
                 title={`Focus session — ${formatCountdown(pomodoro.remainingMs)} left`}
               >
-                <Hourglass size={9} />
+                <Icon name="Hourglass" size={9} />
                 {formatCountdown(pomodoro.remainingMs)}
               </span>
             )}
           </>
         ) : (
-          <Play size={14} />
+          <Icon name="Play" size="sm" />
         )}
       </button>
 
@@ -161,7 +160,7 @@ export function TimerControl({
           {isRunning ? (
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                <Clock size={14} className="text-blue-500" />
+                <Icon name="Clock" size="sm" className="text-blue-500" />
                 <span>
                   Running since{' '}
                   <span className="font-medium">
@@ -174,7 +173,7 @@ export function TimerControl({
               </div>
               {focusActiveOnThis && (
                 <div className="flex items-center justify-center gap-2 rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
-                  <Hourglass size={12} />
+                  <Icon name="Hourglass" size={12} />
                   Focus ends in <span className="font-mono font-semibold">{formatCountdown(pomodoro.remainingMs)}</span>
                 </div>
               )}
@@ -186,7 +185,7 @@ export function TimerControl({
                 disabled={stopPending}
                 onClick={handleStop}
               >
-                <Square size={12} /> Stop timer
+                <Icon name="Square" size={12} /> Stop timer
               </Button>
             </div>
           ) : (
@@ -220,7 +219,7 @@ export function TimerControl({
                     data-cy="focus-toggle"
                     className="rounded border-slate-300 dark:border-slate-600"
                   />
-                  <Hourglass size={12} className="text-emerald-600 dark:text-emerald-400" />
+                  <Icon name="Hourglass" size={12} className="text-emerald-600 dark:text-emerald-400" />
                   Focus session
                 </label>
                 <div className="ml-auto flex shrink-0 items-center gap-1.5 text-slate-500 dark:text-slate-400">
@@ -245,7 +244,7 @@ export function TimerControl({
                 disabled={startPending || !userUuid || !target}
                 onClick={handleStart}
               >
-                {focusOn ? <Hourglass size={12} /> : <Play size={12} />}
+                {focusOn ? <Icon name="Hourglass" size={12} /> : <Icon name="Play" size={12} />}
                 {focusOn ? 'Start focus session' : 'Start timer'}
               </Button>
             </div>

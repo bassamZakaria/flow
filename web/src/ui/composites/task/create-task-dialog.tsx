@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Dialog, DialogFieldLabel } from '@/ui/primitives/dialog';
-import { Button } from '@/ui/primitives/button';
-import { Input, Select, Textarea } from '@/ui/primitives/input';
+import { Dialog, DialogFieldLabel, Button, Input, Select, Textarea } from '@/ui/primitives';
 import { useCreateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useSpaces } from '@/core/hooks/use-spaces';
@@ -17,7 +15,7 @@ import {
   User,
 } from '@/core/types/domain';
 import { PriorityChip } from '@/ui/composites/shared/form-fields';
-import { Avatar } from '@/ui/primitives/avatar';
+import { Avatar } from '@/ui/primitives';
 import { LIFECYCLE_STEP_LABELS, PHASE_LABELS, PHASE_CHIP_TONE } from './lifecycle-labels';
 import { formatDuration, parseDurationToMinutes } from '@/core/utils/formatters';
 

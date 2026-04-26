@@ -1,16 +1,7 @@
 import { useState } from 'react';
-import {
-  Activity,
-  ArrowRightLeft,
-  CheckCircle2,
-  Edit3,
-  MessageSquare,
-  Plus,
-  Tag,
-  UserPlus,
-} from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useActivity } from '@/core/hooks/use-activity';
-import { Avatar } from '../../primitives/avatar';
+import { Avatar } from '@/ui/primitives';
 
 interface Props {
   taskId: number;
@@ -21,25 +12,25 @@ const INITIAL_LIMIT = 20;
 function actionIcon(action: string) {
   switch (action) {
     case 'CREATED':
-      return <Plus size={12} className="text-green-500" />;
+      return <Icon name="Plus" size={12} className="text-green-500" />;
     case 'STATUS_CHANGED':
-      return <ArrowRightLeft size={12} className="text-blue-500" />;
+      return <Icon name="ArrowRightLeft" size={12} className="text-blue-500" />;
     case 'ASSIGNED':
     case 'UNASSIGNED':
-      return <UserPlus size={12} className="text-purple-500" />;
+      return <Icon name="UserPlus" size={12} className="text-purple-500" />;
     case 'COMMENTED':
-      return <MessageSquare size={12} className="text-amber-500" />;
+      return <Icon name="MessageSquare" size={12} className="text-amber-500" />;
     case 'COMPLETED':
-      return <CheckCircle2 size={12} className="text-green-500" />;
+      return <Icon name="CheckCircle2" size={12} className="text-green-500" />;
     case 'UPDATED':
     case 'FIELD_CHANGED':
-      return <Edit3 size={12} className="text-slate-500" />;
+      return <Icon name="Edit3" size={12} className="text-slate-500" />;
     case 'TAGGED':
     case 'LABEL_ADDED':
     case 'LABEL_REMOVED':
-      return <Tag size={12} className="text-pink-500" />;
+      return <Icon name="Tag" size={12} className="text-pink-500" />;
     default:
-      return <Activity size={12} className="text-slate-400" />;
+      return <Icon name="Activity" size={12} className="text-slate-400" />;
   }
 }
 
@@ -135,7 +126,7 @@ export function ActivitySection({ taskId }: Props) {
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 py-8 text-center">
-        <Activity size={22} className="text-slate-300 dark:text-slate-600" />
+        <Icon name="Activity" size={22} className="text-slate-300 dark:text-slate-600" />
         <p className="text-sm text-slate-400 dark:text-slate-500">No activity recorded yet</p>
       </div>
     );

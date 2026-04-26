@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { AlarmClock, Plus, Trash2 } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import {
   useCreateReminder,
   useDeleteReminder,
   useRemindersForTask,
 } from '@/core/hooks/use-reminders';
-import { Button } from '@/ui/primitives/button';
+import { Button } from '@/ui/primitives';
 
 interface Props {
   taskUuid: string;
@@ -59,7 +59,7 @@ export function RemindersSection({ taskUuid }: Props) {
     <section className="space-y-2">
       <div className="flex items-center justify-between">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-          <AlarmClock size={12} /> Reminders
+          <Icon name="AlarmClock" size={12} /> Reminders
         </h3>
         {!adding && (
           <Button
@@ -68,7 +68,7 @@ export function RemindersSection({ taskUuid }: Props) {
             onClick={() => setAdding(true)}
             aria-label="Add reminder"
           >
-            <Plus size={13} /> Add
+            <Icon name="Plus" size={13} /> Add
           </Button>
         )}
       </div>
@@ -125,7 +125,7 @@ export function RemindersSection({ taskUuid }: Props) {
               key={r.uuid}
               className="group flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
             >
-              <AlarmClock size={12} className="shrink-0 text-rose-500" />
+              <Icon name="AlarmClock" size={12} className="shrink-0 text-rose-500" />
               <span className="font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
                 {formatTrigger(r.triggerAt)}
               </span>
@@ -139,7 +139,7 @@ export function RemindersSection({ taskUuid }: Props) {
                 className="ml-auto rounded p-1 text-slate-400 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 dark:hover:bg-red-900/30"
                 aria-label="Delete reminder"
               >
-                <Trash2 size={12} />
+                <Icon name="Trash2" size={12} />
               </button>
             </li>
           ))}

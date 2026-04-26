@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronRight, Pencil, RotateCcw } from 'lucide-react';
 import clsx from 'clsx';
+import { Icon } from '@/ui/atoms';
 import { GroupedPhase, LifecycleStepKey, PhaseType, TaskLifecycleStep } from '@/core/types/domain';
-import { Button } from '@/ui/primitives/button';
-import { Badge } from '../../primitives/badge';
+import { Button, Badge } from '@/ui/primitives';
 import { useSetCurrentDevAttempt } from '@/core/hooks/use-lifecycle';
 
 const PHASE_LABELS: Record<PhaseType, string> = {
@@ -94,9 +93,9 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
         aria-expanded={expanded}
       >
         {expanded ? (
-          <ChevronDown size={14} className="shrink-0 text-slate-400" />
+          <Icon name="ChevronDown" size="sm" className="shrink-0 text-slate-400" />
         ) : (
-          <ChevronRight size={14} className="shrink-0 text-slate-400" />
+          <Icon name="ChevronRight" size="sm" className="shrink-0 text-slate-400" />
         )}
         <span className={clsx('h-2.5 w-2.5 shrink-0 rounded-full', PHASE_DOT_COLOR[phase.phaseType])} aria-hidden />
         <span className="font-medium text-slate-900 dark:text-white">
@@ -130,7 +129,7 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
           >
             Attempt #{phase.currentAttempt}
             {canEditAttempt && (
-              <Pencil size={10} className="opacity-0 transition-opacity group-hover:opacity-60" />
+              <Icon name="Pencil" size={10} className="opacity-0 transition-opacity group-hover:opacity-60" />
             )}
           </span>
         )}
@@ -176,7 +175,7 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
                 variant="danger"
                 onClick={onBounceClick}
               >
-                <RotateCcw size={12} /> Send back to Dev
+                <Icon name="RotateCcw" size={12} /> Send back to Dev
               </Button>
             </div>
           )}
