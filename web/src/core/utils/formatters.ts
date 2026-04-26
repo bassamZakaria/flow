@@ -89,11 +89,13 @@ export function statusColor(status: string): string {
   }
 }
 
+const STATUS_ACRONYMS = new Set(['PR', 'CI', 'CD', 'QA', 'API', 'UI', 'UX', 'SDK', 'SSO']);
+
 export function humanizeStatus(status: string): string {
   return status
-    .toLowerCase()
+    .toUpperCase()
     .split('_')
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w) => (STATUS_ACRONYMS.has(w) ? w : w.charAt(0) + w.slice(1).toLowerCase()))
     .join(' ');
 }
 
