@@ -73,7 +73,7 @@ export class InvitationsController {
   private async resolveUserId(user?: AuthenticatedUser): Promise<number> {
     if (!user?.sub) return 0;
     const rows = (await this.dataSource.query(
-      'SELECT id FROM user WHERE uuid = ? LIMIT 1',
+      'SELECT id FROM user WHERE uuid = $1 LIMIT 1',
       [user.sub],
     )) as Array<{ id: number }>;
     return rows[0]?.id ?? 0;

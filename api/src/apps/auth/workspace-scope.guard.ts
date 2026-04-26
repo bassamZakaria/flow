@@ -103,7 +103,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     if (userId === null) throw new ForbiddenException('User account not found');
 
     const membership = await this.dataSource.query(
-      'SELECT role FROM workspace_member WHERE workspace_id = ? AND user_id = ? LIMIT 1',
+      'SELECT role FROM workspace_member WHERE workspace_id = $1 AND user_id = $2 LIMIT 1',
       [workspaceId, userId],
     );
     const row = Array.isArray(membership) ? (membership[0] as { role?: string } | undefined) : undefined;
@@ -203,7 +203,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     if (projectUuid) {
       try {
         const rows = (await this.dataSource.query(
-          'SELECT s.uuid FROM project p LEFT JOIN space s ON s.id = p.space_id WHERE p.uuid = ? LIMIT 1',
+          'SELECT s.uuid FROM project p LEFT JOIN space s ON s.id = p.space_id WHERE p.uuid = $1 LIMIT 1',
           [projectUuid],
         )) as Array<{ uuid: string | null }>;
         return rows[0]?.uuid ?? null;
@@ -217,7 +217,7 @@ export class WorkspaceScopeGuard implements CanActivate {
           `SELECT s.uuid FROM task t
              JOIN project p ON p.id = t.project_id
              LEFT JOIN space s ON s.id = p.space_id
-            WHERE t.uuid = ? LIMIT 1`,
+            WHERE t.uuid = $1 LIMIT 1`,
           [taskUuid],
         )) as Array<{ uuid: string | null }>;
         return rows[0]?.uuid ?? null;
@@ -232,7 +232,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     const sub = req.user?.sub;
     if (!sub) return null;
     const rows = (await this.dataSource.query(
-      'SELECT email FROM user WHERE uuid = ? LIMIT 1',
+      'SELECT email FROM user WHERE uuid = $1 LIMIT 1',
       [sub],
     )) as Array<{ email: string }>;
     return rows[0]?.email ?? null;
@@ -245,7 +245,7 @@ export class WorkspaceScopeGuard implements CanActivate {
   private async resolveWorkspaceUuid(workspaceId: number): Promise<string | null> {
     try {
       const rows = (await this.dataSource.query(
-        'SELECT uuid FROM workspace WHERE id = ? LIMIT 1',
+        'SELECT uuid FROM workspace WHERE id = $1 LIMIT 1',
         [workspaceId],
       )) as Array<{ uuid: string }>;
       return rows[0]?.uuid ?? null;
@@ -258,7 +258,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     const sub = req.user?.sub;
     if (!sub) return null;
     const rows = (await this.dataSource.query(
-      'SELECT id FROM user WHERE uuid = ? LIMIT 1',
+      'SELECT id FROM user WHERE uuid = $1 LIMIT 1',
       [sub],
     )) as Array<{ id: number }>;
     return rows[0]?.id ?? null;
@@ -350,52 +350,52 @@ export class WorkspaceScopeGuard implements CanActivate {
   private async lookup(kind: RouteKind, uuid: string): Promise<number | null> {
     if (!kind) return null;
     const queries: Record<Exclude<RouteKind, null>, string> = {
-      workspace: 'SELECT id AS workspace_id FROM workspace WHERE uuid = ? LIMIT 1',
-      project: 'SELECT workspace_id FROM project WHERE uuid = ? LIMIT 1',
+      workspace: 'SELECT id AS workspace_id FROM workspace WHERE uuid = $1 LIMIT 1',
+      project: 'SELECT workspace_id FROM project WHERE uuid = $1 LIMIT 1',
       task: `
         SELECT p.workspace_id AS workspace_id
         FROM task t JOIN project p ON p.id = t.project_id
-        WHERE t.uuid = ? LIMIT 1
+        WHERE t.uuid = $1 LIMIT 1
       `,
       board: `
         SELECT p.workspace_id AS workspace_id
         FROM board b JOIN project p ON p.id = b.project_id
-        WHERE b.uuid = ? LIMIT 1
+        WHERE b.uuid = $1 LIMIT 1
       `,
       column: `
         SELECT p.workspace_id AS workspace_id
         FROM board_column bc
           JOIN board b ON b.id = bc.board_id
           JOIN project p ON p.id = b.project_id
-        WHERE bc.uuid = ? LIMIT 1
+        WHERE bc.uuid = $1 LIMIT 1
       `,
-      space: 'SELECT workspace_id FROM space WHERE uuid = ? LIMIT 1',
+      space: 'SELECT workspace_id FROM space WHERE uuid = $1 LIMIT 1',
       folder: `
         SELECT s.workspace_id AS workspace_id
         FROM folder f JOIN space s ON s.id = f.space_id
-        WHERE f.uuid = ? LIMIT 1
+        WHERE f.uuid = $1 LIMIT 1
       `,
-      squad: 'SELECT workspace_id FROM squad WHERE uuid = ? LIMIT 1',
+      squad: 'SELECT workspace_id FROM squad WHERE uuid = $1 LIMIT 1',
       comment: `
         SELECT p.workspace_id AS workspace_id
         FROM task_comment c
           JOIN task t ON t.id = c.task_id
           JOIN project p ON p.id = t.project_id
-        WHERE c.uuid = ? LIMIT 1
+        WHERE c.uuid = $1 LIMIT 1
       `,
       attachment: `
         SELECT p.workspace_id AS workspace_id
         FROM task_attachment a
           JOIN task t ON t.id = a.task_id
           JOIN project p ON p.id = t.project_id
-        WHERE a.uuid = ? LIMIT 1
+        WHERE a.uuid = $1 LIMIT 1
       `,
       checklist: `
         SELECT p.workspace_id AS workspace_id
         FROM task_checklist cl
           JOIN task t ON t.id = cl.task_id
           JOIN project p ON p.id = t.project_id
-        WHERE cl.uuid = ? LIMIT 1
+        WHERE cl.uuid = $1 LIMIT 1
       `,
       'checklist-item': `
         SELECT p.workspace_id AS workspace_id
@@ -403,42 +403,42 @@ export class WorkspaceScopeGuard implements CanActivate {
           JOIN task_checklist cl ON cl.id = ci.checklist_id
           JOIN task t ON t.id = cl.task_id
           JOIN project p ON p.id = t.project_id
-        WHERE ci.uuid = ? LIMIT 1
+        WHERE ci.uuid = $1 LIMIT 1
       `,
       dependency: `
         SELECT p.workspace_id AS workspace_id
         FROM task_dependency d
           JOIN task t ON t.id = d.predecessor_task_id
           JOIN project p ON p.id = t.project_id
-        WHERE d.uuid = ? LIMIT 1
+        WHERE d.uuid = $1 LIMIT 1
       `,
       relationship: `
         SELECT p.workspace_id AS workspace_id
         FROM task_relationship r
           JOIN task t ON t.id = r.source_task_id
           JOIN project p ON p.id = t.project_id
-        WHERE r.uuid = ? LIMIT 1
+        WHERE r.uuid = $1 LIMIT 1
       `,
       'lifecycle-step': `
         SELECT p.workspace_id AS workspace_id
         FROM task_lifecycle_step ls
           JOIN task t ON t.id = ls.task_id
           JOIN project p ON p.id = t.project_id
-        WHERE ls.uuid = ? LIMIT 1
+        WHERE ls.uuid = $1 LIMIT 1
       `,
       list: `
         SELECT p.workspace_id AS workspace_id
         FROM project_list pl JOIN project p ON p.id = pl.project_id
-        WHERE pl.uuid = ? LIMIT 1
+        WHERE pl.uuid = $1 LIMIT 1
       `,
       'time-entry': `
         SELECT p.workspace_id AS workspace_id
         FROM time_entry e
           JOIN task t ON t.id = e.task_id
           JOIN project p ON p.id = t.project_id
-        WHERE e.uuid = ? LIMIT 1
+        WHERE e.uuid = $1 LIMIT 1
       `,
-      'saved-view': 'SELECT workspace_id FROM saved_view WHERE uuid = ? LIMIT 1',
+      'saved-view': 'SELECT workspace_id FROM saved_view WHERE uuid = $1 LIMIT 1',
     };
 
     try {
