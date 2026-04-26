@@ -6,22 +6,8 @@ import {
   useMemo,
   useId,
 } from 'react';
+import { Icon } from '@/ui/atoms';
 import { useNavigate } from 'react-router-dom';
-import {
-  Search,
-  LayoutDashboard,
-  FolderOpen,
-  Clock,
-  CalendarClock,
-  Download,
-  Plus,
-  FileText,
-  CornerDownLeft,
-  MessageSquare,
-  Users,
-  Kanban,
-  User,
-} from 'lucide-react';
 import { tasksApi, GlobalSearchResult } from '@/core/api/endpoints/tasks.api';
 
 // ---------------------------------------------------------------------------
@@ -73,7 +59,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     const nav: PaletteItem[] = [
       {
         id: 'nav-dashboard',
-        icon: <LayoutDashboard size={16} />,
+        icon: <Icon name="LayoutDashboard" size="md" />,
         title: 'Dashboard',
         subtitle: 'Go to dashboard',
         section: 'navigation',
@@ -81,7 +67,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       },
       {
         id: 'nav-spaces',
-        icon: <FolderOpen size={16} />,
+        icon: <Icon name="FolderOpen" size="md" />,
         title: 'Spaces',
         subtitle: 'Browse all spaces',
         section: 'navigation',
@@ -89,7 +75,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       },
       {
         id: 'nav-timesheets',
-        icon: <Clock size={16} />,
+        icon: <Icon name="Clock" size="md" />,
         title: 'Timesheets',
         subtitle: 'Track time entries',
         section: 'navigation',
@@ -97,7 +83,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       },
       {
         id: 'nav-workload',
-        icon: <Users size={16} />,
+        icon: <Icon name="Users" size="md" />,
         title: 'Workload',
         subtitle: 'View team workload and capacity',
         section: 'navigation',
@@ -105,7 +91,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       },
       {
         id: 'nav-standup',
-        icon: <CalendarClock size={16} />,
+        icon: <Icon name="CalendarClock" size="md" />,
         title: 'Daily Standup',
         subtitle: 'View standup history',
         section: 'navigation',
@@ -113,7 +99,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       },
       {
         id: 'nav-import',
-        icon: <Download size={16} />,
+        icon: <Icon name="Download" size="md" />,
         title: 'Import ClickUp',
         subtitle: 'Import data from ClickUp',
         section: 'navigation',
@@ -121,7 +107,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       },
       {
         id: 'nav-profile',
-        icon: <User size={16} />,
+        icon: <Icon name="User" size="md" />,
         title: 'Profile & Preferences',
         subtitle: 'User settings and preferences',
         section: 'navigation',
@@ -132,7 +118,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     const actions: PaletteItem[] = [
       {
         id: 'action-create-task',
-        icon: <Plus size={16} />,
+        icon: <Icon name="Plus" size="md" />,
         title: 'Create new task',
         subtitle: 'Open spaces to create a task',
         section: 'actions',
@@ -174,7 +160,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       for (const t of result.tasks) {
         items.push({
           id: `task-${t.uuid}`,
-          icon: <FileText size={16} />,
+          icon: <Icon name="FileText" size="md" />,
           title: t.title,
           subtitle: `${t.projectKey}-${t.taskNumber} · ${t.type} · ${t.overallStatus}`,
           section: 'tasks',
@@ -185,7 +171,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       for (const p of result.projects) {
         items.push({
           id: `project-${p.uuid}`,
-          icon: <Kanban size={16} />,
+          icon: <Icon name="Kanban" size="md" />,
           title: p.name,
           subtitle: p.key,
           section: 'projects',
@@ -196,7 +182,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       for (const c of result.comments ?? []) {
         items.push({
           id: `comment-${c.uuid}`,
-          icon: <MessageSquare size={16} />,
+          icon: <Icon name="MessageSquare" size="md" />,
           title: c.excerpt,
           subtitle: `${c.projectKey}-${c.taskNumber} · ${c.taskTitle}`,
           section: 'comments',
@@ -364,7 +350,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
       >
         {/* Search input */}
         <div className="flex items-center gap-3 border-b border-slate-200 px-4 dark:border-slate-700">
-          <Search size={18} className="shrink-0 text-slate-400 dark:text-slate-500" />
+          <Icon name="Search" size="md" className="shrink-0 text-slate-400 dark:text-slate-500" />
           <input
             ref={inputRef}
             type="text"
@@ -449,7 +435,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
                     </div>
                     {isActive && (
                       <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-slate-400 dark:text-slate-500">
-                        <CornerDownLeft size={12} />
+                        <Icon name="CornerDownLeft" size="xs" />
                       </span>
                     )}
                   </button>

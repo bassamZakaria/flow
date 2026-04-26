@@ -1,5 +1,5 @@
-import { Users } from 'lucide-react';
 import { StandupSquadSummary } from '@/core/types/standup';
+import { Icon } from '@/ui/atoms';
 
 interface Props {
   squads: StandupSquadSummary[];
@@ -12,7 +12,7 @@ export function StandupSquadSection({ squads, memberNameByUuid }: Props) {
   return (
     <section className="rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
       <header className="flex items-center gap-2 border-b border-gray-200 px-4 py-2.5 dark:border-gray-800">
-        <Users size={14} className="shrink-0 text-gray-500" />
+        <Icon name="Users" size="sm" className="shrink-0 text-gray-500" />
         <h2 className="text-sm font-medium text-gray-900 dark:text-gray-100">Squads</h2>
         <span className="ml-auto text-xs text-gray-500">{squads.length} total</span>
       </header>

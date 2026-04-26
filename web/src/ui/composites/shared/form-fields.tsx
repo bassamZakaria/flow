@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
+import { Icon } from '@/ui/atoms';
 import { useEffect, useState } from 'react';
-import { Flag } from 'lucide-react';
 import { formatDate, formatDuration, humanizeStatus, parseDurationToMinutes } from '@/core/utils/formatters';
 import type { TaskPriority } from '@/core/types/domain';
 import { Select, Input } from '@/ui/primitives/input';
@@ -196,7 +196,7 @@ export function PriorityChip({ value, onChange, size = 'sm', dataCy }: PriorityC
   const iconSize = size === 'sm' ? 12 : 14;
   return (
     <label className="relative flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-slate-100 dark:hover:bg-slate-700/60">
-      <Flag size={iconSize} className={priorityIconColor(value)} />
+      <Icon name="Flag" size={iconSize} className={priorityIconColor(value)} />
       <span className="font-medium text-slate-700 dark:text-slate-200">
         {humanizeStatus(value)}
       </span>

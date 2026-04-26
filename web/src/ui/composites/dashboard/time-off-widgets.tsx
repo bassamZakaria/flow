@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CalendarDays, Plane } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { Card } from '@/ui/primitives/card';
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { Avatar } from '@/ui/primitives/avatar';
@@ -15,7 +15,7 @@ export function MyUpcomingTimeOff({ userUuid }: { userUuid: string | undefined }
     <Card className="p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Plane size={16} className="text-brand-400" aria-hidden="true" />
+          <Icon name="Plane" size="md" className="text-brand-400" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Your upcoming time off</h3>
         </div>
         <Link to="/hr/requests" className="text-xs text-brand-400 hover:underline">Manage</Link>
@@ -51,7 +51,7 @@ export function TeamOutToday() {
     <Card className="p-4">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <CalendarDays size={16} className="text-brand-400" aria-hidden="true" />
+          <Icon name="CalendarDays" size="md" className="text-brand-400" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Team out today</h3>
         </div>
         <Link to="/hr/calendar" className="text-xs text-brand-400 hover:underline">Calendar</Link>

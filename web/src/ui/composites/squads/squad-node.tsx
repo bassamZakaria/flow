@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { ChevronDown, ChevronRight, Users2, Building2 } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import type { SquadNodeData, RootNodeData } from './tree-layout';
 
 interface SquadNodeProps extends NodeProps {
@@ -27,7 +27,7 @@ export function SquadNodeView({ data, selected }: SquadNodeProps) {
           aria-label={expanded ? 'Collapse' : 'Expand'}
           title={hasChildren || squad.memberCount > 0 ? (expanded ? 'Collapse' : 'Expand') : 'No children'}
         >
-          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          {expanded ? <Icon name="ChevronDown" size="sm" /> : <Icon name="ChevronRight" size="sm" />}
         </button>
         <div
           className="h-8 w-8 rounded-md flex items-center justify-center text-white text-xs font-bold shrink-0"
@@ -40,7 +40,7 @@ export function SquadNodeView({ data, selected }: SquadNodeProps) {
             {squad.name}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            <Users2 size={10} />
+            <Icon name="Users2" size={10} />
             <span>{squad.memberCount}</span>
             {hasChildren && !expanded && (
               <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
@@ -66,7 +66,7 @@ export function SquadRootNodeView({ data }: RootNodeProps) {
       style={{ width: 220 }}
       data-node-kind="root"
     >
-      <Building2 size={14} className="text-slate-400" />
+      <Icon name="Building2" size="sm" className="text-slate-400" />
       <span className="truncate">{data.workspaceName}</span>
       <Handle type="source" position={Position.Bottom} className="!bg-slate-300 dark:!bg-slate-600" />
     </div>

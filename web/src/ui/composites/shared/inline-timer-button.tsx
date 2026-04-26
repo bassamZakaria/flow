@@ -1,5 +1,5 @@
-import { Hourglass, Pause, Play } from 'lucide-react';
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
+import { Icon } from '@/ui/atoms';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useUsers } from '@/core/hooks/use-users';
 import { readFocusPref, usePomodoro } from '@/core/hooks/use-pomodoro';
@@ -79,10 +79,10 @@ export function InlineTimerButton({ taskUuid, size = 'sm', onClickIntercept }: P
       }`}
     >
       {runningOnThis
-        ? <Pause size={icon} />
+        ? <Icon name="Pause" size={icon} />
         : focusActiveOnThis
-          ? <Hourglass size={icon} />
-          : <Play size={icon} />}
+          ? <Icon name="Hourglass" size={icon} />
+          : <Icon name="Play" size={icon} />}
     </button>
   );
 }

@@ -1,4 +1,5 @@
 import { useEditor, EditorContent, Editor } from '@tiptap/react';
+import { Icon } from '@/ui/atoms';
 import { BubbleMenu } from '@tiptap/react/menus';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
@@ -20,32 +21,6 @@ import Subscript from '@tiptap/extension-subscript';
 import Superscript from '@tiptap/extension-superscript';
 import { marked } from 'marked';
 import TurndownService from 'turndown';
-import {
-  Bold,
-  Italic,
-  Strikethrough,
-  Underline as UnderlineIcon,
-  Code,
-  Heading1,
-  Heading2,
-  Heading3,
-  List,
-  ListOrdered,
-  ListChecks,
-  Quote,
-  Link as LinkIcon,
-  Minus,
-  Undo2,
-  Redo2,
-  Code2,
-  AlignLeft,
-  AlignCenter,
-  AlignRight,
-  Highlighter,
-  Image as ImageIcon,
-  Table as TableIcon,
-  Trash2,
-} from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { User } from '@/core/types/domain';
 import { useUsers } from '@/core/hooks/use-users';
@@ -303,35 +278,35 @@ function Toolbar({ editor, onUpload }: { editor: Editor; onUpload: (f: File) => 
   const fileInputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-1.5 py-1 dark:border-slate-600">
-      <ToolButton label="Bold (⌘B)" onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive('bold')} icon={<Bold className="h-3.5 w-3.5" />} />
-      <ToolButton label="Italic (⌘I)" onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive('italic')} icon={<Italic className="h-3.5 w-3.5" />} />
-      <ToolButton label="Underline (⌘U)" onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive('underline')} icon={<UnderlineIcon className="h-3.5 w-3.5" />} />
-      <ToolButton label="Strikethrough" onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive('strike')} icon={<Strikethrough className="h-3.5 w-3.5" />} />
+      <ToolButton label="Bold (⌘B)" onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive('bold')} icon={<Icon name="Bold" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Italic (⌘I)" onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive('italic')} icon={<Icon name="Italic" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Underline (⌘U)" onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive('underline')} icon={<Icon name="Underline" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Strikethrough" onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive('strike')} icon={<Icon name="Strikethrough" className="h-3.5 w-3.5" />} />
       <HighlightButton editor={editor} />
       <ColorButton editor={editor} />
       <Divider />
-      <ToolButton label="Heading 1" onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} active={editor.isActive('heading', { level: 1 })} icon={<Heading1 className="h-3.5 w-3.5" />} />
-      <ToolButton label="Heading 2" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive('heading', { level: 2 })} icon={<Heading2 className="h-3.5 w-3.5" />} />
-      <ToolButton label="Heading 3" onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} active={editor.isActive('heading', { level: 3 })} icon={<Heading3 className="h-3.5 w-3.5" />} />
+      <ToolButton label="Heading 1" onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} active={editor.isActive('heading', { level: 1 })} icon={<Icon name="Heading1" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Heading 2" onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive('heading', { level: 2 })} icon={<Icon name="Heading2" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Heading 3" onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} active={editor.isActive('heading', { level: 3 })} icon={<Icon name="Heading3" className="h-3.5 w-3.5" />} />
       <Divider />
-      <ToolButton label="Align left" onClick={() => editor.chain().focus().setTextAlign('left').run()} active={editor.isActive({ textAlign: 'left' })} icon={<AlignLeft className="h-3.5 w-3.5" />} />
-      <ToolButton label="Align center" onClick={() => editor.chain().focus().setTextAlign('center').run()} active={editor.isActive({ textAlign: 'center' })} icon={<AlignCenter className="h-3.5 w-3.5" />} />
-      <ToolButton label="Align right" onClick={() => editor.chain().focus().setTextAlign('right').run()} active={editor.isActive({ textAlign: 'right' })} icon={<AlignRight className="h-3.5 w-3.5" />} />
+      <ToolButton label="Align left" onClick={() => editor.chain().focus().setTextAlign('left').run()} active={editor.isActive({ textAlign: 'left' })} icon={<Icon name="AlignLeft" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Align center" onClick={() => editor.chain().focus().setTextAlign('center').run()} active={editor.isActive({ textAlign: 'center' })} icon={<Icon name="AlignCenter" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Align right" onClick={() => editor.chain().focus().setTextAlign('right').run()} active={editor.isActive({ textAlign: 'right' })} icon={<Icon name="AlignRight" className="h-3.5 w-3.5" />} />
       <Divider />
-      <ToolButton label="Bullet list" onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive('bulletList')} icon={<List className="h-3.5 w-3.5" />} />
-      <ToolButton label="Ordered list" onClick={() => editor.chain().focus().toggleOrderedList().run()} active={editor.isActive('orderedList')} icon={<ListOrdered className="h-3.5 w-3.5" />} />
-      <ToolButton label="Checklist" onClick={() => editor.chain().focus().toggleTaskList().run()} active={editor.isActive('taskList')} icon={<ListChecks className="h-3.5 w-3.5" />} />
+      <ToolButton label="Bullet list" onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive('bulletList')} icon={<Icon name="List" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Ordered list" onClick={() => editor.chain().focus().toggleOrderedList().run()} active={editor.isActive('orderedList')} icon={<Icon name="ListOrdered" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Checklist" onClick={() => editor.chain().focus().toggleTaskList().run()} active={editor.isActive('taskList')} icon={<Icon name="ListChecks" className="h-3.5 w-3.5" />} />
       <Divider />
-      <ToolButton label="Quote" onClick={() => editor.chain().focus().toggleBlockquote().run()} active={editor.isActive('blockquote')} icon={<Quote className="h-3.5 w-3.5" />} />
-      <ToolButton label="Inline code" onClick={() => editor.chain().focus().toggleCode().run()} active={editor.isActive('code')} icon={<Code className="h-3.5 w-3.5" />} />
-      <ToolButton label="Code block" onClick={() => editor.chain().focus().toggleCodeBlock().run()} active={editor.isActive('codeBlock')} icon={<Code2 className="h-3.5 w-3.5" />} />
-      <ToolButton label="Divider" onClick={() => editor.chain().focus().setHorizontalRule().run()} icon={<Minus className="h-3.5 w-3.5" />} />
+      <ToolButton label="Quote" onClick={() => editor.chain().focus().toggleBlockquote().run()} active={editor.isActive('blockquote')} icon={<Icon name="Quote" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Inline code" onClick={() => editor.chain().focus().toggleCode().run()} active={editor.isActive('code')} icon={<Icon name="Code" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Code block" onClick={() => editor.chain().focus().toggleCodeBlock().run()} active={editor.isActive('codeBlock')} icon={<Icon name="Code2" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Divider" onClick={() => editor.chain().focus().setHorizontalRule().run()} icon={<Icon name="Minus" className="h-3.5 w-3.5" />} />
       <Divider />
-      <ToolButton label="Link (⌘K)" onClick={() => promptLink(editor)} active={editor.isActive('link')} icon={<LinkIcon className="h-3.5 w-3.5" />} />
+      <ToolButton label="Link (⌘K)" onClick={() => promptLink(editor)} active={editor.isActive('link')} icon={<Icon name="Link" className="h-3.5 w-3.5" />} />
       <ToolButton
         label="Image"
         onClick={() => fileInputRef.current?.click()}
-        icon={<ImageIcon className="h-3.5 w-3.5" />}
+        icon={<Icon name="Image" className="h-3.5 w-3.5" />}
       />
       <input
         ref={fileInputRef}
@@ -349,11 +324,11 @@ function Toolbar({ editor, onUpload }: { editor: Editor; onUpload: (f: File) => 
       <ToolButton
         label="Insert table"
         onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
-        icon={<TableIcon className="h-3.5 w-3.5" />}
+        icon={<Icon name="Table" className="h-3.5 w-3.5" />}
       />
       <div className="ml-auto flex items-center gap-0.5">
-        <ToolButton label="Undo" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} icon={<Undo2 className="h-3.5 w-3.5" />} />
-        <ToolButton label="Redo" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} icon={<Redo2 className="h-3.5 w-3.5" />} />
+        <ToolButton label="Undo" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()} icon={<Icon name="Undo2" className="h-3.5 w-3.5" />} />
+        <ToolButton label="Redo" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()} icon={<Icon name="Redo2" className="h-3.5 w-3.5" />} />
       </div>
     </div>
   );
@@ -368,20 +343,20 @@ function BubbleToolbar({ editor }: { editor: Editor }) {
         <MiniBtn label="Del row" onClick={() => editor.chain().focus().deleteRow().run()}>−Row</MiniBtn>
         <MiniBtn label="Del col" onClick={() => editor.chain().focus().deleteColumn().run()}>−Col</MiniBtn>
         <MiniBtn label="Delete table" onClick={() => editor.chain().focus().deleteTable().run()}>
-          <Trash2 className="h-3 w-3" />
+          <Icon name="Trash2" className="h-3 w-3" />
         </MiniBtn>
       </div>
     );
   }
   return (
     <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800">
-      <ToolButton label="Bold" onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive('bold')} icon={<Bold className="h-3.5 w-3.5" />} />
-      <ToolButton label="Italic" onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive('italic')} icon={<Italic className="h-3.5 w-3.5" />} />
-      <ToolButton label="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive('underline')} icon={<UnderlineIcon className="h-3.5 w-3.5" />} />
-      <ToolButton label="Strike" onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive('strike')} icon={<Strikethrough className="h-3.5 w-3.5" />} />
-      <ToolButton label="Code" onClick={() => editor.chain().focus().toggleCode().run()} active={editor.isActive('code')} icon={<Code className="h-3.5 w-3.5" />} />
-      <ToolButton label="Link" onClick={() => promptLink(editor)} active={editor.isActive('link')} icon={<LinkIcon className="h-3.5 w-3.5" />} />
-      <ToolButton label="Highlight" onClick={() => editor.chain().focus().toggleHighlight().run()} active={editor.isActive('highlight')} icon={<Highlighter className="h-3.5 w-3.5" />} />
+      <ToolButton label="Bold" onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive('bold')} icon={<Icon name="Bold" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Italic" onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive('italic')} icon={<Icon name="Italic" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive('underline')} icon={<Icon name="Underline" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Strike" onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive('strike')} icon={<Icon name="Strikethrough" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Code" onClick={() => editor.chain().focus().toggleCode().run()} active={editor.isActive('code')} icon={<Icon name="Code" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Link" onClick={() => promptLink(editor)} active={editor.isActive('link')} icon={<Icon name="Link" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Highlight" onClick={() => editor.chain().focus().toggleHighlight().run()} active={editor.isActive('highlight')} icon={<Icon name="Highlighter" className="h-3.5 w-3.5" />} />
     </div>
   );
 }
@@ -408,7 +383,7 @@ function HighlightButton({ editor }: { editor: Editor }) {
         label="Highlight"
         onClick={() => editor.chain().focus().toggleHighlight().run()}
         active={editor.isActive('highlight')}
-        icon={<Highlighter className="h-3.5 w-3.5" />}
+        icon={<Icon name="Highlighter" className="h-3.5 w-3.5" />}
       />
       <div className="absolute left-0 top-full z-10 mt-1 hidden gap-1 rounded-md border border-slate-200 bg-white p-1 shadow-lg group-hover:flex dark:border-slate-600 dark:bg-slate-800">
         {colors.map((c) => (

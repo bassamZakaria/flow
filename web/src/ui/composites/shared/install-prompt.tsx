@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
+import { Icon } from '@/ui/atoms';
 import { useLocation } from 'react-router-dom';
-import { Download, X } from 'lucide-react';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -51,7 +51,7 @@ export function InstallPrompt() {
     >
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400">
-          <Download size={18} />
+          <Icon name="Download" size="md" />
         </div>
         <p className="flex-1 text-sm text-slate-700 dark:text-slate-200">
           Install Flow for a better experience
@@ -67,7 +67,7 @@ export function InstallPrompt() {
           className="shrink-0 rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
           aria-label="Dismiss install prompt"
         >
-          <X size={16} />
+          <Icon name="X" size="md" />
         </button>
       </div>
     </div>

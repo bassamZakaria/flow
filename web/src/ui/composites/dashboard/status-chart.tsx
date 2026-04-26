@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { PieChart } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { Card } from '@/ui/primitives/card';
 import { Task, TaskOverallStatus } from '@/core/types/domain';
 
@@ -43,7 +43,7 @@ export function StatusChart({ tasks }: StatusChartProps) {
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-        <PieChart size={16} className="text-brand-500" />
+        <Icon name="PieChart" size="md" className="text-brand-500" />
         Task Status Distribution
       </div>
 

@@ -1,5 +1,5 @@
-import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '@/ui/atoms';
 import { useNavigate } from 'react-router-dom';
 import type { SavedView, ViewType } from '@/core/types/view';
 import { EMPTY_VIEW_CONFIG } from '@/core/types/view';
@@ -142,7 +142,7 @@ export function ViewTabBar({ projectUuid, views, activeUuid, isDirty }: Props) {
               onClick={() => setOverflowOpen((v) => !v)}
               className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-slate-500 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
             >
-              +{overflowTabs.length} more <ChevronDown size={11} />
+              +{overflowTabs.length} more <Icon name="ChevronDown" size={11} />
             </button>
             {overflowOpen && (
               <div className="absolute right-0 top-full z-50 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">

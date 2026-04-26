@@ -1,4 +1,4 @@
-import { RotateCcw, Save } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 
 interface Props {
   onSave: () => void;
@@ -18,7 +18,7 @@ export function ViewChangesBanner({ onSave, onSaveAsNew, onReset, saving }: Prop
           disabled={saving}
           className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded px-2 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50 dark:text-amber-300 dark:hover:bg-amber-900/40"
         >
-          <RotateCcw size={11} /> Reset
+          <Icon name="RotateCcw" size={11} /> Reset
         </button>
         <button
           type="button"
@@ -34,7 +34,7 @@ export function ViewChangesBanner({ onSave, onSaveAsNew, onReset, saving }: Prop
           disabled={saving}
           className="inline-flex h-6 shrink-0 items-center gap-1 whitespace-nowrap rounded bg-amber-500 px-2 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-50"
         >
-          <Save size={11} /> Save
+          <Icon name="Save" size={11} /> Save
         </button>
       </div>
     </div>

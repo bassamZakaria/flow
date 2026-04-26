@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, History, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { Button } from '@/ui/primitives/button';
 import { DateField } from '@/ui/composites/shared/form-fields';
 import { StandupViewMode } from '@/core/types/standup';
@@ -57,7 +57,7 @@ export function StandupCommandBar({
           aria-label="Previous working day"
           className="h-9 px-2 md:h-7 md:px-1.5"
         >
-          <ChevronLeft size={16} />
+          <Icon name="ChevronLeft" size="md" />
         </Button>
         <div className="min-w-0 flex-1 md:w-[160px] md:flex-none">
           <DateField
@@ -74,22 +74,22 @@ export function StandupCommandBar({
           aria-label="Next working day"
           className="h-9 px-2 md:h-7 md:px-1.5"
         >
-          <ChevronRight size={16} />
+          <Icon name="ChevronRight" size="md" />
         </Button>
 
         {/* Desktop: actions inline */}
         <div className="ml-auto hidden flex-wrap items-center gap-1.5 md:flex">
           <Button variant="secondary" size="sm" onClick={onCopy} disabled={!canExport} aria-label="Copy for Slack">
-            <Copy size={13} /> Copy
+            <Icon name="Copy" size={13} /> Copy
           </Button>
           <Button variant="secondary" size="sm" onClick={onExport} disabled={!canExport} aria-label="Export as markdown file">
-            <Download size={13} /> Export
+            <Icon name="Download" size={13} /> Export
           </Button>
           <Button variant="ghost" size="sm" onClick={onToggleHistory} aria-label={historyOpen ? 'Hide history' : 'Show history'} aria-pressed={historyOpen}>
-            <History size={13} /> History
+            <Icon name="History" size={13} /> History
           </Button>
           <Button variant="primary" size="sm" onClick={onRegenerate} disabled={regenerating} aria-label="Regenerate standup">
-            <RefreshCw size={13} className={regenerating ? 'animate-spin' : ''} />
+            <Icon name="RefreshCw" size={13} className={regenerating ? 'animate-spin' : ''} />
             {regenerating ? 'Regenerating…' : 'Regenerate'}
           </Button>
         </div>
@@ -105,7 +105,7 @@ export function StandupCommandBar({
             aria-expanded={menuOpen}
             className="h-9 w-9 px-0"
           >
-            <MoreHorizontal size={18} />
+            <Icon name="MoreHorizontal" size="md" />
           </Button>
           {menuOpen && (
             <div role="menu" className="absolute right-0 top-full z-30 mt-1 w-52 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
@@ -115,7 +115,7 @@ export function StandupCommandBar({
                 disabled={!canExport}
                 className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
               >
-                <Copy size={14} /> Copy for Slack
+                <Icon name="Copy" size="sm" /> Copy for Slack
               </button>
               <button
                 role="menuitem"
@@ -123,14 +123,14 @@ export function StandupCommandBar({
                 disabled={!canExport}
                 className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
               >
-                <Download size={14} /> Export markdown
+                <Icon name="Download" size="sm" /> Export markdown
               </button>
               <button
                 role="menuitem"
                 onClick={() => { setMenuOpen(false); onToggleHistory(); }}
                 className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
               >
-                <History size={14} /> {historyOpen ? 'Hide history' : 'Show history'}
+                <Icon name="History" size="sm" /> {historyOpen ? 'Hide history' : 'Show history'}
               </button>
               <button
                 role="menuitem"
@@ -138,7 +138,7 @@ export function StandupCommandBar({
                 disabled={regenerating}
                 className="flex w-full items-center gap-2 px-4 py-3 text-sm font-medium text-brand-600 hover:bg-slate-50 disabled:opacity-50 dark:text-brand-400 dark:hover:bg-slate-700/50"
               >
-                <RefreshCw size={14} className={regenerating ? 'animate-spin' : ''} />
+                <Icon name="RefreshCw" size="sm" className={regenerating ? 'animate-spin' : ''} />
                 {regenerating ? 'Regenerating…' : 'Regenerate'}
               </button>
             </div>

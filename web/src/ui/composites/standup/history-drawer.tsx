@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { History, X } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { StandupHistoryItem } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
 
@@ -32,14 +32,14 @@ export function StandupHistoryDrawer({ open, onClose, items, activeUuid, onSelec
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-700">
           <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
-            <History size={14} /> Report history
+            <Icon name="History" size="sm" /> Report history
           </h3>
           <button
             onClick={onClose}
             className="rounded p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700"
             aria-label="Close history"
           >
-            <X size={14} />
+            <Icon name="X" size="sm" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-2">

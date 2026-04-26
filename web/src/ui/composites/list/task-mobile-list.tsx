@@ -1,5 +1,5 @@
-import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react';
 import type { Task } from '@/core/types/domain';
+import { Icon } from '@/ui/atoms';
 import { Badge } from '@/ui/primitives/badge';
 import { Avatar } from '@/ui/primitives/avatar';
 import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
@@ -71,7 +71,7 @@ export function TaskMobileList({ tasks, projectKey, onRowClick }: Props) {
                     <span className="shrink-0 font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
                     {isOverdue && (
                       <span className="inline-flex shrink-0 items-center gap-0.5 text-red-600 dark:text-red-400">
-                        <AlertTriangle size={11} /> Overdue
+                        <Icon name="AlertTriangle" size={11} /> Overdue
                       </span>
                     )}
                   </div>
@@ -98,7 +98,7 @@ export function TaskMobileList({ tasks, projectKey, onRowClick }: Props) {
                 )}
                 {task.dueDate && (
                   <span className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                    <CalendarIcon size={11} /> {formatDate(task.dueDate)}
+                    <Icon name="Calendar" size={11} /> {formatDate(task.dueDate)}
                   </span>
                 )}
                 <span className="ml-auto" onClick={(e) => e.stopPropagation()}>

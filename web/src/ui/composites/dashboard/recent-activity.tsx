@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { Icon } from '@/ui/atoms';
 import { useQuery } from '@tanstack/react-query';
-import { Activity } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
 import { activityApi, ActivityEntry } from '@/core/api/endpoints/activity.api';
 import { humanizeStatus } from '@/core/utils/formatters';
@@ -94,7 +94,7 @@ export function RecentActivity() {
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-        <Activity size={16} className="text-brand-500" />
+        <Icon name="Activity" size="md" className="text-brand-500" />
         Recent Activity
       </div>
 

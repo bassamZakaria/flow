@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
+import { Icon } from '@/ui/atoms';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { Crown, AlertTriangle } from 'lucide-react';
 import { Avatar } from '@/ui/primitives/avatar';
 import { SquadRole } from '@/core/types/domain';
 import { useUpdateMemberCapacity } from '@/core/hooks/use-squads';
@@ -75,7 +75,7 @@ export function UserLeafNodeView({ data, selected }: UserLeafProps) {
               {member.user.firstName} {member.user.lastName}
             </span>
             {member.role === SquadRole.Lead && (
-              <Crown size={11} className="shrink-0 text-amber-500" />
+              <Icon name="Crown" size={11} className="shrink-0 text-amber-500" />
             )}
           </div>
           <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
@@ -117,7 +117,7 @@ export function UserLeafNodeView({ data, selected }: UserLeafProps) {
             }
             data-no-drag="true"
           >
-            {over && <AlertTriangle size={9} className="inline mr-0.5 -mt-0.5" />}
+            {over && <Icon name="AlertTriangle" size={9} className="inline mr-0.5 -mt-0.5" />}
             {member.capacityPercent}%
           </button>
         )}

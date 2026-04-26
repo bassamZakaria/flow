@@ -1,5 +1,5 @@
-import { CheckCircle2 } from 'lucide-react';
 import { StandupData } from '@/core/types/standup';
+import { Icon } from '@/ui/atoms';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { formatDuration } from '@/core/utils/formatters';
 import { Card } from '@/ui/primitives/card';
@@ -42,7 +42,7 @@ export function StandupActionItems({ report, generatedAtLabel, timezone }: Props
         ))}
         {clean && (
           <li className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 size={14} /> No critical action items detected.
+            <Icon name="CheckCircle2" size="sm" /> No critical action items detected.
           </li>
         )}
       </ul>

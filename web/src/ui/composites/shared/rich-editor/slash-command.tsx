@@ -1,22 +1,8 @@
 import { Extension, Editor, Range } from '@tiptap/core';
+import { Icon } from '@/ui/atoms';
 import Suggestion from '@tiptap/suggestion';
 import { ReactRenderer } from '@tiptap/react';
 import tippy, { Instance as TippyInstance } from 'tippy.js';
-import {
-  Heading1,
-  Heading2,
-  Heading3,
-  List,
-  ListOrdered,
-  ListChecks,
-  Quote,
-  Code2,
-  Minus,
-  Table as TableIcon,
-  Image as ImageIcon,
-  Youtube,
-  Pilcrow,
-} from 'lucide-react';
 import { SuggestionItem, SuggestionList } from './suggestion-list';
 
 interface SlashItem {
@@ -32,77 +18,77 @@ const items: SlashItem[] = [
     title: 'Text',
     subtitle: 'Plain paragraph',
     keywords: ['paragraph', 'text', 'p'],
-    icon: <Pilcrow className="h-3.5 w-3.5" />,
+    icon: <Icon name="Pilcrow" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).setParagraph().run(),
   },
   {
     title: 'Heading 1',
     subtitle: 'Large section heading',
     keywords: ['h1', 'title', 'heading'],
-    icon: <Heading1 className="h-3.5 w-3.5" />,
+    icon: <Icon name="Heading1" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).setNode('heading', { level: 1 }).run(),
   },
   {
     title: 'Heading 2',
     subtitle: 'Medium section heading',
     keywords: ['h2', 'heading'],
-    icon: <Heading2 className="h-3.5 w-3.5" />,
+    icon: <Icon name="Heading2" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).setNode('heading', { level: 2 }).run(),
   },
   {
     title: 'Heading 3',
     subtitle: 'Small section heading',
     keywords: ['h3', 'heading'],
-    icon: <Heading3 className="h-3.5 w-3.5" />,
+    icon: <Icon name="Heading3" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).setNode('heading', { level: 3 }).run(),
   },
   {
     title: 'Bullet list',
     subtitle: 'Unordered list',
     keywords: ['bullet', 'ul', 'list'],
-    icon: <List className="h-3.5 w-3.5" />,
+    icon: <Icon name="List" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).toggleBulletList().run(),
   },
   {
     title: 'Numbered list',
     subtitle: 'Ordered list',
     keywords: ['ordered', 'ol', 'numbered', 'list'],
-    icon: <ListOrdered className="h-3.5 w-3.5" />,
+    icon: <Icon name="ListOrdered" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
   },
   {
     title: 'Checklist',
     subtitle: 'Tasks with checkboxes',
     keywords: ['todo', 'task', 'check', 'checklist'],
-    icon: <ListChecks className="h-3.5 w-3.5" />,
+    icon: <Icon name="ListChecks" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).toggleTaskList().run(),
   },
   {
     title: 'Quote',
     subtitle: 'Blockquote',
     keywords: ['quote', 'blockquote'],
-    icon: <Quote className="h-3.5 w-3.5" />,
+    icon: <Icon name="Quote" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
   },
   {
     title: 'Code block',
     subtitle: 'Monospace block',
     keywords: ['code', 'pre', 'codeblock'],
-    icon: <Code2 className="h-3.5 w-3.5" />,
+    icon: <Icon name="Code2" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
   },
   {
     title: 'Divider',
     subtitle: 'Horizontal rule',
     keywords: ['divider', 'hr', 'line', 'separator'],
-    icon: <Minus className="h-3.5 w-3.5" />,
+    icon: <Icon name="Minus" className="h-3.5 w-3.5" />,
     command: (editor, range) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
   },
   {
     title: 'Table',
     subtitle: '3×3 table',
     keywords: ['table', 'grid'],
-    icon: <TableIcon className="h-3.5 w-3.5" />,
+    icon: <Icon name="Table" className="h-3.5 w-3.5" />,
     command: (editor, range) =>
       editor.chain().focus().deleteRange(range).insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
   },
@@ -110,7 +96,7 @@ const items: SlashItem[] = [
     title: 'Image',
     subtitle: 'Insert from URL',
     keywords: ['image', 'img', 'picture'],
-    icon: <ImageIcon className="h-3.5 w-3.5" />,
+    icon: <Icon name="Image" className="h-3.5 w-3.5" />,
     command: (editor, range) => {
       const url = window.prompt('Image URL');
       if (!url) return;
@@ -121,7 +107,7 @@ const items: SlashItem[] = [
     title: 'YouTube',
     subtitle: 'Embed YouTube video',
     keywords: ['youtube', 'video', 'embed'],
-    icon: <Youtube className="h-3.5 w-3.5" />,
+    icon: <Icon name="Youtube" className="h-3.5 w-3.5" />,
     command: (editor, range) => {
       const url = window.prompt('YouTube URL');
       if (!url) return;

@@ -1,7 +1,7 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { Icon } from '@/ui/atoms';
 import { useDroppable } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { GripVertical, MoreHorizontal, Plus } from 'lucide-react';
 import { BoardColumn, Task } from '@/core/types/domain';
 import { TaskCard } from './task-card';
 
@@ -61,7 +61,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
           {...listeners}
           aria-label={`Drag column ${column.name}`}
         >
-          <GripVertical size={14} />
+          <Icon name="GripVertical" size="sm" />
         </button>
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
           {column.name}
@@ -81,7 +81,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
           aria-label="Column options"
           title="Column options"
         >
-          <MoreHorizontal size={14} />
+          <Icon name="MoreHorizontal" size="sm" />
         </button>
       </div>
 
@@ -116,7 +116,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
         className="flex shrink-0 items-center justify-center gap-1 border-t border-slate-200/70 py-2 text-xs font-medium text-slate-500 transition-colors hover:bg-white hover:text-brand-600 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-brand-400"
         aria-label={`Add task to ${column.name}`}
       >
-        <Plus size={13} />
+        <Icon name="Plus" size={13} />
         Add task
       </button>
     </div>
