@@ -9,6 +9,7 @@ import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
 import { PermissionKey } from '@/core/types/permission';
 import { ManageAccessDialog } from '@/ui/settings/manage-access-dialog';
 import { useMoveTask, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useTaskNavigation } from '@/core/hooks/use-task-navigation';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
@@ -449,12 +450,12 @@ export function ListPage() {
 
       <Pagination page={page} pageSize={25} total={total} onPageChange={setPage} />
 
-      <TaskDetailPanel
-        task={selected}
-        projectKey={project.key}
-        projectUuid={project.uuid}
-        open={!!selected}
-        onOpenChange={(v) => { if (!v) closeTask(); }}
+      <TaskDetailPanelWithNav
+        tasks={tasks}
+        selected={selected}
+        project={project}
+        onClose={closeTask}
+        onSelect={openTask}
       />
       <CreateTaskDialog
         projectUuid={project.uuid}
@@ -470,5 +471,35 @@ export function ListPage() {
         canEdit={canEditProjectSettings}
       />
     </div>
+  );
+}
+
+interface TaskDetailPanelWithNavProps {
+  tasks: Task[];
+  selected: Task | null;
+  project: { key: string; uuid: string };
+  onClose: () => void;
+  onSelect: (task: Task) => void;
+}
+
+function TaskDetailPanelWithNav({ tasks, selected, project, onClose, onSelect }: TaskDetailPanelWithNavProps) {
+  const { navigate, currentIndex, total } = useTaskNavigation(tasks, selected?.uuid);
+  const handleNavigate = (direction: 'prev' | 'next') => {
+    const targetUuid = navigate(direction);
+    if (!targetUuid) return;
+    const t = tasks.find((x) => x.uuid === targetUuid);
+    if (t) onSelect(t);
+  };
+  const navHint = selected && currentIndex >= 0 ? `${currentIndex + 1} of ${total}` : undefined;
+  return (
+    <TaskDetailPanel
+      task={selected}
+      projectKey={project.key}
+      projectUuid={project.uuid}
+      open={!!selected}
+      onOpenChange={(v) => { if (!v) onClose(); }}
+      onNavigate={tasks.length > 1 ? handleNavigate : undefined}
+      navHint={navHint}
+    />
   );
 }

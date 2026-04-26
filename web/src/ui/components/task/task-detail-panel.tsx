@@ -22,7 +22,7 @@ import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
-import { Dialog } from '@/ui/primitives/dialog';
+import { SideSheet } from '@/ui/primitives/side-sheet';
 import { Button } from '@/ui/primitives/button';
 import { Select, Input } from '@/ui/primitives/input';
 import { Avatar } from '../shared/avatar';
@@ -58,9 +58,13 @@ interface Props {
   projectUuid?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Step to the previous/next task in the parent's filtered+sorted view. */
+  onNavigate?: (direction: 'prev' | 'next') => void;
+  /** Position indicator like "12 of 60" — rendered in the header. */
+  navHint?: string;
 }
 
-export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open, onOpenChange }: Props) {
+export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open, onOpenChange, onNavigate, navHint }: Props) {
   const flags = useFeatureFlags();
   // Subscribe to the live single-task cache so mutations reflect in the panel
   // without a hard refresh. The parent passes in a snapshot (taskProp) from
@@ -226,10 +230,21 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const isSplit = layout === 'split' && !!lifecycleBlock;
 
   return (
-    <Dialog
+    <SideSheet
       open={open}
       onOpenChange={onOpenChange}
-      size="2xl"
+      onNavigate={onNavigate}
+      width={960}
+      headerRight={
+        navHint ? (
+          <span
+            className="hidden whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200 sm:inline-block dark:text-slate-400 dark:ring-slate-700"
+            title="Use j/k or ↑/↓ to navigate"
+          >
+            {navHint}
+          </span>
+        ) : null
+      }
       title={
         <div className="flex items-center gap-2">
           <span
@@ -278,8 +293,8 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
       <div
         className={
           isSplit
-            ? 'grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_1px_minmax(0,1fr)]'
-            : 'space-y-4'
+            ? 'grid gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,1.6fr)_1px_minmax(0,1fr)]'
+            : 'space-y-4 p-4 sm:p-5'
         }
       >
         <div className="space-y-4 min-w-0">
@@ -559,7 +574,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           onClose={() => setShowDeployDialog(false)}
         />
       )}
-    </Dialog>
+    </SideSheet>
   );
 }
 

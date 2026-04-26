@@ -885,8 +885,11 @@ function FlatAddTaskRow({ projectUuid, colCount }: { projectUuid: string; colCou
     setTitle('');
   };
   return (
-    <tr className="border-t border-dashed border-slate-200 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/30">
-      <td colSpan={colCount} className="px-3 py-1">
+    <tr
+      className="group border-t border-slate-200 bg-slate-50/40 hover:bg-brand-50/40 dark:border-slate-700 dark:bg-slate-800/30 dark:hover:bg-brand-500/10"
+      onClick={() => !open && setOpen(true)}
+    >
+      <td colSpan={colCount} className="cursor-text px-3 py-2">
         {open ? (
           <input
             autoFocus
@@ -898,19 +901,18 @@ function FlatAddTaskRow({ projectUuid, colCount }: { projectUuid: string; colCou
               else if (e.key === 'Escape') { setOpen(false); setTitle(''); }
             }}
             onBlur={() => { if (!title.trim()) setOpen(false); else submit(); }}
-            placeholder="Add task…"
-            className="w-full bg-transparent px-1 py-0.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+            placeholder="Add task title — Enter to save, Esc to cancel"
+            className="w-full bg-transparent px-1 py-0.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
             data-cy="flat-add-input"
           />
         ) : (
-          <button
-            type="button"
-            onClick={() => setOpen(true)}
-            className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/50 dark:hover:text-slate-200"
+          <span
+            className="flex items-center gap-2 text-xs text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200"
             data-cy="flat-add-button"
           >
-            <Plus size={11} /> Add task
-          </button>
+            <Plus size={14} className="text-brand-500" />
+            <span>Add task</span>
+          </span>
         )}
       </td>
     </tr>
@@ -1036,8 +1038,11 @@ function GroupSection({
         </tr>
       )}
       {!collapsed && projectUuid && (
-        <tr className="border-t border-dashed border-slate-200 bg-slate-50/40 dark:border-slate-700 dark:bg-slate-800/30">
-          <td colSpan={shared.colCount} className="px-3 py-1">
+        <tr
+          className="group border-t border-slate-200 bg-slate-50/40 hover:bg-brand-50/40 dark:border-slate-700 dark:bg-slate-800/30 dark:hover:bg-brand-500/10"
+          onClick={() => !addOpen && setAddOpen(true)}
+        >
+          <td colSpan={shared.colCount} className="cursor-text px-3 py-2">
             {addOpen ? (
               <input
                 autoFocus
@@ -1049,19 +1054,18 @@ function GroupSection({
                   else if (e.key === 'Escape') { setAddOpen(false); setAddTitle(''); }
                 }}
                 onBlur={() => { if (!addTitle.trim()) setAddOpen(false); else submitAdd(); }}
-                placeholder={`Add task to ${humanizeStatus(groupName)}…`}
-                className="w-full bg-transparent px-1 py-0.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+                placeholder={`Add task to ${humanizeStatus(groupName)} — Enter to save, Esc to cancel`}
+                className="w-full bg-transparent px-1 py-0.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
                 data-cy={`group-add-input-${groupValue}`}
               />
             ) : (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); setAddOpen(true); }}
-                className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700/50 dark:hover:text-slate-200"
+              <span
+                className="flex items-center gap-2 text-xs text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200"
                 data-cy={`group-add-button-${groupValue}`}
               >
-                <Plus size={11} /> Add task
-              </button>
+                <Plus size={14} className="text-brand-500" />
+                <span>Add task</span>
+              </span>
             )}
           </td>
         </tr>
@@ -1292,14 +1296,12 @@ function TaskRow({
               </span>
             )}
             {(() => {
-              const warnings = getTaskWarnings(task);
+              if (task.overallStatus === 'DONE' || task.overallStatus === 'CANCELLED') return null;
+              const warnings = getTaskWarnings(task).filter((w) => w.label === 'Overdue');
               if (warnings.length === 0) return null;
-              const [primary, ...rest] = warnings;
-              const tooltip =
-                rest.length > 0 ? `Also: ${rest.map((w) => w.label).join(', ')}` : undefined;
               return (
-                <span title={tooltip} className="inline-flex shrink-0">
-                  <Badge tone={primary.color}>{primary.label}</Badge>
+                <span className="inline-flex shrink-0" title="Past due date">
+                  <Badge tone={warnings[0].color}>Overdue</Badge>
                 </span>
               );
             })()}
