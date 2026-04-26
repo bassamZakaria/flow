@@ -1,16 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Activity,
-  AlarmClock,
-  AtSign,
-  Bell,
-  CheckCircle2,
-  Coffee,
-  Eye,
-  MessageSquare,
-  UserPlus,
-} from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -19,26 +9,26 @@ import {
 } from '@/core/hooks/use-notifications';
 import type { Notification, NotificationType } from '@/core/api/endpoints/notifications.api';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
-import { Avatar } from '../../primitives/avatar';
+import { Avatar } from '@/ui/primitives';
 
 function typeIcon(type: NotificationType) {
   switch (type) {
     case 'MENTION':
-      return <AtSign size={14} className="text-brand-500" />;
+      return <Icon name="AtSign" size="sm" className="text-brand-500" />;
     case 'COMMENT_ON_WATCHED':
-      return <MessageSquare size={14} className="text-amber-500" />;
+      return <Icon name="MessageSquare" size="sm" className="text-amber-500" />;
     case 'ASSIGNED_TO_ME':
-      return <UserPlus size={14} className="text-purple-500" />;
+      return <Icon name="UserPlus" size="sm" className="text-purple-500" />;
     case 'STATUS_CHANGED_ON_WATCHED':
-      return <CheckCircle2 size={14} className="text-green-500" />;
+      return <Icon name="CheckCircle2" size="sm" className="text-green-500" />;
     case 'WATCHER_ADDED':
-      return <Eye size={14} className="text-slate-500" />;
+      return <Icon name="Eye" size="sm" className="text-slate-500" />;
     case 'TASK_REMINDER':
-      return <AlarmClock size={14} className="text-rose-500" />;
+      return <Icon name="AlarmClock" size="sm" className="text-rose-500" />;
     case 'TIMER_POMODORO_BREAK':
-      return <Coffee size={14} className="text-orange-500" />;
+      return <Icon name="Coffee" size="sm" className="text-orange-500" />;
     default:
-      return <Activity size={14} className="text-slate-400 dark:text-slate-500" />;
+      return <Icon name="Activity" size="sm" className="text-slate-400 dark:text-slate-500" />;
   }
 }
 
@@ -111,7 +101,7 @@ export function NotificationInbox() {
         className="relative rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ''}`}
       >
-        <Bell size={16} />
+        <Icon name="Bell" size="md" />
         {unreadCount > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -139,7 +129,7 @@ export function NotificationInbox() {
                 title="Refresh"
                 data-cy="notifications-refresh"
               >
-                <Activity size={14} className={isFetching ? 'animate-pulse' : undefined} />
+                <Icon name="Activity" size="sm" className={isFetching ? 'animate-pulse' : undefined} />
               </button>
               <button
                 onClick={() => markAllRead.mutate()}
@@ -155,7 +145,7 @@ export function NotificationInbox() {
           <div className="max-h-[480px] overflow-y-auto">
             {items.length === 0 && (
               <div className="flex flex-col items-center gap-2 px-4 py-10">
-                <Bell size={24} className="text-slate-300 dark:text-slate-600" />
+                <Icon name="Bell" size="xl" className="text-slate-300 dark:text-slate-600" />
                 <p className="text-sm text-slate-400 dark:text-slate-500">No notifications yet</p>
               </div>
             )}

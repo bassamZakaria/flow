@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { Clock, TrendingUp } from 'lucide-react';
-import { Card } from '@/ui/primitives/card';
+import { Icon } from '@/ui/atoms';
+import { Card } from '@/ui/primitives';
 import { apiClient } from '@/core/api/client';
 import { TimeEntry } from '@/core/types/domain';
 import { formatDuration } from '@/core/utils/formatters';
@@ -65,7 +65,7 @@ export function TimeSummary() {
     return (
       <Card className="p-5">
         <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <Clock size={16} className="text-brand-500" />
+          <Icon name="Clock" size="md" className="text-brand-500" />
           Time Tracking
         </div>
         <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -78,7 +78,7 @@ export function TimeSummary() {
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-        <Clock size={16} className="text-brand-500" />
+        <Icon name="Clock" size="md" className="text-brand-500" />
         Time Tracking
       </div>
 
@@ -102,7 +102,7 @@ export function TimeSummary() {
                 </div>
               </div>
               <div className="rounded-lg bg-blue-100 p-2.5 dark:bg-blue-800/40">
-                <Clock size={20} className="text-blue-600 dark:text-blue-400" />
+                <Icon name="Clock" size="lg" className="text-blue-600 dark:text-blue-400" />
               </div>
             </div>
             <div className="mt-2 text-xs text-blue-500 dark:text-blue-400">
@@ -122,7 +122,7 @@ export function TimeSummary() {
                 </div>
               </div>
               <div className="rounded-lg bg-emerald-100 p-2.5 dark:bg-emerald-800/40">
-                <TrendingUp size={20} className="text-emerald-600 dark:text-emerald-400" />
+                <Icon name="TrendingUp" size="lg" className="text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
             <div className="mt-2 text-xs text-emerald-500 dark:text-emerald-400">

@@ -1,6 +1,6 @@
 import { Component, ComponentType, ErrorInfo, ReactNode } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import { Button } from '@/ui/primitives/button';
+import { Icon } from '@/ui/atoms';
+import { Button } from '@/ui/primitives';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -42,7 +42,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-4 rounded-lg border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-600 dark:bg-slate-800">
         <div className="rounded-full bg-red-100 p-3 text-red-500 dark:bg-red-900/30 dark:text-red-400">
-          <AlertTriangle size={24} />
+          <Icon name="AlertTriangle" size="xl" />
         </div>
         <h3 className="text-base font-semibold text-slate-900 dark:text-white">
           Something went wrong

@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
-import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Card } from '@/ui/primitives/card';
-import { Badge } from '@/ui/primitives/badge';
+import { Icon } from '@/ui/atoms';
+import { Card, Badge } from '@/ui/primitives';
 import { Task, Project, TaskOverallStatus } from '@/core/types/domain';
 
 interface OverdueTasksProps {
@@ -49,7 +48,7 @@ export function OverdueTasks({ tasks, projects }: OverdueTasksProps) {
     <Card className="p-5">
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <AlertTriangle size={16} className="text-red-500" />
+          <Icon name="AlertTriangle" size="md" className="text-red-500" />
           Overdue Tasks
           {totalOverdue > 0 && (
             <Badge tone="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400">{totalOverdue}</Badge>

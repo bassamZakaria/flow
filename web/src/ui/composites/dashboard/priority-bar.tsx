@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { BarChart3 } from 'lucide-react';
-import { Card } from '@/ui/primitives/card';
+import { Icon } from '@/ui/atoms';
+import { Card } from '@/ui/primitives';
 import { Task, TaskPriority } from '@/core/types/domain';
 
 interface PriorityBarProps {
@@ -29,7 +29,7 @@ export function PriorityBar({ tasks }: PriorityBarProps) {
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-        <BarChart3 size={16} className="text-brand-500" />
+        <Icon name="BarChart3" size="md" className="text-brand-500" />
         Priority Breakdown
       </div>
 
