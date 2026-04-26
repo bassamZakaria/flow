@@ -168,8 +168,14 @@ export function GanttPage() {
       {isLoading && <Card className="p-6 text-sm text-slate-500 dark:text-slate-400">Loading timeline…</Card>}
 
       {data && scheduled.length === 0 && (
-        <Card className="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
-          No planned dates yet. Click <strong>Run scheduler</strong> above to compute the timeline.
+        <Card className="flex flex-col items-center gap-3 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-base text-slate-700 dark:text-slate-200">No planned dates yet</p>
+          <p>Run the scheduler to compute the timeline from task estimates and dependencies.</p>
+          {flags.schedulerEnabled && (
+            <Button size="md" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending} className="mt-2">
+              <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+            </Button>
+          )}
         </Card>
       )}
 

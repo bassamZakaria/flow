@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { AlignJustify, Columns, Download, Plus, Settings } from 'lucide-react';
+import { Columns, Download, Plus, Settings } from 'lucide-react';
 import { useProject } from '@/core/hooks/use-projects';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
@@ -264,7 +264,8 @@ export function ListPage() {
       const stored = localStorage.getItem('fp-column-visibility');
       if (stored) return new Set(JSON.parse(stored));
     } catch { /* ignore */ }
-    return new Set(TOGGLEABLE_COLUMNS.map((c) => c.key));
+    // Type icon already shown next to title — hide the standalone Type column by default.
+    return new Set(TOGGLEABLE_COLUMNS.map((c) => c.key).filter((k) => k !== 'type'));
   });
 
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
@@ -359,14 +360,36 @@ export function ListPage() {
                 </div>
               )}
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={toggleDensity}
-              title={density === 'comfortable' ? 'Switch to compact' : 'Switch to comfortable'}
+            <div
+              role="group"
+              aria-label="Row density"
+              className="inline-flex items-center rounded-md border border-slate-200 bg-white p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800"
             >
-              <AlignJustify size={14} /> <span className="hidden sm:inline">{density === 'compact' ? 'Compact' : 'Comfortable'}</span>
-            </Button>
+              <button
+                type="button"
+                onClick={() => density !== 'compact' && toggleDensity()}
+                aria-pressed={density === 'compact'}
+                className={`rounded px-2 py-1 transition-colors ${
+                  density === 'compact'
+                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                Compact
+              </button>
+              <button
+                type="button"
+                onClick={() => density !== 'comfortable' && toggleDensity()}
+                aria-pressed={density === 'comfortable'}
+                className={`rounded px-2 py-1 transition-colors ${
+                  density === 'comfortable'
+                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
+                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                Comfortable
+              </button>
+            </div>
             <Button
               variant="ghost"
               size="sm"
