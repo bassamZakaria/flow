@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
@@ -331,7 +331,7 @@ export function WorkloadPage() {
               >
                 {/* Expand icon */}
                 <span className="text-slate-400 dark:text-slate-500">
-                  {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                  {isExpanded ? <Icon name="ChevronDown" size="md" /> : <Icon name="ChevronRight" size="md" />}
                 </span>
 
                 {/* Avatar + name */}

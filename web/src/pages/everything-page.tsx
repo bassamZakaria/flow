@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Globe } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useTasksForWorkspace, useMoveTask, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
@@ -15,7 +15,7 @@ import { TaskMobileList } from '@/ui/composites/list/task-mobile-list';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/primitives/spinner';
+import { PageSpinner } from '@/ui/primitives';
 import type { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type SavedView, type ViewConfig } from '@/core/types/view';
 import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
@@ -109,7 +109,7 @@ export function EverythingPage() {
         <PageSpinner label="Loading views…" />
       ) : views.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 py-20 text-slate-500 dark:text-slate-400">
-          <Globe size={28} />
+          <Icon name="Globe" size={28} />
           <p className="text-sm">No workspace views yet.</p>
           <button
             onClick={handleAutoCreateDefault}

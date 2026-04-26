@@ -1,10 +1,7 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Select } from '@/ui/primitives/input';
-import { Skeleton } from '@/ui/primitives/skeleton';
+import { Card, Button, Select, Skeleton } from '@/ui/primitives';
 import { TeamCalendar } from '@/ui/composites/hr/team-calendar';
 import { useVacationCalendar } from '@/core/hooks/use-hr';
 import { VacationType } from '@/core/types/domain';
@@ -43,7 +40,7 @@ export function HrCalendarPage() {
           aria-label="Previous month"
           className="whitespace-nowrap shrink-0"
         >
-          <ChevronLeft size={16} aria-hidden="true" />
+          <Icon name="ChevronLeft" size="md" />
         </Button>
         <div className="min-w-[180px] text-center text-base font-semibold text-slate-900 dark:text-white">
           {cursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
@@ -55,7 +52,7 @@ export function HrCalendarPage() {
           aria-label="Next month"
           className="whitespace-nowrap shrink-0"
         >
-          <ChevronRight size={16} aria-hidden="true" />
+          <Icon name="ChevronRight" size="md" />
         </Button>
         <Button
           variant="ghost"

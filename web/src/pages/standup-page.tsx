@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import {
   useStandupGenerate,
@@ -145,7 +145,7 @@ export function StandupPage() {
         breadcrumbs={[{ label: 'Daily Standup' }]}
         subtitle={
           <span className="inline-flex items-center gap-1.5">
-            <CalendarClock size={13} /> {dateLabel}
+            <Icon name="CalendarClock" size={13} /> {dateLabel}
           </span>
         }
       />

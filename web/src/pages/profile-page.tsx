@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, Contrast, LogOut, Moon, Save, Sun } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import {
   useConnectGoogleCalendar,
@@ -10,10 +10,7 @@ import {
 import { usersApi } from '@/core/api/endpoints/users.api';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useTheme } from '@/core/hooks/use-theme';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Input, Select } from '@/ui/primitives/input';
-import { Avatar } from '@/ui/primitives/avatar';
+import { Card, Button, Input, Select, Avatar } from '@/ui/primitives';
 import { useToast } from '@/ui/composites/shared/toast';
 
 export function ProfilePage() {
@@ -144,7 +141,7 @@ export function ProfilePage() {
                 onClick={() => updateUser.mutate()}
                 disabled={updateUser.isPending}
               >
-                <Save size={14} />
+                <Icon name="Save" size="sm" />
                 {updateUser.isPending ? 'Saving...' : 'Save Profile'}
               </Button>
             </div>
@@ -166,7 +163,7 @@ export function ProfilePage() {
               onClick={toggle}
               className="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              {theme === 'dark' ? <Icon name="Sun" size="md" /> : <Icon name="Moon" size="md" />}
               {theme === 'dark' ? 'Dark' : 'Light'}
             </button>
           </div>
@@ -185,7 +182,7 @@ export function ProfilePage() {
                   : 'border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-800'
               }`}
             >
-              <Contrast size={16} />
+              <Icon name="Contrast" size="md" />
               {highContrast ? 'Enabled' : 'Disabled'}
             </button>
           </div>
@@ -275,7 +272,7 @@ export function ProfilePage() {
               </p>
             </div>
             <Button size="sm" variant="danger" onClick={logout}>
-              <LogOut size={14} /> Sign out
+              <Icon name="LogOut" size="sm" /> Sign out
             </Button>
           </div>
         </Card>
@@ -294,7 +291,7 @@ function GoogleCalendarCard({ userUuid }: { userUuid: string }) {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-            <CalendarDays size={18} />
+            <Icon name="CalendarDays" size={18} />
           </div>
           <div className="min-w-0">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Google Calendar</h2>

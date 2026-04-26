@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-} from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
@@ -343,7 +338,7 @@ export function CalendarPage() {
         }
         primaryAction={
           <Button size="sm" onClick={() => setShowCreate(true)}>
-            <Plus size={14} /> New task
+            <Icon name="Plus" size="sm" /> New task
           </Button>
         }
       />
@@ -422,7 +417,7 @@ export function CalendarPage() {
               aria-expanded={showUndatedPopover}
               aria-label={`${undatedTasks.length} tasks without due date`}
             >
-              <AlertCircle size={12} />
+              <Icon name="AlertCircle" size={12} />
               {undatedTasks.length} task{undatedTasks.length === 1 ? '' : 's'} without due date
             </button>
             {showUndatedPopover && (
@@ -461,13 +456,13 @@ export function CalendarPage() {
         </h2>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={goToPrevious} aria-label="Previous period" className="whitespace-nowrap shrink-0">
-            <ChevronLeft size={16} />
+            <Icon name="ChevronLeft" size="md" />
           </Button>
           <Button variant="secondary" size="sm" onClick={goToToday} className="whitespace-nowrap shrink-0">
             Today
           </Button>
           <Button variant="ghost" size="sm" onClick={goToNext} aria-label="Next period" className="whitespace-nowrap shrink-0">
-            <ChevronRight size={16} />
+            <Icon name="ChevronRight" size="md" />
           </Button>
         </div>
       </div>

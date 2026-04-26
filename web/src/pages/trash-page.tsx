@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Trash2, Undo2, X } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { usePermanentlyDeleteTask, useRestoreTask, useTrash } from '@/core/hooks/use-tasks';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
-import { Button } from '@/ui/primitives/button';
-import { Select } from '@/ui/primitives/input';
+import { Button, Select, PageSpinner } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/primitives/spinner';
 import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 import { formatTaskNumber } from '@/core/utils/formatters';
 
@@ -52,7 +50,7 @@ export function TrashPage() {
               onClick={() => setConfirmEmpty(true)}
               disabled={permadelete.isPending}
             >
-              <Trash2 size={13} /> Empty trash
+              <Icon name="Trash2" size={13} /> Empty trash
             </Button>
           ) : undefined
         }
@@ -83,7 +81,7 @@ export function TrashPage() {
         <p className="text-sm text-slate-400 dark:text-slate-500">Select a project to view deleted tasks.</p>
       ) : rows.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 py-20 text-slate-400 dark:text-slate-500">
-          <Trash2 size={28} />
+          <Icon name="Trash2" size={28} />
           <p className="text-sm">No deleted tasks in this project.</p>
         </div>
       ) : (
@@ -104,7 +102,7 @@ export function TrashPage() {
                 onClick={() => restore.mutate(t.uuid)}
                 disabled={restore.isPending}
               >
-                <Undo2 size={13} /> Restore
+                <Icon name="Undo2" size={13} /> Restore
               </Button>
               <Button
                 size="sm"
@@ -114,7 +112,7 @@ export function TrashPage() {
                 aria-label={`Delete forever ${t.title}`}
                 className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30"
               >
-                <X size={13} /> Delete forever
+                <Icon name="X" size={13} /> Delete forever
               </Button>
             </li>
           ))}
@@ -184,7 +182,7 @@ function ConfirmDialog({
             disabled={pending}
             className="inline-flex h-7 items-center gap-1 rounded bg-red-600 px-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            <Trash2 size={12} /> {confirmLabel}
+            <Icon name="Trash2" size={12} /> {confirmLabel}
           </button>
         </div>
       </div>
