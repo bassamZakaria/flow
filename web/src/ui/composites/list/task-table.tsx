@@ -23,20 +23,7 @@ import { Spinner } from '@/ui/primitives/spinner';
 import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
-import {
-  ChevronDown,
-  ChevronRight,
-  ClipboardCopy,
-  Copy,
-  Flag,
-  GripVertical,
-  Hash,
-  Layers,
-  Link as LinkIcon,
-  Plus,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { DropIndicator, nestClasses } from './drop-indicator';
 import {
   DndContext,
@@ -412,12 +399,12 @@ export function TaskTable({
     return [
       {
         label: `Copy key (${taskKey})`,
-        icon: <ClipboardCopy size={14} />,
+        icon: <Icon name="ClipboardCopy" size="sm" />,
         onClick: () => { void navigator.clipboard.writeText(taskKey); success('Copied to clipboard'); },
       },
       {
         label: 'Copy link',
-        icon: <LinkIcon size={14} />,
+        icon: <Icon name="Link" size="sm" />,
         onClick: () => {
           const url = `${window.location.origin}${window.location.pathname}?task=${task.uuid}`;
           void navigator.clipboard.writeText(url);
@@ -426,7 +413,7 @@ export function TaskTable({
       },
       {
         label: 'Copy ID',
-        icon: <Hash size={14} />,
+        icon: <Icon name="Hash" size="sm" />,
         onClick: () => { void navigator.clipboard.writeText(task.uuid); success('ID copied to clipboard'); },
       },
       {
@@ -478,7 +465,7 @@ export function TaskTable({
       } as ContextMenuItem] : []),
       {
         label: 'Duplicate task',
-        icon: <Copy size={14} />,
+        icon: <Icon name="Copy" size="sm" />,
         divider: task.type === 'EPIC',
         onClick: () => createTask.mutate({
           projectUuid: String(task.projectId),
@@ -489,7 +476,7 @@ export function TaskTable({
       },
       {
         label: 'Delete task',
-        icon: <Trash2 size={14} />,
+        icon: <Icon name="Trash2" size="sm" />,
         danger: true,
         divider: true,
         disabled: !canDeleteTask,
@@ -556,7 +543,7 @@ export function TaskTable({
             className="rounded p-1 hover:bg-brand-600"
             aria-label="Deselect all"
           >
-            <X size={16} />
+            <Icon name="X" size="md" />
           </button>
           <span className="font-medium">{selected.size} task{selected.size > 1 ? 's' : ''} selected</span>
           <div className="ml-auto flex items-center gap-2">
@@ -687,7 +674,7 @@ export function TaskTable({
               onClick={() => setConfirmBulkDelete(true)}
               className="rounded bg-red-600 px-3 py-1 text-xs font-medium hover:bg-red-700"
             >
-              <Trash2 size={14} className="inline mr-1" />
+              <Icon name="Trash2" size="sm" className="inline mr-1" />
               Delete
             </button>
           </div>
@@ -718,7 +705,7 @@ export function TaskTable({
                 disabled={bulkRemove.isPending}
                 className="inline-flex h-7 items-center gap-1 rounded bg-red-600 px-2.5 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50"
               >
-                <Trash2 size={12} /> Delete
+                <Icon name="Trash2" size={12} /> Delete
               </button>
             </div>
           </div>
@@ -910,7 +897,7 @@ function FlatAddTaskRow({ projectUuid, colCount }: { projectUuid: string; colCou
             className="flex items-center gap-2 text-xs text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200"
             data-cy="flat-add-button"
           >
-            <Plus size={14} className="text-brand-500" />
+            <Icon name="Plus" size="sm" className="text-brand-500" />
             <span>Add task</span>
           </span>
         )}
@@ -1010,7 +997,7 @@ function GroupSection({
       >
         <td colSpan={shared.colCount} className="px-3 py-1.5">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-            {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+            {collapsed ? <Icon name="ChevronRight" size={13} /> : <Icon name="ChevronDown" size={13} />}
             <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${accent}`} aria-hidden />
             <span className="uppercase tracking-wide">{humanizeStatus(groupName)}</span>
             <span className="font-normal text-slate-500 dark:text-slate-400">{tasks.length}</span>
@@ -1063,7 +1050,7 @@ function GroupSection({
                 className="flex items-center gap-2 text-xs text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200"
                 data-cy={`group-add-button-${groupValue}`}
               >
-                <Plus size={14} className="text-brand-500" />
+                <Icon name="Plus" size="sm" className="text-brand-500" />
                 <span>Add task</span>
               </span>
             )}
@@ -1207,7 +1194,7 @@ function TaskRow({
               className="flex h-5 w-5 items-center justify-center rounded text-slate-400 opacity-0 transition-opacity cursor-grab active:cursor-grabbing group-hover:opacity-100 hover:bg-slate-100 focus:outline-none focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-brand-400 dark:text-slate-500 dark:hover:bg-slate-700"
               aria-label={`Drag to reorder ${task.title}`}
             >
-              <GripVertical size={12} />
+              <Icon name="GripVertical" size={12} />
             </button>
           ) : null}
         </td>
@@ -1239,7 +1226,7 @@ function TaskRow({
                 aria-expanded={isExpanded}
                 aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${task.title}`}
               >
-                {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                {isExpanded ? <Icon name="ChevronDown" size="sm" /> : <Icon name="ChevronRight" size="sm" />}
               </button>
             ) : (
               <span className="inline-block h-6 w-6" aria-hidden />
@@ -1292,7 +1279,7 @@ function TaskRow({
               )}
             {hasSubtasks && (
               <span className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-brand-500">
-                <Layers size={12} /> {task.subtaskCount}
+                <Icon name="Layers" size={12} /> {task.subtaskCount}
               </span>
             )}
             {(() => {
@@ -1391,7 +1378,7 @@ function TaskRow({
                 onClick={() => setEditingField('priority')}
                 title="Click to change priority"
               >
-                <Flag size={12} className={priorityIconColor(task.priority)} />
+                <Icon name="Flag" size={12} className={priorityIconColor(task.priority)} />
                 <span className="text-xs font-medium text-slate-700 dark:text-slate-200">{humanizeStatus(task.priority)}</span>
               </button>
               {showSpinnerFor('priority') && <Spinner size="sm" />}

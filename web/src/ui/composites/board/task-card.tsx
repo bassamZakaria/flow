@@ -1,12 +1,11 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Task } from '@/core/types/domain';
-import { Badge } from '../../primitives/badge';
-import { Avatar } from '../../primitives/avatar';
+import { Badge, Avatar } from '@/ui/primitives';
+import { Icon } from '@/ui/atoms';
 import { TaskTypeIcon } from '../shared/task-type-icon';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
 import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
-import { AlertTriangle, Calendar, ClipboardCopy, Copy, GripVertical, Hash, Layers, Link as LinkIcon, Repeat, Trash2, Zap } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
@@ -53,12 +52,12 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
     return [
       {
         label: `Copy key (${taskKey})`,
-        icon: <ClipboardCopy size={14} />,
+        icon: <Icon name="ClipboardCopy" size="sm" />,
         onClick: () => { void navigator.clipboard.writeText(taskKey); success('Copied to clipboard'); },
       },
       {
         label: 'Copy link',
-        icon: <LinkIcon size={14} />,
+        icon: <Icon name="Link" size="sm" />,
         onClick: () => {
           const url = `${window.location.origin}${window.location.pathname}?task=${task.uuid}`;
           void navigator.clipboard.writeText(url);
@@ -67,7 +66,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
       },
       {
         label: 'Copy ID',
-        icon: <Hash size={14} />,
+        icon: <Icon name="Hash" size="sm" />,
         onClick: () => { void navigator.clipboard.writeText(task.uuid); success('ID copied to clipboard'); },
       },
       {
@@ -110,13 +109,13 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
       },
       ...(task.type !== 'EPIC' ? [{
         label: 'Convert to Epic',
-        icon: <Zap size={14} />,
+        icon: <Icon name="Zap" size="sm" />,
         divider: true,
         onClick: () => convertToEpic.mutate(task.uuid),
       }] : []),
       {
         label: 'Duplicate task',
-        icon: <Copy size={14} />,
+        icon: <Icon name="Copy" size="sm" />,
         divider: task.type === 'EPIC',
         onClick: () => createTask.mutate({
           projectUuid: String(task.projectId),
@@ -127,7 +126,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
       },
       {
         label: 'Delete task',
-        icon: <Trash2 size={14} />,
+        icon: <Icon name="Trash2" size="sm" />,
         danger: true,
         divider: true,
         disabled: !canDelete,
@@ -180,7 +179,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
             onClick={(e) => e.stopPropagation()}
             aria-label="Drag handle"
           >
-            <GripVertical size={14} />
+            <Icon name="GripVertical" size="sm" />
           </button>
         </div>
 
@@ -200,7 +199,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
           )}
           {getTaskWarnings(task).map((w) => (
             <span key={w.key} className="shrink-0" title={w.label}>
-              <AlertTriangle size={12} className="text-amber-500" />
+              <Icon name="AlertTriangle" size={12} className="text-amber-500" />
             </span>
           ))}
         </div>
@@ -210,17 +209,17 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
           <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
             {task.dueDate && (
               <span className="flex shrink-0 items-center gap-1" title="Due date">
-                <Calendar size={11} />{formatDate(task.dueDate)}
+                <Icon name="Calendar" size={11} />{formatDate(task.dueDate)}
               </span>
             )}
             {(task.subtaskCount ?? 0) > 0 && (
               <span className="flex shrink-0 items-center gap-1" title="Subtasks">
-                <Layers size={11} />{task.subtaskCount}
+                <Icon name="Layers" size={11} />{task.subtaskCount}
               </span>
             )}
             {task.recurrence && (
               <span className="flex shrink-0 items-center" title="Recurring task">
-                <Repeat size={11} />
+                <Icon name="Repeat" size={11} />
               </span>
             )}
           </div>
