@@ -25,7 +25,7 @@ import { RecentActivity } from '@/ui/components/dashboard/recent-activity';
 import { MyTasks } from '@/ui/components/dashboard/my-tasks';
 import { TimeSummary } from '@/ui/components/dashboard/time-summary';
 import { MyUpcomingTimeOff, TeamOutToday } from '@/ui/components/dashboard/time-off-widgets';
-import { SkeletonDashboard } from '@/ui/components/shared/skeleton';
+import { SkeletonDashboard } from '@/ui/primitives/skeleton';
 import { useAuth } from '@/core/hooks/use-auth';
 
 // ---------------------------------------------------------------------------

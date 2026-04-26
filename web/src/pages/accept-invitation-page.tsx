@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useAcceptInvitation } from '@/core/hooks/use-invitations';
 import { Button } from '@/ui/primitives/button';
-import { Spinner } from '@/ui/components/shared/spinner';
+import { Spinner } from '@/ui/primitives/spinner';
 
 export function AcceptInvitationPage() {
   const { token = '' } = useParams<{ token: string }>();

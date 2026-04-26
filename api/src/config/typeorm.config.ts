@@ -1,12 +1,14 @@
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { DataSourceOptions } from 'typeorm';
-import { DatabaseType, getEnv } from '@/environments';
+import { getEnv } from '@/environments';
 import { SnakeNamingStrategy } from './typeorm-naming-strategy';
 
 export function buildTypeOrmOptions(): TypeOrmModuleOptions & DataSourceOptions {
   const env = getEnv();
 
-  const common = {
+  return {
+    type: 'postgres',
+    url: env.DATABASE_URL,
     synchronize: env.DATABASE_SYNC,
     logging: env.DATABASE_LOGGING,
     namingStrategy: new SnakeNamingStrategy(),
@@ -14,19 +16,6 @@ export function buildTypeOrmOptions(): TypeOrmModuleOptions & DataSourceOptions 
     migrations: [__dirname + '/../database/migrations/*.{ts,js}'],
     migrationsRun: false,
     autoLoadEntities: true,
-  };
-
-  if (env.DATABASE_TYPE === DatabaseType.Sqlite) {
-    return {
-      type: 'sqlite',
-      database: env.DATABASE_URL,
-      ...common,
-    } as TypeOrmModuleOptions & DataSourceOptions;
-  }
-
-  return {
-    type: 'postgres',
-    url: env.DATABASE_URL,
-    ...common,
+    ssl: env.DATABASE_SSL ? { rejectUnauthorized: false } : false,
   } as TypeOrmModuleOptions & DataSourceOptions;
 }

@@ -55,7 +55,7 @@ export class VacationRequest extends BaseUuidEntity {
   @Column({ name: 'decided_by_id', type: 'int', nullable: true })
   decidedById?: number | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   decidedAt?: Date | null;
 
   @Column({ type: 'varchar', length: 500, nullable: true })

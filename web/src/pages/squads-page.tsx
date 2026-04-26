@@ -34,10 +34,10 @@ import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
 import { Dialog } from '@/ui/primitives/dialog';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { Badge } from '@/ui/components/shared/badge';
-import { EmptyState } from '@/ui/components/shared/empty-state';
-import { Skeleton } from '@/ui/components/shared/skeleton';
+import { Avatar } from '@/ui/primitives/avatar';
+import { Badge } from '@/ui/primitives/badge';
+import { EmptyState } from '@/ui/primitives/empty-state';
+import { Skeleton } from '@/ui/primitives/skeleton';
 import { useToast } from '@/ui/components/shared/toast';
 import { PageHeader } from '@/ui/layouts/page-header';
 

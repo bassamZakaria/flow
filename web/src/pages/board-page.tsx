@@ -18,7 +18,7 @@ import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
 import { Button } from '@/ui/primitives/button';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageSpinner } from '@/ui/primitives/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 export function BoardPage() {

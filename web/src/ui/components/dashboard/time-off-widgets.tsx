@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { CalendarDays, Plane } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
-import { Skeleton } from '@/ui/components/shared/skeleton';
-import { Avatar } from '@/ui/components/shared/avatar';
+import { Skeleton } from '@/ui/primitives/skeleton';
+import { Avatar } from '@/ui/primitives/avatar';
 import { VacationTypeBadge } from '@/ui/components/hr/vacation-type-badge';
 import { VacationStatusBadge } from '@/ui/components/hr/vacation-status-badge';
 import { useMyUpcomingVacations, useOutToday } from '@/core/hooks/use-hr';

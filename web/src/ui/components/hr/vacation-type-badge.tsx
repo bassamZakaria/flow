@@ -1,4 +1,4 @@
-import { Badge } from '@/ui/components/shared/badge';
+import { Badge } from '@/ui/primitives/badge';
 import { VacationType } from '@/core/types/domain';
 
 const TONES: Record<VacationType, string> = {

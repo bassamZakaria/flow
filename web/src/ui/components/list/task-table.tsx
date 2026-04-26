@@ -1,6 +1,6 @@
 import { Task, User } from '@/core/types/domain';
-import { Badge } from '../shared/badge';
-import { Avatar } from '../shared/avatar';
+import { Badge } from '../../primitives/badge';
+import { Avatar } from '../../primitives/avatar';
 import { TaskTypeIcon, taskTypeMeta } from '../shared/task-type-icon';
 import {
   displayStatus,
@@ -19,7 +19,7 @@ import { PermissionKey } from '@/core/types/permission';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/components/shared/toast';
-import { Spinner } from '@/ui/components/shared/spinner';
+import { Spinner } from '@/ui/primitives/spinner';
 import { InlineTimerButton } from '@/ui/components/shared/inline-timer-button';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/components/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';

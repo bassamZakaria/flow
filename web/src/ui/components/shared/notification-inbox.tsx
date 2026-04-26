@@ -19,7 +19,7 @@ import {
 } from '@/core/hooks/use-notifications';
 import type { Notification, NotificationType } from '@/core/api/endpoints/notifications.api';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
-import { Avatar } from './avatar';
+import { Avatar } from '../../primitives/avatar';
 
 function typeIcon(type: NotificationType) {
   switch (type) {

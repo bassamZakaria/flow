@@ -7,7 +7,7 @@ import { useRecents } from '@/core/hooks/use-recents';
 import { TaskMindMap } from '@/ui/components/mindmap/task-mindmap';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageSpinner } from '@/ui/primitives/spinner';
 import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
 import type { Task } from '@/core/types/domain';
 

@@ -18,7 +18,7 @@ export class AddAuditLog1746100000000 implements MigrationInterface {
           { name: 'metadata', type: 'text', isNullable: true },
           { name: 'ip_address', type: 'varchar', length: '64', isNullable: true },
           { name: 'user_agent', type: 'varchar', length: '512', isNullable: true },
-          { name: 'created_at', type: 'datetime', isNullable: false, default: 'CURRENT_TIMESTAMP' },
+          { name: 'created_at', type: 'timestamp', isNullable: false, default: 'CURRENT_TIMESTAMP' },
         ],
       }),
       true,

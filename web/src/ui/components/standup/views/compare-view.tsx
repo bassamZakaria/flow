@@ -3,8 +3,8 @@ import { LineChart } from 'lucide-react';
 import { StandupData, StandupHistoryBatchItem } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
 import { Card } from '@/ui/primitives/card';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { EmptyState } from '@/ui/components/shared/empty-state';
+import { Avatar } from '@/ui/primitives/avatar';
+import { EmptyState } from '@/ui/primitives/empty-state';
 
 interface Props {
   report: StandupData;

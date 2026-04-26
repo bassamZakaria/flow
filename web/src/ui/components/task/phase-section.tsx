@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Pencil, RotateCcw } from 'lucide-react';
 import clsx from 'clsx';
 import { GroupedPhase, LifecycleStepKey, PhaseType, TaskLifecycleStep } from '@/core/types/domain';
 import { Button } from '@/ui/primitives/button';
-import { Badge } from '../shared/badge';
+import { Badge } from '../../primitives/badge';
 import { useSetCurrentDevAttempt } from '@/core/hooks/use-lifecycle';
 
 const PHASE_LABELS: Record<PhaseType, string> = {

@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { Button } from '@/ui/primitives/button';
 import { Checkbox } from '@/ui/primitives/checkbox';
-import { Skeleton } from '@/ui/components/shared/skeleton';
+import { Skeleton } from '@/ui/primitives/skeleton';
 import {
   PermissionKey,
   PERMISSION_GROUPS,

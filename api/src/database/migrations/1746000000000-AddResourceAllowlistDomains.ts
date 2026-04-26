@@ -21,7 +21,7 @@ export class AddResourceAllowlistDomains1746000000000 implements MigrationInterf
           { name: 'domain', type: 'varchar', length: '255', isNullable: false },
           {
             name: 'created_at',
-            type: 'datetime',
+            type: 'timestamp',
             isNullable: false,
             default: 'CURRENT_TIMESTAMP',
           },

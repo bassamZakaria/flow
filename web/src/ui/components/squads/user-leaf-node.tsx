@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Crown, AlertTriangle } from 'lucide-react';
-import { Avatar } from '@/ui/components/shared/avatar';
+import { Avatar } from '@/ui/primitives/avatar';
 import { SquadRole } from '@/core/types/domain';
 import { useUpdateMemberCapacity } from '@/core/hooks/use-squads';
 import { useToast } from '@/ui/components/shared/toast';

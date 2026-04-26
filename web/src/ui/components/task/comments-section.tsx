@@ -3,7 +3,7 @@ import { MessageSquare, Send, Trash2, SmilePlus } from 'lucide-react';
 import { useComments, useAddComment, useRemoveComment } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useReactions } from '@/core/hooks/use-reactions';
-import { Avatar } from '../shared/avatar';
+import { Avatar } from '../../primitives/avatar';
 import { MentionInput } from '../shared/mention-input';
 import { renderCommentBody } from '../shared/render-comment-body';
 import { Button } from '@/ui/primitives/button';

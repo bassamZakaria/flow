@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Mail, Shield, Trash2, Users } from 'lucide-react';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { EmptyState } from '@/ui/components/shared/empty-state';
+import { EmptyState } from '@/ui/primitives/empty-state';
 import {
   useWorkspaceMembers,
   useUpdateWorkspaceMemberRole,
@@ -20,9 +20,9 @@ import { WorkspaceMember } from '@/core/types/domain';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { Badge } from '@/ui/components/shared/badge';
-import { Skeleton } from '@/ui/components/shared/skeleton';
+import { Avatar } from '@/ui/primitives/avatar';
+import { Badge } from '@/ui/primitives/badge';
+import { Skeleton } from '@/ui/primitives/skeleton';
 import { humanizeStatus } from '@/core/utils/formatters';
 import { InviteMembersDialog } from '@/ui/members/invite-members-dialog';
 

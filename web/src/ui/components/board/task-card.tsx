@@ -1,8 +1,8 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Task } from '@/core/types/domain';
-import { Badge } from '../shared/badge';
-import { Avatar } from '../shared/avatar';
+import { Badge } from '../../primitives/badge';
+import { Avatar } from '../../primitives/avatar';
 import { TaskTypeIcon } from '../shared/task-type-icon';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
 import { InlineTimerButton } from '@/ui/components/shared/inline-timer-button';

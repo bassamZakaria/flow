@@ -1,7 +1,7 @@
 import { Calendar as CalendarIcon, AlertTriangle } from 'lucide-react';
 import type { Task } from '@/core/types/domain';
-import { Badge } from '@/ui/components/shared/badge';
-import { Avatar } from '@/ui/components/shared/avatar';
+import { Badge } from '@/ui/primitives/badge';
+import { Avatar } from '@/ui/primitives/avatar';
 import { InlineTimerButton } from '@/ui/components/shared/inline-timer-button';
 import { formatDate, formatTaskNumber, displayStatus } from '@/core/utils/formatters';
 

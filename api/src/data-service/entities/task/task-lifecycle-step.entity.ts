@@ -42,9 +42,9 @@ export class TaskLifecycleStep extends BaseUuidEntity {
   @Column({ type: 'int', default: 0 })
   timeSpentMinutes!: number;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   enteredAt?: Date | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   completedAt?: Date | null;
 }

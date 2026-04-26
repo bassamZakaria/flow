@@ -28,10 +28,10 @@ export class Reminder extends BaseDeletableEntity {
   @Column({ name: 'user_id', type: 'int' })
   userId!: number;
 
-  @Column({ name: 'trigger_at', type: 'datetime' })
+  @Column({ name: 'trigger_at', type: 'timestamp' })
   triggerAt!: Date;
 
-  @Column({ name: 'fired_at', type: 'datetime', nullable: true })
+  @Column({ name: 'fired_at', type: 'timestamp', nullable: true })
   firedAt?: Date | null;
 
   @Column({ type: 'text', nullable: true })

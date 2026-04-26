@@ -22,8 +22,8 @@ import {
   toSlackMarkdown,
 } from '@/core/utils/standup';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/components/shared/spinner';
-import { SkeletonCard } from '@/ui/components/shared/skeleton';
+import { PageSpinner } from '@/ui/primitives/spinner';
+import { SkeletonCard } from '@/ui/primitives/skeleton';
 import { useToast } from '@/ui/components/shared/toast';
 import { StandupCommandBar } from '@/ui/components/standup/command-bar';
 import { StandupKpiStrip } from '@/ui/components/standup/kpi-strip';

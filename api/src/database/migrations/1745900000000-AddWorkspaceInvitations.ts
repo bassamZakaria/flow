@@ -14,13 +14,13 @@ export class AddWorkspaceInvitations1745900000000 implements MigrationInterface 
           { name: 'email', type: 'varchar', length: '320', isNullable: false },
           { name: 'role', type: 'varchar', length: '16', isNullable: false },
           { name: 'token_hash', type: 'varchar', length: '128', isNullable: false },
-          { name: 'expires_at', type: 'datetime', isNullable: false },
+          { name: 'expires_at', type: 'timestamp', isNullable: false },
           { name: 'status', type: 'varchar', length: '16', isNullable: false, default: "'PENDING'" },
           { name: 'mode', type: 'varchar', length: '16', isNullable: false, default: "'EMAIL_LINK'" },
           { name: 'invited_by_user_id', type: 'integer', isNullable: true },
-          { name: 'accepted_at', type: 'datetime', isNullable: true },
-          { name: 'created_at', type: 'datetime', isNullable: false, default: 'CURRENT_TIMESTAMP' },
-          { name: 'updated_at', type: 'datetime', isNullable: false, default: 'CURRENT_TIMESTAMP' },
+          { name: 'accepted_at', type: 'timestamp', isNullable: true },
+          { name: 'created_at', type: 'timestamp', isNullable: false, default: 'CURRENT_TIMESTAMP' },
+          { name: 'updated_at', type: 'timestamp', isNullable: false, default: 'CURRENT_TIMESTAMP' },
         ],
         foreignKeys: [
           {

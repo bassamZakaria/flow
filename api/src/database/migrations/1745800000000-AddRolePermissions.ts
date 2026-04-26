@@ -14,8 +14,8 @@ export class AddRolePermissions1745800000000 implements MigrationInterface {
           { name: 'role', type: 'varchar', length: '16', isNullable: false },
           { name: 'permission_key', type: 'varchar', length: '64', isNullable: false },
           { name: 'enabled', type: 'boolean', isNullable: false, default: false },
-          { name: 'created_at', type: 'datetime', isNullable: false, default: 'CURRENT_TIMESTAMP' },
-          { name: 'updated_at', type: 'datetime', isNullable: false, default: 'CURRENT_TIMESTAMP' },
+          { name: 'created_at', type: 'timestamp', isNullable: false, default: 'CURRENT_TIMESTAMP' },
+          { name: 'updated_at', type: 'timestamp', isNullable: false, default: 'CURRENT_TIMESTAMP' },
         ],
         uniques: [
           { name: 'uq_role_permission', columnNames: ['workspace_id', 'role', 'permission_key'] },

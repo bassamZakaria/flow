@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Card } from '@/ui/primitives/card';
-import { Badge } from '@/ui/components/shared/badge';
+import { Badge } from '@/ui/primitives/badge';
 import { Task, Project, TaskOverallStatus } from '@/core/types/domain';
 
 interface OverdueTasksProps {

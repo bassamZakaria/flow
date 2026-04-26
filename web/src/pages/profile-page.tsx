@@ -13,7 +13,7 @@ import { useTheme } from '@/core/hooks/use-theme';
 import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
-import { Avatar } from '@/ui/components/shared/avatar';
+import { Avatar } from '@/ui/primitives/avatar';
 import { useToast } from '@/ui/components/shared/toast';
 
 export function ProfilePage() {

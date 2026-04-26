@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { LucideIcon } from 'lucide-react';
-import { InlineEmpty } from '@/ui/components/shared/empty-state';
+import { InlineEmpty } from '@/ui/primitives/empty-state';
 
 interface Props {
   icon: LucideIcon;

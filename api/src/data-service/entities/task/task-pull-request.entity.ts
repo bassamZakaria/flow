@@ -36,6 +36,6 @@ export class TaskPullRequest extends BaseUuidEntity {
   @Column({ type: 'varchar', length: 100, nullable: true })
   author?: string | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   mergedAt?: Date | null;
 }

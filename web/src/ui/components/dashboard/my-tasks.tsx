@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { User, CheckCircle2, Circle, PlayCircle, XCircle } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
-import { Badge } from '@/ui/components/shared/badge';
+import { Badge } from '@/ui/primitives/badge';
 import { Task, TaskOverallStatus, Project } from '@/core/types/domain';
 import { statusColor, humanizeStatus } from '@/core/utils/formatters';
 

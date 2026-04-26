@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
+import { createTestDataSource } from '../../../test/helpers/test-data-source';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
@@ -22,13 +23,9 @@ describe('LifecycleAssigneeSyncService', () => {
   let manager: EntityManager;
 
   beforeAll(async () => {
-    dataSource = new DataSource({
-      type: 'sqlite',
-      database: ':memory:',
-      synchronize: true,
+    dataSource = await createTestDataSource({
       entities: [Workspace, Space, Folder, Project, Board, BoardColumn, User, Task, TaskLifecycleStep],
     });
-    await dataSource.initialize();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [LifecycleAssigneeSyncService],

@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Activity, ArrowRight, Calendar, CalendarClock, CheckCircle2, Circle, Clock, ExternalLink, Eye, Flag, GitPullRequest, Hourglass, Layers, MessageSquare, PanelRight, Play, Plus, Rows, Square, Trash2, Users, X } from 'lucide-react';
 import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
 import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
-import { Badge } from '../shared/badge';
+import { Badge } from '../../primitives/badge';
 import {
   displayStatus,
   formatDate,
@@ -25,7 +25,7 @@ import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { SideSheet } from '@/ui/primitives/side-sheet';
 import { Button } from '@/ui/primitives/button';
 import { Select, Input } from '@/ui/primitives/input';
-import { Avatar } from '../shared/avatar';
+import { Avatar } from '../../primitives/avatar';
 import { AssigneePicker } from './assignee-picker';
 import { AttachmentsSection } from './attachments-section';
 import { TimerControl } from './timer-control';

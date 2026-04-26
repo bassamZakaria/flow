@@ -65,9 +65,10 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
     imports: [
       ClsModule.forRoot(clsConfig),
       TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
+        type: 'postgres',
+        url: process.env.DATABASE_URL ?? 'postgres://flow:flow@localhost:5432/flow_test',
         synchronize: true,
+        dropSchema: true,
         logging: false,
         autoLoadEntities: true,
         namingStrategy: new SnakeNamingStrategy(),

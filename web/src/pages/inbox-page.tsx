@@ -18,10 +18,10 @@ import {
   useUnreadCount,
 } from '@/core/hooks/use-notifications';
 import type { Notification, NotificationType } from '@/core/api/endpoints/notifications.api';
-import { Avatar } from '@/ui/components/shared/avatar';
+import { Avatar } from '@/ui/primitives/avatar';
 import { Button } from '@/ui/primitives/button';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageSpinner } from '@/ui/primitives/spinner';
 
 const TABS: Array<{ id: 'all' | 'mentions' | 'assigned' | 'watching' | 'reminders'; label: string; type?: NotificationType }> = [
   { id: 'all', label: 'All' },

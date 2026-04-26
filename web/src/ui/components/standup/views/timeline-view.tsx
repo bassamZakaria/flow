@@ -1,8 +1,8 @@
 import { StandupData } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { formatDuration } from '@/core/utils/formatters';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { EmptyState } from '@/ui/components/shared/empty-state';
+import { Avatar } from '@/ui/primitives/avatar';
+import { EmptyState } from '@/ui/primitives/empty-state';
 import { Card } from '@/ui/primitives/card';
 import { Activity } from 'lucide-react';
 

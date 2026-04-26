@@ -6,7 +6,7 @@ import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { Button } from '@/ui/primitives/button';
 import { Select } from '@/ui/primitives/input';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageSpinner } from '@/ui/primitives/spinner';
 import { TaskTypeIcon } from '@/ui/components/shared/task-type-icon';
 import { formatTaskNumber } from '@/core/utils/formatters';
 

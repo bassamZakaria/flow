@@ -2,10 +2,8 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
 import { getEnv } from './environments';
-import { serializeSqliteTransactions } from './config/serialize-sqlite-transactions';
 
 async function bootstrap() {
   const env = getEnv();
@@ -15,8 +13,6 @@ async function bootstrap() {
     logger: env.NODE_ENV === 'production' ? ['log', 'warn', 'error'] : ['log', 'warn', 'error', 'debug', 'verbose'],
     rawBody: true,
   });
-
-  serializeSqliteTransactions(app.get(DataSource));
 
   app.setGlobalPrefix(env.API_PREFIX.replace(/^\//, ''));
 

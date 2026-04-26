@@ -3,7 +3,7 @@ import { Pencil, ShieldCheck } from 'lucide-react';
 import { LifecycleStepKey, PhaseType } from '@/core/types/domain';
 import { useReviewRounds } from '@/core/hooks/use-review-rounds';
 import { useSetReviewRoundCount } from '@/core/hooks/use-lifecycle';
-import { Skeleton } from '../shared/skeleton';
+import { Skeleton } from '../../primitives/skeleton';
 
 interface Props {
   taskUuid: string;

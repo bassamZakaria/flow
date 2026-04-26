@@ -1,5 +1,5 @@
 import { LifecycleStepKey, PhaseType } from '@/core/types/domain';
-import { Badge } from '../shared/badge';
+import { Badge } from '../../primitives/badge';
 import { LIFECYCLE_STEP_LABELS, PHASE_CHIP_TONE, PHASE_LABELS } from './lifecycle-labels';
 
 interface Props {

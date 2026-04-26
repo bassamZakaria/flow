@@ -1,6 +1,6 @@
 import { AlertTriangle, CalendarClock, Clock, ClipboardList, Sparkles } from 'lucide-react';
 import { Card } from '@/ui/primitives/card';
-import { Avatar } from '@/ui/components/shared/avatar';
+import { Avatar } from '@/ui/primitives/avatar';
 import { StandupMember } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
 

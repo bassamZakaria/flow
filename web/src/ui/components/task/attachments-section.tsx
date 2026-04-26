@@ -8,7 +8,7 @@ import {
 } from '@/core/hooks/use-attachments';
 import { useUsers } from '@/core/hooks/use-users';
 import { Button } from '@/ui/primitives/button';
-import { Spinner } from '@/ui/components/shared/spinner';
+import { Spinner } from '@/ui/primitives/spinner';
 import { DetailSection } from './detail-section';
 
 interface Props {

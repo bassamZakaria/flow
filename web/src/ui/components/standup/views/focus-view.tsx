@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Search, User as UserIcon } from 'lucide-react';
 import { StandupData } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
-import { EmptyState } from '@/ui/components/shared/empty-state';
+import { EmptyState } from '@/ui/primitives/empty-state';
 import { StandupMemberCard } from '../member-card';
 
 interface Props {

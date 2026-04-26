@@ -33,8 +33,8 @@ import { Card } from '@/ui/primitives/card';
 import { Button } from '@/ui/primitives/button';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Input, Select } from '@/ui/primitives/input';
-import { EmptyState } from '@/ui/components/shared/empty-state';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { EmptyState } from '@/ui/primitives/empty-state';
+import { PageSpinner } from '@/ui/primitives/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 // ---------------------------------------------------------------------------

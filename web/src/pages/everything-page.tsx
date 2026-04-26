@@ -15,7 +15,7 @@ import { TaskMobileList } from '@/ui/components/list/task-mobile-list';
 import { FilterBar } from '@/ui/components/shared/filter-bar';
 import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { PageSpinner } from '@/ui/primitives/spinner';
 import type { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type SavedView, type ViewConfig } from '@/core/types/view';
 import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';

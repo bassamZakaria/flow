@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { plainToInstance } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Matches, Max, Min, validateSync } from 'class-validator';
 
 // Tiny .env loader — only runs once, reads `.env` from process.cwd() and the
 // api package root. Existing process.env values take precedence.
@@ -40,11 +40,6 @@ export enum NodeEnv {
   Test = 'test',
 }
 
-export enum DatabaseType {
-  Sqlite = 'sqlite',
-  Postgres = 'postgres',
-}
-
 function toBool(value: unknown): boolean {
   if (typeof value === 'boolean') return value;
   if (typeof value === 'string') return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase());
@@ -63,17 +58,18 @@ export class Environment {
   @IsString()
   API_PREFIX: string = '/api/v1';
 
-  @IsEnum(DatabaseType)
-  DATABASE_TYPE: DatabaseType = DatabaseType.Sqlite;
-
   @IsString()
-  DATABASE_URL: string = './data/flow.sqlite';
+  @Matches(/^postgres(ql)?:\/\//, { message: 'DATABASE_URL must be a postgres:// or postgresql:// URL' })
+  DATABASE_URL: string = 'postgres://flow:flow@localhost:5432/flow';
 
   @IsBoolean()
-  DATABASE_SYNC: boolean = true;
+  DATABASE_SYNC: boolean = false;
 
   @IsBoolean()
   DATABASE_LOGGING: boolean = false;
+
+  @IsBoolean()
+  DATABASE_SSL: boolean = false;
 
   @IsBoolean()
   SEED_ON_STARTUP: boolean = false;
@@ -202,11 +198,12 @@ export function getEnv(): Environment {
     NODE_ENV: process.env.NODE_ENV,
     PORT: process.env.PORT ? Number(process.env.PORT) : undefined,
     API_PREFIX: process.env.API_PREFIX,
-    DATABASE_TYPE: process.env.DATABASE_TYPE,
     DATABASE_URL: process.env.DATABASE_URL,
     DATABASE_SYNC: process.env.DATABASE_SYNC !== undefined ? toBool(process.env.DATABASE_SYNC) : undefined,
     DATABASE_LOGGING:
       process.env.DATABASE_LOGGING !== undefined ? toBool(process.env.DATABASE_LOGGING) : undefined,
+    DATABASE_SSL:
+      process.env.DATABASE_SSL !== undefined ? toBool(process.env.DATABASE_SSL) : undefined,
     SEED_ON_STARTUP:
       process.env.SEED_ON_STARTUP !== undefined ? toBool(process.env.SEED_ON_STARTUP) : undefined,
     LOG_LEVEL: process.env.LOG_LEVEL,

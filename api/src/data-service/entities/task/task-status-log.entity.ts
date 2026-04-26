@@ -30,6 +30,6 @@ export class TaskStatusLog extends BaseUuidEntity {
   @Column({ name: 'actor_id', type: 'int', nullable: true })
   actorId?: number | null;
 
-  @Column({ type: 'datetime' })
+  @Column({ type: 'timestamp' })
   changedAt!: Date;
 }

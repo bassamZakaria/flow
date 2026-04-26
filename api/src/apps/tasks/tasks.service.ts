@@ -221,38 +221,18 @@ export class TasksService {
     return created;
   }
 
-  /**
-   * Atomically reserve next task number for a project.
-   *
-   * Postgres path uses `UPDATE ... RETURNING task_sequence` which is atomic even under
-   * concurrent writers. SQLite does not support RETURNING on pre-3.35, and TypeORM's
-   * default sqlite driver serialises writes per-connection anyway, so we fall back to
-   * a two-statement UPDATE + SELECT inside the surrounding transaction. In both cases
-   * the caller is expected to pass an `EntityManager` from `dataSource.transaction(...)`.
-   */
+  // Atomically reserve the next task number for a project using Postgres
+  // `UPDATE ... RETURNING`, safe under concurrent writers.
   private async reserveNextTaskNumber(
     manager: DataSource['manager'] | Record<string, unknown>,
     project: Project,
   ): Promise<number> {
-    const m = manager as { query: (sql: string, params?: unknown[]) => Promise<unknown> } & {
-      connection?: { options?: { type?: string } };
-    };
-    const driverType = m.connection?.options?.type;
-
-    if (driverType === 'postgres') {
-      const rows = (await m.query(
-        'UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $1 RETURNING task_sequence',
-        [project.id],
-      )) as Array<{ task_sequence: number }>;
-      return rows[0]?.task_sequence ?? 1;
-    }
-
-    // SQLite / fallback: write + read inside the caller's transaction.
-    await m.query('UPDATE project SET task_sequence = task_sequence + 1 WHERE id = ?', [project.id]);
-    const row = (await m.query('SELECT task_sequence AS n FROM project WHERE id = ?', [
-      project.id,
-    ])) as Array<{ n: number }>;
-    return row[0]?.n ?? 1;
+    const m = manager as { query: (sql: string, params?: unknown[]) => Promise<unknown> };
+    const rows = (await m.query(
+      'UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $1 RETURNING task_sequence',
+      [project.id],
+    )) as Array<{ task_sequence: number }>;
+    return rows[0]?.task_sequence ?? 1;
   }
 
   // -----------------------------------------------------------------------

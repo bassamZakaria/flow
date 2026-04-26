@@ -10,7 +10,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useActivity } from '@/core/hooks/use-activity';
-import { Avatar } from '../shared/avatar';
+import { Avatar } from '../../primitives/avatar';
 
 interface Props {
   taskId: number;
