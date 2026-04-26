@@ -126,7 +126,9 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
     ],
   }).compile();
 
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication({
+    logger: process.env.TEST_LOG ? ['log', 'warn', 'error', 'debug', 'verbose'] : false,
+  });
   await app.init();
   return app;
 }

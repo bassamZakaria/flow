@@ -292,7 +292,7 @@ export class TasksService {
     }
     if (dto.assigneeUuid) {
       qb.andWhere(
-        `t.assignee_id = (SELECT id FROM user WHERE uuid = :auuid)`,
+        `t.assignee_id = (SELECT id FROM "user" WHERE uuid = :auuid)`,
         { auuid: dto.assigneeUuid },
       );
     }
@@ -397,11 +397,11 @@ export class TasksService {
       .select([
         't.uuid AS uuid',
         't.title AS title',
-        't.taskNumber AS taskNumber',
-        'p.key AS projectKey',
-        'p.uuid AS projectUuid',
+        't.taskNumber AS "taskNumber"',
+        'p.key AS "projectKey"',
+        'p.uuid AS "projectUuid"',
         't.type AS type',
-        't.overall_status AS overallStatus',
+        't.overall_status AS "overallStatus"',
         't.priority AS priority',
       ])
       .where(new Brackets((b) => {
@@ -438,12 +438,12 @@ export class TasksService {
       .select([
         'c.uuid AS uuid',
         'c.content AS content',
-        'c.created_at AS createdAt',
-        't.uuid AS taskUuid',
-        't.title AS taskTitle',
-        't.taskNumber AS taskNumber',
-        'p.key AS projectKey',
-        'p.uuid AS projectUuid',
+        'c.created_at AS "createdAt"',
+        't.uuid AS "taskUuid"',
+        't.title AS "taskTitle"',
+        't.taskNumber AS "taskNumber"',
+        'p.key AS "projectKey"',
+        'p.uuid AS "projectUuid"',
       ])
       .where('c.content LIKE :q', { q: like })
       .andWhere('c.deleted_at IS NULL')

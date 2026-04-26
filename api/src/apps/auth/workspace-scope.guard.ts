@@ -232,7 +232,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     const sub = req.user?.sub;
     if (!sub) return null;
     const rows = (await this.dataSource.query(
-      'SELECT email FROM user WHERE uuid = $1 LIMIT 1',
+      'SELECT email FROM "user" WHERE uuid = $1 LIMIT 1',
       [sub],
     )) as Array<{ email: string }>;
     return rows[0]?.email ?? null;
@@ -258,7 +258,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     const sub = req.user?.sub;
     if (!sub) return null;
     const rows = (await this.dataSource.query(
-      'SELECT id FROM user WHERE uuid = $1 LIMIT 1',
+      'SELECT id FROM "user" WHERE uuid = $1 LIMIT 1',
       [sub],
     )) as Array<{ id: number }>;
     return rows[0]?.id ?? null;

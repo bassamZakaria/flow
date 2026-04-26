@@ -24,7 +24,7 @@ export class InvitationsPublicController {
   ) {
     if (!user?.sub) ExceptionUtility.badRequest('Authentication required to accept an invitation');
     const rows = (await this.dataSource.query(
-      'SELECT id FROM user WHERE uuid = $1 LIMIT 1',
+      'SELECT id FROM "user" WHERE uuid = $1 LIMIT 1',
       [user.sub],
     )) as Array<{ id: number }>;
     const userId = rows[0]?.id;
