@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronsUpDown, Plus } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import clsx from 'clsx';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useCreateWorkspace } from '@/core/hooks/use-workspaces';
@@ -67,7 +67,7 @@ export function WorkspaceSwitcher() {
             {workspaces.length} workspace{workspaces.length === 1 ? '' : 's'}
           </div>
         </div>
-        <ChevronsUpDown size={14} className="shrink-0 text-slate-500" aria-hidden="true" />
+        <Icon name="ChevronsUpDown" size="sm" className="shrink-0 text-slate-500" />
       </button>
 
       {open && (
@@ -99,7 +99,7 @@ export function WorkspaceSwitcher() {
                     {initials(ws.name)}
                   </div>
                   <span className="truncate flex-1">{ws.name}</span>
-                  {selected && <Check size={14} className="shrink-0" aria-hidden="true" />}
+                  {selected && <Icon name="Check" size="sm" className="shrink-0" />}
                 </button>
               );
             })}
@@ -137,7 +137,7 @@ export function WorkspaceSwitcher() {
                 onClick={() => setCreating(true)}
                 className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-sm text-slate-600 transition-colors hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
               >
-                <Plus size={14} aria-hidden="true" />
+                <Icon name="Plus" size="sm" />
                 <span>New workspace</span>
               </button>
             )}
