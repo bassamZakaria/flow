@@ -1,6 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Button } from '@/ui/primitives/button';
-import { Select, Textarea } from '@/ui/primitives/input';
+import { Button, Select, Textarea } from '@/ui/primitives';
 import { DateField } from '@/ui/composites/shared/form-fields';
 import { VacationType } from '@/core/types/domain';
 

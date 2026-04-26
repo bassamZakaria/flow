@@ -1,7 +1,6 @@
 import type { Task } from '@/core/types/domain';
 import { Icon } from '@/ui/atoms';
-import { Badge } from '@/ui/primitives/badge';
-import { Avatar } from '@/ui/primitives/avatar';
+import { Badge, Avatar } from '@/ui/primitives';
 import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
 import { formatDate, formatTaskNumber, displayStatus } from '@/core/utils/formatters';
 

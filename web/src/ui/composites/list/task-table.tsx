@@ -19,7 +19,7 @@ import { PermissionKey } from '@/core/types/permission';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/composites/shared/toast';
-import { Spinner } from '@/ui/primitives/spinner';
+import { Spinner } from '@/ui/primitives';
 import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';

@@ -1,5 +1,4 @@
-import { Button } from '@/ui/primitives/button';
-import { Avatar } from '@/ui/primitives/avatar';
+import { Button, Avatar } from '@/ui/primitives';
 import { VacationStatusBadge } from './vacation-status-badge';
 import { VacationTypeBadge } from './vacation-type-badge';
 import { VacationRequest, VacationStatus } from '@/core/types/domain';

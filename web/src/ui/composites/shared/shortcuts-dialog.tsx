@@ -1,4 +1,4 @@
-import { Dialog } from '@/ui/primitives/dialog';
+import { Dialog } from '@/ui/primitives';
 import { formatShortcut } from '@/core/hooks/use-hotkeys';
 
 interface ShortcutGroup {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/ui/atoms';
-import { Button } from '@/ui/primitives/button';
+import { Button } from '@/ui/primitives';
 import { DateField } from '@/ui/composites/shared/form-fields';
 import { StandupViewMode } from '@/core/types/standup';
 import { StandupViewSwitcher } from './view-switcher';

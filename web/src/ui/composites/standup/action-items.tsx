@@ -2,7 +2,7 @@ import { StandupData } from '@/core/types/standup';
 import { Icon } from '@/ui/atoms';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { formatDuration } from '@/core/utils/formatters';
-import { Card } from '@/ui/primitives/card';
+import { Card } from '@/ui/primitives';
 
 interface Props {
   report: StandupData;

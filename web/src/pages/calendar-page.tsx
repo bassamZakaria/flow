@@ -9,16 +9,14 @@ import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
 import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
-import { Dialog } from '@/ui/primitives/dialog';
+import { Dialog, Button, PageSpinner } from '@/ui/primitives';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
 import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
-import { Button } from '@/ui/primitives/button';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
-import { PageSpinner } from '@/ui/primitives/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

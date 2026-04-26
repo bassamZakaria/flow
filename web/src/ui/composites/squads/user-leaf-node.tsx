@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Icon } from '@/ui/atoms';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { Avatar } from '@/ui/primitives/avatar';
+import { Avatar } from '@/ui/primitives';
 import { SquadRole } from '@/core/types/domain';
 import { useUpdateMemberCapacity } from '@/core/hooks/use-squads';
 import { useToast } from '@/ui/composites/shared/toast';

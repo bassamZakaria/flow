@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '@/ui/primitives/button';
+import { Button } from '@/ui/primitives';
 
 interface Props {
   x: number;

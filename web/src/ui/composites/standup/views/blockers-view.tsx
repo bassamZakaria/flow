@@ -3,9 +3,7 @@ import { LucideIcon } from 'lucide-react';
 import { StandupData, StandupMember } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { formatDuration } from '@/core/utils/formatters';
-import { Card } from '@/ui/primitives/card';
-import { Avatar } from '@/ui/primitives/avatar';
-import { EmptyState } from '@/ui/primitives/empty-state';
+import { Card, Avatar, EmptyState } from '@/ui/primitives';
 
 interface Props {
   report: StandupData;

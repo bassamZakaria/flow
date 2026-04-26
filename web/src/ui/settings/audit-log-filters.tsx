@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { AuditLogFilters } from '@/core/types/audit';
-import { Input } from '@/ui/primitives/input';
-import { Button } from '@/ui/primitives/button';
+import { Input, Button } from '@/ui/primitives';
 
 interface Props {
   value: AuditLogFilters;

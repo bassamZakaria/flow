@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Avatar } from '@/ui/primitives/avatar';
+import { Avatar } from '@/ui/primitives';
 import { VacationRequest } from '@/core/types/domain';
 import { vacationTypeColor } from './vacation-type-badge';
 

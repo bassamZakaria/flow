@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
-import { Card } from '@/ui/primitives/card';
-import { Skeleton } from '@/ui/primitives/skeleton';
-import { Avatar } from '@/ui/primitives/avatar';
+import { Card, Skeleton, Avatar } from '@/ui/primitives';
 import { VacationTypeBadge } from '@/ui/composites/hr/vacation-type-badge';
 import { VacationStatusBadge } from '@/ui/composites/hr/vacation-status-badge';
 import { useMyUpcomingVacations, useOutToday } from '@/core/hooks/use-hr';

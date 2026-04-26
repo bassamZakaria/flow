@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Dialog, DialogFieldLabel } from '@/ui/primitives/dialog';
-import { Button } from '@/ui/primitives/button';
-import { Textarea } from '@/ui/primitives/input';
+import { Dialog, DialogFieldLabel, Button, Textarea } from '@/ui/primitives';
 import { useBounceFromDemo } from '@/core/hooks/use-lifecycle';
 
 interface Props {

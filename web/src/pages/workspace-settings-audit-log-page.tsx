@@ -8,7 +8,7 @@ import { PermissionKey } from '@/core/types/permission';
 import type { AuditLogFilters } from '@/core/types/audit';
 import { AuditLogFiltersBar } from '@/ui/settings/audit-log-filters';
 import { AuditLogTable } from '@/ui/settings/audit-log-table';
-import { Button } from '@/ui/primitives/button';
+import { Button } from '@/ui/primitives';
 
 export function WorkspaceSettingsAuditLogPage() {
   const { user } = useAuth();

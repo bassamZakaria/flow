@@ -3,7 +3,7 @@ import { Icon } from '@/ui/atoms';
 import { useEffect, useState } from 'react';
 import { formatDate, formatDuration, humanizeStatus, parseDurationToMinutes } from '@/core/utils/formatters';
 import type { TaskPriority } from '@/core/types/domain';
-import { Select, Input } from '@/ui/primitives/input';
+import { Select, Input } from '@/ui/primitives';
 
 // -----------------------------------------------------------------------------
 // Layout helpers — mirror the ClickUp-style label+value grid used on the task

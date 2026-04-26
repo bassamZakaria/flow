@@ -8,8 +8,7 @@ import {
   useUpdateChecklistItem,
   useRemoveChecklistItem,
 } from '@/core/hooks/use-tasks';
-import { Button } from '@/ui/primitives/button';
-import { Input } from '@/ui/primitives/input';
+import { Button, Input } from '@/ui/primitives';
 import { DetailSection } from './detail-section';
 
 interface Props {

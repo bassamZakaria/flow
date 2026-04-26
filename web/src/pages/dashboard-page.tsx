@@ -13,7 +13,7 @@ import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { apiClient } from '@/core/api/client';
-import { Card } from '@/ui/primitives/card';
+import { Card, SkeletonDashboard } from '@/ui/primitives';
 import { formatDuration } from '@/core/utils/formatters';
 import { Project, Task, User } from '@/core/types/domain';
 
@@ -25,7 +25,6 @@ import { RecentActivity } from '@/ui/composites/dashboard/recent-activity';
 import { MyTasks } from '@/ui/composites/dashboard/my-tasks';
 import { TimeSummary } from '@/ui/composites/dashboard/time-summary';
 import { MyUpcomingTimeOff, TeamOutToday } from '@/ui/composites/dashboard/time-off-widgets';
-import { SkeletonDashboard } from '@/ui/primitives/skeleton';
 import { useAuth } from '@/core/hooks/use-auth';
 
 // ---------------------------------------------------------------------------

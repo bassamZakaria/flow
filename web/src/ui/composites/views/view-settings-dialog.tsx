@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Dialog, DialogFieldLabel } from '@/ui/primitives/dialog';
-import { Button } from '@/ui/primitives/button';
-import { Input, Select } from '@/ui/primitives/input';
+import { Dialog, DialogFieldLabel, Button, Input, Select } from '@/ui/primitives';
 import type { SavedView, ViewVisibility } from '@/core/types/view';
 
 interface Props {

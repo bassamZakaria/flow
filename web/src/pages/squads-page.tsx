@@ -30,14 +30,7 @@ import {
   useRemoveSquadMember,
 } from '@/core/hooks/use-squads';
 import { Squad, SquadMember, SquadRole, User } from '@/core/types/domain';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Input, Select } from '@/ui/primitives/input';
-import { Dialog } from '@/ui/primitives/dialog';
-import { Avatar } from '@/ui/primitives/avatar';
-import { Badge } from '@/ui/primitives/badge';
-import { EmptyState } from '@/ui/primitives/empty-state';
-import { Skeleton } from '@/ui/primitives/skeleton';
+import { Card, Button, Input, Select, Dialog, Avatar, Badge, EmptyState, Skeleton } from '@/ui/primitives';
 import { useToast } from '@/ui/composites/shared/toast';
 import { PageHeader } from '@/ui/layouts/page-header';
 

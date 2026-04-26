@@ -17,11 +17,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { Input } from '@/ui/primitives/input';
+import { Input, Avatar } from '@/ui/primitives';
 import { useUsers } from '@/core/hooks/use-users';
 import { useAuth } from '@/core/hooks/use-auth';
 import { priorityIconColor } from '@/ui/composites/shared/form-fields';
-import { Avatar } from '@/ui/primitives/avatar';
 import type { GroupBy, SortOrder, ViewConfig, ViewFilters } from '@/core/types/view';
 
 interface Props {

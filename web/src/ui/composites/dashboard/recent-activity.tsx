@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Icon } from '@/ui/atoms';
 import { useQuery } from '@tanstack/react-query';
-import { Card } from '@/ui/primitives/card';
+import { Card } from '@/ui/primitives';
 import { activityApi, ActivityEntry } from '@/core/api/endpoints/activity.api';
 import { humanizeStatus } from '@/core/utils/formatters';
 

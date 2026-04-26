@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Icon } from '@/ui/atoms';
-import { Card } from '@/ui/primitives/card';
+import { Card } from '@/ui/primitives';
 import { Task, TaskOverallStatus } from '@/core/types/domain';
 
 interface StatusChartProps {

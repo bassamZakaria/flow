@@ -3,8 +3,7 @@ import { GitBranch, Plus, X } from 'lucide-react';
 import { useDependencies, useAddDependency, useRemoveDependency, useTasksForProject } from '@/core/hooks/use-tasks';
 import { Task, TaskDependency } from '@/core/types/domain';
 import { Badge } from '../../primitives/badge';
-import { Button } from '@/ui/primitives/button';
-import { Select } from '@/ui/primitives/input';
+import { Button, Select } from '@/ui/primitives';
 import { formatTaskNumber, humanizeStatus, statusColor } from '@/core/utils/formatters';
 import { DetailSection } from './detail-section';
 

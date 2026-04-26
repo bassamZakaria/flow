@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from '@/ui/layouts/app-shell';
 import { LoginPage } from '@/pages/login-page';
 import { AcceptInvitationPage } from '@/pages/accept-invitation-page';
-import { Button } from '@/ui/primitives/button';
+import { Button } from '@/ui/primitives';
 import { ErrorBoundary } from '@/ui/composites/shared/error-boundary';
 import { FeatureRoute } from '@/ui/layouts/feature-route';
 import { useAuth } from '@/core/hooks/use-auth';

@@ -1,9 +1,7 @@
 import { StandupData } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { formatDuration } from '@/core/utils/formatters';
-import { Avatar } from '@/ui/primitives/avatar';
-import { EmptyState } from '@/ui/primitives/empty-state';
-import { Card } from '@/ui/primitives/card';
+import { Avatar, EmptyState, Card } from '@/ui/primitives';
 import { Activity } from 'lucide-react';
 
 interface Props {
