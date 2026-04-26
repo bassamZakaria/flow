@@ -19,7 +19,7 @@ import { User } from '@/data-service/entities/user/user.entity';
 export class WorkspaceInvitation {
   @PrimaryGeneratedColumn() id!: number;
 
-  @Column({ type: 'varchar', length: 36 })
+  @Column({ type: 'uuid' })
   @Generated('uuid')
   @Index({ unique: true })
   uuid!: string;

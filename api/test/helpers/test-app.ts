@@ -3,6 +3,7 @@ import { INestApplication, Provider, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClsModule } from 'nestjs-cls';
+import { assertSafeTestDatabaseUrl } from './test-data-source';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { __resetEnvCacheForTests } from '@/environments';
@@ -64,15 +65,21 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   const moduleRef = await Test.createTestingModule({
     imports: [
       ClsModule.forRoot(clsConfig),
-      TypeOrmModule.forRoot({
-        type: 'postgres',
-        url: process.env.DATABASE_URL ?? 'postgres://flow:flow@localhost:5432/flow_test',
-        synchronize: true,
-        dropSchema: true,
-        logging: false,
-        autoLoadEntities: true,
-        namingStrategy: new SnakeNamingStrategy(),
-        entities: [__dirname + '/../../src/data-service/entities/**/*.entity.{ts,js}'],
+      TypeOrmModule.forRootAsync({
+        useFactory: () => {
+          const url = process.env.DATABASE_URL ?? 'postgres://flow:flow@localhost:5432/flow_test';
+          assertSafeTestDatabaseUrl(url);
+          return {
+            type: 'postgres' as const,
+            url,
+            synchronize: true,
+            dropSchema: true,
+            logging: false,
+            autoLoadEntities: true,
+            namingStrategy: new SnakeNamingStrategy(),
+            entities: [__dirname + '/../../src/data-service/entities/**/*.entity.{ts,js}'],
+          };
+        },
       }),
       DataServiceModule,
       HealthModule,

@@ -3,6 +3,11 @@ import { DataSourceOptions } from 'typeorm';
 import { getEnv } from '@/environments';
 import { SnakeNamingStrategy } from './typeorm-naming-strategy';
 
+function buildSslOptions(env: ReturnType<typeof getEnv>): false | { rejectUnauthorized: boolean } {
+  if (!env.DATABASE_SSL) return false;
+  return { rejectUnauthorized: env.DATABASE_SSL_REJECT_UNAUTHORIZED };
+}
+
 export function buildTypeOrmOptions(): TypeOrmModuleOptions & DataSourceOptions {
   const env = getEnv();
 
@@ -16,6 +21,6 @@ export function buildTypeOrmOptions(): TypeOrmModuleOptions & DataSourceOptions 
     migrations: [__dirname + '/../database/migrations/*.{ts,js}'],
     migrationsRun: false,
     autoLoadEntities: true,
-    ssl: env.DATABASE_SSL ? { rejectUnauthorized: false } : false,
+    ssl: buildSslOptions(env),
   } as TypeOrmModuleOptions & DataSourceOptions;
 }

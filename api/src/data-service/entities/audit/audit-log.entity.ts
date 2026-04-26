@@ -8,7 +8,7 @@ import { AuditAction } from '@/common/enums/audit-action.enum';
 export class AuditLog {
   @PrimaryGeneratedColumn() id!: number;
 
-  @Column({ type: 'varchar', length: 36 })
+  @Column({ type: 'uuid' })
   @Generated('uuid')
   @Index({ unique: true })
   uuid!: string;

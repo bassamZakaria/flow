@@ -71,6 +71,10 @@ export class Environment {
   @IsBoolean()
   DATABASE_SSL: boolean = false;
 
+  /** When DATABASE_SSL=true, controls TLS certificate verification. Defaults to true so a stray production deploy fails closed against MITM. */
+  @IsBoolean()
+  DATABASE_SSL_REJECT_UNAUTHORIZED: boolean = true;
+
   @IsBoolean()
   SEED_ON_STARTUP: boolean = false;
 
@@ -204,6 +208,10 @@ export function getEnv(): Environment {
       process.env.DATABASE_LOGGING !== undefined ? toBool(process.env.DATABASE_LOGGING) : undefined,
     DATABASE_SSL:
       process.env.DATABASE_SSL !== undefined ? toBool(process.env.DATABASE_SSL) : undefined,
+    DATABASE_SSL_REJECT_UNAUTHORIZED:
+      process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== undefined
+        ? toBool(process.env.DATABASE_SSL_REJECT_UNAUTHORIZED)
+        : undefined,
     SEED_ON_STARTUP:
       process.env.SEED_ON_STARTUP !== undefined ? toBool(process.env.SEED_ON_STARTUP) : undefined,
     LOG_LEVEL: process.env.LOG_LEVEL,

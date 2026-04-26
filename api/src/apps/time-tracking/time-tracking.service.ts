@@ -35,11 +35,9 @@ export class TimeTrackingService {
 
   async startTimer(dto: StartTimerDto): Promise<TimeEntry> {
     const refs = await this.resolveRefs(dto);
-    // PR6: Stop + insert in one transaction so two concurrent startTimer calls cannot
-    // both observe "no running timer" and each insert a new row. With Postgres we'd
-    // also add a partial unique index on (user_id) WHERE end_time IS NULL for
-    // defence-in-depth — the transaction alone is enough on SQLite (per-connection
-    // serialised writes) but Postgres needs the index under real concurrency.
+    // Stop + insert in one transaction so two concurrent startTimer calls cannot
+    // both observe "no running timer" and each insert a new row. A partial unique
+    // index on (user_id) WHERE end_time IS NULL would add defence-in-depth.
     return this.dataSource.transaction(async (manager) => {
       const open = await manager.find(TimeEntry, {
         where: { userId: refs.user.id, endTime: IsNull() },

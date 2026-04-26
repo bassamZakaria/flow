@@ -7,7 +7,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *  - Backfill view_type = 'list', visibility = 'shared', is_pinned = true
  *  - For projects with zero saved views, insert one system default list view
  *
- * Postgres-targeted. Tests use SQLite with synchronize=true and do not run this.
+ * Postgres-targeted. Tests use synchronize=true on a fresh schema and do not run this.
  * Idempotent via IF (NOT) EXISTS guards.
  */
 export class ExpandSavedViews1745100000000 implements MigrationInterface {

@@ -228,10 +228,15 @@ export class TasksService {
     project: Project,
   ): Promise<number> {
     const m = manager as { query: (sql: string, params?: unknown[]) => Promise<unknown> };
-    const rows = (await m.query(
+    const result = (await m.query(
       'UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $1 RETURNING task_sequence',
       [project.id],
-    )) as Array<{ task_sequence: number }>;
+    )) as unknown;
+    // The pg driver returns `[rows, rowCount]` for UPDATE…RETURNING, not just rows.
+    // Normalise both shapes to always read the first row's task_sequence.
+    const rows = Array.isArray(result) && Array.isArray(result[0])
+      ? (result[0] as Array<{ task_sequence: number }>)
+      : (result as Array<{ task_sequence: number }>);
     return rows[0]?.task_sequence ?? 1;
   }
 

@@ -3,9 +3,8 @@ import { BaseEntity as TypeOrmBaseEntity, CreateDateColumn, PrimaryGeneratedColu
 /**
  * BaseEntity — auto-increment integer PK + createdAt/updatedAt.
  *
- * Note: docs/architecture.md §4 calls for `bigint` PKs. SQLite stores them as INTEGER
- * anyway, and TypeORM's `bigint` returns strings which bloats the service
- * layer. We use plain int for MVP; switch to bigint when we migrate to Postgres.
+ * Uses Postgres `serial` (int4). Switch to `bigserial` when row counts approach
+ * 2^31; TypeORM returns bigserial as strings, which is the trade-off.
  */
 export abstract class BaseEntity extends TypeOrmBaseEntity {
   @PrimaryGeneratedColumn()

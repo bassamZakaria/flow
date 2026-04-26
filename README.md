@@ -15,10 +15,9 @@ npm install
 # 2. Start the local Postgres (required — SQLite is no longer supported)
 docker compose up -d postgres
 
-# 3. Apply migrations
-npm run api:migration:run
-
-# 4. Start both api + web concurrently
+# 3. Start both api + web concurrently. The api will bootstrap its schema from
+#    entities on first boot via TypeORM `synchronize`; production builds must
+#    set DATABASE_SYNC=false and run `npm run api:migration:run` instead.
 npm run dev
 
 # Or individually:
@@ -43,7 +42,7 @@ flow/
 
 ## Stack
 
-- **Backend:** NestJS 11 + TypeORM + PostgreSQL (single dialect, dev → prod)
+- **Backend:** NestJS 11 + TypeORM + PostgreSQL (single dialect, dev → prod). SQLite is no longer supported.
 - **Frontend:** Vite + React 19 + Tailwind + TanStack Query
 - **Package manager:** npm workspaces
 - **Deploy target:** Railway
