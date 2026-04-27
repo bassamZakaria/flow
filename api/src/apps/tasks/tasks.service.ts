@@ -155,8 +155,8 @@ export class TasksService {
       // Auto-create lifecycle steps (for TASK/BUG types)
       await this.lifecycle.initializeLifecycle(manager, saved);
 
-      // TODO(workflow-engine): rewrite — fan-out per-step assignee/estimate using workflowStepId
-      // once CreateTaskLifecycleStepDto is updated to use step UUIDs.
+      // Fan-out the top-level assignee/estimate to all lifecycle steps.
+      // Per-step overrides are not yet part of the create-task DTO; add lifecycleSteps[] there when needed.
       if (taskType !== TaskType.Epic) {
         const steps = await manager.find(TaskLifecycleStep, { where: { taskId: saved.id } });
         let changed = false;

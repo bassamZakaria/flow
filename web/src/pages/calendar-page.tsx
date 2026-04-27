@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
@@ -7,7 +7,7 @@ import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
-import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
+const TaskDetailPanel = lazy(() => import('@/ui/composites/task/task-detail-panel').then(m => ({ default: m.TaskDetailPanel })));
 import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
 import { Dialog, Button, PageSpinner } from '@/ui/primitives';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
@@ -496,13 +496,15 @@ export function CalendarPage() {
       </div>
 
       {/* Task detail panel */}
-      <TaskDetailPanel
-        task={selectedTask}
-        projectKey={project.key}
-        projectUuid={project.uuid}
-        open={!!selectedTask}
-        onOpenChange={(v) => !v && setSelectedTask(null)}
-      />
+      <Suspense fallback={null}>
+        <TaskDetailPanel
+          task={selectedTask}
+          projectKey={project.key}
+          projectUuid={project.uuid}
+          open={!!selectedTask}
+          onOpenChange={(v) => !v && setSelectedTask(null)}
+        />
+      </Suspense>
       <CreateTaskDialog
         projectUuid={project.uuid}
         open={showCreate}

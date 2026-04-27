@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, lazy, Suspense } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
@@ -13,7 +13,7 @@ import { useDebounce } from '@/core/hooks/use-debounce';
 import { TaskTable } from '@/ui/composites/list/task-table';
 import { TaskMobileList } from '@/ui/composites/list/task-mobile-list';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
-import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
+const TaskDetailPanel = lazy(() => import('@/ui/composites/task/task-detail-panel').then(m => ({ default: m.TaskDetailPanel })));
 import { PageHeader } from '@/ui/layouts/page-header';
 import { PageSpinner } from '@/ui/primitives';
 import type { Task } from '@/core/types/domain';
@@ -178,13 +178,15 @@ export function EverythingPage() {
         </>
       )}
 
-      <TaskDetailPanel
-        task={selected}
-        projectKey={selected ? String(selected.projectId) : ''}
-        projectUuid={undefined}
-        open={!!selected}
-        onOpenChange={(v) => !v && setSelected(null)}
-      />
+      <Suspense fallback={null}>
+        <TaskDetailPanel
+          task={selected}
+          projectKey={selected ? String(selected.projectId) : ''}
+          projectUuid={undefined}
+          open={!!selected}
+          onOpenChange={(v) => !v && setSelected(null)}
+        />
+      </Suspense>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
@@ -9,7 +9,7 @@ import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 import { KanbanBoard } from '@/ui/composites/board/kanban-board';
-import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
+const TaskDetailPanel = lazy(() => import('@/ui/composites/task/task-detail-panel').then(m => ({ default: m.TaskDetailPanel })));
 import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
@@ -171,13 +171,15 @@ export function BoardPage() {
         />
       </div>
 
-      <TaskDetailPanel
-        task={selectedTask}
-        projectKey={project.key}
-        projectUuid={project.uuid}
-        open={!!selectedTask}
-        onOpenChange={(v) => { if (!v) closeTask(); }}
-      />
+      <Suspense fallback={null}>
+        <TaskDetailPanel
+          task={selectedTask}
+          projectKey={project.key}
+          projectUuid={project.uuid}
+          open={!!selectedTask}
+          onOpenChange={(v) => { if (!v) closeTask(); }}
+        />
+      </Suspense>
       <CreateTaskDialog
         projectUuid={project.uuid}
         open={showCreate}
