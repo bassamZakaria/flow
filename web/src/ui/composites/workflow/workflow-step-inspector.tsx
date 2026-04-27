@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import type { WorkflowVersionTree, WorkflowStep, ValidationReport } from '@/core/types/workflow';
 import { WorkflowStepBehavior } from '@/core/types/workflow';
@@ -20,23 +20,23 @@ const BEHAVIOR_OPTIONS: Array<{
   label: string;
   desc: string;
   iconName: IconProps['name'];
-  tone: string;
 }> = [
-  { value: WorkflowStepBehavior.Plain, label: 'Plain', desc: 'Generic work step', iconName: 'Circle', tone: 'text-slate-600 dark:text-slate-300' },
-  { value: WorkflowStepBehavior.PendingGate, label: 'Pending Gate', desc: 'Auto-skipped breadcrumb between active steps', iconName: 'Clock', tone: 'text-slate-500 dark:text-slate-400' },
-  { value: WorkflowStepBehavior.Review, label: 'Review', desc: 'Opens a ReviewRound on entry', iconName: 'Eye', tone: 'text-blue-600 dark:text-blue-300' },
-  { value: WorkflowStepBehavior.BounceCheckpoint, label: 'Bounce', desc: 'Exposes "send back" action; new attempt on bounce', iconName: 'RotateCcw', tone: 'text-amber-600 dark:text-amber-300' },
-  { value: WorkflowStepBehavior.Terminal, label: 'Terminal', desc: 'Marks the task done; stops timer', iconName: 'CheckCircle2', tone: 'text-green-600 dark:text-green-300' },
+  { value: WorkflowStepBehavior.Plain, label: 'Plain', desc: 'Generic work step', iconName: 'Circle' },
+  { value: WorkflowStepBehavior.PendingGate, label: 'Gate', desc: 'Auto-skipped breadcrumb', iconName: 'Clock' },
+  { value: WorkflowStepBehavior.Review, label: 'Review', desc: 'Opens a review round', iconName: 'Eye' },
+  { value: WorkflowStepBehavior.BounceCheckpoint, label: 'Bounce', desc: 'Send back, new attempt', iconName: 'RotateCcw' },
+  { value: WorkflowStepBehavior.Terminal, label: 'Done', desc: 'Marks task complete', iconName: 'CheckCircle2' },
 ];
 
 export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, onChange, onClose }: Props) {
   const step = tree.steps.find(s => s.uuid === stepUuid);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const [depQuery, setDepQuery] = useState('');
 
   // Esc to close
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && document.activeElement?.tagName !== 'INPUT') onClose();
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -51,14 +51,18 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
   }, [stepUuid, readOnly]);
 
   const errorsForStep = useMemo(
-    () => (validation?.errors ?? []).filter(e => e.stepUuid === stepUuid || (!e.stepUuid && step && step.behaviorKind === WorkflowStepBehavior.BounceCheckpoint)),
-    [validation, stepUuid, step],
+    () => (validation?.errors ?? []).filter(e => e.stepUuid === stepUuid),
+    [validation, stepUuid],
   );
 
   if (!step) return null;
   const phase = tree.phases.find(p => p.uuid === step.phaseUuid);
+  const phaseColor = phase?.color ?? '#6366F1';
   const otherSteps = tree.steps.filter(s => s.uuid !== stepUuid);
   const dependencies = tree.dependencies.filter(d => d.blockedStepUuid === stepUuid);
+  const filteredDepCandidates = otherSteps.filter(s =>
+    !depQuery ? true : s.name.toLowerCase().includes(depQuery.toLowerCase()),
+  );
 
   function patch<K extends keyof WorkflowStep>(key: K, value: WorkflowStep[K]) {
     onChange({
@@ -88,33 +92,43 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 
   return (
     <aside
-      className="flex w-[400px] shrink-0 flex-col border-l border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-900"
+      className="flex w-[400px] shrink-0 flex-col border-l border-slate-200 bg-white shadow-[-4px_0_12px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-950"
       aria-label="Step inspector"
     >
+      {/* Phase accent stripe */}
+      <div className="h-1 w-full" style={{ background: phaseColor }} aria-hidden />
+
       {/* Sticky header */}
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-start gap-2">
-          <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: phase?.color ?? '#6366F1' }} aria-hidden />
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-5 py-3.5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.1em]" style={{ color: phase?.color ?? '#6366F1' }}>
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: phaseColor }}>
               {phase?.name ?? 'Step'}
             </p>
-            <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-white">{step.name}</h2>
+            <h2 className="truncate text-[13px] font-semibold leading-tight text-slate-900 dark:text-white">
+              {step.name}
+            </h2>
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close inspector">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close inspector"
+            title="Close (Esc)"
+            className="-mr-1 inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
             <Icon name="X" size="sm" />
-          </Button>
+          </button>
         </div>
         {errorsForStep.length > 0 && (
-          <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300">
-            <ul className="list-disc pl-4">
+          <div className="mt-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300">
+            <ul className="list-disc pl-3.5 space-y-0.5">
               {errorsForStep.map((err, i) => <li key={i}>{err.message}</li>)}
             </ul>
           </div>
         )}
       </header>
 
-      <div className="flex-1 space-y-5 overflow-auto p-4">
+      <div className="flex-1 space-y-6 overflow-auto px-5 py-5">
         {/* IDENTITY */}
         <Section title="Identity">
           <Field label="Name">
@@ -124,6 +138,7 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
               onChange={(e) => patch('name', e.target.value)}
               aria-label="Step name"
               disabled={readOnly}
+              className="text-sm"
             />
           </Field>
           <Field label="Phase">
@@ -143,7 +158,7 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 
         {/* BEHAVIOR */}
         <Section title="Behavior" hint="What this step does in the lifecycle">
-          <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-1.5">
             {BEHAVIOR_OPTIONS.map((opt) => {
               const selected = step.behaviorKind === opt.value;
               return (
@@ -153,28 +168,39 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
                   onClick={() => patch('behaviorKind', opt.value)}
                   disabled={readOnly}
                   className={clsx(
-                    'flex w-full items-start gap-2 rounded-md border px-2.5 py-2 text-left transition-colors',
+                    'group relative flex flex-col gap-0.5 rounded-lg border p-2 text-left transition-all duration-150',
                     selected
-                      ? 'border-brand-300 bg-brand-50 dark:border-brand-700 dark:bg-brand-900/20'
-                      : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800',
-                    readOnly && 'cursor-not-allowed opacity-50',
+                      ? 'border-brand-300 bg-brand-50 shadow-sm dark:border-brand-700 dark:bg-brand-900/30'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800',
+                    readOnly && 'cursor-not-allowed opacity-60',
                   )}
                 >
-                  <Icon name={opt.iconName} size="sm" className={clsx('mt-0.5 shrink-0', opt.tone)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-900 dark:text-white">{opt.label}</span>
-                      {selected && <Icon name="Check" size="xs" className="text-brand-600 dark:text-brand-400" />}
-                    </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{opt.desc}</p>
+                  <div className="flex items-center gap-1.5">
+                    <Icon
+                      name={opt.iconName}
+                      size="xs"
+                      className={selected ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 dark:text-slate-500'}
+                    />
+                    <span className={clsx(
+                      'text-[11px] font-semibold',
+                      selected ? 'text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200',
+                    )}>
+                      {opt.label}
+                    </span>
+                    {selected && (
+                      <Icon name="Check" size="xs" className="ml-auto text-brand-600 dark:text-brand-400" />
+                    )}
                   </div>
+                  <p className="text-[10px] leading-tight text-slate-500 dark:text-slate-400">
+                    {opt.desc}
+                  </p>
                 </button>
               );
             })}
           </div>
 
           {step.behaviorKind === WorkflowStepBehavior.BounceCheckpoint && (
-            <Field label="Bounce target step" hint="The step the task returns to when bounced">
+            <Field label="Bounce target step" hint="Where the task returns when bounced">
               <Select
                 value={(step.config as { bounceTargetStepUuid?: string }).bounceTargetStepUuid ?? ''}
                 onChange={(e) => patchConfig({ bounceTargetStepUuid: e.target.value })}
@@ -191,81 +217,135 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 
         {/* TIMING & ASSIGNMENT */}
         <Section title="Timing & assignment">
-          <Field label="Default estimate" hint="Minutes — applied to new tasks">
-            <Input
-              type="number"
-              min={0}
-              value={step.defaultEstimatedMinutes ?? ''}
-              onChange={(e) => patch('defaultEstimatedMinutes', e.target.value === '' ? null : Number(e.target.value))}
-              aria-label="Default estimate"
-              placeholder="e.g. 60"
-              disabled={readOnly}
-            />
-          </Field>
-          <Field label="Default assignee role" hint="Free-text role hint (e.g. designer, engineer)">
-            <Input
-              value={step.defaultAssigneeRole ?? ''}
-              onChange={(e) => patch('defaultAssigneeRole', e.target.value || null)}
-              aria-label="Default assignee role"
-              placeholder="e.g. engineer"
-              disabled={readOnly}
-            />
-          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="Estimate">
+              <div className="relative">
+                <Input
+                  type="number"
+                  min={0}
+                  value={step.defaultEstimatedMinutes ?? ''}
+                  onChange={(e) => patch('defaultEstimatedMinutes', e.target.value === '' ? null : Number(e.target.value))}
+                  aria-label="Default estimate"
+                  placeholder="60"
+                  disabled={readOnly}
+                  className="pr-8 text-sm"
+                />
+                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-slate-400">
+                  min
+                </span>
+              </div>
+            </Field>
+            <Field label="Role">
+              <Input
+                value={step.defaultAssigneeRole ?? ''}
+                onChange={(e) => patch('defaultAssigneeRole', e.target.value || null)}
+                aria-label="Default assignee role"
+                placeholder="engineer"
+                disabled={readOnly}
+                className="text-sm"
+              />
+            </Field>
+          </div>
         </Section>
 
         {/* DEPENDENCIES */}
-        <Section title="Dependencies" hint="Steps that must finish before this one can become Active">
+        <Section title="Dependencies" hint="Must finish before this step can become Active">
           {otherSteps.length === 0 ? (
-            <p className="text-[11px] italic text-slate-500 dark:text-slate-400">No other steps to depend on yet.</p>
+            <div className="rounded-md border border-dashed border-slate-200 px-3 py-4 text-center dark:border-slate-700">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                No other steps to depend on yet.
+              </p>
+            </div>
           ) : (
-            <ul className="max-h-[180px] space-y-0.5 overflow-auto rounded-md border border-slate-200 p-1 dark:border-slate-700">
-              {otherSteps.map(s => {
-                const checked = dependencies.some(d => d.blockerStepUuid === s.uuid);
-                return (
-                  <li key={s.uuid}>
-                    <label
-                      className={clsx(
-                        'flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs transition-colors',
-                        checked
-                          ? 'bg-brand-50 dark:bg-brand-900/20'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800',
-                        readOnly && 'cursor-not-allowed opacity-60',
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        disabled={readOnly}
-                        onChange={(e) => {
-                          const next = e.target.checked
-                            ? [...tree.dependencies, { uuid: crypto.randomUUID(), blockerStepUuid: s.uuid, blockedStepUuid: stepUuid }]
-                            : tree.dependencies.filter(d => !(d.blockerStepUuid === s.uuid && d.blockedStepUuid === stepUuid));
-                          onChange({ ...tree, dependencies: next });
-                        }}
-                      />
-                      <span className="truncate">{s.name}</span>
-                    </label>
+            <>
+              {otherSteps.length > 6 && (
+                <div className="relative mb-1.5">
+                  <Icon
+                    name="Search"
+                    size="xs"
+                    className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <Input
+                    value={depQuery}
+                    onChange={(e) => setDepQuery(e.target.value)}
+                    placeholder="Search steps…"
+                    aria-label="Search dependency candidates"
+                    className="pl-7 text-xs"
+                  />
+                </div>
+              )}
+              <ul className="max-h-[200px] space-y-0.5 overflow-auto rounded-md border border-slate-200 p-1 dark:border-slate-700">
+                {filteredDepCandidates.length === 0 ? (
+                  <li className="px-2 py-1.5 text-[11px] italic text-slate-500 dark:text-slate-400">
+                    No matching steps.
                   </li>
-                );
-              })}
-            </ul>
+                ) : (
+                  filteredDepCandidates.map(s => {
+                    const checked = dependencies.some(d => d.blockerStepUuid === s.uuid);
+                    const sPhase = tree.phases.find(p => p.uuid === s.phaseUuid);
+                    return (
+                      <li key={s.uuid}>
+                        <label
+                          className={clsx(
+                            'flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-xs transition-colors',
+                            checked
+                              ? 'bg-brand-50 text-brand-900 dark:bg-brand-900/30 dark:text-brand-200'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800',
+                            readOnly && 'cursor-not-allowed opacity-60',
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={readOnly}
+                            onChange={(e) => {
+                              const next = e.target.checked
+                                ? [...tree.dependencies, { uuid: crypto.randomUUID(), blockerStepUuid: s.uuid, blockedStepUuid: stepUuid }]
+                                : tree.dependencies.filter(d => !(d.blockerStepUuid === s.uuid && d.blockedStepUuid === stepUuid));
+                              onChange({ ...tree, dependencies: next });
+                            }}
+                            className="h-3.5 w-3.5 rounded border-slate-300"
+                          />
+                          {sPhase && (
+                            <span
+                              className="h-1.5 w-1.5 shrink-0 rounded-full"
+                              style={{ background: sPhase.color }}
+                              aria-hidden
+                            />
+                          )}
+                          <span className="truncate">{s.name}</span>
+                        </label>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </>
           )}
         </Section>
       </div>
 
       {/* Sticky footer */}
       {!readOnly && (
-        <footer className="border-t border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              if (window.confirm(`Delete step "${step.name}"?`)) deleteStep();
-            }}
-            className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-          >
-            <Icon name="Trash2" size="xs" /> Delete step
-          </Button>
+        <footer className="border-t border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-slate-950">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] text-slate-400 dark:text-slate-500">
+              <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[9px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                Esc
+              </kbd>{' '}
+              to close
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (window.confirm(`Delete step "${step.name}"?`)) deleteStep();
+              }}
+              className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
+            >
+              <Icon name="Trash2" size="xs" /> Delete
+            </Button>
+          </div>
         </footer>
       )}
     </aside>
@@ -275,11 +355,11 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500">
+      <h3 className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">
         {title}
       </h3>
-      {hint && <p className="mb-2 text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>}
-      <div className="space-y-3">{children}</div>
+      {hint && <p className="mb-2.5 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>}
+      <div className={clsx('space-y-3', !hint && 'mt-2')}>{children}</div>
     </div>
   );
 }
@@ -287,8 +367,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{label}</span>
-      {hint && <span className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400">{hint}</span>}
+      <span className="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-300">{label}</span>
+      {hint && <span className="mb-1 block text-[10px] text-slate-500 dark:text-slate-400">{hint}</span>}
       {children}
     </label>
   );
