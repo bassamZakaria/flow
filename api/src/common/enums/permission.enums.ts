@@ -22,6 +22,9 @@ export enum PermissionKey {
   SettingsEdit = 'settings.edit',
   TimeViewOthers = 'time.viewOthers',
   TasksViewAll = 'tasks.viewAll',
+  WorkflowsView = 'workflows.view',
+  WorkflowsManage = 'workflows.manage',
+  WorkflowsAssign = 'workflows.assign',
 }
 
 export const ALL_PERMISSION_KEYS: PermissionKey[] = Object.values(PermissionKey);
