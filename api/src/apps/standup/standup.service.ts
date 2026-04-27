@@ -10,7 +10,7 @@ import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.enti
 import { User } from '@/data-service/entities/user/user.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
-import { LifecycleStepKey, SquadRole } from '@/common/enums/domain.enums';
+import { SquadRole } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 export interface MemberStandupData {
@@ -534,7 +534,8 @@ export class StandupService {
 
     const userTransitions = ctx.prevTransitions.filter((t) => t.actorId === ctx.userId);
     const completedRefs = userTransitions
-      .filter((t) => t.toStep === LifecycleStepKey.Deployed)
+      // TODO(workflow-engine): rewrite — filter by terminal workflow step instead
+      .filter((_t) => false)
       .map((t) => t.task)
       .filter(Boolean)
       .map((t) => `- Completed: ${t!.title}`);

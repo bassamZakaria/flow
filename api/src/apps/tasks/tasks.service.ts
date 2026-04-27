@@ -11,8 +11,6 @@ import { Project } from '@/data-service/entities/project/project.entity';
 import { ProjectList } from '@/data-service/entities/project/project-list.entity';
 import {
   DependencyType,
-  LifecycleStepKey,
-  PENDING_STEPS,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -157,54 +155,20 @@ export class TasksService {
       // Auto-create lifecycle steps (for TASK/BUG types)
       await this.lifecycle.initializeLifecycle(manager, saved);
 
-      // Fan out assignee + estimate to non-pending lifecycle steps.
-      // Task.assigneeId / Task.estimatedTotalMinutes are then mirrored from steps via sync.
+      // TODO(workflow-engine): rewrite — fan-out per-step assignee/estimate using workflowStepId
+      // once CreateTaskLifecycleStepDto is updated to use step UUIDs.
       if (taskType !== TaskType.Epic) {
-        const pendingSet = new Set<LifecycleStepKey>(PENDING_STEPS);
         const steps = await manager.find(TaskLifecycleStep, { where: { taskId: saved.id } });
-
-        // Resolve per-step user assignments up front (one query for all UUIDs).
-        const perStep = dto.lifecycleSteps ?? [];
-        const stepAssigneeUuids = Array.from(
-          new Set(perStep.map((s) => s.assigneeUuid).filter((u): u is string => !!u)),
-        );
-        const stepAssigneeUsers = stepAssigneeUuids.length
-          ? await manager.find(User, { where: { uuid: In(stepAssigneeUuids) } })
-          : [];
-        const userByUuid = new Map(stepAssigneeUsers.map((u) => [u.uuid, u]));
-        const overrideByStepKey = new Map(perStep.map((s) => [s.stepKey, s]));
-
         let changed = false;
         for (const step of steps) {
-          if (pendingSet.has(step.stepKey)) continue;
-          const override = overrideByStepKey.get(step.stepKey);
-          if (override) {
-            if (override.assigneeUuid !== undefined) {
-              step.assigneeId = override.assigneeUuid
-                ? userByUuid.get(override.assigneeUuid)?.id ?? null
-                : null;
-              changed = true;
-            } else if (assignee) {
-              step.assigneeId = assignee.id;
-              changed = true;
-            }
-            if (override.estimatedMinutes !== undefined) {
-              step.estimatedMinutes = override.estimatedMinutes;
-              changed = true;
-            } else if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
-              step.estimatedMinutes = dto.estimatedMinutes;
-              changed = true;
-            }
-          } else {
-            if (assignee) { step.assigneeId = assignee.id; changed = true; }
-            if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
-              step.estimatedMinutes = dto.estimatedMinutes;
-              changed = true;
-            }
+          if (assignee) { step.assigneeId = assignee.id; changed = true; }
+          if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
+            step.estimatedMinutes = dto.estimatedMinutes;
+            changed = true;
           }
         }
         if (changed) {
-          await manager.save(TaskLifecycleStep, steps.filter((s) => !pendingSet.has(s.stepKey)));
+          await manager.save(TaskLifecycleStep, steps);
         }
         await this.lifecycleSync.syncTaskFromSteps(manager, saved.id);
       }
@@ -841,7 +805,8 @@ export class TasksService {
       await manager.delete(TaskLifecycleStep, { taskId: task.id });
 
       task.type = TaskType.Epic;
-      task.lifecycleStatus = null;
+      task.currentStepId = null;
+      task.currentPhaseId = null;
       task.overallStatus = TaskOverallStatus.Todo;
       return manager.save(Task, task);
     });
@@ -872,12 +837,9 @@ export class TasksService {
 
   async transitionLifecycle(taskUuid: string, toStep: string) {
     const task = await this.findByUuid(taskUuid);
-    const stepKey = toStep as LifecycleStepKey;
-    if (!Object.values(LifecycleStepKey).includes(stepKey)) {
-      ExceptionUtility.badRequest(`Invalid lifecycle step: ${toStep}`);
-    }
+    // toStep is now a workflow_step UUID
     return this.dataSource.transaction(async (manager) => {
-      await this.lifecycle.transitionTo(manager, task, stepKey);
+      await this.lifecycle.transitionTo(manager, task, toStep);
       return this.lifecycle.getGroupedLifecycle(manager, task.id);
     });
   }
@@ -989,7 +951,7 @@ export class TasksService {
           projectId: taskRow?.projectId ?? null,
           oldValue: { estimatedMinutes: oldEstimate },
           newValue: { estimatedMinutes: saved.estimatedMinutes },
-          metadata: { field: 'estimatedMinutes', stepKey: saved.stepKey, taskId: step!.taskId },
+          metadata: { field: 'estimatedMinutes', workflowStepId: saved.workflowStepId, taskId: step!.taskId },
         });
       }
       if (body.assigneeUuid !== undefined && saved.assigneeId !== oldAssigneeId) {
@@ -1000,7 +962,7 @@ export class TasksService {
           projectId: taskRow?.projectId ?? null,
           oldValue: { assigneeId: oldAssigneeId },
           newValue: { assigneeId: saved.assigneeId },
-          metadata: { field: 'assigneeId', stepKey: saved.stepKey, taskId: step!.taskId },
+          metadata: { field: 'assigneeId', workflowStepId: saved.workflowStepId, taskId: step!.taskId },
         });
       }
 
