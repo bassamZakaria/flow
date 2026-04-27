@@ -15,7 +15,6 @@ const MEMBER_TRUE: ReadonlySet<PermissionKey> = new Set([
   PermissionKey.TimeViewOthers,
   PermissionKey.TasksViewAll,
   PermissionKey.WorkflowsView,
-  PermissionKey.WorkflowsAssign,
 ]);
 
 const VIEWER_TRUE: ReadonlySet<PermissionKey> = new Set([
