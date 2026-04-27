@@ -1,23 +1,9 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Icon } from '@/ui/atoms';
-import { GroupedPhase, LifecycleStepKey, PhaseType, TaskLifecycleStep } from '@/core/types/domain';
+import { GroupedPhase, TaskLifecycleStep } from '@/core/types/domain';
 import { Button, Badge } from '@/ui/primitives';
 import { useSetCurrentDevAttempt } from '@/core/hooks/use-lifecycle';
-
-const PHASE_LABELS: Record<PhaseType, string> = {
-  [PhaseType.Design]: 'Design',
-  [PhaseType.Development]: 'Development',
-  [PhaseType.Demo]: 'Demo',
-  [PhaseType.Done]: 'Done',
-};
-
-const PHASE_DOT_COLOR: Record<PhaseType, string> = {
-  [PhaseType.Design]: 'bg-purple-500',
-  [PhaseType.Development]: 'bg-blue-500',
-  [PhaseType.Demo]: 'bg-amber-500',
-  [PhaseType.Done]: 'bg-green-500',
-};
 
 const STATUS_TONE: Record<'PENDING' | 'ACTIVE' | 'COMPLETED', string> = {
   PENDING: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
@@ -27,14 +13,20 @@ const STATUS_TONE: Record<'PENDING' | 'ACTIVE' | 'COMPLETED', string> = {
 
 interface Props {
   phase: GroupedPhase;
+  phaseName: string;
+  phaseColor?: string;
   taskUuid: string;
   isCurrentPhase: boolean;
+  /** When true, shows the "Send back" bounce button in the phase footer area. */
+  isBouncePhase?: boolean;
+  /** When true, shows attempt badge and allows editing the dev attempt number. */
+  isDevPhase?: boolean;
   renderStep: (step: TaskLifecycleStep) => React.ReactNode;
   onBounceClick?: () => void;
   footer?: React.ReactNode;
 }
 
-export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBounceClick, footer }: Props) {
+export function PhaseSection({ phase, phaseName, phaseColor = 'bg-slate-500', taskUuid, isCurrentPhase, isBouncePhase, isDevPhase, renderStep, onBounceClick, footer }: Props) {
   const [expanded, setExpanded] = useState(isCurrentPhase);
   const [editingAttempt, setEditingAttempt] = useState(false);
   const [draft, setDraft] = useState('');
@@ -45,7 +37,7 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
   ).length;
 
   const showAttemptBadge = phase.currentAttempt > 1;
-  const canEditAttempt = phase.phaseType === PhaseType.Development && phase.currentAttempt > 1;
+  const canEditAttempt = !!isDevPhase && phase.currentAttempt > 1;
 
   function startEditAttempt(e: React.MouseEvent) {
     e.stopPropagation();
@@ -71,13 +63,9 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
     setAttempt.mutate({ taskUuid, attempt: parsed }, { onSettled: () => setEditingAttempt(false) });
   }
 
-  const activeDemoStep = phase.steps.find(
-    (s) => s.stepKey === LifecycleStepKey.Demo && s.status === 'ACTIVE',
-  );
-
   return (
     <div
-      data-cy={`phase-section-${phase.phaseType}`}
+      data-cy={`phase-section-${phase.phaseUuid}`}
       className={clsx(
         'rounded-lg border bg-white shadow-sm dark:bg-slate-800',
         isCurrentPhase
@@ -87,7 +75,7 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
     >
       <button
         type="button"
-        data-cy={`phase-toggle-${phase.phaseType}`}
+        data-cy={`phase-toggle-${phase.phaseUuid}`}
         onClick={() => setExpanded((v) => !v)}
         className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-700/30"
         aria-expanded={expanded}
@@ -97,9 +85,9 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
         ) : (
           <Icon name="ChevronRight" size="sm" className="shrink-0 text-slate-400" />
         )}
-        <span className={clsx('h-2.5 w-2.5 shrink-0 rounded-full', PHASE_DOT_COLOR[phase.phaseType])} aria-hidden />
+        <span className={clsx('h-2.5 w-2.5 shrink-0 rounded-full', phaseColor)} aria-hidden />
         <span className="font-medium text-slate-900 dark:text-white">
-          {PHASE_LABELS[phase.phaseType]}
+          {phaseName}
         </span>
         <Badge tone={STATUS_TONE[phase.status]} className="text-xs">
           {phase.status}
@@ -167,7 +155,7 @@ export function PhaseSection({ phase, taskUuid, isCurrentPhase, renderStep, onBo
             ))}
           </ul>
 
-          {phase.phaseType === PhaseType.Demo && activeDemoStep && onBounceClick && (
+          {isBouncePhase && onBounceClick && (
             <div className="border-t border-slate-100 px-3 py-2 dark:border-slate-700/50">
               <Button
                 data-cy="bounce-from-demo-button"

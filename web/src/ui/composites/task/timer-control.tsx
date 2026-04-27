@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/ui/atoms';
-import { LIFECYCLE_STEP_ORDER, LifecycleStepKey, PENDING_STEPS } from '@/core/types/domain';
-import { humanizeStatus } from '@/core/utils/formatters';
 import { Button, Select } from '@/ui/primitives';
 import {
   formatCountdown,
@@ -41,6 +39,16 @@ function formatElapsed(startIso: string): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
+const TIME_CATEGORIES = [
+  { value: 'category:DEVELOPMENT', label: 'Development' },
+  { value: 'category:DESIGN', label: 'Design' },
+  { value: 'category:REVIEW', label: 'Review' },
+  { value: 'category:SUPPORT', label: 'Support' },
+  { value: 'category:DOCUMENTATION', label: 'Documentation' },
+  { value: 'category:TESTING', label: 'Testing' },
+  { value: 'category:MEETING', label: 'Meeting' },
+];
+
 export function TimerControl({
   taskUuid,
   userUuid,
@@ -61,7 +69,6 @@ export function TimerControl({
   const isRunning = !!runningTimer;
   const focusActiveOnThis = pomodoro.running && pomodoro.taskUuid === taskUuid;
 
-  // Tick every second so the elapsed time updates while running.
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!isRunning) return;
@@ -87,14 +94,12 @@ export function TimerControl({
 
   function handleStart() {
     if (!userUuid || !target) return;
-    const isStep = target.startsWith('step:');
     const isCat = target.startsWith('category:');
     const dur = Math.max(1, Math.min(120, Number(focusMin) || 25));
     writeFocusPref({ enabled: focusOn, durationMinutes: dur });
     onStart({
       taskUuid,
       userUuid,
-      ...(isStep ? { lifecycleStepKey: target.split(':')[1] } : {}),
       ...(isCat ? { category: target.split(':')[1] } : {}),
     });
     if (focusOn) {
@@ -199,16 +204,10 @@ export function TimerControl({
                 onChange={(e) => setTarget(e.target.value)}
                 className="h-8 w-full text-xs"
               >
-                <option value="">Select a target...</option>
-                {LIFECYCLE_STEP_ORDER.filter(
-                  (s) => !PENDING_STEPS.includes(s) && s !== LifecycleStepKey.Deployed,
-                ).map((k) => (
-                  <option key={k} value={`step:${k}`}>
-                    {humanizeStatus(k)}
-                  </option>
+                <option value="">Select a category...</option>
+                {TIME_CATEGORIES.map(({ value, label }) => (
+                  <option key={value} value={value}>{label}</option>
                 ))}
-                <option value="category:SUPPORT">Support</option>
-                <option value="category:DOCUMENTATION">Documentation</option>
               </Select>
               <div className="flex flex-wrap items-center gap-2 rounded-md border border-slate-100 bg-slate-50 px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900/40">
                 <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-slate-700 dark:text-slate-300">

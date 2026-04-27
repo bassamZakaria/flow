@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '@/ui/atoms';
-import { LifecycleStepKey, PhaseType } from '@/core/types/domain';
 import { useReviewRounds } from '@/core/hooks/use-review-rounds';
 import { useSetReviewRoundCount } from '@/core/hooks/use-lifecycle';
 import { Skeleton } from '@/ui/primitives';
@@ -8,36 +7,29 @@ import { Skeleton } from '@/ui/primitives';
 interface Props {
   taskUuid: string;
   /**
-   * If provided, only rounds belonging to this phase are counted. DESIGN_REVIEW
-   * rounds live in DESIGN, PR_REVIEW rounds live in DEVELOPMENT.
+   * When provided, only review rounds whose lifecycle step's workflowStepUuid
+   * is in this set are counted. Pass the UUIDs of the review steps for the
+   * current phase to scope the counter.
    */
-  phaseType?: PhaseType;
+  reviewStepUuids?: string[];
 }
 
-const PHASE_STEP_KEYS: Record<PhaseType, LifecycleStepKey[]> = {
-  [PhaseType.Design]: [LifecycleStepKey.DesignReview],
-  [PhaseType.Development]: [LifecycleStepKey.PrReview],
-  [PhaseType.Demo]: [],
-  [PhaseType.Done]: [],
-};
-
-export function ReviewRoundsSection({ taskUuid, phaseType }: Props) {
+export function ReviewRoundsSection({ taskUuid, reviewStepUuids }: Props) {
   const { data: rounds, isLoading } = useReviewRounds(taskUuid);
   const setCount = useSetReviewRoundCount();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
 
-  const allowedKeys = phaseType ? PHASE_STEP_KEYS[phaseType] : null;
   const count = useMemo(() => {
     const all = rounds ?? [];
-    if (!allowedKeys) return all.length;
+    if (!reviewStepUuids || reviewStepUuids.length === 0) return all.length;
     return all.filter((r) => {
-      const key = r.lifecycleStep?.stepKey;
-      return key ? (allowedKeys as string[]).includes(key) : false;
+      const stepUuid = r.lifecycleStep?.workflowStepUuid;
+      return stepUuid ? reviewStepUuids.includes(stepUuid) : false;
     }).length;
-  }, [rounds, allowedKeys]);
+  }, [rounds, reviewStepUuids]);
 
-  if (allowedKeys && allowedKeys.length === 0) return null;
+  if (reviewStepUuids !== undefined && reviewStepUuids.length === 0) return null;
   if (!isLoading && count < 2) return null;
 
   function startEdit() {

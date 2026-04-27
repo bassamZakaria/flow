@@ -1340,15 +1340,10 @@ function TaskRow({
         {/* Lifecycle — read-only chip */}
         {vc('lifecycle') && (
         <td className={`px-3 ${cp}`}>
-          {task.currentPhase ? (
-            <LifecycleChip
-              phase={task.currentPhase}
-              step={task.currentLifecycleStep}
-              size="sm"
-            />
-          ) : (
-            <span className="text-xs text-slate-400">—</span>
-          )}
+          {/* TODO(workflow-engine): show lifecycle chip using currentStepUuid lookup once workflow tree is passed via context */}
+          <span className="text-xs text-slate-400">
+            {task.currentStepUuid ? '●' : '—'}
+          </span>
         </td>
         )}
 
