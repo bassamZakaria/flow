@@ -65,6 +65,8 @@ type RouteKind =
   | 'list'
   | 'time-entry'
   | 'saved-view'
+  | 'workflow'
+  | 'workflow-version'
   | null;
 
 /**
@@ -341,6 +343,8 @@ export class WorkspaceScopeGuard implements CanActivate {
         case 'lists': return 'list';
         case 'time-entries': return 'time-entry';
         case 'saved-views': return 'saved-view';
+        case 'workflows': return 'workflow';
+        case 'workflow-versions': return 'workflow-version';
       }
     }
     return null;
@@ -439,6 +443,12 @@ export class WorkspaceScopeGuard implements CanActivate {
         WHERE e.uuid = $1 LIMIT 1
       `,
       'saved-view': 'SELECT workspace_id FROM saved_view WHERE uuid = $1 LIMIT 1',
+      workflow: 'SELECT workspace_id FROM workflow WHERE uuid = $1 LIMIT 1',
+      'workflow-version': `
+        SELECT w.workspace_id AS workspace_id
+        FROM workflow_version wv JOIN workflow w ON w.id = wv.workflow_id
+        WHERE wv.uuid = $1 LIMIT 1
+      `,
     };
 
     try {

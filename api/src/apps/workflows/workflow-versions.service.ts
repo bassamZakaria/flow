@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { v4 as uuidv4 } from 'uuid';
@@ -12,13 +12,26 @@ import { WorkflowVersionStatus, WorkflowStepBehavior, WorkflowTransitionKind } f
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { WorkflowValidatorService, ValidationVersion } from './workflow-validator.service';
 
-export interface VersionTree {
+export interface WorkflowStepResponse extends WorkflowStep {
+  phaseUuid: string;
+}
+export interface WorkflowTransitionResponse extends WorkflowTransition {
+  fromStepUuid: string;
+  toStepUuid: string;
+}
+export interface WorkflowDependencyResponse extends WorkflowDependency {
+  blockerStepUuid: string;
+  blockedStepUuid: string;
+}
+export interface VersionTreeResponse {
   version: WorkflowVersion;
   phases: WorkflowPhase[];
-  steps: WorkflowStep[];
-  transitions: WorkflowTransition[];
-  dependencies: WorkflowDependency[];
+  steps: WorkflowStepResponse[];
+  transitions: WorkflowTransitionResponse[];
+  dependencies: WorkflowDependencyResponse[];
 }
+
+export interface VersionTree extends VersionTreeResponse {}
 
 export interface PhaseInput {
   uuid?: string;
@@ -63,6 +76,8 @@ export interface BulkUpsertInput {
 
 @Injectable()
 export class WorkflowVersionsService {
+  private readonly logger = new Logger(WorkflowVersionsService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     @InjectRepository(Workflow) private readonly workflows: Repository<Workflow>,
@@ -74,8 +89,8 @@ export class WorkflowVersionsService {
     private readonly validator: WorkflowValidatorService,
   ) {}
 
-  async listVersions(workflowUuid: string): Promise<WorkflowVersion[]> {
-    const wf = await this.workflows.findOne({ where: { uuid: workflowUuid } });
+  async listVersions(workspaceId: number, workflowUuid: string): Promise<WorkflowVersion[]> {
+    const wf = await this.workflows.findOne({ where: { uuid: workflowUuid, workspaceId } });
     if (!wf) ExceptionUtility.notFound('Workflow not found');
     return this.versions.find({
       where: { workflowId: wf!.id },
@@ -83,9 +98,11 @@ export class WorkflowVersionsService {
     });
   }
 
-  async getTree(versionUuid: string): Promise<VersionTree> {
+  async getTree(workspaceId: number, versionUuid: string): Promise<VersionTree> {
     const version = await this.versions.findOne({ where: { uuid: versionUuid } });
     if (!version) ExceptionUtility.notFound('Workflow version not found');
+    const wf = await this.workflows.findOne({ where: { id: version!.workflowId } });
+    if (!wf || wf.workspaceId !== workspaceId) ExceptionUtility.notFound('Workflow version not found');
     const [phases, steps, transitions, dependencies] = await Promise.all([
       this.phases.find({ where: { workflowVersionId: version!.id }, order: { position: 'ASC' } }),
       this.steps.find({ where: { workflowVersionId: version!.id }, order: { position: 'ASC' } }),
@@ -94,20 +111,32 @@ export class WorkflowVersionsService {
     ]);
     const phaseUuidById = new Map(phases.map(p => [p.id, p.uuid]));
     const stepUuidById = new Map(steps.map(s => [s.id, s.uuid]));
-    const stepsOut = steps.map(s => Object.assign({}, s, { phaseUuid: phaseUuidById.get(s.workflowPhaseId) }));
-    const transitionsOut = transitions.map(t => Object.assign({}, t, {
-      fromStepUuid: stepUuidById.get(t.fromStepId),
-      toStepUuid: stepUuidById.get(t.toStepId),
-    }));
-    const dependenciesOut = dependencies.map(d => Object.assign({}, d, {
-      blockerStepUuid: stepUuidById.get(d.blockerStepId),
-      blockedStepUuid: stepUuidById.get(d.blockedStepId),
-    }));
-    return { version: version!, phases, steps: stepsOut as never, transitions: transitionsOut as never, dependencies: dependenciesOut as never };
+
+    const stepsOut: WorkflowStepResponse[] = steps.flatMap(s => {
+      const phaseUuid = phaseUuidById.get(s.workflowPhaseId);
+      if (!phaseUuid) { this.logger.warn(`Step ${s.uuid} references unknown phase id ${s.workflowPhaseId}`); return []; }
+      return [Object.assign(Object.create(Object.getPrototypeOf(s)), s, { phaseUuid }) as WorkflowStepResponse];
+    });
+
+    const transitionsOut: WorkflowTransitionResponse[] = transitions.flatMap(t => {
+      const fromStepUuid = stepUuidById.get(t.fromStepId);
+      const toStepUuid = stepUuidById.get(t.toStepId);
+      if (!fromStepUuid || !toStepUuid) { this.logger.warn(`Transition ${t.uuid} references unknown step id(s)`); return []; }
+      return [Object.assign(Object.create(Object.getPrototypeOf(t)), t, { fromStepUuid, toStepUuid }) as WorkflowTransitionResponse];
+    });
+
+    const dependenciesOut: WorkflowDependencyResponse[] = dependencies.flatMap(d => {
+      const blockerStepUuid = stepUuidById.get(d.blockerStepId);
+      const blockedStepUuid = stepUuidById.get(d.blockedStepId);
+      if (!blockerStepUuid || !blockedStepUuid) { this.logger.warn(`Dependency ${d.uuid} references unknown step id(s)`); return []; }
+      return [Object.assign(Object.create(Object.getPrototypeOf(d)), d, { blockerStepUuid, blockedStepUuid }) as WorkflowDependencyResponse];
+    });
+
+    return { version: version!, phases, steps: stepsOut, transitions: transitionsOut, dependencies: dependenciesOut };
   }
 
-  async createDraft(workflowUuid: string, opts: { cloneFromVersionUuid?: string } = {}): Promise<WorkflowVersion> {
-    const wf = await this.workflows.findOne({ where: { uuid: workflowUuid } });
+  async createDraft(workspaceId: number, workflowUuid: string, opts: { cloneFromVersionUuid?: string } = {}): Promise<WorkflowVersion> {
+    const wf = await this.workflows.findOne({ where: { uuid: workflowUuid, workspaceId } });
     if (!wf) ExceptionUtility.notFound('Workflow not found');
 
     return this.dataSource.transaction(async (tx) => {
@@ -123,6 +152,8 @@ export class WorkflowVersionsService {
       if (opts.cloneFromVersionUuid) {
         const source = await tx.findOne(WorkflowVersion, { where: { uuid: opts.cloneFromVersionUuid } });
         if (!source) ExceptionUtility.notFound('Source version not found');
+        const sourceWf = await tx.findOne(Workflow, { where: { id: source!.workflowId } });
+        if (!sourceWf || sourceWf.workspaceId !== workspaceId) ExceptionUtility.notFound('Source version not found');
         const [srcPhases, srcSteps, srcTransitions, srcDependencies] = await Promise.all([
           tx.find(WorkflowPhase, { where: { workflowVersionId: source!.id } }),
           tx.find(WorkflowStep, { where: { workflowVersionId: source!.id } }),
@@ -169,9 +200,11 @@ export class WorkflowVersionsService {
     });
   }
 
-  async bulkUpsert(versionUuid: string, input: BulkUpsertInput): Promise<VersionTree> {
+  async bulkUpsert(workspaceId: number, versionUuid: string, input: BulkUpsertInput): Promise<VersionTree> {
     const version = await this.versions.findOne({ where: { uuid: versionUuid } });
     if (!version) ExceptionUtility.notFound('Workflow version not found');
+    const wf = await this.workflows.findOne({ where: { id: version!.workflowId } });
+    if (!wf || wf.workspaceId !== workspaceId) ExceptionUtility.notFound('Workflow version not found');
     if (version!.status !== WorkflowVersionStatus.Draft) {
       ExceptionUtility.badRequest('Only Draft versions are editable');
     }
@@ -237,11 +270,11 @@ export class WorkflowVersionsService {
       }
     });
 
-    return this.getTree(versionUuid);
+    return this.getTree(workspaceId, versionUuid);
   }
 
-  async publish(versionUuid: string, actorId: number | null): Promise<WorkflowVersion> {
-    const tree = await this.getTree(versionUuid);
+  async publish(workspaceId: number, versionUuid: string, actorId: number | null): Promise<WorkflowVersion> {
+    const tree = await this.getTree(workspaceId, versionUuid);
     const validation = this.validator.validate(this.toValidationVersion(tree));
     if (validation.errors.length > 0) {
       ExceptionUtility.badRequest(`Validation failed: ${validation.errors[0].message}`);
@@ -269,9 +302,11 @@ export class WorkflowVersionsService {
     });
   }
 
-  async archive(versionUuid: string): Promise<WorkflowVersion> {
+  async archive(workspaceId: number, versionUuid: string): Promise<WorkflowVersion> {
     const v = await this.versions.findOne({ where: { uuid: versionUuid } });
     if (!v) ExceptionUtility.notFound('Workflow version not found');
+    const wf = await this.workflows.findOne({ where: { id: v!.workflowId } });
+    if (!wf || wf.workspaceId !== workspaceId) ExceptionUtility.notFound('Workflow version not found');
     v!.status = WorkflowVersionStatus.Archived;
     return this.versions.save(v!);
   }

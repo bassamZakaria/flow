@@ -42,8 +42,7 @@ export class WorkflowsService {
   }
 
   async getByUuid(workspaceId: number, uuid: string): Promise<Workflow & { currentVersion?: WorkflowVersion | null }> {
-    const where = workspaceId > 0 ? { uuid, workspaceId } : { uuid };
-    const wf = await this.workflows.findOne({ where });
+    const wf = await this.workflows.findOne({ where: { uuid, workspaceId } });
     if (!wf) ExceptionUtility.notFound('Workflow not found');
     let currentVersion: WorkflowVersion | null = null;
     if (wf!.currentVersionId) {

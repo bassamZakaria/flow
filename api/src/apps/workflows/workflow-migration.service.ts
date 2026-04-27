@@ -1,12 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
-import { LifecycleStepStatus } from '@/common/enums/domain.enums';
+import { LifecycleStepStatus, TaskOverallStatus } from '@/common/enums/domain.enums';
 
 export interface MigrationPreview {
   added: WorkflowStep[];
@@ -18,17 +19,22 @@ export interface MigrationPreview {
 
 @Injectable()
 export class WorkflowMigrationService {
+  private readonly logger = new Logger(WorkflowMigrationService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     @InjectRepository(Task) private readonly tasks: Repository<Task>,
     @InjectRepository(TaskLifecycleStep) private readonly lifecycle: Repository<TaskLifecycleStep>,
     @InjectRepository(WorkflowStep) private readonly steps: Repository<WorkflowStep>,
     @InjectRepository(WorkflowVersion) private readonly versions: Repository<WorkflowVersion>,
+    @InjectRepository(Project) private readonly projects: Repository<Project>,
   ) {}
 
-  async previewTask(taskUuid: string, targetVersionUuid: string): Promise<MigrationPreview> {
+  async previewTask(workspaceId: number, taskUuid: string, targetVersionUuid: string): Promise<MigrationPreview> {
     const task = await this.tasks.findOne({ where: { uuid: taskUuid } });
     if (!task) ExceptionUtility.notFound('Task not found');
+    const project = await this.projects.findOne({ where: { id: task!.projectId } });
+    if (!project || project.workspaceId !== workspaceId) ExceptionUtility.notFound('Task not found');
     if (!task!.workflowVersionId) ExceptionUtility.badRequest('Task has no workflow version');
     const targetVersion = await this.versions.findOne({ where: { uuid: targetVersionUuid } });
     if (!targetVersion) ExceptionUtility.notFound('Target version not found');
@@ -60,8 +66,8 @@ export class WorkflowMigrationService {
     return { added, removed, renamed, kept, currentMappable };
   }
 
-  async migrateTask(taskUuid: string, targetVersionUuid: string): Promise<Task> {
-    const preview = await this.previewTask(taskUuid, targetVersionUuid);
+  async migrateTask(workspaceId: number, taskUuid: string, targetVersionUuid: string): Promise<Task> {
+    const preview = await this.previewTask(workspaceId, taskUuid, targetVersionUuid);
     if (!preview.currentMappable) {
       ExceptionUtility.badRequest('Current step does not exist in target version; cannot auto-migrate');
     }
@@ -97,6 +103,54 @@ export class WorkflowMigrationService {
       task!.workflowVersionId = targetVersion!.id;
       await tx.save(Task, task!);
       return task!;
+    });
+  }
+
+  async previewProject(
+    workspaceId: number,
+    projectUuid: string,
+    targetVersionUuid: string,
+  ): Promise<Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }>> {
+    const project = await this.projects.findOne({ where: { uuid: projectUuid } });
+    if (!project || project.workspaceId !== workspaceId) ExceptionUtility.notFound('Project not found');
+
+    const inFlightTasks = await this.tasks.find({
+      where: {
+        projectId: project!.id,
+        workflowVersionId: Not(IsNull()),
+        overallStatus: Not(TaskOverallStatus.Done),
+      },
+    });
+
+    const results: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }> = [];
+    for (const task of inFlightTasks) {
+      const preview = await this.previewTask(workspaceId, task.uuid, targetVersionUuid);
+      results.push({ taskUuid: task.uuid, taskTitle: task.title, preview });
+    }
+    return results;
+  }
+
+  async migrateProjectTasks(
+    workspaceId: number,
+    projectUuid: string,
+    targetVersionUuid: string,
+    taskUuids: string[],
+  ): Promise<void> {
+    const project = await this.projects.findOne({ where: { uuid: projectUuid } });
+    if (!project || project.workspaceId !== workspaceId) ExceptionUtility.notFound('Project not found');
+
+    const tasks = await this.tasks.find({
+      where: { uuid: In(taskUuids), projectId: project!.id },
+    });
+
+    if (tasks.length !== taskUuids.length) {
+      ExceptionUtility.badRequest('One or more task UUIDs do not belong to this project');
+    }
+
+    await this.dataSource.transaction(async () => {
+      for (const task of tasks) {
+        await this.migrateTask(workspaceId, task.uuid, targetVersionUuid);
+      }
     });
   }
 }

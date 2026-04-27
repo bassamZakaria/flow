@@ -47,7 +47,7 @@ export class WorkflowsController {
       description: dto.description,
       color: dto.color,
     });
-    const draft = await this.versionsService.createDraft(workflow.uuid, {
+    const draft = await this.versionsService.createDraft(user?.workspaceId ?? 0, workflow.uuid, {
       cloneFromVersionUuid: dto.cloneFromVersionUuid,
     });
     return Object.assign(workflow, { currentVersion: draft });
