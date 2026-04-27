@@ -16,6 +16,7 @@ import { ActivityService } from '../activity/activity.service';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
+import { seedDefaultWorkflow } from '@/apps/workflows/default-workflow.seed';
 
 function slugify(input: string): string {
   return input
@@ -89,6 +90,9 @@ export class WorkspacesService {
           return ws;
         });
         await this.permissions.seedDefaults(created.id);
+        await this.dataSource.transaction((manager) =>
+          seedDefaultWorkflow(manager, created.id, owner.id),
+        );
         return created;
       } catch (err) {
         lastErr = err;

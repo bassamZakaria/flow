@@ -47,14 +47,14 @@ describe('Permissions matrix', () => {
     }
   });
 
-  it('Viewer defaults: only comments.write, time.viewOthers, tasks.viewAll', async () => {
+  it('Viewer defaults: only comments.write, time.viewOthers, tasks.viewAll, workflows.view', async () => {
     const matrix = await permissions.getMatrix(workspaceUuid);
     const viewerTrue = matrix
       .filter(r => r.role === WorkspaceRole.Viewer && r.enabled)
       .map(r => r.permissionKey)
       .sort();
     expect(viewerTrue).toEqual(
-      [PermissionKey.CommentsWrite, PermissionKey.TimeViewOthers, PermissionKey.TasksViewAll].sort(),
+      [PermissionKey.CommentsWrite, PermissionKey.TimeViewOthers, PermissionKey.TasksViewAll, PermissionKey.WorkflowsView].sort(),
     );
   });
 

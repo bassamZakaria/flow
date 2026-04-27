@@ -1,6 +1,5 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseUuidEntity } from '../base-uuid.entity';
-import { LifecycleStepKey } from '@/common/enums/domain.enums';
 import { Task } from './task.entity';
 import { User } from '../user/user.entity';
 
@@ -14,11 +13,11 @@ export class TaskStatusLog extends BaseUuidEntity {
   @Column({ name: 'task_id', type: 'int' })
   taskId!: number;
 
-  @Column({ type: 'varchar', length: 40, nullable: true })
-  fromStep?: LifecycleStepKey | null;
+  @Column({ name: 'from_workflow_step_id', type: 'int', nullable: true })
+  fromWorkflowStepId?: number | null;
 
-  @Column({ type: 'varchar', length: 40 })
-  toStep!: LifecycleStepKey;
+  @Column({ name: 'to_workflow_step_id', type: 'int', nullable: true })
+  toWorkflowStepId?: number | null;
 
   @Column({ type: 'int', nullable: true })
   durationMinutes?: number | null;

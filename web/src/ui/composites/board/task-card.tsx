@@ -190,13 +190,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
             {formatTaskNumber(projectKey, task.taskNumber)}
           </span>
           <Badge dot tone={displayStatus(task).color} className="shrink-0">{displayStatus(task).label}</Badge>
-          {task.currentPhase && (
-            <LifecycleChip
-              phase={task.currentPhase}
-              step={task.currentLifecycleStep}
-              size="sm"
-            />
-          )}
+          {/* TODO(workflow-engine): show lifecycle chip using currentStepUuid lookup once workflow tree is passed via context */}
           {getTaskWarnings(task).map((w) => (
             <span key={w.key} className="shrink-0" title={w.label}>
               <Icon name="AlertTriangle" size={12} className="text-amber-500" />

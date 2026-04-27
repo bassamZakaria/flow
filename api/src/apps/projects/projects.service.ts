@@ -4,6 +4,8 @@ import { DataSource, Repository } from 'typeorm';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
+import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
+import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { ActivityAction, WorkspaceRole } from '@/common/enums/domain.enums';
@@ -30,6 +32,8 @@ const DEFAULT_COLUMNS = [
 export class ProjectsService {
   constructor(
     @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
+    @InjectRepository(Workflow) private readonly workflowRepo: Repository<Workflow>,
+    @InjectRepository(WorkflowAssignment) private readonly workflowAssignments: Repository<WorkflowAssignment>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly workspacesService: WorkspacesService,
     private readonly usersService: UsersService,
@@ -80,7 +84,20 @@ export class ProjectsService {
       await manager.save(BoardColumn, columns);
 
       savedProject.defaultBoardId = savedBoard.id;
-      return manager.save(Project, savedProject);
+      const finalProject = await manager.save(Project, savedProject);
+
+      const systemWorkflow = await manager.findOne(Workflow, {
+        where: { workspaceId: workspace.id, isSystem: true },
+      });
+      if (systemWorkflow?.currentVersionId) {
+        await manager.save(WorkflowAssignment, manager.create(WorkflowAssignment, {
+          projectId: finalProject.id,
+          workflowId: systemWorkflow.id,
+          workflowVersionId: systemWorkflow.currentVersionId,
+        }));
+      }
+
+      return finalProject;
     });
     await this.audit.log({
       action: AuditAction.ProjectCreated,

@@ -1,8 +1,6 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { BaseDeletableEntity } from '../base-deletable.entity';
 import {
-  LifecycleStepKey,
-  PhaseType,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -45,14 +43,20 @@ export class Task extends BaseDeletableEntity {
   @Column({ type: 'varchar', length: 16, default: TaskOverallStatus.Todo })
   overallStatus!: TaskOverallStatus;
 
-  @Column({ type: 'varchar', length: 40, nullable: true })
-  lifecycleStatus?: LifecycleStepKey | null;
-
-  @Column({ type: 'varchar', length: 16, default: PhaseType.Design })
-  currentPhase!: PhaseType;
-
   @Column({ type: 'int', default: 1 })
   currentDevAttempt!: number;
+
+  @Index()
+  @Column({ name: 'workflow_version_id', type: 'int', nullable: true })
+  workflowVersionId?: number | null;
+
+  @Index()
+  @Column({ name: 'current_phase_id', type: 'int', nullable: true })
+  currentPhaseId?: number | null;
+
+  @Index()
+  @Column({ name: 'current_step_id', type: 'int', nullable: true })
+  currentStepId?: number | null;
 
   @Column({ type: 'varchar', length: 16, default: TaskPriority.None })
   priority!: TaskPriority;

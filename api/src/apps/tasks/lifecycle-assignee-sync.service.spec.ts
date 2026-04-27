@@ -1,130 +1,116 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource, EntityManager } from 'typeorm';
-import { createTestDataSource } from '../../../test/helpers/test-data-source';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
+import { LifecycleStepStatus } from '@/common/enums/domain.enums';
+import { EntityManager } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
-import { User } from '@/data-service/entities/user/user.entity';
-import { Project } from '@/data-service/entities/project/project.entity';
-import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
-import { Space } from '@/data-service/entities/space.entity';
-import { Folder } from '@/data-service/entities/folder.entity';
-import { Board } from '@/data-service/entities/board/board.entity';
-import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
-import {
-  LifecycleStepKey,
-  LifecycleStepStatus,
-  PhaseType,
-} from '@/common/enums/domain.enums';
+import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
+
+function makeStep(overrides: Partial<TaskLifecycleStep> = {}): TaskLifecycleStep {
+  return {
+    taskId: 1,
+    workflowStepId: 1,
+    workflowStep: { defaultAssigneeRole: null } as WorkflowStep,
+    status: LifecycleStepStatus.Todo,
+    position: 0,
+    attemptNumber: 1,
+    timeSpentMinutes: 0,
+    assigneeId: null,
+    estimatedMinutes: null,
+    ...overrides,
+  } as TaskLifecycleStep;
+}
+
+function makeMockManager(steps: TaskLifecycleStep[]): jest.Mocked<EntityManager> {
+  return {
+    find: jest.fn().mockResolvedValue(steps),
+    update: jest.fn().mockResolvedValue(undefined),
+  } as unknown as jest.Mocked<EntityManager>;
+}
 
 describe('LifecycleAssigneeSyncService', () => {
   let service: LifecycleAssigneeSyncService;
-  let dataSource: DataSource;
-  let manager: EntityManager;
 
-  beforeAll(async () => {
-    dataSource = await createTestDataSource({
-      entities: [Workspace, Space, Folder, Project, Board, BoardColumn, User, Task, TaskLifecycleStep],
-    });
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [LifecycleAssigneeSyncService],
-    }).compile();
-
-    service = module.get(LifecycleAssigneeSyncService);
+  beforeEach(() => {
+    service = new LifecycleAssigneeSyncService();
   });
-
-  afterAll(async () => {
-    await dataSource.destroy();
-  });
-
-  let projectId: number;
-
-  beforeEach(async () => {
-    await dataSource.synchronize(true);
-    manager = dataSource.manager;
-
-    const user = await manager.save(User, manager.create(User, {
-      email: 'owner@x.io', firstName: 'Owner', lastName: 'X',
-    }));
-    const ws = await manager.save(Workspace, manager.create(Workspace, {
-      uuid: 'ws-1', name: 'WS', slug: 'ws', color: '#000', ownerId: user.id,
-    }));
-    const space = await manager.save(Space, manager.create(Space, {
-      uuid: 's-1', workspaceId: ws.id, name: 'General', color: '#000', position: 0,
-    }));
-    const project = await manager.save(Project, manager.create(Project, {
-      uuid: 'p-1', name: 'P', key: 'P', color: '#000', workspaceId: ws.id, spaceId: space.id,
-    }));
-    projectId = project.id;
-  });
-
-  async function makeUser(firstName: string): Promise<User> {
-    return manager.save(User, manager.create(User, {
-      firstName, lastName: 'X', email: `${firstName}@x.io`,
-    } as Partial<User>));
-  }
-
-  async function makeTask(assigneeId: number | null = null): Promise<Task> {
-    return manager.save(Task, manager.create(Task, {
-      projectId, taskNumber: Math.floor(Math.random() * 100000),
-      title: 't', assigneeId,
-    } as Partial<Task>));
-  }
-
-  async function makeStep(
-    taskId: number,
-    stepKey: LifecycleStepKey,
-    status: LifecycleStepStatus,
-    position: number,
-    assigneeId: number | null = null,
-    estimatedMinutes: number | null = null,
-  ): Promise<TaskLifecycleStep> {
-    return manager.save(TaskLifecycleStep, manager.create(TaskLifecycleStep, {
-      taskId, stepKey, phaseType: PhaseType.Development, attemptNumber: 1,
-      status, position, assigneeId, estimatedMinutes,
-    }));
-  }
 
   it('sets Task.assigneeId to the active step assignee', async () => {
-    const alice = await makeUser('alice');
-    const bob = await makeUser('bob');
-    const task = await makeTask();
-    await makeStep(task.id, LifecycleStepKey.Design, LifecycleStepStatus.Done, 0, alice.id);
-    await makeStep(task.id, LifecycleStepKey.Development, LifecycleStepStatus.Active, 1, bob.id);
+    const steps = [
+      makeStep({ position: 0, status: LifecycleStepStatus.Done, assigneeId: 10 }),
+      makeStep({ position: 1, status: LifecycleStepStatus.Active, assigneeId: 20 }),
+    ];
+    const manager = makeMockManager(steps);
 
-    await service.syncTaskFromSteps(manager, task.id);
+    await service.syncTaskFromSteps(manager, 1);
 
-    const updated = await manager.findOneOrFail(Task, { where: { id: task.id } });
-    expect(updated.assigneeId).toBe(bob.id);
+    const updateCall = (manager.update as jest.Mock).mock.calls[0];
+    expect(updateCall[2]).toMatchObject({ assigneeId: 20 });
   });
 
-  it('computes allAssigneeIds as deduped union, excluding pending steps', async () => {
-    const alice = await makeUser('alice2');
-    const bob = await makeUser('bob2');
-    const task = await makeTask();
-    await makeStep(task.id, LifecycleStepKey.Design, LifecycleStepStatus.Done, 0, alice.id);
-    await makeStep(task.id, LifecycleStepKey.Development, LifecycleStepStatus.Active, 1, bob.id);
-    await makeStep(task.id, LifecycleStepKey.PrReview, LifecycleStepStatus.Todo, 2, alice.id);
-    const carol = await makeUser('carol2');
-    await makeStep(task.id, LifecycleStepKey.PendingDeployment, LifecycleStepStatus.Todo, 3, carol.id);
+  it('falls back to first non-done/non-skipped step when no active step', async () => {
+    const steps = [
+      makeStep({ position: 0, status: LifecycleStepStatus.Done, assigneeId: 10 }),
+      makeStep({ position: 1, status: LifecycleStepStatus.Todo, assigneeId: 30 }),
+    ];
+    const manager = makeMockManager(steps);
 
-    await service.syncTaskFromSteps(manager, task.id);
+    await service.syncTaskFromSteps(manager, 1);
 
-    const updated = await manager.findOneOrFail(Task, { where: { id: task.id } });
-    const ids = (updated.allAssigneeIds ?? []).map(Number).sort();
-    expect(ids).toEqual([alice.id, bob.id].sort());
+    const updateCall = (manager.update as jest.Mock).mock.calls[0];
+    expect(updateCall[2]).toMatchObject({ assigneeId: 30 });
   });
 
-  it('sums estimatedTotalMinutes across non-pending steps only', async () => {
-    const task = await makeTask();
-    await makeStep(task.id, LifecycleStepKey.Design, LifecycleStepStatus.Done, 0, null, 30);
-    await makeStep(task.id, LifecycleStepKey.Development, LifecycleStepStatus.Active, 1, null, 120);
-    await makeStep(task.id, LifecycleStepKey.PendingDeployment, LifecycleStepStatus.Todo, 2, null, 999);
+  it('falls back to the last Done step when all steps are done or skipped', async () => {
+    const steps = [
+      makeStep({ position: 0, status: LifecycleStepStatus.Done, assigneeId: 10 }),
+      makeStep({ position: 1, status: LifecycleStepStatus.Done, assigneeId: 20 }),
+    ];
+    const manager = makeMockManager(steps);
 
-    await service.syncTaskFromSteps(manager, task.id);
+    await service.syncTaskFromSteps(manager, 1);
 
-    const updated = await manager.findOneOrFail(Task, { where: { id: task.id } });
-    expect(updated.estimatedTotalMinutes).toBe(150);
+    const updateCall = (manager.update as jest.Mock).mock.calls[0];
+    expect(updateCall[2]).toMatchObject({ assigneeId: 20 });
+  });
+
+  it('collects deduped allAssigneeIds from all steps with an assignee', async () => {
+    const steps = [
+      makeStep({ position: 0, status: LifecycleStepStatus.Done, assigneeId: 10 }),
+      makeStep({ position: 1, status: LifecycleStepStatus.Active, assigneeId: 20 }),
+      makeStep({ position: 2, status: LifecycleStepStatus.Todo, assigneeId: 10 }),
+    ];
+    const manager = makeMockManager(steps);
+
+    await service.syncTaskFromSteps(manager, 1);
+
+    const updateCall = (manager.update as jest.Mock).mock.calls[0];
+    const ids = (updateCall[2] as Partial<Task>).allAssigneeIds?.map(Number).sort();
+    expect(ids).toEqual([10, 20].sort());
+  });
+
+  it('sums estimatedTotalMinutes across all steps', async () => {
+    const steps = [
+      makeStep({ position: 0, status: LifecycleStepStatus.Done, estimatedMinutes: 30 }),
+      makeStep({ position: 1, status: LifecycleStepStatus.Active, estimatedMinutes: 120 }),
+      makeStep({ position: 2, status: LifecycleStepStatus.Todo, estimatedMinutes: 60 }),
+    ];
+    const manager = makeMockManager(steps);
+
+    await service.syncTaskFromSteps(manager, 1);
+
+    const updateCall = (manager.update as jest.Mock).mock.calls[0];
+    expect(updateCall[2]).toMatchObject({ estimatedTotalMinutes: 210 });
+  });
+
+  it('sets assigneeId to null when no steps have an assignee', async () => {
+    const steps = [
+      makeStep({ position: 0, status: LifecycleStepStatus.Active, assigneeId: null }),
+    ];
+    const manager = makeMockManager(steps);
+
+    await service.syncTaskFromSteps(manager, 1);
+
+    const updateCall = (manager.update as jest.Mock).mock.calls[0];
+    expect(updateCall[2]).toMatchObject({ assigneeId: null });
   });
 });

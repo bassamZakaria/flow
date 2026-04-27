@@ -21,51 +21,11 @@ export enum TaskOverallStatus {
   Cancelled = 'CANCELLED',
 }
 
-export enum LifecycleStepKey {
-  Research = 'RESEARCH',
-  PendingDesign = 'PENDING_DESIGN',
-  Design = 'DESIGN',
-  PendingDesignReview = 'PENDING_DESIGN_REVIEW',
-  DesignReview = 'DESIGN_REVIEW',
-  PendingFixDesignComments = 'PENDING_FIX_DESIGN_COMMENTS',
-  FixDesignComments = 'FIX_DESIGN_COMMENTS',
-  PendingDevelopment = 'PENDING_DEVELOPMENT',
-  Development = 'DEVELOPMENT',
-  PendingPrReview = 'PENDING_PR_REVIEW',
-  PrReview = 'PR_REVIEW',
-  PendingFixReviewComments = 'PENDING_FIX_REVIEW_COMMENTS',
-  FixReviewComments = 'FIX_REVIEW_COMMENTS',
-  PendingDemo = 'PENDING_DEMO',
-  Demo = 'DEMO',
-  PendingDeployment = 'PENDING_DEPLOYMENT',
-  Deployed = 'DEPLOYED',
-}
-
 export enum LifecycleStepStatus {
   Todo = 'TODO',
   Active = 'ACTIVE',
   Done = 'DONE',
   Skipped = 'SKIPPED',
-}
-
-export const LIFECYCLE_STEP_ORDER: LifecycleStepKey[] = Object.values(LifecycleStepKey);
-
-export const PENDING_STEPS: LifecycleStepKey[] = [
-  LifecycleStepKey.PendingDesign,
-  LifecycleStepKey.PendingDesignReview,
-  LifecycleStepKey.PendingFixDesignComments,
-  LifecycleStepKey.PendingDevelopment,
-  LifecycleStepKey.PendingPrReview,
-  LifecycleStepKey.PendingFixReviewComments,
-  LifecycleStepKey.PendingDemo,
-  LifecycleStepKey.PendingDeployment,
-];
-
-export enum PhaseType {
-  Design = 'DESIGN',
-  Development = 'DEVELOPMENT',
-  Demo = 'DEMO',
-  Done = 'DONE',
 }
 
 export type PhaseStatus = 'PENDING' | 'ACTIVE' | 'COMPLETED';
@@ -178,8 +138,7 @@ export interface TaskLifecycleStep {
   id: number;
   uuid: string;
   taskId: number;
-  stepKey: LifecycleStepKey;
-  phaseType: PhaseType;
+  workflowStepUuid: string;
   attemptNumber: number;
   status: LifecycleStepStatus;
   position: number;
@@ -195,12 +154,12 @@ export interface PhaseAttempt {
   id: number;
   uuid: string;
   taskId: number;
-  phaseType: PhaseType;
+  phaseUuid: string;
   attemptNumber: number;
   startedAt: string;
   completedAt?: string | null;
   totalTimeMinutes: number;
-  bouncedFromStep?: LifecycleStepKey | null;
+  bouncedFromStepUuid?: string | null;
   bouncedReason?: string | null;
 }
 
@@ -209,13 +168,13 @@ export interface PreviousAttempt {
   startedAt: string;
   completedAt: string | null;
   totalTimeMinutes: number;
-  bouncedFromStep: LifecycleStepKey | null;
+  bouncedFromStepUuid: string | null;
   bouncedReason: string | null;
   steps: TaskLifecycleStep[];
 }
 
 export interface GroupedPhase {
-  phaseType: PhaseType;
+  phaseUuid: string;
   currentAttempt: number;
   status: PhaseStatus;
   totalTimeMinutes: number;
@@ -224,7 +183,8 @@ export interface GroupedPhase {
 }
 
 export interface GroupedLifecycle {
-  currentPhase: PhaseType;
+  currentStepUuid: string | null;
+  currentPhaseUuid: string | null;
   currentDevAttempt: number;
   phases: GroupedPhase[];
 }
@@ -233,8 +193,8 @@ export interface TaskStatusLog {
   id: number;
   uuid: string;
   taskId: number;
-  fromStep?: LifecycleStepKey | null;
-  toStep: LifecycleStepKey;
+  fromStepUuid?: string | null;
+  toStepUuid: string;
   durationMinutes?: number | null;
   actorId?: number | null;
   actor?: User | null;
@@ -255,8 +215,9 @@ export interface Task {
   description?: string | null;
   type: TaskType;
   overallStatus: TaskOverallStatus;
-  lifecycleStatus?: LifecycleStepKey | null;
-  currentPhase: PhaseType;
+  workflowVersionUuid?: string | null;
+  currentStepUuid?: string | null;
+  currentPhaseUuid?: string | null;
   currentDevAttempt: number;
   priority: TaskPriority;
   assigneeId?: number | null;
@@ -274,7 +235,6 @@ export interface Task {
   recurrence?: string | null;
   deployedVersion?: string | null;
   deployedAt?: string | null;
-  currentLifecycleStep?: { stepKey: LifecycleStepKey; attemptNumber: number } | null;
   externalId?: string | null;
   externalSource?: string | null;
 }

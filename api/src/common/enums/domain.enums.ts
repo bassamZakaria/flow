@@ -83,50 +83,12 @@ export enum PhaseAssignmentRole {
 }
 
 // ------------------ Lifecycle ------------------
-export enum LifecycleStepKey {
-  Research = 'RESEARCH',
-  PendingDesign = 'PENDING_DESIGN',
-  Design = 'DESIGN',
-  PendingDesignReview = 'PENDING_DESIGN_REVIEW',
-  DesignReview = 'DESIGN_REVIEW',
-  PendingFixDesignComments = 'PENDING_FIX_DESIGN_COMMENTS',
-  FixDesignComments = 'FIX_DESIGN_COMMENTS',
-  PendingDevelopment = 'PENDING_DEVELOPMENT',
-  Development = 'DEVELOPMENT',
-  PendingPrReview = 'PENDING_PR_REVIEW',
-  PrReview = 'PR_REVIEW',
-  PendingFixReviewComments = 'PENDING_FIX_REVIEW_COMMENTS',
-  FixReviewComments = 'FIX_REVIEW_COMMENTS',
-  PendingDemo = 'PENDING_DEMO',
-  Demo = 'DEMO',
-  PendingDeployment = 'PENDING_DEPLOYMENT',
-  Deployed = 'DEPLOYED',
-}
-
 export enum LifecycleStepStatus {
   Todo = 'TODO',
   Active = 'ACTIVE',
   Done = 'DONE',
   Skipped = 'SKIPPED',
 }
-
-export const LIFECYCLE_STEP_ORDER: LifecycleStepKey[] = Object.values(LifecycleStepKey);
-
-export const REVIEW_STEPS: LifecycleStepKey[] = [
-  LifecycleStepKey.DesignReview,
-  LifecycleStepKey.PrReview,
-];
-
-export const PENDING_STEPS: LifecycleStepKey[] = [
-  LifecycleStepKey.PendingDesign,
-  LifecycleStepKey.PendingDesignReview,
-  LifecycleStepKey.PendingFixDesignComments,
-  LifecycleStepKey.PendingDevelopment,
-  LifecycleStepKey.PendingPrReview,
-  LifecycleStepKey.PendingFixReviewComments,
-  LifecycleStepKey.PendingDemo,
-  LifecycleStepKey.PendingDeployment,
-];
 
 export enum ReviewRoundStatus {
   Pending = 'PENDING',

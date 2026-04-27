@@ -14,12 +14,14 @@ const MEMBER_TRUE: ReadonlySet<PermissionKey> = new Set([
   PermissionKey.CyclesManage,
   PermissionKey.TimeViewOthers,
   PermissionKey.TasksViewAll,
+  PermissionKey.WorkflowsView,
 ]);
 
 const VIEWER_TRUE: ReadonlySet<PermissionKey> = new Set([
   PermissionKey.CommentsWrite,
   PermissionKey.TimeViewOthers,
   PermissionKey.TasksViewAll,
+  PermissionKey.WorkflowsView,
 ]);
 
 export function defaultEnabled(role: WorkspaceRole, key: PermissionKey): boolean {

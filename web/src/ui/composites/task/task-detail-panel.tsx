@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Activity, ArrowRight, Calendar, CalendarClock, CheckCircle2, Circle, Clock, ExternalLink, Eye, Flag, GitPullRequest, Hourglass, Layers, MessageSquare, PanelRight, Play, Plus, Rows, Square, Trash2, Users, X } from 'lucide-react';
-import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS, PhaseType, Task, TaskLifecycleStep, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
+import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
+import { WorkflowStepBehavior } from '@/core/types/workflow';
+import { workflowsApi } from '@/core/api/endpoints/workflows.api';
+import { useQuery } from '@tanstack/react-query';
 import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
 import { Badge } from '../../primitives/badge';
 import {
@@ -72,6 +75,17 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const { data: liveTask } = useTask(taskProp?.uuid);
   const task: Task | null = liveTask ?? taskProp;
   const { data: lifecycle } = useLifecycleSteps(task?.uuid);
+  const { data: workflowTree } = useQuery({
+    queryKey: ['workflow-version', task?.workflowVersionUuid],
+    queryFn: () => workflowsApi.getTree(task!.workflowVersionUuid!),
+    enabled: !!task?.workflowVersionUuid,
+  });
+  const stepByUuid = Object.fromEntries(
+    (workflowTree?.steps ?? []).map((s) => [s.uuid, s]),
+  );
+  const phaseByUuid = Object.fromEntries(
+    (workflowTree?.phases ?? []).map((p) => [p.uuid, p]),
+  );
   const isEpic = task?.type === 'EPIC';
   const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
   const updateTask = useUpdateTask();
@@ -180,28 +194,47 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           </span>
         </div>
         <div className="space-y-2">
-          {lifecycle.phases.map((phase) => (
+          {lifecycle.phases.map((phase) => {
+            const phaseInfo = phaseByUuid[phase.phaseUuid];
+            const phaseName = phaseInfo?.name ?? phase.phaseUuid;
+            const phaseStepDefs = phase.steps.map((s) => stepByUuid[s.workflowStepUuid]).filter(Boolean);
+            const hasBounceStep = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.BounceCheckpoint);
+            const hasTerminalStep = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.Terminal);
+            const reviewStepUuids = phaseStepDefs
+              .filter((s) => s.behaviorKind === WorkflowStepBehavior.Review)
+              .map((s) => s.uuid);
+            const isDevPhase = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.BounceCheckpoint || s.behaviorKind === WorkflowStepBehavior.Plain);
+            return (
             <PhaseSection
-              key={phase.phaseType}
+              key={phase.phaseUuid}
               phase={phase}
+              phaseName={phaseName}
+              phaseColor={phaseInfo?.color ? undefined : undefined}
               taskUuid={task.uuid}
-              isCurrentPhase={phase.phaseType === lifecycle.currentPhase}
-              renderStep={(step) => (
-                <LifecycleStepRow
-                  step={step}
-                  taskUuid={task.uuid}
-                  isPendingStep={(PENDING_STEPS as string[]).includes(step.stepKey)}
-                  deployedVersion={task.deployedVersion ?? null}
-                  deployedAt={task.deployedAt ?? null}
-                />
-              )}
+              isCurrentPhase={phase.phaseUuid === lifecycle.currentPhaseUuid}
+              isBouncePhase={hasBounceStep}
+              isDevPhase={isDevPhase}
+              renderStep={(step) => {
+                const stepDef = stepByUuid[step.workflowStepUuid];
+                return (
+                  <LifecycleStepRow
+                    step={step}
+                    taskUuid={task.uuid}
+                    stepName={stepDef?.name ?? step.workflowStepUuid}
+                    isPendingStep={stepDef?.behaviorKind === WorkflowStepBehavior.PendingGate}
+                    isTerminalStep={stepDef?.behaviorKind === WorkflowStepBehavior.Terminal}
+                    deployedVersion={task.deployedVersion ?? null}
+                    deployedAt={task.deployedAt ?? null}
+                  />
+                );
+              }}
               onBounceClick={
-                phase.phaseType === PhaseType.Demo ? () => setShowBounceDialog(true) : undefined
+                hasBounceStep ? () => setShowBounceDialog(true) : undefined
               }
               footer={
-                phase.phaseType === PhaseType.Done
+                hasTerminalStep
                   ? phase.steps.some(
-                      (s) => s.stepKey === LifecycleStepKey.PendingDeployment && s.status === LifecycleStepStatus.Active,
+                      (s) => stepByUuid[s.workflowStepUuid]?.behaviorKind === WorkflowStepBehavior.Terminal && s.status === LifecycleStepStatus.Active,
                     )
                     ? (
                       <Button
@@ -215,14 +248,13 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                       </Button>
                     )
                     : undefined
-                  : flags.reviewRoundsEnabled &&
-                    (phase.phaseType === PhaseType.Design ||
-                      phase.phaseType === PhaseType.Development) ? (
-                    <ReviewRoundsSection taskUuid={task.uuid} phaseType={phase.phaseType} />
+                  : flags.reviewRoundsEnabled && reviewStepUuids.length > 0 ? (
+                    <ReviewRoundsSection taskUuid={task.uuid} reviewStepUuids={reviewStepUuids} />
                   ) : undefined
               }
             />
-          ))}
+            );
+          })}
         </div>
       </div>
     ) : null;
@@ -578,10 +610,12 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   );
 }
 
-function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, deployedAt }: {
+function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalStep, deployedVersion, deployedAt }: {
   step: TaskLifecycleStep;
   taskUuid: string;
+  stepName: string;
   isPendingStep: boolean;
+  isTerminalStep: boolean;
   deployedVersion?: string | null;
   deployedAt?: string | null;
 }) {
@@ -597,7 +631,6 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, depl
   function saveEstimate() {
     const trimmed = estimateDraft.trim();
     if (trimmed === '') {
-      // Clear the estimate
       updateStep.mutate({ stepUuid: step.uuid, estimatedMinutes: 0 });
       setEditingEstimate(false);
       return;
@@ -626,9 +659,9 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, depl
 
       <div className="flex-1 min-w-0">
         <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
-          {humanizeStatus(step.stepKey)}
+          {stepName}
         </span>
-        {step.stepKey === LifecycleStepKey.Deployed && isDone && deployedVersion && (
+        {isTerminalStep && isDone && deployedVersion && (
           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {deployedVersion}
             {deployedAt ? ` · ${formatDate(deployedAt)}` : ''}
@@ -636,7 +669,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, depl
         )}
       </div>
 
-      {!isPendingStep && step.stepKey !== LifecycleStepKey.Deployed && (
+      {!isPendingStep && !isTerminalStep && (
         editingEstimate ? (
           <Input
             data-cy="lifecycle-step-estimate-input"
@@ -681,9 +714,9 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, depl
         />
       )}
 
-      {!isActive && step.stepKey !== LifecycleStepKey.Deployed && (
+      {!isActive && !isTerminalStep && (
         <button
-          onClick={() => transition.mutate({ taskUuid, toStep: step.stepKey })}
+          onClick={() => transition.mutate({ taskUuid, toStep: step.workflowStepUuid })}
           disabled={transition.isPending}
           className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/30"
         >
@@ -691,7 +724,7 @@ function LifecycleStepRow({ step, taskUuid, isPendingStep, deployedVersion, depl
         </button>
       )}
 
-      {isActive && step.stepKey !== LifecycleStepKey.Deployed && (
+      {isActive && !isTerminalStep && (
         <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
       )}
 

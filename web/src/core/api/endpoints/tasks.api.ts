@@ -1,5 +1,5 @@
 import { apiClient } from '@/core/api/client';
-import { ChecklistItem, PhaseType, Task, TaskChecklist, TaskComment, TaskDependency, TaskRelationship, User } from '@/core/types/domain';
+import { ChecklistItem, Task, TaskChecklist, TaskComment, TaskDependency, TaskRelationship, User } from '@/core/types/domain';
 import { Paginated } from '@/core/types/api';
 
 export interface ListTasksParams {
@@ -9,7 +9,7 @@ export interface ListTasksParams {
   status?: string;
   type?: string;
   priority?: string;
-  phase?: PhaseType | string;
+  phase?: string;
   assigneeUuid?: string;
   parentTaskUuid?: string;
   topLevelOnly?: boolean;
@@ -82,7 +82,7 @@ export const tasksApi = {
     parentTaskUuid?: string;
     estimatedMinutes?: number;
     lifecycleSteps?: Array<{
-      stepKey: string;
+      workflowStepUuid: string;
       assigneeUuid?: string;
       estimatedMinutes?: number;
     }>;

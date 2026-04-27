@@ -21,6 +21,9 @@ export enum PermissionKey {
   SettingsEdit = 'settings.edit',
   TimeViewOthers = 'time.viewOthers',
   TasksViewAll = 'tasks.viewAll',
+  WorkflowsView = 'workflows.view',
+  WorkflowsManage = 'workflows.manage',
+  WorkflowsAssign = 'workflows.assign',
 }
 
 export interface MatrixRow {
@@ -61,6 +64,10 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     label: 'Views',
     keys: [PermissionKey.TimeViewOthers, PermissionKey.TasksViewAll],
   },
+  {
+    label: 'Workflows',
+    keys: [PermissionKey.WorkflowsView, PermissionKey.WorkflowsManage, PermissionKey.WorkflowsAssign],
+  },
 ];
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
@@ -84,4 +91,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   [PermissionKey.SettingsEdit]: 'Edit workspace settings',
   [PermissionKey.TimeViewOthers]: 'View time tracked by others',
   [PermissionKey.TasksViewAll]: 'View all tasks (not only assigned)',
+  [PermissionKey.WorkflowsView]: 'View workflows',
+  [PermissionKey.WorkflowsManage]: 'Create / edit / publish workflows',
+  [PermissionKey.WorkflowsAssign]: 'Assign a workflow to a project',
 };
