@@ -30,26 +30,41 @@ import {
   type WorkflowPhase,
   type ValidationReport,
 } from '@/core/types/workflow';
-import { Icon } from '@/ui/atoms/icon';
+import { Icon, type IconProps } from '@/ui/atoms/icon';
 
-const NODE_WIDTH = 200;
-const NODE_HEIGHT = 84;
+const NODE_WIDTH = 220;
+const NODE_HEIGHT = 92;
 
 const BEHAVIOR_LABEL: Record<WorkflowStepBehavior, string> = {
-  [WorkflowStepBehavior.Plain]: 'Plain',
+  [WorkflowStepBehavior.Plain]: 'Step',
   [WorkflowStepBehavior.PendingGate]: 'Gate',
   [WorkflowStepBehavior.Review]: 'Review',
   [WorkflowStepBehavior.BounceCheckpoint]: 'Bounce',
-  [WorkflowStepBehavior.Terminal]: 'Terminal',
+  [WorkflowStepBehavior.Terminal]: 'Done',
+};
+
+const BEHAVIOR_ICON: Record<WorkflowStepBehavior, IconProps['name']> = {
+  [WorkflowStepBehavior.Plain]: 'Circle',
+  [WorkflowStepBehavior.PendingGate]: 'Clock',
+  [WorkflowStepBehavior.Review]: 'Eye',
+  [WorkflowStepBehavior.BounceCheckpoint]: 'RotateCcw',
+  [WorkflowStepBehavior.Terminal]: 'CheckCircle2',
 };
 
 const BEHAVIOR_TONE: Record<WorkflowStepBehavior, string> = {
-  [WorkflowStepBehavior.Plain]: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
-  [WorkflowStepBehavior.PendingGate]: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400',
+  [WorkflowStepBehavior.Plain]: 'bg-slate-100 text-slate-600 dark:bg-slate-700/70 dark:text-slate-300',
+  [WorkflowStepBehavior.PendingGate]: 'bg-slate-100/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
   [WorkflowStepBehavior.Review]: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
   [WorkflowStepBehavior.BounceCheckpoint]: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
-  [WorkflowStepBehavior.Terminal]: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+  [WorkflowStepBehavior.Terminal]: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
 };
+
+const EDGE_PALETTE = {
+  forward: '#94a3b8',
+  backward: '#60a5fa',
+  bounce: '#f59e0b',
+  conditional: '#a78bfa',
+} as const;
 
 interface StepNodeData extends Record<string, unknown> {
   step: WorkflowStep;
@@ -84,11 +99,17 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
   return (
     <div
       className={clsx(
-        'group relative flex w-[200px] flex-col gap-1 rounded-lg border-2 bg-white px-3 py-2 shadow-sm dark:bg-slate-800',
+        'group relative flex w-[220px] flex-col gap-1.5 rounded-xl border bg-white px-3.5 py-2.5 transition-all duration-200 dark:bg-slate-900',
+        'shadow-[0_1px_2px_rgba(15,23,42,0.04),0_1px_3px_rgba(15,23,42,0.06)]',
+        'hover:-translate-y-0.5 hover:shadow-[0_4px_10px_rgba(15,23,42,0.08),0_2px_4px_rgba(15,23,42,0.06)]',
+        selected && 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-slate-950',
         hasError && 'ring-2 ring-red-500',
-        selected && 'shadow-md',
       )}
-      style={{ borderColor: phaseColor }}
+      style={{
+        borderColor: `${phaseColor}55`,
+        ['--ring' as string]: `${phaseColor}66`,
+        background: `linear-gradient(180deg, ${phaseColor}0a 0%, transparent 60%), var(--bg, white)`,
+      }}
       onDoubleClick={(e) => {
         if (readOnly) return;
         e.stopPropagation();
@@ -96,15 +117,26 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
         setEditing(true);
       }}
     >
-      <Handle type="target" position={Position.Top} style={{ background: phaseColor, width: 8, height: 8 }} />
+      <Handle
+        type="target"
+        position={Position.Top}
+        style={{ background: phaseColor, width: 8, height: 8, border: '2px solid white' }}
+      />
+
+      {/* Phase ribbon */}
       {phase && (
-        <span
-          className="text-[9px] font-bold uppercase tracking-[0.1em]"
-          style={{ color: phaseColor }}
-        >
-          {phase.name}
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span className="h-1 w-1 rounded-full" style={{ background: phaseColor }} aria-hidden />
+          <span
+            className="text-[9px] font-bold uppercase tracking-[0.12em]"
+            style={{ color: phaseColor }}
+          >
+            {phase.name}
+          </span>
+        </div>
       )}
+
+      {/* Name */}
       <div className="flex items-center gap-2">
         {editing ? (
           <input
@@ -117,31 +149,44 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
               if (e.key === 'Escape') { e.preventDefault(); setDraftName(step.name); setEditing(false); }
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full rounded border border-brand-300 bg-white px-1 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-brand-700 dark:bg-slate-700 dark:text-white"
+            className="w-full rounded border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 outline-none ring-1 ring-brand-400 focus:ring-2 focus:ring-brand-500 dark:text-white"
           />
         ) : (
-          <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">{step.name}</span>
+          <span className="truncate text-[13px] font-semibold leading-tight text-slate-900 dark:text-white">
+            {step.name}
+          </span>
         )}
         {!readOnly && !editing && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onDelete(step.uuid); }}
             aria-label={`Delete ${step.name}`}
-            className="ml-auto opacity-0 transition-opacity hover:text-red-600 group-hover:opacity-70"
+            className="ml-auto rounded p-0.5 text-slate-400 opacity-0 transition-opacity duration-150 hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 dark:hover:bg-red-900/30"
           >
             <Icon name="Trash2" size="xs" />
           </button>
         )}
       </div>
-      <div className="flex items-center gap-2">
-        <span className={clsx('inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[10px] font-medium', BEHAVIOR_TONE[step.behaviorKind])}>
+
+      {/* Behavior + role */}
+      <div className="flex items-center gap-1.5">
+        <span className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium', BEHAVIOR_TONE[step.behaviorKind])}>
+          <Icon name={BEHAVIOR_ICON[step.behaviorKind]} size="xs" />
           {BEHAVIOR_LABEL[step.behaviorKind]}
         </span>
         {step.defaultAssigneeRole && (
-          <span className="truncate text-[10px] text-slate-500 dark:text-slate-400">{step.defaultAssigneeRole}</span>
+          <span className="truncate text-[10px] text-slate-500 dark:text-slate-400">· {step.defaultAssigneeRole}</span>
         )}
+        {step.defaultEstimatedMinutes ? (
+          <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{step.defaultEstimatedMinutes}m</span>
+        ) : null}
       </div>
-      <Handle type="source" position={Position.Bottom} style={{ background: phaseColor, width: 8, height: 8 }} />
+
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        style={{ background: phaseColor, width: 8, height: 8, border: '2px solid white' }}
+      />
     </div>
   );
 }
@@ -168,6 +213,22 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   const { fitView } = useReactFlow();
   const didInitialLayoutRef = useRef(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useRef<HTMLDivElement>(null);
+
+  // Click-away close for the Add menu
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    function onClick(e: MouseEvent) {
+      if (addMenuRef.current && e.target instanceof globalThis.Node && !addMenuRef.current.contains(e.target)) setAddMenuOpen(false);
+    }
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') setAddMenuOpen(false); }
+    window.addEventListener('mousedown', onClick);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onClick);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [addMenuOpen]);
 
   const errorStepUuids = useMemo(
     () => new Set((validation?.errors ?? []).map(e => e.stepUuid).filter(Boolean) as string[]),
@@ -203,7 +264,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     [tree.phases],
   );
 
-  // First-time auto-layout into per-phase columns. Runs once when steps lack canvas positions.
+  // First-time auto-layout into per-phase columns.
   useEffect(() => {
     if (didInitialLayoutRef.current) return;
     if (tree.steps.length === 0) { didInitialLayoutRef.current = true; return; }
@@ -221,15 +282,15 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       stepsByPhase.get(phaseUuid)!.sort((a, b) => a.position - b.position);
     }
 
-    const colWidth = NODE_WIDTH + 64;
+    const colWidth = NODE_WIDTH + 80;
     const updates = new Map<string, { canvasX: number; canvasY: number }>();
     orderedPhases.forEach((phase, colIdx) => {
-      const colX = colIdx * colWidth + 32;
+      const colX = colIdx * colWidth + 40;
       const phaseSteps = stepsByPhase.get(phase.uuid) ?? [];
       phaseSteps.forEach((step, rowIdx) => {
         updates.set(step.uuid, {
           canvasX: colX,
-          canvasY: 32 + rowIdx * (NODE_HEIGHT + 24),
+          canvasY: 40 + rowIdx * (NODE_HEIGHT + 28),
         });
       });
     });
@@ -242,16 +303,15 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         return u ? { ...s, ...u } : s;
       }),
     });
-    setTimeout(() => fitView({ padding: 0.2, duration: 250 }), 50);
+    setTimeout(() => fitView({ padding: 0.25, duration: 350 }), 50);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tree.steps.length]);
 
-  // Run dagre on demand if the user clicks "Auto-arrange".
   const autoArrange = useCallback(() => {
     if (readOnly || tree.steps.length === 0) return;
     const g = new dagre.graphlib.Graph();
     g.setDefaultEdgeLabel(() => ({}));
-    g.setGraph({ rankdir: 'TB', nodesep: 40, ranksep: 60 });
+    g.setGraph({ rankdir: 'TB', nodesep: 50, ranksep: 80 });
     tree.steps.forEach(s => g.setNode(s.uuid, { width: NODE_WIDTH, height: NODE_HEIGHT }));
     tree.transitions
       .filter(t => t.kind === WorkflowTransitionKind.Forward)
@@ -264,7 +324,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         return n ? { ...s, canvasX: n.x - NODE_WIDTH / 2, canvasY: n.y - NODE_HEIGHT / 2 } : s;
       }),
     });
-    setTimeout(() => fitView({ padding: 0.2, duration: 250 }), 50);
+    setTimeout(() => fitView({ padding: 0.25, duration: 400 }), 50);
   }, [readOnly, tree, onChange, fitView]);
 
   const nodes = useMemo<Node<StepNodeData>[]>(
@@ -283,26 +343,39 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       draggable: !readOnly,
       selectable: true,
     })),
-    [tree.steps, phaseByUuid, errorStepUuids, readOnly, handleDeleteStep],
+    [tree.steps, phaseByUuid, errorStepUuids, readOnly, handleDeleteStep, handleRenameStep],
   );
 
   const edges = useMemo<Edge[]>(
     () => tree.transitions.map(t => {
       const isBounce = t.kind === WorkflowTransitionKind.Bounce;
       const isBackward = t.kind === WorkflowTransitionKind.Backward;
+      const isConditional = t.kind === WorkflowTransitionKind.Conditional;
+      const color = isBounce
+        ? EDGE_PALETTE.bounce
+        : isBackward
+        ? EDGE_PALETTE.backward
+        : isConditional
+        ? EDGE_PALETTE.conditional
+        : EDGE_PALETTE.forward;
       return {
         id: t.uuid,
         source: t.fromStepUuid,
         target: t.toStepUuid,
         type: isBackward ? 'smoothstep' : 'default',
         animated: isBounce,
-        style: isBounce
-          ? { stroke: '#F59E0B', strokeDasharray: '6 4', strokeWidth: 2 }
-          : isBackward
-          ? { stroke: '#94A3B8', strokeDasharray: '4 2' }
-          : { stroke: '#64748B', strokeWidth: 1.5 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: isBounce ? '#F59E0B' : isBackward ? '#94A3B8' : '#64748B' },
+        style: {
+          stroke: color,
+          strokeWidth: 1.6,
+          ...(isBounce ? { strokeDasharray: '6 4' } : {}),
+          ...(isBackward ? { strokeDasharray: '4 3' } : {}),
+        },
+        markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
         label: t.label ?? undefined,
+        labelStyle: { fontSize: 10, fontWeight: 600, fill: color },
+        labelBgStyle: { fill: 'white' },
+        labelBgPadding: [6, 4] as [number, number],
+        labelBgBorderRadius: 4,
       };
     }),
     [tree.transitions],
@@ -365,7 +438,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     (phaseUuid: string) => {
       if (readOnly) return;
       const phaseSteps = tree.steps.filter(s => s.phaseUuid === phaseUuid);
-      const baseX = phaseSteps[0]?.canvasX ?? 0;
+      const baseX = phaseSteps[0]?.canvasX ?? 40;
       const lastY = Math.max(0, ...phaseSteps.map(s => s.canvasY ?? 0));
       const newStep: WorkflowStep = {
         uuid: crypto.randomUUID(),
@@ -377,7 +450,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         defaultEstimatedMinutes: null,
         defaultAssigneeRole: null,
         canvasX: baseX,
-        canvasY: lastY + NODE_HEIGHT + 24,
+        canvasY: lastY + (phaseSteps.length ? NODE_HEIGHT + 28 : 40),
       };
       onChange({ ...tree, steps: [...tree.steps, newStep] });
       setAddMenuOpen(false);
@@ -388,28 +461,32 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   // Empty state — no steps yet
   if (tree.steps.length === 0) {
     return (
-      <div className="relative flex h-full w-full items-center justify-center">
-        <div className="flex max-w-md flex-col items-center gap-4 rounded-xl border-2 border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-800">
-          <div className="rounded-full bg-brand-100 p-3 dark:bg-brand-900/30">
-            <Icon name="Workflow" size="xl" className="text-brand-600 dark:text-brand-400" />
+      <div className="relative flex h-full w-full items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white px-8 py-10 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-brand-100 to-brand-50 ring-1 ring-brand-200 dark:from-brand-900/40 dark:to-brand-900/10 dark:ring-brand-800">
+            <Icon name="Workflow" size="lg" className="text-brand-600 dark:text-brand-400" />
           </div>
-          <div>
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">No steps yet</h3>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Add your first step to start building this workflow. Pick a phase and we&rsquo;ll drop a step on the canvas.
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">Build your first step</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Drop a step into any phase. You can rename it, change its behavior, and connect it later.
             </p>
           </div>
           {!readOnly && tree.phases.length > 0 && (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {[...tree.phases].sort((a, b) => a.position - b.position).slice(0, 4).map(phase => (
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+              {[...tree.phases].sort((a, b) => a.position - b.position).map(phase => (
                 <button
                   key={phase.uuid}
                   type="button"
                   onClick={() => handleAddStep(phase.uuid)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
-                  <span className="h-2 w-2 rounded-full" style={{ background: phase.color }} aria-hidden />
-                  <Icon name="Plus" size="xs" /> {phase.name}
+                  <span
+                    className="h-1.5 w-1.5 rounded-full transition-transform group-hover:scale-125"
+                    style={{ background: phase.color }}
+                    aria-hidden
+                  />
+                  {phase.name}
                 </button>
               ))}
             </div>
@@ -420,58 +497,62 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   }
 
   return (
-    <div className="relative h-full w-full">
-      {/* Toolbar */}
-      <div className="absolute right-4 top-4 z-20 flex shrink-0 items-center gap-2">
+    <div className="relative h-full w-full bg-slate-50 dark:bg-slate-950">
+      {/* Toolbar dock — top-right */}
+      <div className="pointer-events-none absolute right-4 top-4 z-20 flex items-center gap-2">
         {!readOnly && (
-          <div className="relative">
+          <div ref={addMenuRef} className="pointer-events-auto relative">
             <button
               type="button"
               onClick={() => setAddMenuOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              className={clsx(
+                'inline-flex items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold transition-all',
+                'border-slate-200 text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50',
+                'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
+                addMenuOpen && 'border-brand-300 ring-2 ring-brand-200 dark:border-brand-700 dark:ring-brand-900/50',
+              )}
             >
               <Icon name="Plus" size="xs" /> Add step
             </button>
             {addMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-1 min-w-[200px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800"
+                className="animate-in fade-in slide-in-from-top-1 absolute right-0 mt-2 min-w-[220px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:border-slate-700 dark:bg-slate-900"
               >
-                <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500">
                   Choose a phase
                 </p>
-                {[...tree.phases].sort((a, b) => a.position - b.position).map((phase) => (
-                  <button
-                    key={phase.uuid}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleAddStep(phase.uuid)}
-                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
-                  >
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
-                    {phase.name}
-                  </button>
-                ))}
+                <div className="py-1">
+                  {[...tree.phases].sort((a, b) => a.position - b.position).map((phase) => {
+                    const count = tree.steps.filter(s => s.phaseUuid === phase.uuid).length;
+                    return (
+                      <button
+                        key={phase.uuid}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleAddStep(phase.uuid)}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
+                        <span className="flex-1 font-medium">{phase.name}</span>
+                        <span className="text-[10px] text-slate-400">{count} step{count === 1 ? '' : 's'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
         )}
-        <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-          <button
-            type="button"
-            onClick={() => fitView({ padding: 0.2, duration: 250 })}
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-          >
-            <Icon name="Maximize2" size="xs" /> Fit
-          </button>
+
+        <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <ToolbarButton onClick={() => fitView({ padding: 0.25, duration: 250 })} title="Fit view">
+            <Icon name="Maximize2" size="xs" />
+          </ToolbarButton>
           {!readOnly && (
-            <button
-              type="button"
-              onClick={autoArrange}
-              className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-            >
-              <Icon name="LayoutGrid" size="xs" /> Auto-arrange
-            </button>
+            <ToolbarButton onClick={autoArrange} title="Auto-arrange (top-to-bottom)">
+              <Icon name="LayoutGrid" size="xs" />
+            </ToolbarButton>
           )}
         </div>
       </div>
@@ -489,17 +570,37 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         elementsSelectable
         fitView
         proOptions={{ hideAttribution: true }}
+        defaultEdgeOptions={{ type: 'default' }}
       >
-        <Background color="#cbd5e1" gap={20} size={1} />
-        <Controls showInteractive={false} />
+        <Background color="#cbd5e1" gap={24} size={1} className="opacity-50" />
+        <Controls
+          showInteractive={false}
+          className="!rounded-lg !border-slate-200 !bg-white !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
+        />
         <MiniMap
-          nodeStrokeWidth={3}
+          nodeStrokeWidth={2}
           pannable
           zoomable
           nodeColor={(n) => phaseByUuid.get((n.data as StepNodeData).step.phaseUuid)?.color ?? '#6366F1'}
-          className="!bg-white dark:!bg-slate-800"
+          nodeBorderRadius={4}
+          className="!overflow-hidden !rounded-lg !border !border-slate-200 !bg-white !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
+          style={{ width: 160, height: 110 }}
         />
       </ReactFlow>
     </div>
+  );
+}
+
+function ToolbarButton({ children, onClick, title }: { children: React.ReactNode; onClick: () => void; title: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+    >
+      {children}
+    </button>
   );
 }
