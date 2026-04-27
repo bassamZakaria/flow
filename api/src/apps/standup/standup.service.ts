@@ -10,6 +10,8 @@ import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.enti
 import { User } from '@/data-service/entities/user/user.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
+import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { SquadRole } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
@@ -106,6 +108,7 @@ export class StandupService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectRepository(WorkspaceMember) private readonly memberRepo: Repository<WorkspaceMember>,
     @InjectRepository(Workspace) private readonly workspaceRepo: Repository<Workspace>,
+    @InjectRepository(WorkflowStep) private readonly workflowStepRepo: Repository<WorkflowStep>,
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
@@ -170,6 +173,9 @@ export class StandupService {
       where: { changedAt: Between(prevStart, prevEnd) },
       relations: { task: true, actor: true },
     });
+
+    const terminalSteps = await this.workflowStepRepo.find({ where: { behaviorKind: WorkflowStepBehavior.Terminal } });
+    const terminalStepIds = new Set(terminalSteps.map((s) => s.id));
 
     const now = new Date();
     const memberData: MemberStandupData[] = members.map((m) => {
@@ -242,6 +248,7 @@ export class StandupService {
         userId: user.id,
         prevEntries,
         prevTransitions,
+        terminalStepIds,
         activeTasks,
         todayTasks,
         overdueTasks,
@@ -517,6 +524,7 @@ export class StandupService {
     userId: number;
     prevEntries: TimeEntry[];
     prevTransitions: TaskStatusLog[];
+    terminalStepIds: Set<number>;
     activeTasks: MemberStandupData['activeTasks'];
     todayTasks: MemberStandupData['todayTasks'];
     overdueTasks: MemberStandupData['overdueTasks'];
@@ -534,8 +542,7 @@ export class StandupService {
 
     const userTransitions = ctx.prevTransitions.filter((t) => t.actorId === ctx.userId);
     const completedRefs = userTransitions
-      // TODO(workflow-engine): rewrite — filter by terminal workflow step instead
-      .filter((_t) => false)
+      .filter((t) => t.toWorkflowStepId != null && ctx.terminalStepIds.has(t.toWorkflowStepId))
       .map((t) => t.task)
       .filter(Boolean)
       .map((t) => `- Completed: ${t!.title}`);
