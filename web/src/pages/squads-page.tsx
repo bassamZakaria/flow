@@ -16,7 +16,7 @@ import {
   UserPlus,
   Users2,
 } from 'lucide-react';
-import { SquadTreeView } from '@/ui/components/squads/squad-tree-view';
+import { SquadTreeView } from '@/ui/composites/squads/squad-tree-view';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
 import {
@@ -30,15 +30,8 @@ import {
   useRemoveSquadMember,
 } from '@/core/hooks/use-squads';
 import { Squad, SquadMember, SquadRole, User } from '@/core/types/domain';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Input, Select } from '@/ui/primitives/input';
-import { Dialog } from '@/ui/primitives/dialog';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { Badge } from '@/ui/components/shared/badge';
-import { EmptyState } from '@/ui/components/shared/empty-state';
-import { Skeleton } from '@/ui/components/shared/skeleton';
-import { useToast } from '@/ui/components/shared/toast';
+import { Card, Button, Input, Select, Dialog, Avatar, Badge, EmptyState, Skeleton } from '@/ui/primitives';
+import { useToast } from '@/ui/composites/shared/toast';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 const SQUAD_COLORS = [

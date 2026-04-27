@@ -135,18 +135,14 @@ export class AuthService {
     // Auto-accept pending invitations for this email
     await this.invitations.autoAcceptPendingForUser(user);
 
-    // Auto-admit allowed-domain users into workspaces that opt in.
-    // partner.test defaults to VIEWER (project-scoped via space allowlists),
-    // everyone else defaults to MEMBER.
+    // Auto-admit @acme.test users into workspaces with the
+    // `autoAdmitAcmeDomain` flag set. Other domains never auto-admit, even
+    // when listed in AUTH_ALLOWED_DOMAIN — admitting a stranger to every
+    // workspace on first login would be a security bug.
     const emailLc = user.email.toLowerCase();
     const domain = emailLc.split('@')[1] ?? '';
-    const env = getEnv();
-    const allowedDomains = (env.AUTH_ALLOWED_DOMAIN || '')
-      .split(',')
-      .map((d) => d.trim().toLowerCase())
-      .filter(Boolean);
-    if (allowedDomains.length === 0 || allowedDomains.includes(domain)) {
-      const role = domain === 'partner.test' ? WorkspaceRole.Viewer : WorkspaceRole.Member;
+    if (domain === 'acme.test') {
+      const role = WorkspaceRole.Viewer;
       const workspaces = await this.workspaces.find({ where: { autoAdmitAcmeDomain: true } });
       for (const ws of workspaces) {
         const existing = await this.members.findOne({ where: { workspaceId: ws.id, userId: user.id } });

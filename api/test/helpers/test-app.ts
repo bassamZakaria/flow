@@ -3,6 +3,7 @@ import { INestApplication, Provider, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClsModule } from 'nestjs-cls';
+import { assertSafeTestDatabaseUrl } from './test-data-source';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { __resetEnvCacheForTests } from '@/environments';
@@ -64,14 +65,21 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   const moduleRef = await Test.createTestingModule({
     imports: [
       ClsModule.forRoot(clsConfig),
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        synchronize: true,
-        logging: false,
-        autoLoadEntities: true,
-        namingStrategy: new SnakeNamingStrategy(),
-        entities: [__dirname + '/../../src/data-service/entities/**/*.entity.{ts,js}'],
+      TypeOrmModule.forRootAsync({
+        useFactory: () => {
+          const url = process.env.DATABASE_URL ?? 'postgres://flow:flow@localhost:5432/flow_test';
+          assertSafeTestDatabaseUrl(url);
+          return {
+            type: 'postgres' as const,
+            url,
+            synchronize: true,
+            dropSchema: true,
+            logging: false,
+            autoLoadEntities: true,
+            namingStrategy: new SnakeNamingStrategy(),
+            entities: [__dirname + '/../../src/data-service/entities/**/*.entity.{ts,js}'],
+          };
+        },
       }),
       DataServiceModule,
       HealthModule,
@@ -118,7 +126,9 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
     ],
   }).compile();
 
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication({
+    logger: process.env.TEST_LOG ? ['log', 'warn', 'error', 'debug', 'verbose'] : false,
+  });
   await app.init();
   return app;
 }

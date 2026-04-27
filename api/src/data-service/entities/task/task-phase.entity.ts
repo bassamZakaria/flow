@@ -24,10 +24,10 @@ export class TaskPhase extends BaseUuidEntity {
   @Column({ type: 'int', default: 0 })
   estimatedTotalMinutes!: number;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   startedAt?: Date | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   completedAt?: Date | null;
 
   // ---------- helpers ----------

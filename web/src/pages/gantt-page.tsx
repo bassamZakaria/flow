@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Play, X } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/core/api/client';
 import { useProject } from '@/core/hooks/use-projects';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useActiveView, useViewsForProject } from '@/core/hooks/use-views';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Badge } from '@/ui/components/shared/badge';
+import { Card, Button, Badge, PageSpinner } from '@/ui/primitives';
 import { humanizeStatus } from '@/core/utils/formatters';
-import { PageSpinner } from '@/ui/components/shared/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
-import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
+import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
+import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 
 interface GanttStep {
   stepUuid: string;
@@ -136,7 +133,7 @@ export function GanttPage() {
         primaryAction={
           flags.schedulerEnabled ? (
             <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
-              <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+              <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
             </Button>
           ) : undefined
         }
@@ -160,7 +157,7 @@ export function GanttPage() {
             aria-label="Dismiss"
             className="shrink-0 rounded p-1 text-green-700 hover:bg-green-100 dark:text-green-400 dark:hover:bg-green-900/40"
           >
-            <X size={14} />
+            <Icon name="X" size="sm" />
           </button>
         </div>
       )}
@@ -173,7 +170,7 @@ export function GanttPage() {
           <p>Run the scheduler to compute the timeline from task estimates and dependencies.</p>
           {flags.schedulerEnabled && (
             <Button size="md" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending} className="mt-2">
-              <Play size={14} /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+              <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
             </Button>
           )}
         </Card>

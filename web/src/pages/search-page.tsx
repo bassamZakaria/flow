@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { FolderOpen, MessageSquare, Search as SearchIcon } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
-import { Input } from '@/ui/primitives/input';
+import { Input } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { TaskTypeIcon } from '@/ui/components/shared/task-type-icon';
+import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 
 export function SearchPage() {
   const [params, setParams] = useSearchParams();
@@ -37,7 +37,7 @@ export function SearchPage() {
       <PageHeader breadcrumbs={[{ label: 'Search' }]} />
 
       <div className="relative">
-        <SearchIcon size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+        <Icon name="Search" size="sm" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
         <Input
           autoFocus
           value={q}
@@ -107,7 +107,7 @@ export function SearchPage() {
                       to={`/list/${p.uuid}`}
                       className="flex items-center gap-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     >
-                      <FolderOpen size={13} className="text-slate-400 dark:text-slate-500" />
+                      <Icon name="FolderOpen" size={13} className="text-slate-400 dark:text-slate-500" />
                       <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
                         {p.key}
                       </span>
@@ -130,7 +130,7 @@ export function SearchPage() {
                       className="block py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     >
                       <div className="flex items-center gap-2">
-                        <MessageSquare size={13} className="shrink-0 text-amber-500" />
+                        <Icon name="MessageSquare" size={13} className="shrink-0 text-amber-500" />
                         <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
                           {c.projectKey}-{c.taskNumber}
                         </span>

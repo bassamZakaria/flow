@@ -27,10 +27,10 @@ export class ReviewRound extends BaseUuidEntity {
   @Column({ name: 'reviewer_id', type: 'int', nullable: true })
   reviewerId?: number | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   startedAt?: Date | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   completedAt?: Date | null;
 
   @Column({ type: 'text', nullable: true })

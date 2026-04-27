@@ -306,10 +306,16 @@ export class ClickUpMapperService {
       columnId = firstCol?.id ?? null;
     }
 
-    // Reserve task number atomically
-    await manager.query('UPDATE project SET task_sequence = task_sequence + 1 WHERE id = ?', [projectId]);
-    const row = (await manager.query('SELECT task_sequence AS n FROM project WHERE id = ?', [projectId])) as Array<{ n: number }>;
-    const taskNumber = row[0]?.n ?? 1;
+    // Reserve task number atomically. TypeORM's `manager.query` returns
+    // `[rows, rowCount]` for `UPDATE … RETURNING`, so normalise both shapes.
+    const seqResult = (await manager.query(
+      'UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $1 RETURNING task_sequence AS n',
+      [projectId],
+    )) as unknown;
+    const rows = Array.isArray(seqResult) && Array.isArray(seqResult[0])
+      ? (seqResult[0] as Array<{ n: number }>)
+      : (seqResult as Array<{ n: number }>);
+    const taskNumber = rows[0]?.n ?? 1;
 
     const task = manager.create(Task, {
       projectId,

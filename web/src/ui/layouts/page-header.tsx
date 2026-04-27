@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
-import { Star } from 'lucide-react';
-import { Breadcrumbs, BreadcrumbItem } from '@/ui/components/shared/breadcrumbs';
+import { Icon } from '@/ui/atoms';
+import { Breadcrumbs, BreadcrumbItem } from '@/ui/composites/shared/breadcrumbs';
 import { useFavorites } from '@/core/hooks/use-favorites';
 
 interface Props {
@@ -62,7 +62,7 @@ export function PageHeader({
                 aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
                 title={fav ? 'Remove from favorites' : 'Add to favorites'}
               >
-                <Star size={16} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
+                <Icon name="Star" size="md" className={fav ? 'fill-amber-400 text-amber-400' : ''} />
               </button>
             )}
           </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
 import { useBoardsForProject, useBoard } from '@/core/hooks/use-boards';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
@@ -8,17 +8,16 @@ import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
-import { KanbanBoard } from '@/ui/components/board/kanban-board';
-import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
-import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
-import { FilterBar } from '@/ui/components/shared/filter-bar';
-import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
-import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
-import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
-import { Button } from '@/ui/primitives/button';
+import { KanbanBoard } from '@/ui/composites/board/kanban-board';
+import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
+import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
+import { FilterBar } from '@/ui/composites/shared/filter-bar';
+import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
+import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
+import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
+import { Button, PageSpinner } from '@/ui/primitives';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
-import { PageSpinner } from '@/ui/components/shared/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 export function BoardPage() {
@@ -146,7 +145,7 @@ export function BoardPage() {
         }
         primaryAction={
           <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
-            <Plus size={14} /> New task
+            <Icon name="Plus" size="sm" /> New task
           </Button>
         }
       />

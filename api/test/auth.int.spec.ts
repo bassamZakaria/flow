@@ -45,8 +45,11 @@ describe('Auth', () => {
       expect(result.user.email).toBe(email);
     });
 
-    it('throws NotFound for an unknown email', async () => {
-      await expect(auth.loginByEmail('nobody@nowhere.local')).rejects.toThrow();
+    it('auto-creates a user for an unknown email and issues a JWT (MVP behavior)', async () => {
+      const result = await auth.loginByEmail('autonew@test.local');
+      expect(result.token).toBeTruthy();
+      expect(result.user.email).toBe('autonew@test.local');
+      expect(result.user.uuid).toBeTruthy();
     });
 
     it('verify() reads back a signed token', async () => {

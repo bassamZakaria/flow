@@ -1,4 +1,4 @@
-import { Dialog } from '@/ui/primitives/dialog';
+import { Dialog } from '@/ui/primitives';
 import { AllowlistSection } from '@/ui/settings/allowlist-section';
 import type { AllowlistResourceType } from '@/core/types/allowlist';
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { Columns, Download, Plus, Settings } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
@@ -13,25 +13,22 @@ import { useTaskNavigation } from '@/core/hooks/use-task-navigation';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
-import { TaskTable } from '@/ui/components/list/task-table';
-import { TaskMobileList } from '@/ui/components/list/task-mobile-list';
-import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
+import { TaskTable } from '@/ui/composites/list/task-table';
+import { TaskMobileList } from '@/ui/composites/list/task-mobile-list';
+import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
-import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
-import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
-import { FilterBar } from '@/ui/components/shared/filter-bar';
-import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
-import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
+import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
+import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
+import { FilterBar } from '@/ui/composites/shared/filter-bar';
+import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
+import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { Pagination } from '@/ui/components/shared/pagination';
-import { Button } from '@/ui/primitives/button';
+import { Pagination, Button, PageSpinner, Spinner, SkeletonTable } from '@/ui/primitives';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
-import { PageSpinner, Spinner } from '@/ui/components/shared/spinner';
-import { SkeletonTable } from '@/ui/components/shared/skeleton';
 import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
 import { sortTasksBy } from '@/core/utils/task-sort';
-import { useToast } from '@/ui/components/shared/toast';
+import { useToast } from '@/ui/composites/shared/toast';
 
 function tasksToCsv(tasks: Task[], projectKey: string): string {
   const headers = ['Key', 'Title', 'Type', 'Status', 'Priority', 'Assignee', 'Estimate (hrs)', 'Due Date', 'Start Date', 'Description'];
@@ -339,7 +336,7 @@ export function ListPage() {
           <>
             <div className="relative" ref={colDropdownRef}>
               <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)}>
-                <Columns size={14} /> <span className="hidden sm:inline">Columns</span>
+                <Icon name="Columns" size="sm" /> <span className="hidden sm:inline">Columns</span>
               </Button>
               {colDropdownOpen && (
                 <div className="absolute right-0 top-full z-30 mt-1 min-w-[180px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
@@ -397,7 +394,7 @@ export function ListPage() {
               aria-label="Manage access"
               title="Manage access"
             >
-              <Settings size={14} /> <span className="hidden sm:inline">Access</span>
+              <Icon name="Settings" size="sm" /> <span className="hidden sm:inline">Access</span>
             </Button>
             <Button
               variant="secondary"
@@ -407,7 +404,7 @@ export function ListPage() {
               data-cy="export-csv-button"
               aria-label="Export all filtered tasks to CSV"
             >
-              {exporting ? <Spinner size="sm" /> : <Download size={14} />}
+              {exporting ? <Spinner size="sm" /> : <Icon name="Download" size="sm" />}
               <span className="hidden sm:inline">
                 {exporting
                   ? exportProgress && exportProgress.total > 0
@@ -420,7 +417,7 @@ export function ListPage() {
         }
         primaryAction={
           <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
-            <Plus size={14} /> New task
+            <Icon name="Plus" size="sm" /> New task
           </Button>
         }
       />

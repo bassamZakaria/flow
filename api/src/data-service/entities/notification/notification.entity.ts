@@ -55,6 +55,6 @@ export class Notification extends BaseDeletableEntity {
   @Column({ type: 'text', nullable: true })
   payload?: string | null;
 
-  @Column({ name: 'read_at', type: 'datetime', nullable: true })
+  @Column({ name: 'read_at', type: 'timestamp', nullable: true })
   readAt?: Date | null;
 }

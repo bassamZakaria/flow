@@ -1,29 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import {
-  AlertCircle,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-} from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
-import { TaskDetailPanel } from '@/ui/components/task/task-detail-panel';
-import { CreateTaskDialog } from '@/ui/components/task/create-task-dialog';
-import { Dialog } from '@/ui/primitives/dialog';
-import { FilterBar } from '@/ui/components/shared/filter-bar';
-import { TaskTypeIcon } from '@/ui/components/shared/task-type-icon';
-import { ViewTabBar } from '@/ui/components/views/view-tab-bar';
-import { ProjectViewSwitcher } from '@/ui/components/shared/project-view-switcher';
-import { ViewChangesBanner } from '@/ui/components/views/view-changes-banner';
-import { Button } from '@/ui/primitives/button';
+import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
+import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
+import { Dialog, Button, PageSpinner } from '@/ui/primitives';
+import { FilterBar } from '@/ui/composites/shared/filter-bar';
+import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
+import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
+import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
+import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
-import { PageSpinner } from '@/ui/components/shared/spinner';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -343,7 +336,7 @@ export function CalendarPage() {
         }
         primaryAction={
           <Button size="sm" onClick={() => setShowCreate(true)}>
-            <Plus size={14} /> New task
+            <Icon name="Plus" size="sm" /> New task
           </Button>
         }
       />
@@ -422,7 +415,7 @@ export function CalendarPage() {
               aria-expanded={showUndatedPopover}
               aria-label={`${undatedTasks.length} tasks without due date`}
             >
-              <AlertCircle size={12} />
+              <Icon name="AlertCircle" size={12} />
               {undatedTasks.length} task{undatedTasks.length === 1 ? '' : 's'} without due date
             </button>
             {showUndatedPopover && (
@@ -461,13 +454,13 @@ export function CalendarPage() {
         </h2>
         <div className="flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={goToPrevious} aria-label="Previous period" className="whitespace-nowrap shrink-0">
-            <ChevronLeft size={16} />
+            <Icon name="ChevronLeft" size="md" />
           </Button>
           <Button variant="secondary" size="sm" onClick={goToToday} className="whitespace-nowrap shrink-0">
             Today
           </Button>
           <Button variant="ghost" size="sm" onClick={goToNext} aria-label="Next period" className="whitespace-nowrap shrink-0">
-            <ChevronRight size={16} />
+            <Icon name="ChevronRight" size="md" />
           </Button>
         </div>
       </div>

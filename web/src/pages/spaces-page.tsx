@@ -29,12 +29,7 @@ import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { usersApi } from '@/core/api/endpoints/users.api';
 import { HierarchySpace } from '@/core/api/endpoints/spaces.api';
 import { Project, Folder } from '@/core/types/domain';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Dialog } from '@/ui/primitives/dialog';
-import { Input, Select } from '@/ui/primitives/input';
-import { EmptyState } from '@/ui/components/shared/empty-state';
-import { PageSpinner } from '@/ui/components/shared/spinner';
+import { Card, Button, Dialog, Input, Select, EmptyState, PageSpinner } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 import { Suspense, useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Contrast, LogOut, Menu, Moon, MoreVertical, Search, Settings, Sun, User, UserCircle } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { Sidebar } from './sidebar';
 import { HealthBadge } from './health-badge';
 import { MobileBottomNav } from './mobile-bottom-nav';
@@ -8,13 +8,12 @@ import { useTheme } from '@/core/hooks/use-theme';
 import { useHotkey } from '@/core/hooks/use-hotkeys';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
-import { ShortcutsDialog } from '@/ui/components/shared/shortcuts-dialog';
-import { CommandPalette } from '@/ui/components/shared/command-palette';
-import { NotificationInbox } from '@/ui/components/shared/notification-inbox';
-import { HeaderTimer } from '@/ui/components/shared/header-timer';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { PageSpinner } from '@/ui/components/shared/spinner';
-import { InstallPrompt } from '@/ui/components/shared/install-prompt';
+import { ShortcutsDialog } from '@/ui/composites/shared/shortcuts-dialog';
+import { CommandPalette } from '@/ui/composites/shared/command-palette';
+import { NotificationInbox } from '@/ui/composites/shared/notification-inbox';
+import { HeaderTimer } from '@/ui/composites/shared/header-timer';
+import { Avatar, PageSpinner } from '@/ui/primitives';
+import { InstallPrompt } from '@/ui/composites/shared/install-prompt';
 import { useMeMode } from '@/core/hooks/use-me-mode';
 
 export function AppShell() {
@@ -191,7 +190,7 @@ export function AppShell() {
               onClick={() => setDrawerOpen(true)}
               aria-label="Open navigation menu"
             >
-              <Menu size={22} />
+              <Icon name="Menu" size={22} />
             </button>
             <button
               onClick={() => setShowCommandPalette(true)}
@@ -199,7 +198,7 @@ export function AppShell() {
               className="group hidden items-center gap-2 rounded-md bg-slate-100 px-3 py-1.5 text-sm text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-700 sm:flex dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700/80 dark:hover:text-slate-200"
               aria-label="Search tasks, projects (Cmd+K)"
             >
-              <Search size={14} />
+              <Icon name="Search" size="sm" />
               <span>Search tasks, projects…</span>
               <kbd className="ml-8 rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⌘K</kbd>
             </button>
@@ -208,7 +207,7 @@ export function AppShell() {
               className="flex h-11 w-11 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 sm:hidden dark:text-slate-400 dark:hover:bg-slate-800"
               aria-label="Search"
             >
-              <Search size={20} />
+              <Icon name="Search" size={20} />
             </button>
           </div>
           <div className="flex items-center gap-1">
@@ -226,7 +225,7 @@ export function AppShell() {
               aria-label={meMode ? 'Disable me mode' : 'Enable me mode'}
               aria-pressed={meMode}
             >
-              <UserCircle size={14} />
+              <Icon name="UserCircle" size="sm" />
               Me
             </button>
             <HeaderTimer />
@@ -241,7 +240,7 @@ export function AppShell() {
                 aria-haspopup="menu"
                 aria-expanded={showOverflow}
               >
-                <MoreVertical size={20} />
+                <Icon name="MoreVertical" size={20} />
               </button>
               {showOverflow && (
                 <div
@@ -253,7 +252,7 @@ export function AppShell() {
                     onClick={() => { setShowOverflow(false); toggle(); }}
                     className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
                   >
-                    {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                    {theme === 'dark' ? <Icon name="Sun" size="md" /> : <Icon name="Moon" size="md" />}
                     {theme === 'dark' ? 'Light mode' : 'Dark mode'}
                   </button>
                   <button
@@ -261,7 +260,7 @@ export function AppShell() {
                     onClick={() => { setShowOverflow(false); toggleHighContrast(); }}
                     className="flex w-full items-center gap-2 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/50"
                   >
-                    <Contrast size={16} />
+                    <Icon name="Contrast" size="md" />
                     {highContrast ? 'Disable high contrast' : 'High contrast'}
                   </button>
                   <button
@@ -294,7 +293,7 @@ export function AppShell() {
                   />
                 ) : (
                   <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                    <User size={14} />
+                    <Icon name="User" size="sm" />
                   </div>
                 )}
               </button>
@@ -323,7 +322,7 @@ export function AppShell() {
                     }}
                     className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none dark:text-slate-300 dark:hover:bg-slate-700/50 dark:focus:bg-slate-700"
                   >
-                    <Settings size={14} />
+                    <Icon name="Settings" size="sm" />
                     Profile & Preferences
                   </button>
                   <div className="my-1 hidden border-t border-slate-100 md:block dark:border-slate-700" />
@@ -333,7 +332,7 @@ export function AppShell() {
                     className="hidden w-full items-center justify-between gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none md:flex dark:text-slate-300 dark:hover:bg-slate-700/50 dark:focus:bg-slate-700"
                   >
                     <span className="flex items-center gap-2">
-                      {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                      {theme === 'dark' ? <Icon name="Sun" size="sm" /> : <Icon name="Moon" size="sm" />}
                       {theme === 'dark' ? 'Light mode' : 'Dark mode'}
                     </span>
                     <kbd className="rounded border border-slate-300 bg-white px-1 text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⇧D</kbd>
@@ -344,7 +343,7 @@ export function AppShell() {
                     aria-pressed={highContrast}
                     className="hidden w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 focus:bg-slate-100 focus:outline-none md:flex dark:text-slate-300 dark:hover:bg-slate-700/50 dark:focus:bg-slate-700"
                   >
-                    <Contrast size={14} />
+                    <Icon name="Contrast" size="sm" />
                     {highContrast ? 'Disable high contrast' : 'High contrast'}
                   </button>
                   <button
@@ -367,7 +366,7 @@ export function AppShell() {
                       }}
                       className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 focus:bg-red-50 focus:outline-none dark:text-red-400 dark:hover:bg-red-900/20 dark:focus:bg-red-900/20"
                     >
-                      <LogOut size={14} />
+                      <Icon name="LogOut" size="sm" />
                       Sign out
                     </button>
                   )}

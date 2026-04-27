@@ -9,16 +9,24 @@ Architecture and technical spec: [docs/architecture.md](./docs/architecture.md).
 ## Quick Start
 
 ```bash
-# Install everything
+# 1. Install JS deps
 npm install
 
-# Start both api + web concurrently
+# 2. Start the local Postgres (required — SQLite is no longer supported)
+docker compose up -d postgres
+
+# 3. Start both api + web concurrently. The api will bootstrap its schema from
+#    entities on first boot via TypeORM `synchronize`; production builds must
+#    set DATABASE_SYNC=false and run `npm run api:migration:run` instead.
 npm run dev
 
 # Or individually:
 npm run api:dev    # http://localhost:4000 (Swagger at /api/docs)
 npm run web:dev    # http://localhost:5173
 ```
+
+Tests connect to a real Postgres at `flow_test` (created automatically by the
+docker init script). Run them with `docker compose up -d postgres` running.
 
 ## Monorepo Layout
 
@@ -34,10 +42,16 @@ flow/
 
 ## Stack
 
-- **Backend:** NestJS 11 + TypeORM + SQLite (dev) / PostgreSQL (prod)
-- **Frontend:** Vite + React 19 + shadcn/ui + Tailwind + TanStack Query
+- **Backend:** NestJS 11 + TypeORM + PostgreSQL (single dialect, dev → prod). SQLite is no longer supported.
+- **Frontend:** Vite + React 19 + Tailwind + TanStack Query
 - **Package manager:** npm workspaces
 - **Deploy target:** Railway
+
+The frontend follows a **swappable design-system** rule: business logic and pages
+import only from `web/src/ui/atoms/` and `web/src/ui/primitives/`. Replacing the
+contents of those two folders is the only thing required to switch to a different
+component library (shadcn, radix, headlessui, …). See
+[CLAUDE.md](./CLAUDE.md#frontend-architecture) for the full ruleset.
 
 Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [api/.env.example](./api/.env.example) for the full catalogue. Defaults: all on.
 
@@ -50,6 +64,8 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 | `npm run web:dev` | Start only the web app |
 | `npm run api:seed` | Load dev seed data |
 | `npm run api:migration:run` | Run pending migrations |
+| `docker compose up -d postgres` | Start local Postgres (required) |
+| `docker compose down -v` | Stop Postgres and wipe its data volume |
 | `npm run build` | Build both workspaces |
 | `npm test` | Run api test suite |
 

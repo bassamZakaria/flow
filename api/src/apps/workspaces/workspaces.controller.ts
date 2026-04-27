@@ -37,7 +37,7 @@ export class WorkspacesController {
     let memberUserId: number | null | undefined = undefined;
     if (user?.sub) {
       const rows = (await this.dataSource.query(
-        'SELECT id FROM user WHERE uuid = ? LIMIT 1',
+        'SELECT id FROM "user" WHERE uuid = $1 LIMIT 1',
         [user.sub],
       )) as Array<{ id: number }>;
       memberUserId = rows[0]?.id ?? null;

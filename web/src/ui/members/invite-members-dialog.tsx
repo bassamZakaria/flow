@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { Dialog, DialogFieldLabel } from '@/ui/primitives/dialog';
-import { Button } from '@/ui/primitives/button';
-import { Textarea, Select } from '@/ui/primitives/input';
+import { Dialog, DialogFieldLabel, Button, Textarea, Select } from '@/ui/primitives';
 import { useCreateInvitations } from '@/core/hooks/use-invitations';
 import { WorkspaceRole } from '@/core/types/domain';
 import { InvitationMode, type InvitationResult } from '@/core/types/invitation';

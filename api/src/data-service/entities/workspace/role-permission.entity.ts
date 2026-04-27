@@ -11,7 +11,7 @@ import { Workspace } from './workspace.entity';
 export class RolePermission {
   @PrimaryGeneratedColumn() id!: number;
 
-  @Column({ type: 'varchar', length: 36 })
+  @Column({ type: 'uuid' })
   @Generated('uuid')
   @Index({ unique: true })
   uuid!: string;

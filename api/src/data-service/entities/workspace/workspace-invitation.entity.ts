@@ -19,7 +19,7 @@ import { User } from '@/data-service/entities/user/user.entity';
 export class WorkspaceInvitation {
   @PrimaryGeneratedColumn() id!: number;
 
-  @Column({ type: 'varchar', length: 36 })
+  @Column({ type: 'uuid' })
   @Generated('uuid')
   @Index({ unique: true })
   uuid!: string;
@@ -40,7 +40,7 @@ export class WorkspaceInvitation {
   @Column({ name: 'token_hash', type: 'varchar', length: 128 })
   tokenHash!: string;
 
-  @Column({ name: 'expires_at', type: 'datetime' })
+  @Column({ name: 'expires_at', type: 'timestamp' })
   expiresAt!: Date;
 
   @Column({ type: 'varchar', length: 16, default: InvitationStatus.Pending })
@@ -56,7 +56,7 @@ export class WorkspaceInvitation {
   @Column({ name: 'invited_by_user_id', nullable: true })
   invitedByUserId!: number | null;
 
-  @Column({ name: 'accepted_at', type: 'datetime', nullable: true })
+  @Column({ name: 'accepted_at', type: 'timestamp', nullable: true })
   acceptedAt!: Date | null;
 
   @CreateDateColumn({ name: 'created_at' }) createdAt!: Date;

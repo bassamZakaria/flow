@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Upload } from 'lucide-react';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
+import { Icon } from '@/ui/atoms';
+import { Card, Button } from '@/ui/primitives';
 import { importApi, ImportResult } from '@/core/api/endpoints/import.api';
 import { PageHeader } from '@/ui/layouts/page-header';
 
@@ -62,7 +61,7 @@ export function ImportPage() {
         <div className="flex items-center justify-center rounded-md border border-dashed border-slate-300 bg-slate-50 p-10 text-center dark:border-slate-600 dark:bg-slate-700/50">
           <div>
             <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-600 dark:text-slate-400">
-              <Upload size={22} />
+              <Icon name="Upload" size={22} />
             </div>
             <div className="text-sm font-medium text-slate-900 dark:text-white">Select a file</div>
             <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">

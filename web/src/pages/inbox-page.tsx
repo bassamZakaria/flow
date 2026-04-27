@@ -1,16 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Activity,
-  AlarmClock,
-  AtSign,
-  Bell,
-  CheckCircle2,
-  Coffee,
-  Eye,
-  MessageSquare,
-  UserPlus,
-} from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -18,10 +8,8 @@ import {
   useUnreadCount,
 } from '@/core/hooks/use-notifications';
 import type { Notification, NotificationType } from '@/core/api/endpoints/notifications.api';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { Button } from '@/ui/primitives/button';
+import { Avatar, Button, PageSpinner } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/components/shared/spinner';
 
 const TABS: Array<{ id: 'all' | 'mentions' | 'assigned' | 'watching' | 'reminders'; label: string; type?: NotificationType }> = [
   { id: 'all', label: 'All' },
@@ -33,14 +21,14 @@ const TABS: Array<{ id: 'all' | 'mentions' | 'assigned' | 'watching' | 'reminder
 
 function typeIcon(type: NotificationType) {
   switch (type) {
-    case 'MENTION': return <AtSign size={14} className="text-brand-500" />;
-    case 'COMMENT_ON_WATCHED': return <MessageSquare size={14} className="text-amber-500" />;
-    case 'ASSIGNED_TO_ME': return <UserPlus size={14} className="text-purple-500" />;
-    case 'STATUS_CHANGED_ON_WATCHED': return <CheckCircle2 size={14} className="text-green-500" />;
-    case 'WATCHER_ADDED': return <Eye size={14} className="text-slate-500 dark:text-slate-400" />;
-    case 'TASK_REMINDER': return <AlarmClock size={14} className="text-rose-500" />;
-    case 'TIMER_POMODORO_BREAK': return <Coffee size={14} className="text-orange-500" />;
-    default: return <Activity size={14} className="text-slate-400 dark:text-slate-500" />;
+    case 'MENTION': return <Icon name="AtSign" size="sm" className="text-brand-500" />;
+    case 'COMMENT_ON_WATCHED': return <Icon name="MessageSquare" size="sm" className="text-amber-500" />;
+    case 'ASSIGNED_TO_ME': return <Icon name="UserPlus" size="sm" className="text-purple-500" />;
+    case 'STATUS_CHANGED_ON_WATCHED': return <Icon name="CheckCircle2" size="sm" className="text-green-500" />;
+    case 'WATCHER_ADDED': return <Icon name="Eye" size="sm" className="text-slate-500 dark:text-slate-400" />;
+    case 'TASK_REMINDER': return <Icon name="AlarmClock" size="sm" className="text-rose-500" />;
+    case 'TIMER_POMODORO_BREAK': return <Icon name="Coffee" size="sm" className="text-orange-500" />;
+    default: return <Icon name="Activity" size="sm" className="text-slate-400 dark:text-slate-500" />;
   }
 }
 
@@ -181,7 +169,7 @@ export function InboxPage() {
         <PageSpinner label="Loading inbox…" />
       ) : rows.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 py-20 text-slate-400 dark:text-slate-500">
-          <Bell size={28} />
+          <Icon name="Bell" size={28} />
           <p className="text-sm">You're all caught up.</p>
         </div>
       ) : (

@@ -2,14 +2,9 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Plane, Plus } from 'lucide-react';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Select, Textarea } from '@/ui/primitives/input';
-import { Skeleton } from '@/ui/components/shared/skeleton';
-import { EmptyState } from '@/ui/components/shared/empty-state';
-import { Dialog } from '@/ui/primitives/dialog';
-import { VacationRequestForm } from '@/ui/components/hr/vacation-request-form';
-import { VacationRequestRow } from '@/ui/components/hr/vacation-request-row';
+import { Card, Button, Select, Textarea, Skeleton, EmptyState, Dialog } from '@/ui/primitives';
+import { VacationRequestForm } from '@/ui/composites/hr/vacation-request-form';
+import { VacationRequestRow } from '@/ui/composites/hr/vacation-request-row';
 import {
   useApproveVacation,
   useCancelVacationRequest,

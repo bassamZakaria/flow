@@ -26,13 +26,8 @@ import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useTimesheetWeekly, useDeleteTimeEntry, useCreateManualEntry } from '@/core/hooks/use-timer';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
-import { Card } from '@/ui/primitives/card';
-import { Button } from '@/ui/primitives/button';
-import { Dialog } from '@/ui/primitives/dialog';
-import { Select, Textarea } from '@/ui/primitives/input';
-import { Avatar } from '@/ui/components/shared/avatar';
-import { Skeleton } from '@/ui/components/shared/skeleton';
-import { DateField, FieldRow } from '@/ui/components/shared/form-fields';
+import { Card, Button, Dialog, Select, Textarea, Avatar, Skeleton } from '@/ui/primitives';
+import { DateField, FieldRow } from '@/ui/composites/shared/form-fields';
 import { formatDuration } from '@/core/utils/formatters';
 import { TimeEntry, User } from '@/core/types/domain';
 

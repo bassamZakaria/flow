@@ -30,10 +30,10 @@ export class TimeEntry extends BaseUuidEntity {
   @Column({ type: 'varchar', length: 500, nullable: true })
   description?: string | null;
 
-  @Column({ type: 'datetime' })
+  @Column({ type: 'timestamp' })
   startTime!: Date;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   endTime?: Date | null;
 
   @Column({ type: 'int', nullable: true })

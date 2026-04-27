@@ -241,10 +241,17 @@ export class ProjectsService {
    * Must be called inside a transaction (the manager handles row locking).
    */
   async reserveNextTaskNumber(projectId: number, manager: { query: (sql: string, params?: unknown[]) => Promise<unknown> }): Promise<number> {
-    // SQLite does not support SELECT FOR UPDATE, but TypeORM transactions
-    // serialize writes per-connection. This is good enough for MVP.
-    await manager.query('UPDATE project SET task_sequence = task_sequence + 1 WHERE id = ?', [projectId]);
-    const row = (await manager.query('SELECT task_sequence AS n FROM project WHERE id = ?', [projectId])) as Array<{ n: number }>;
-    return row[0]?.n ?? 1;
+    // Postgres `UPDATE … RETURNING` is atomic per row, so we don't need a
+    // separate SELECT and there's no race even under concurrent callers. The
+    // TypeORM manager.query()` returns `[rows, rowCount]` for RETURNING queries —
+    // normalise both shapes.
+    const result = (await manager.query(
+      'UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $1 RETURNING task_sequence AS n',
+      [projectId],
+    )) as unknown;
+    const rows = Array.isArray(result) && Array.isArray(result[0])
+      ? (result[0] as Array<{ n: number }>)
+      : (result as Array<{ n: number }>);
+    return rows[0]?.n ?? 1;
   }
 }

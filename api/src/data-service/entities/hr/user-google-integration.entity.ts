@@ -18,7 +18,7 @@ export class UserGoogleIntegration extends BaseUuidEntity {
   @Column({ type: 'varchar', length: 500, nullable: true })
   scope?: string | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   expiresAt?: Date | null;
 
   @Column({ type: 'varchar', length: 320, nullable: true })

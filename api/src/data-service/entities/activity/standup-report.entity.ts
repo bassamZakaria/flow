@@ -21,7 +21,7 @@ export class StandupReport extends BaseUuidEntity {
   @Column({ type: 'varchar', length: 10 })
   reportDate!: string; // YYYY-MM-DD
 
-  @Column({ type: 'datetime' })
+  @Column({ type: 'timestamp' })
   generatedAt!: Date;
 
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })

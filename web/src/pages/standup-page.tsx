@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CalendarClock } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import {
   useStandupGenerate,
@@ -22,21 +22,20 @@ import {
   toSlackMarkdown,
 } from '@/core/utils/standup';
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/components/shared/spinner';
-import { SkeletonCard } from '@/ui/components/shared/skeleton';
-import { useToast } from '@/ui/components/shared/toast';
-import { StandupCommandBar } from '@/ui/components/standup/command-bar';
-import { StandupKpiStrip } from '@/ui/components/standup/kpi-strip';
-import { StandupHistoryDrawer } from '@/ui/components/standup/history-drawer';
-import { StandupActionItems } from '@/ui/components/standup/action-items';
-import { StandupSquadSection } from '@/ui/components/standup/squad-section';
-import { StandupThresholdSection } from '@/ui/components/standup/threshold-section';
-import { StandupAsksSection } from '@/ui/components/standup/asks-section';
-import { TeamView } from '@/ui/components/standup/views/team-view';
-import { FocusView } from '@/ui/components/standup/views/focus-view';
-import { BlockersView } from '@/ui/components/standup/views/blockers-view';
-import { TimelineView } from '@/ui/components/standup/views/timeline-view';
-import { CompareView } from '@/ui/components/standup/views/compare-view';
+import { PageSpinner, SkeletonCard } from '@/ui/primitives';
+import { useToast } from '@/ui/composites/shared/toast';
+import { StandupCommandBar } from '@/ui/composites/standup/command-bar';
+import { StandupKpiStrip } from '@/ui/composites/standup/kpi-strip';
+import { StandupHistoryDrawer } from '@/ui/composites/standup/history-drawer';
+import { StandupActionItems } from '@/ui/composites/standup/action-items';
+import { StandupSquadSection } from '@/ui/composites/standup/squad-section';
+import { StandupThresholdSection } from '@/ui/composites/standup/threshold-section';
+import { StandupAsksSection } from '@/ui/composites/standup/asks-section';
+import { TeamView } from '@/ui/composites/standup/views/team-view';
+import { FocusView } from '@/ui/composites/standup/views/focus-view';
+import { BlockersView } from '@/ui/composites/standup/views/blockers-view';
+import { TimelineView } from '@/ui/composites/standup/views/timeline-view';
+import { CompareView } from '@/ui/composites/standup/views/compare-view';
 
 export function StandupPage() {
   const { workspace: ws } = useCurrentWorkspace();
@@ -145,7 +144,7 @@ export function StandupPage() {
         breadcrumbs={[{ label: 'Daily Standup' }]}
         subtitle={
           <span className="inline-flex items-center gap-1.5">
-            <CalendarClock size={13} /> {dateLabel}
+            <Icon name="CalendarClock" size={13} /> {dateLabel}
           </span>
         }
       />

@@ -80,23 +80,22 @@ export class Task extends BaseDeletableEntity {
   @Column({ name: 'project_list_id', type: 'int', nullable: true })
   projectListId?: number | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   dueDate?: Date | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   originalDueDate?: Date | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   startDate?: Date | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   originalStartDate?: Date | null;
 
   @Column({ type: 'int', default: 0 })
   estimatedTotalMinutes!: number;
 
-  // Fractional indexing — see docs/architecture.md §11.
-  // SQLite stores this as REAL (double), Postgres as decimal.
+  // Fractional indexing — see docs/architecture.md §11. Postgres `double precision`.
   @Column({ type: 'float', default: 0 })
   position!: number;
 
@@ -128,6 +127,6 @@ export class Task extends BaseDeletableEntity {
   @Column({ type: 'varchar', length: 64, nullable: true })
   deployedVersion?: string | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   deployedAt?: Date | null;
 }

@@ -109,14 +109,27 @@ describe('Notifications', () => {
       assigneeUuid: alice.uuid,
     });
 
-    // Task-level assignee is derived from lifecycle. Change the first step with an assignee to Bob.
+    // Task-level assignee is derived from the active lifecycle step (or, if no
+    // step is Active, the first non-Done/Skipped step in position order).
+    // Change THAT step so the sync flips task.assigneeId — Postgres does not
+    // guarantee row order on an unordered `findOne`, so we sort explicitly.
     const { DataSource } = await import('typeorm');
     const ds = app.get(DataSource);
     const { TaskLifecycleStep } = await import('@/data-service/entities/task/task-lifecycle-step.entity');
-    const step = await ds.getRepository(TaskLifecycleStep).findOne({
+    const { LifecycleStepStatus } = await import('@/common/enums/domain.enums');
+    const aliceSteps = await ds.getRepository(TaskLifecycleStep).find({
       where: { taskId: task.id, assigneeId: alice.id as any },
+      order: { position: 'ASC' },
     });
-    await tasks.updateLifecycleStep(step!.uuid, { assigneeUuid: bob.uuid });
+    const activeStep =
+      aliceSteps.find((s) => s.status === LifecycleStepStatus.Active) ??
+      aliceSteps.find(
+        (s) =>
+          s.status !== LifecycleStepStatus.Done &&
+          s.status !== LifecycleStepStatus.Skipped,
+      ) ??
+      aliceSteps[0];
+    await tasks.updateLifecycleStep(activeStep!.uuid, { assigneeUuid: bob.uuid });
 
     const bobList = await notifications.listForUser(bob.uuid, { page: 1, pageSize: 50, skip: 0, take: 50 });
     expect(bobList.items.length).toBe(1);

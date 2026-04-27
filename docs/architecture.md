@@ -16,7 +16,7 @@ Live technical spec. Historical phase logs and the endpoint catalog have been re
 ```
 
 - **Package manager**: npm workspaces
-- **Database**: SQLite (file-based) for dev; swap to PostgreSQL via one config line
+- **Database**: PostgreSQL (single dialect, dev → prod). SQLite is no longer supported.
 - **Deployment**: Railway (free tier)
 
 ---
@@ -27,7 +27,7 @@ Live technical spec. Historical phase logs and the endpoint catalog have been re
 | Concern | Choice |
 |---------|--------|
 | Framework | NestJS 11 |
-| ORM | TypeORM 0.3 + SQLite (dev) / PostgreSQL (prod) |
+| ORM | TypeORM 0.3 + PostgreSQL |
 | Validation | class-validator + class-transformer |
 | Request context | nestjs-cls |
 | Docs | Swagger/OpenAPI |
@@ -354,7 +354,7 @@ web/src/
 - **Optimistic updates**: React Query `onMutate` with rollback on error.
 - **Time tracking**: server-side timer state (`end_time IS NULL`), client tick via `setInterval`.
 - **File attachments**: Multer → local `./uploads/`, swappable to S3.
-- **Search**: SQLite `LIKE` for MVP, Postgres full-text later.
+- **Search**: Postgres `ILIKE` for MVP; full-text via `tsvector` later.
 - **Real-time**: none; TanStack Query refetch + optimistic updates.
 
 ---
@@ -418,8 +418,8 @@ All exceptions logged via the `logger/` module with a correlation ID from `nestj
 NODE_ENV=development
 PORT=4000
 API_PREFIX=/api/v1
-DATABASE_TYPE=sqlite                 # sqlite | postgres
-DATABASE_URL=./data/flow.sqlite
+# Postgres only (DATABASE_TYPE removed). Set DATABASE_URL.
+DATABASE_URL=postgres://flow:flow@localhost:5432/flow
 DATABASE_SYNC=false                  # NEVER true in prod — use migrations
 DATABASE_LOGGING=false
 SEED_ON_STARTUP=true                 # dev only
@@ -490,8 +490,8 @@ Pragmatic pyramid — test paths likely to regress or hard to reason about.
 | Layer | Tool | Scope |
 |---|---|---|
 | Unit (backend) | Jest | Services, mappers, state-derivation utilities |
-| Integration (backend) | Jest + SQLite `:memory:` | Controllers → services → real repos |
-| E2E (backend) | Jest + supertest | Full HTTP pipeline with SQLite `:memory:` |
+| Integration (backend) | Jest + Postgres (`flow_test` DB) | Controllers → services → real repos |
+| E2E (backend) | Jest + supertest | Full HTTP pipeline against the `flow_test` Postgres DB |
 | Unit (frontend) | Vitest + React Testing Library | Pure components and hooks with mocked API |
 | E2E (frontend) | Cypress | Critical user flows |
 
@@ -540,7 +540,7 @@ Re-run on: task added/removed, estimate changed, dependency changed, capacity ch
 |---|---|
 | Real-time updates (WebSockets/SSE) | Deferred — refetch + optimistic updates are enough |
 | Email notifications | Deferred |
-| Full-text search & filter DSL | SQLite `LIKE` is sufficient for current volumes |
+| Full-text search & filter DSL | Postgres `ILIKE` is sufficient for current volumes |
 | Multi-tenancy hardening | One workspace is fine for internal use |
 | S3 / cloud storage for attachments | Local `./uploads/` with size cap |
 | Custom fields | Fixed schema for now |
@@ -556,7 +556,7 @@ Requests that touch anything in this table should be called out and deferred unt
 
 Run after any Phase-complete merge to `main`:
 
-1. `npm run api:dev` → NestJS starts with SQLite, Swagger at `/api/docs`.
+1. `npm run api:dev` → NestJS starts against Postgres, Swagger at `/api/docs`.
 2. `GET /api/v1/health` returns green.
 3. Create workspace → create project → default board auto-created with 4 columns.
 4. Create tasks → 2 phases + all steps auto-created → Kanban loads → drag between columns → single-row `position` update.
