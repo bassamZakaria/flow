@@ -265,7 +265,7 @@ export class WorkflowVersionsService {
     return this.versions.save(v!);
   }
 
-  private toValidationVersion(tree: VersionTree): ValidationVersion {
+  toValidationVersion(tree: VersionTree): ValidationVersion {
     const stepIdToUuid = new Map(tree.steps.map(s => [s.id, s.uuid]));
     const phaseIdToUuid = new Map(tree.phases.map(p => [p.id, p.uuid]));
     return {

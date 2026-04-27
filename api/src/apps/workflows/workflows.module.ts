@@ -9,20 +9,24 @@ import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-de
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { WorkflowsController } from './workflows.controller';
+import { WorkflowVersionsController } from './workflow-versions.controller';
+import { WorkflowMigrationController } from './workflow-migration.controller';
 import { WorkflowsService } from './workflows.service';
 import { WorkflowValidatorService } from './workflow-validator.service';
 import { WorkflowAssignmentsService } from './workflow-assignments.service';
 import { WorkflowVersionsService } from './workflow-versions.service';
+import { WorkflowMigrationService } from './workflow-migration.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([
     Workflow, WorkflowVersion, WorkflowPhase, WorkflowStep,
     WorkflowTransition, WorkflowDependency, WorkflowAssignment,
-    Project, Task,
+    Project, Task, TaskLifecycleStep,
   ])],
-  controllers: [WorkflowsController],
-  providers: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService, WorkflowVersionsService],
-  exports: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService, WorkflowVersionsService],
+  controllers: [WorkflowsController, WorkflowVersionsController, WorkflowMigrationController],
+  providers: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService, WorkflowVersionsService, WorkflowMigrationService],
+  exports: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService, WorkflowVersionsService, WorkflowMigrationService],
 })
 export class WorkflowsModule {}
