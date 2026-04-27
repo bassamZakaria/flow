@@ -4,17 +4,33 @@ import { Badge } from '@/ui/primitives/badge';
 import { Icon } from '@/ui/atoms/icon';
 import type { Workflow, WorkflowVersion } from '@/core/types/workflow';
 import { WorkflowVersionStatus } from '@/core/types/workflow';
+import { SaveStatePill } from './save-state-pill';
 
 interface Props {
   workflow: Workflow;
   version: WorkflowVersion;
   isSaving: boolean;
+  dirty: boolean;
+  lastSavedAt: number | null;
+  saveError: Error | null;
+  onSaveNow: () => void;
   onPublish: () => void;
   onCreateDraft?: () => void;
   isCreatingDraft?: boolean;
 }
 
-export function WorkflowEditorHeader({ workflow, version, isSaving, onPublish, onCreateDraft, isCreatingDraft }: Props) {
+export function WorkflowEditorHeader({
+  workflow,
+  version,
+  isSaving,
+  dirty,
+  lastSavedAt,
+  saveError,
+  onSaveNow,
+  onPublish,
+  onCreateDraft,
+  isCreatingDraft,
+}: Props) {
   const isPublished = version.status === WorkflowVersionStatus.Published;
   const isDraft = version.status === WorkflowVersionStatus.Draft;
 
@@ -37,16 +53,25 @@ export function WorkflowEditorHeader({ workflow, version, isSaving, onPublish, o
       >
         v{version.versionNumber} · {isDraft ? 'Draft' : isPublished ? 'Published' : 'Archived'}
       </Badge>
-      {!isPublished && (
-        <span className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
-          {isSaving ? 'Saving…' : 'Saved'}
-        </span>
-      )}
-      <div className="ml-auto shrink-0">
-        {isDraft && <Button onClick={onPublish}>Publish</Button>}
+
+      <SaveStatePill
+        isSaving={isSaving}
+        dirty={dirty}
+        lastSavedAt={lastSavedAt}
+        saveError={saveError}
+        onSaveNow={onSaveNow}
+        readOnly={isPublished}
+      />
+
+      <div className="ml-auto flex shrink-0 items-center gap-2">
+        {isDraft && (
+          <Button onClick={onPublish} disabled={dirty || isSaving} title={dirty ? 'Save before publishing' : undefined}>
+            <Icon name="Send" size="xs" /> Publish
+          </Button>
+        )}
         {isPublished && (
           <Button variant="secondary" onClick={onCreateDraft} disabled={isCreatingDraft} className="whitespace-nowrap">
-            Edit
+            <Icon name="Pencil" size="xs" /> Edit
           </Button>
         )}
       </div>

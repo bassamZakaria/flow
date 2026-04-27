@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import type { WorkflowVersionTree, ValidationReport } from '@/core/types/workflow';
@@ -15,7 +15,13 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
 
   const [draft, setDraft] = useState<WorkflowVersionTree | null>(null);
   const [dirty, setDirty] = useState(false);
-  useEffect(() => { if (tree.data) setDraft(tree.data); }, [tree.data]);
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (tree.data) {
+      setDraft(tree.data);
+      setLastSavedAt(Date.now());
+    }
+  }, [tree.data]);
 
   const save = useMutation({
     mutationFn: (next: WorkflowVersionTree) =>
@@ -29,10 +35,12 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
       qc.setQueryData(queryKey, saved);
       setDraft(saved);
       setDirty(false);
+      setLastSavedAt(Date.now());
     },
   });
 
   const timer = useRef<number | null>(null);
+  const pendingDraftRef = useRef<WorkflowVersionTree | null>(null);
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
   useEffect(() => {
     if (!dirty) return;
@@ -40,12 +48,33 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
+
   function update(next: WorkflowVersionTree) {
     setDraft(next);
     setDirty(true);
+    pendingDraftRef.current = next;
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => save.mutate(next), 1000);
   }
+
+  const saveNow = useCallback(() => {
+    const pending = pendingDraftRef.current;
+    if (!pending || !dirty) return;
+    if (timer.current) window.clearTimeout(timer.current);
+    save.mutate(pending);
+  }, [dirty, save]);
+
+  // ⌘S / Ctrl+S triggers a manual save
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveNow();
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saveNow]);
 
   const validate = useQuery({
     queryKey: ['workflow-version-validate', versionUuid],
@@ -58,8 +87,11 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
     isLoading: tree.isLoading,
     error: tree.error,
     update,
+    saveNow,
     dirty,
     isSaving: save.isPending,
+    saveError: save.error as Error | null,
+    lastSavedAt,
     validation: validate.data as ValidationReport | undefined,
   };
 }

@@ -57,11 +57,30 @@ interface StepNodeData extends Record<string, unknown> {
   hasError: boolean;
   readOnly: boolean;
   onDelete: (uuid: string) => void;
+  onRename: (uuid: string, name: string) => void;
 }
 
 function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
-  const { step, phase, hasError, readOnly, onDelete } = data;
+  const { step, phase, hasError, readOnly, onDelete, onRename } = data;
   const phaseColor = phase?.color ?? '#6366F1';
+  const [editing, setEditing] = useState(false);
+  const [draftName, setDraftName] = useState(step.name);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [editing]);
+
+  function commit() {
+    const trimmed = draftName.trim();
+    if (trimmed && trimmed !== step.name) onRename(step.uuid, trimmed);
+    else setDraftName(step.name);
+    setEditing(false);
+  }
+
   return (
     <div
       className={clsx(
@@ -70,6 +89,12 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
         selected && 'shadow-md',
       )}
       style={{ borderColor: phaseColor }}
+      onDoubleClick={(e) => {
+        if (readOnly) return;
+        e.stopPropagation();
+        setDraftName(step.name);
+        setEditing(true);
+      }}
     >
       <Handle type="target" position={Position.Top} style={{ background: phaseColor, width: 8, height: 8 }} />
       {phase && (
@@ -81,8 +106,23 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
         </span>
       )}
       <div className="flex items-center gap-2">
-        <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">{step.name}</span>
-        {!readOnly && (
+        {editing ? (
+          <input
+            ref={inputRef}
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            onBlur={commit}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); commit(); }
+              if (e.key === 'Escape') { e.preventDefault(); setDraftName(step.name); setEditing(false); }
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full rounded border border-brand-300 bg-white px-1 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-brand-700 dark:bg-slate-700 dark:text-white"
+          />
+        ) : (
+          <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">{step.name}</span>
+        )}
+        {!readOnly && !editing && (
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onDelete(step.uuid); }}
@@ -142,6 +182,17 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         steps: tree.steps.filter(s => s.uuid !== stepUuid),
         transitions: tree.transitions.filter(t => t.fromStepUuid !== stepUuid && t.toStepUuid !== stepUuid),
         dependencies: tree.dependencies.filter(d => d.blockerStepUuid !== stepUuid && d.blockedStepUuid !== stepUuid),
+      });
+    },
+    [readOnly, tree, onChange],
+  );
+
+  const handleRenameStep = useCallback(
+    (stepUuid: string, name: string) => {
+      if (readOnly) return;
+      onChange({
+        ...tree,
+        steps: tree.steps.map(s => s.uuid === stepUuid ? { ...s, name } : s),
       });
     },
     [readOnly, tree, onChange],
@@ -227,6 +278,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         hasError: errorStepUuids.has(s.uuid),
         readOnly,
         onDelete: handleDeleteStep,
+        onRename: handleRenameStep,
       },
       draggable: !readOnly,
       selectable: true,
@@ -332,6 +384,40 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     },
     [readOnly, tree, onChange],
   );
+
+  // Empty state — no steps yet
+  if (tree.steps.length === 0) {
+    return (
+      <div className="relative flex h-full w-full items-center justify-center">
+        <div className="flex max-w-md flex-col items-center gap-4 rounded-xl border-2 border-dashed border-slate-300 bg-white p-8 text-center dark:border-slate-700 dark:bg-slate-800">
+          <div className="rounded-full bg-brand-100 p-3 dark:bg-brand-900/30">
+            <Icon name="Workflow" size="xl" className="text-brand-600 dark:text-brand-400" />
+          </div>
+          <div>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">No steps yet</h3>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Add your first step to start building this workflow. Pick a phase and we&rsquo;ll drop a step on the canvas.
+            </p>
+          </div>
+          {!readOnly && tree.phases.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {[...tree.phases].sort((a, b) => a.position - b.position).slice(0, 4).map(phase => (
+                <button
+                  key={phase.uuid}
+                  type="button"
+                  onClick={() => handleAddStep(phase.uuid)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700"
+                >
+                  <span className="h-2 w-2 rounded-full" style={{ background: phase.color }} aria-hidden />
+                  <Icon name="Plus" size="xs" /> {phase.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative h-full w-full">
