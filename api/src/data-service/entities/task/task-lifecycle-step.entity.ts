@@ -1,8 +1,9 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseUuidEntity } from '../base-uuid.entity';
-import { LifecycleStepKey, LifecycleStepStatus, PhaseType } from '@/common/enums/domain.enums';
+import { LifecycleStepStatus } from '@/common/enums/domain.enums';
 import { Task } from './task.entity';
 import { User } from '../user/user.entity';
+import { WorkflowStep } from '../workflow/workflow-step.entity';
 
 @Entity('task_lifecycle_step')
 export class TaskLifecycleStep extends BaseUuidEntity {
@@ -14,11 +15,13 @@ export class TaskLifecycleStep extends BaseUuidEntity {
   @Column({ name: 'task_id', type: 'int' })
   taskId!: number;
 
-  @Column({ type: 'varchar', length: 40 })
-  stepKey!: LifecycleStepKey;
+  @ManyToOne(() => WorkflowStep, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'workflow_step_id' })
+  workflowStep!: WorkflowStep;
 
-  @Column({ type: 'varchar', length: 16, default: PhaseType.Design })
-  phaseType!: PhaseType;
+  @Index()
+  @Column({ name: 'workflow_step_id', type: 'int' })
+  workflowStepId!: number;
 
   @Column({ type: 'int', default: 1 })
   attemptNumber!: number;
