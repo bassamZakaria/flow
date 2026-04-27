@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -27,15 +27,13 @@ import {
   WorkflowTransitionKind,
   type WorkflowVersionTree,
   type WorkflowStep,
+  type WorkflowPhase,
   type ValidationReport,
 } from '@/core/types/workflow';
 import { Icon } from '@/ui/atoms/icon';
 
 const NODE_WIDTH = 200;
-const NODE_HEIGHT = 72;
-const SWIMLANE_PAD_X = 64;
-const SWIMLANE_PAD_TOP = 56;
-const SWIMLANE_PAD_BOTTOM = 32;
+const NODE_HEIGHT = 84;
 
 const BEHAVIOR_LABEL: Record<WorkflowStepBehavior, string> = {
   [WorkflowStepBehavior.Plain]: 'Plain',
@@ -55,14 +53,15 @@ const BEHAVIOR_TONE: Record<WorkflowStepBehavior, string> = {
 
 interface StepNodeData extends Record<string, unknown> {
   step: WorkflowStep;
-  phaseColor: string;
+  phase: WorkflowPhase | undefined;
   hasError: boolean;
   readOnly: boolean;
   onDelete: (uuid: string) => void;
 }
 
 function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
-  const { step, phaseColor, hasError, readOnly, onDelete } = data;
+  const { step, phase, hasError, readOnly, onDelete } = data;
+  const phaseColor = phase?.color ?? '#6366F1';
   return (
     <div
       className={clsx(
@@ -73,8 +72,15 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
       style={{ borderColor: phaseColor }}
     >
       <Handle type="target" position={Position.Top} style={{ background: phaseColor, width: 8, height: 8 }} />
+      {phase && (
+        <span
+          className="text-[9px] font-bold uppercase tracking-[0.1em]"
+          style={{ color: phaseColor }}
+        >
+          {phase.name}
+        </span>
+      )}
       <div className="flex items-center gap-2">
-        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: phaseColor }} aria-hidden />
         <span className="truncate text-xs font-semibold text-slate-900 dark:text-white">{step.name}</span>
         {!readOnly && (
           <button
@@ -87,28 +93,20 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
           </button>
         )}
       </div>
-      <span className={clsx('inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[10px] font-medium', BEHAVIOR_TONE[step.behaviorKind])}>
-        {BEHAVIOR_LABEL[step.behaviorKind]}
-      </span>
-      {step.defaultAssigneeRole && (
-        <span className="truncate text-[10px] text-slate-500 dark:text-slate-400">{step.defaultAssigneeRole}</span>
-      )}
+      <div className="flex items-center gap-2">
+        <span className={clsx('inline-flex w-fit items-center rounded px-1.5 py-0.5 text-[10px] font-medium', BEHAVIOR_TONE[step.behaviorKind])}>
+          {BEHAVIOR_LABEL[step.behaviorKind]}
+        </span>
+        {step.defaultAssigneeRole && (
+          <span className="truncate text-[10px] text-slate-500 dark:text-slate-400">{step.defaultAssigneeRole}</span>
+        )}
+      </div>
       <Handle type="source" position={Position.Bottom} style={{ background: phaseColor, width: 8, height: 8 }} />
     </div>
   );
 }
 
 const NODE_TYPES = { step: StepNode };
-
-interface SwimlaneRect {
-  uuid: string;
-  name: string;
-  color: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
 
 interface Props {
   tree: WorkflowVersionTree;
@@ -129,6 +127,7 @@ export function WorkflowFlowChart(props: Props) {
 function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: Props) {
   const { fitView } = useReactFlow();
   const didInitialLayoutRef = useRef(false);
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
 
   const errorStepUuids = useMemo(
     () => new Set((validation?.errors ?? []).map(e => e.stepUuid).filter(Boolean) as string[]),
@@ -148,14 +147,18 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     [readOnly, tree, onChange],
   );
 
-  // First-time auto-layout via dagre into per-phase swimlanes (TB).
+  const phaseByUuid = useMemo(
+    () => new Map(tree.phases.map(p => [p.uuid, p])),
+    [tree.phases],
+  );
+
+  // First-time auto-layout into per-phase columns. Runs once when steps lack canvas positions.
   useEffect(() => {
     if (didInitialLayoutRef.current) return;
     if (tree.steps.length === 0) { didInitialLayoutRef.current = true; return; }
     const missing = tree.steps.some(s => s.canvasX == null || s.canvasY == null);
     if (!missing) { didInitialLayoutRef.current = true; return; }
 
-    // Group steps by phase and lay out each phase as a column.
     const orderedPhases = [...tree.phases].sort((a, b) => a.position - b.position);
     const stepsByPhase = new Map<string, WorkflowStep[]>();
     for (const phase of orderedPhases) stepsByPhase.set(phase.uuid, []);
@@ -167,15 +170,15 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       stepsByPhase.get(phaseUuid)!.sort((a, b) => a.position - b.position);
     }
 
-    const colWidth = NODE_WIDTH + SWIMLANE_PAD_X;
+    const colWidth = NODE_WIDTH + 64;
     const updates = new Map<string, { canvasX: number; canvasY: number }>();
     orderedPhases.forEach((phase, colIdx) => {
-      const colX = colIdx * colWidth + SWIMLANE_PAD_X / 2;
+      const colX = colIdx * colWidth + 32;
       const phaseSteps = stepsByPhase.get(phase.uuid) ?? [];
       phaseSteps.forEach((step, rowIdx) => {
         updates.set(step.uuid, {
           canvasX: colX,
-          canvasY: SWIMLANE_PAD_TOP + rowIdx * (NODE_HEIGHT + 24),
+          canvasY: 32 + rowIdx * (NODE_HEIGHT + 24),
         });
       });
     });
@@ -213,39 +216,6 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     setTimeout(() => fitView({ padding: 0.2, duration: 250 }), 50);
   }, [readOnly, tree, onChange, fitView]);
 
-  // Compute swimlane bounding boxes from current step positions.
-  const swimlanes = useMemo<SwimlaneRect[]>(() => {
-    return [...tree.phases]
-      .sort((a, b) => a.position - b.position)
-      .map(phase => {
-        const phaseSteps = tree.steps.filter(s => s.phaseUuid === phase.uuid);
-        if (phaseSteps.length === 0) {
-          return { uuid: phase.uuid, name: phase.name, color: phase.color, x: 0, y: 0, width: 0, height: 0 };
-        }
-        const xs = phaseSteps.map(s => s.canvasX ?? 0);
-        const ys = phaseSteps.map(s => s.canvasY ?? 0);
-        const minX = Math.min(...xs);
-        const minY = Math.min(...ys);
-        const maxX = Math.max(...xs) + NODE_WIDTH;
-        const maxY = Math.max(...ys) + NODE_HEIGHT;
-        return {
-          uuid: phase.uuid,
-          name: phase.name,
-          color: phase.color,
-          x: minX - SWIMLANE_PAD_X / 2,
-          y: minY - SWIMLANE_PAD_TOP,
-          width: maxX - minX + SWIMLANE_PAD_X,
-          height: maxY - minY + SWIMLANE_PAD_TOP + SWIMLANE_PAD_BOTTOM,
-        };
-      })
-      .filter(r => r.width > 0);
-  }, [tree.phases, tree.steps]);
-
-  const phaseColorByUuid = useMemo(
-    () => new Map(tree.phases.map(p => [p.uuid, p.color])),
-    [tree.phases],
-  );
-
   const nodes = useMemo<Node<StepNodeData>[]>(
     () => tree.steps.map(s => ({
       id: s.uuid,
@@ -253,7 +223,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       position: { x: s.canvasX ?? 0, y: s.canvasY ?? 0 },
       data: {
         step: s,
-        phaseColor: phaseColorByUuid.get(s.phaseUuid) ?? '#6366F1',
+        phase: phaseByUuid.get(s.phaseUuid),
         hasError: errorStepUuids.has(s.uuid),
         readOnly,
         onDelete: handleDeleteStep,
@@ -261,7 +231,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       draggable: !readOnly,
       selectable: true,
     })),
-    [tree.steps, phaseColorByUuid, errorStepUuids, readOnly, handleDeleteStep],
+    [tree.steps, phaseByUuid, errorStepUuids, readOnly, handleDeleteStep],
   );
 
   const edges = useMemo<Edge[]>(
@@ -288,12 +258,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
 
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      if (readOnly) {
-        // Allow selection but suppress drag/remove changes.
-        const selectionOnly = changes.filter(c => c.type === 'select');
-        if (selectionOnly.length === 0) return;
-        return;
-      }
+      if (readOnly) return;
       const updated = applyNodeChanges(changes, nodes);
       const removed = changes.filter(c => c.type === 'remove').map(c => (c as { id: string }).id);
       const movedSteps = tree.steps.flatMap(s => {
@@ -307,23 +272,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       const dependenciesAfter = removed.length
         ? tree.dependencies.filter(d => !removed.includes(d.blockerStepUuid) && !removed.includes(d.blockedStepUuid))
         : tree.dependencies;
-      const movedStepsWithPhase = movedSteps.map(s => {
-        if (!s) return s;
-        const wasPositionChanged = changes.some(
-          (c) => c.type === 'position' && (c as { id: string }).id === s.uuid,
-        );
-        if (!wasPositionChanged) return s;
-        const cx = (s.canvasX ?? 0) + NODE_WIDTH / 2;
-        const cy = (s.canvasY ?? 0) + NODE_HEIGHT / 2;
-        const containingLane = swimlanes.find(
-          lane => cx >= lane.x && cx <= lane.x + lane.width && cy >= lane.y && cy <= lane.y + lane.height,
-        );
-        if (containingLane && containingLane.uuid !== s.phaseUuid) {
-          return { ...s, phaseUuid: containingLane.uuid };
-        }
-        return s;
-      });
-      onChange({ ...tree, steps: movedStepsWithPhase, transitions: transitionsAfter, dependencies: dependenciesAfter });
+      onChange({ ...tree, steps: movedSteps, transitions: transitionsAfter, dependencies: dependenciesAfter });
     },
     [readOnly, nodes, tree, onChange],
   );
@@ -365,7 +314,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       if (readOnly) return;
       const phaseSteps = tree.steps.filter(s => s.phaseUuid === phaseUuid);
       const baseX = phaseSteps[0]?.canvasX ?? 0;
-      const lastY = Math.max(SWIMLANE_PAD_TOP - (NODE_HEIGHT + 24), ...phaseSteps.map(s => s.canvasY ?? 0));
+      const lastY = Math.max(0, ...phaseSteps.map(s => s.canvasY ?? 0));
       const newStep: WorkflowStep = {
         uuid: crypto.randomUUID(),
         phaseUuid,
@@ -379,6 +328,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         canvasY: lastY + NODE_HEIGHT + 24,
       };
       onChange({ ...tree, steps: [...tree.steps, newStep] });
+      setAddMenuOpen(false);
     },
     [readOnly, tree, onChange],
   );
@@ -386,23 +336,58 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   return (
     <div className="relative h-full w-full">
       {/* Toolbar */}
-      <div className="absolute right-4 top-4 z-20 flex shrink-0 items-center gap-2 rounded-md border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-        <button
-          type="button"
-          onClick={() => fitView({ padding: 0.2, duration: 250 })}
-          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-        >
-          <Icon name="Maximize2" size="xs" /> Fit
-        </button>
+      <div className="absolute right-4 top-4 z-20 flex shrink-0 items-center gap-2">
         {!readOnly && (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setAddMenuOpen((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              <Icon name="Plus" size="xs" /> Add step
+            </button>
+            {addMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-1 min-w-[200px] overflow-hidden rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800"
+              >
+                <p className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                  Choose a phase
+                </p>
+                {[...tree.phases].sort((a, b) => a.position - b.position).map((phase) => (
+                  <button
+                    key={phase.uuid}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleAddStep(phase.uuid)}
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
+                    {phase.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-700 dark:bg-slate-800">
           <button
             type="button"
-            onClick={autoArrange}
+            onClick={() => fitView({ padding: 0.2, duration: 250 })}
             className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
           >
-            <Icon name="LayoutGrid" size="xs" /> Auto-arrange
+            <Icon name="Maximize2" size="xs" /> Fit
           </button>
-        )}
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={autoArrange}
+              className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
+            >
+              <Icon name="LayoutGrid" size="xs" /> Auto-arrange
+            </button>
+          )}
+        </div>
       </div>
 
       <ReactFlow
@@ -425,70 +410,10 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
           nodeStrokeWidth={3}
           pannable
           zoomable
-          nodeColor={(n) => phaseColorByUuid.get((n.data as StepNodeData).step.phaseUuid) ?? '#6366F1'}
+          nodeColor={(n) => phaseByUuid.get((n.data as StepNodeData).step.phaseUuid)?.color ?? '#6366F1'}
           className="!bg-white dark:!bg-slate-800"
         />
-
-        {/* Swimlane backgrounds (rendered as a single SVG behind nodes via a portal-style absolutely-positioned overlay) */}
-        <SwimlaneOverlay swimlanes={swimlanes} onAddStep={readOnly ? undefined : handleAddStep} />
       </ReactFlow>
-    </div>
-  );
-}
-
-/**
- * Renders translucent rectangles + phase header labels behind the React Flow nodes.
- * Uses ReactFlow's viewport coordinates so the lanes pan/zoom with the canvas.
- */
-function SwimlaneOverlay({
-  swimlanes,
-  onAddStep,
-}: {
-  swimlanes: SwimlaneRect[];
-  onAddStep?: (phaseUuid: string) => void;
-}) {
-  const { getViewport } = useReactFlow();
-  const viewport = getViewport();
-  return (
-    <div className="pointer-events-none absolute inset-0 z-0">
-      <svg className="h-full w-full" style={{ overflow: 'visible' }}>
-        <g transform={`translate(${viewport.x}, ${viewport.y}) scale(${viewport.zoom})`}>
-          {swimlanes.map(lane => (
-            <g key={lane.uuid}>
-              <rect
-                x={lane.x}
-                y={lane.y}
-                width={lane.width}
-                height={lane.height}
-                rx={12}
-                fill={`${lane.color}10`}
-                stroke={`${lane.color}40`}
-                strokeDasharray="6 4"
-                strokeWidth={1.5}
-              />
-              <foreignObject x={lane.x + 12} y={lane.y + 12} width={lane.width - 24} height={32}>
-                <div
-                  className="pointer-events-auto flex items-center gap-2"
-                  style={{ color: lane.color }}
-                >
-                  <span className="text-[11px] font-bold uppercase tracking-[0.1em]">{lane.name}</span>
-                  {onAddStep && (
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); onAddStep(lane.uuid); }}
-                      className="ml-auto inline-flex items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-medium shadow-sm transition hover:bg-white dark:bg-slate-800/70 dark:hover:bg-slate-700"
-                      style={{ color: lane.color }}
-                      aria-label={`Add step to ${lane.name}`}
-                    >
-                      <Icon name="Plus" size="xs" /> Step
-                    </button>
-                  )}
-                </div>
-              </foreignObject>
-            </g>
-          ))}
-        </g>
-      </svg>
     </div>
   );
 }

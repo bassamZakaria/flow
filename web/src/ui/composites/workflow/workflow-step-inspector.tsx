@@ -45,6 +45,15 @@ export function WorkflowStepInspector({ tree, stepUuid, onChange, onClose }: Pro
         </label>
 
         <label className="block text-sm">
+          <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Phase</span>
+          <Select value={step.phaseUuid} onChange={(e) => patch('phaseUuid', e.target.value)} aria-label="Step phase" className="w-full">
+            {[...tree.phases].sort((a, b) => a.position - b.position).map((phase) => (
+              <option key={phase.uuid} value={phase.uuid}>{phase.name}</option>
+            ))}
+          </Select>
+        </label>
+
+        <label className="block text-sm">
           <span className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Behavior</span>
           <Select value={step.behaviorKind} onChange={(e) => patch('behaviorKind', e.target.value as WorkflowStepBehavior)} aria-label="Step behavior" className="w-full">
             <option value={WorkflowStepBehavior.Plain}>Plain</option>
