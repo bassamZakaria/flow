@@ -1,7 +1,6 @@
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
 import { Icon } from '@/ui/atoms';
 import { useAuth } from '@/core/hooks/use-auth';
-import { useUsers } from '@/core/hooks/use-users';
 import { readFocusPref, usePomodoro } from '@/core/hooks/use-pomodoro';
 
 interface Props {
@@ -10,17 +9,9 @@ interface Props {
   onClickIntercept?: (e: React.MouseEvent) => void;
 }
 
-/**
- * Inline play/stop button for starting or stopping a time-tracking timer
- * scoped to a single task. Falls back to the first workspace user when no
- * authenticated user is present (mirrors HeaderTimer's behaviour) so the
- * button stays usable in dev/preview sessions.
- */
 export function InlineTimerButton({ taskUuid, size = 'sm', onClickIntercept }: Props) {
   const { user } = useAuth();
-  const authUuid = (user as { uuid?: string } | null)?.uuid;
-  const { data: usersData } = useUsers();
-  const userUuid = authUuid ?? usersData?.items?.[0]?.uuid;
+  const userUuid = user?.uuid;
   const { data: running } = useRunningTimer(userUuid);
   const start = useStartTimer();
   const stop = useStopTimer();

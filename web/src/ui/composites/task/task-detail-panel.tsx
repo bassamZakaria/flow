@@ -20,6 +20,7 @@ import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useTask, u
 import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
+import { useAuth } from '@/core/hooks/use-auth';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { SideSheet, Button, Select, Input } from '@/ui/primitives';
@@ -76,9 +77,10 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const updateTask = useUpdateTask();
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
-  const firstUser = users[0];
+  const { user: authUser } = useAuth();
+  const timerUserUuid = authUser?.uuid;
 
-  const { data: runningTimer } = useRunningTimer(firstUser?.uuid);
+  const { data: runningTimer } = useRunningTimer(timerUserUuid);
   const startTimer = useStartTimer();
   const stopTimer = useStopTimer();
   const isTimerForThisTask = runningTimer && task && runningTimer.taskId === task.id;
@@ -338,7 +340,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                   <TimerControl
                     taskId={task.id}
                     taskUuid={task.uuid}
-                    userUuid={firstUser?.uuid}
+                    userUuid={timerUserUuid}
                     runningTimer={isTimerForThisTask ? runningTimer! : null}
                     onStart={(params) => startTimer.mutate(params)}
                     onStop={(uuid) => stopTimer.mutate(uuid)}
@@ -363,7 +365,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                   <TimerControl
                     taskId={task.id}
                     taskUuid={task.uuid}
-                    userUuid={firstUser?.uuid}
+                    userUuid={timerUserUuid}
                     runningTimer={isTimerForThisTask ? runningTimer! : null}
                     onStart={(params) => startTimer.mutate(params)}
                     onStop={(uuid) => stopTimer.mutate(uuid)}

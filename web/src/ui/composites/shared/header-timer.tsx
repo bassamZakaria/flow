@@ -6,7 +6,6 @@ import { useAuth } from '@/core/hooks/use-auth';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
-import { useUsers } from '@/core/hooks/use-users';
 import {
   formatCountdown,
   POMODORO_DONE_EVENT,
@@ -28,9 +27,7 @@ function elapsedLabel(startIso: string): string {
 
 export function HeaderTimer() {
   const { user } = useAuth();
-  const authUuid = (user as { uuid?: string } | null)?.uuid;
-  const { data: usersData } = useUsers();
-  const userUuid = authUuid ?? usersData?.items?.[0]?.uuid;
+  const userUuid = user?.uuid;
   const { data: running } = useRunningTimer(userUuid);
   const stopTimer = useStopTimer();
   const pomodoro = usePomodoro();
@@ -124,14 +121,15 @@ export function HeaderTimer() {
     <div className="relative" ref={popoverRef}>
       <button
         onClick={() => setPopoverOpen((v) => !v)}
+        disabled={!userUuid}
         data-cy="header-timer-button"
-        className="flex items-center gap-1.5 rounded-md p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-        title="Track time"
-        aria-label="Track time"
+        className="flex items-center gap-1.5 rounded-md p-2 text-slate-500 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent dark:text-slate-400 dark:hover:bg-slate-800 dark:disabled:text-slate-600 dark:disabled:hover:bg-transparent"
+        title={userUuid ? 'Track time' : 'Sign in to track time'}
+        aria-label={userUuid ? 'Track time' : 'Sign in to track time'}
       >
         <Icon name="Clock" size="md" />
       </button>
-      {popoverOpen && (
+      {popoverOpen && userUuid && (
         <StartTimerPopover onClose={() => setPopoverOpen(false)} userUuid={userUuid} />
       )}
     </div>
