@@ -2,34 +2,28 @@ import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
-import {
-  LifecycleStepKey,
-  LifecycleStepStatus,
-  PENDING_STEPS,
-} from '@/common/enums/domain.enums';
-
-const PENDING_SET = new Set<LifecycleStepKey>(PENDING_STEPS);
+import { LifecycleStepStatus } from '@/common/enums/domain.enums';
 
 @Injectable()
 export class LifecycleAssigneeSyncService {
   async syncTaskFromSteps(manager: EntityManager, taskId: number): Promise<void> {
     const steps = await manager.find(TaskLifecycleStep, {
       where: { taskId },
+      relations: { workflowStep: true },
       order: { position: 'ASC' },
     });
 
     const active = this.pickActive(steps);
-    const nonPending = steps.filter((s) => !PENDING_SET.has(s.stepKey));
 
     const allIds = Array.from(
       new Set(
-        nonPending
-          .map((s) => s.assigneeId)
-          .filter((id): id is number => id != null),
+        steps
+          .filter(s => s.assigneeId != null)
+          .map(s => s.assigneeId as number),
       ),
     ).map(String);
 
-    const estimateSum = nonPending.reduce(
+    const estimateSum = steps.reduce(
       (sum, s) => sum + (s.estimatedMinutes ?? 0),
       0,
     );
