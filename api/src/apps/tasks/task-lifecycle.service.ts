@@ -5,7 +5,6 @@ import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-s
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
-import { ActivityLog } from '@/data-service/entities/activity/activity-log.entity';
 import { LifecycleStepStatus, ReviewRoundStatus, TaskOverallStatus, TaskType, ActivityAction } from '@/common/enums/domain.enums';
 import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
@@ -14,6 +13,7 @@ import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-tr
 import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
 import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { ActivityService } from '@/apps/activity/activity.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 
 export interface PreviousAttempt {
@@ -42,7 +42,10 @@ export interface GroupedLifecycle {
 export class TaskLifecycleService {
   private readonly logger = new Logger(TaskLifecycleService.name);
 
-  constructor(private readonly sync: LifecycleAssigneeSyncService) {}
+  constructor(
+    private readonly sync: LifecycleAssigneeSyncService,
+    private readonly activityService: ActivityService,
+  ) {}
 
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
     if (task.type === TaskType.Epic) return [];
@@ -145,6 +148,19 @@ export class TaskLifecycleService {
       changedAt: now,
     }));
 
+    await this.activityService.log({
+      entityType: 'task',
+      entityId: task.id,
+      action: ActivityAction.LifecycleTransition,
+      actorId: actorId ?? null,
+      metadata: {
+        fromStepUuid: current?.workflowStep.uuid ?? null,
+        toStepUuid: target!.workflowStep.uuid,
+        fromStepName: current?.workflowStep.name ?? null,
+        toStepName: target!.workflowStep.name,
+      },
+    });
+
     await this.dispatchBehavior(manager, task, target!, actorId ?? null);
 
     await this.sync.syncTaskFromSteps(manager, task.id);
@@ -167,6 +183,13 @@ export class TaskLifecycleService {
           status: ReviewRoundStatus.Pending,
           startedAt: new Date(),
         }));
+        await this.activityService.log({
+          entityType: 'task',
+          entityId: task.id,
+          action: ActivityAction.ReviewRequested,
+          actorId,
+          metadata: { stepUuid: step.uuid, stepName: step.name },
+        });
         break;
 
       case WorkflowStepBehavior.PendingGate: {
@@ -224,6 +247,13 @@ export class TaskLifecycleService {
       case WorkflowStepBehavior.Terminal:
         task.overallStatus = TaskOverallStatus.Done;
         await manager.save(Task, task);
+        await this.activityService.log({
+          entityType: 'task',
+          entityId: task.id,
+          action: ActivityAction.Deployed,
+          actorId,
+          metadata: { stepUuid: step.uuid, stepName: step.name },
+        });
         break;
 
       case WorkflowStepBehavior.BounceCheckpoint:
@@ -277,6 +307,19 @@ export class TaskLifecycleService {
     await manager.save(TaskLifecycleStep, newAttemptRows);
 
     const result = await this.transitionTo(manager, task, targetRow!.workflowStep.uuid, actorId);
+
+    await this.activityService.log({
+      entityType: 'task',
+      entityId: task.id,
+      action: ActivityAction.LifecycleReset,
+      actorId,
+      metadata: {
+        fromStepUuid: fromRow!.workflowStep.uuid,
+        targetStepUuid: targetRow!.workflowStep.uuid,
+        attemptNumber: task.currentDevAttempt,
+        reason: reason ?? null,
+      },
+    });
 
     await this.sync.syncTaskFromSteps(manager, task.id);
 
@@ -466,13 +509,13 @@ export class TaskLifecycleService {
     task.deployedAt = input.deployedAt instanceof Date ? input.deployedAt : new Date(input.deployedAt);
     await manager.save(Task, task);
 
-    await manager.save(ActivityLog, manager.create(ActivityLog, {
+    await this.activityService.log({
       entityType: 'task',
       entityId: task.id,
       action: ActivityAction.Deployed,
       actorId: actorId ?? null,
       newValue: input.version,
-    }));
+    });
 
     const terminalStep = await manager.findOne(WorkflowStep, {
       where: { workflowVersionId: task.workflowVersionId!, behaviorKind: WorkflowStepBehavior.Terminal },
@@ -519,14 +562,14 @@ export class TaskLifecycleService {
       await manager.save(ReviewRound, newRounds);
     }
 
-    await manager.save(ActivityLog, manager.create(ActivityLog, {
+    await this.activityService.log({
       entityType: 'task',
       entityId: task.id,
       action: ActivityAction.Updated,
       actorId: actorId ?? null,
       oldValue: String(previousCount),
       newValue: String(targetCount),
-    }));
+    });
 
     return { previousCount, newCount: targetCount };
   }
@@ -541,14 +584,14 @@ export class TaskLifecycleService {
     task.currentDevAttempt = targetAttempt;
     await manager.save(Task, task);
 
-    await manager.save(ActivityLog, manager.create(ActivityLog, {
+    await this.activityService.log({
       entityType: 'task',
       entityId: task.id,
       action: ActivityAction.Updated,
       actorId: actorId ?? null,
       oldValue: String(previousAttempt),
       newValue: String(targetAttempt),
-    }));
+    });
 
     return { previousAttempt, newAttempt: targetAttempt };
   }

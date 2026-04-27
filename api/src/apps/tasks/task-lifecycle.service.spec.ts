@@ -1,5 +1,6 @@
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
+import { ActivityService } from '../activity/activity.service';
 import { LifecycleStepStatus, ReviewRoundStatus, TaskOverallStatus, TaskType } from '@/common/enums/domain.enums';
 import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { EntityManager } from 'typeorm';
@@ -65,10 +66,12 @@ function makeMockManager(): jest.Mocked<EntityManager> {
 describe('TaskLifecycleService', () => {
   let service: TaskLifecycleService;
   let syncService: jest.Mocked<LifecycleAssigneeSyncService>;
+  let activityService: jest.Mocked<ActivityService>;
 
   beforeEach(() => {
     syncService = { syncTaskFromSteps: jest.fn().mockResolvedValue(undefined) } as unknown as jest.Mocked<LifecycleAssigneeSyncService>;
-    service = new TaskLifecycleService(syncService);
+    activityService = { log: jest.fn().mockResolvedValue(undefined) } as unknown as jest.Mocked<ActivityService>;
+    service = new TaskLifecycleService(syncService, activityService);
   });
 
   describe('initializeLifecycle', () => {
