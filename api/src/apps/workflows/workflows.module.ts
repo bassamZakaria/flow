@@ -13,6 +13,7 @@ import { WorkflowsController } from './workflows.controller';
 import { WorkflowsService } from './workflows.service';
 import { WorkflowValidatorService } from './workflow-validator.service';
 import { WorkflowAssignmentsService } from './workflow-assignments.service';
+import { WorkflowVersionsService } from './workflow-versions.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([
@@ -21,7 +22,7 @@ import { WorkflowAssignmentsService } from './workflow-assignments.service';
     Project, Task,
   ])],
   controllers: [WorkflowsController],
-  providers: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService],
-  exports: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService],
+  providers: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService, WorkflowVersionsService],
+  exports: [WorkflowsService, WorkflowValidatorService, WorkflowAssignmentsService, WorkflowVersionsService],
 })
 export class WorkflowsModule {}
