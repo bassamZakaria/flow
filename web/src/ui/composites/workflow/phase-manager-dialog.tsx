@@ -1,5 +1,22 @@
 import { useState } from 'react';
 import clsx from 'clsx';
+import {
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Input } from '@/ui/primitives/input';
@@ -75,16 +92,36 @@ export function PhaseManagerDialog({ tree, open, onClose, onChange }: Props) {
     const idx = ordered.findIndex(p => p.uuid === uuid);
     const swap = idx + dir;
     if (idx < 0 || swap < 0 || swap >= ordered.length) return;
-    const a = ordered[idx];
-    const b = ordered[swap];
+    reorderTo(idx, swap);
+  }
+
+  function reorderTo(fromIdx: number, toIdx: number) {
+    if (fromIdx === toIdx) return;
+    const next = arrayMove(ordered, fromIdx, toIdx);
+    // Re-write positions to match the new array order; merge back so
+    // we don't lose phases that aren't in `ordered` (there shouldn't be any,
+    // but the merge is defensive).
+    const positionByUuid = new Map(next.map((p, i) => [p.uuid, i]));
     onChange({
       ...tree,
-      phases: tree.phases.map(p => {
-        if (p.uuid === a.uuid) return { ...p, position: b.position };
-        if (p.uuid === b.uuid) return { ...p, position: a.position };
-        return p;
-      }),
+      phases: tree.phases.map(p => positionByUuid.has(p.uuid)
+        ? { ...p, position: positionByUuid.get(p.uuid)! }
+        : p,
+      ),
     });
+  }
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const fromIdx = ordered.findIndex(p => p.uuid === active.id);
+    const toIdx = ordered.findIndex(p => p.uuid === over.id);
+    reorderTo(fromIdx, toIdx);
   }
 
   function deletePhase(p: WorkflowPhase) {
@@ -115,69 +152,84 @@ export function PhaseManagerDialog({ tree, open, onClose, onChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Manage phases" size="md">
       <div className="space-y-3 p-1">
-        <ul className="space-y-1.5">
-          {ordered.map((phase, idx) => {
-            const stepCount = tree.steps.filter(s => s.phaseUuid === phase.uuid).length;
-            const isEditing = editingUuid === phase.uuid;
-            return (
-              <li
-                key={phase.uuid}
-                className="rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
-              >
-                {isEditing ? (
-                  <PhaseEditor
-                    name={draftName}
-                    color={draftColor}
-                    onName={setDraftName}
-                    onColor={setDraftColor}
-                    onCancel={cancelEdit}
-                    onSave={commit}
-                  />
-                ) : (
-                  <div className="flex items-center gap-2 px-3 py-2">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full"
-                      style={{ background: phase.color }}
-                      aria-hidden
-                    />
-                    <span className="flex-1 truncate text-sm font-medium text-slate-900 dark:text-white">
-                      {phase.name}
-                    </span>
-                    <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">
-                      {stepCount} step{stepCount === 1 ? '' : 's'}
-                    </span>
-                    <div className="flex items-center gap-0.5">
-                      <IconButton
-                        onClick={() => move(phase.uuid, -1)}
-                        disabled={idx === 0}
-                        title="Move up"
-                      >
-                        <Icon name="ChevronUp" size="xs" />
-                      </IconButton>
-                      <IconButton
-                        onClick={() => move(phase.uuid, 1)}
-                        disabled={idx === ordered.length - 1}
-                        title="Move down"
-                      >
-                        <Icon name="ChevronDown" size="xs" />
-                      </IconButton>
-                      <IconButton onClick={() => startEdit(phase)} title="Edit">
-                        <Icon name="Pencil" size="xs" />
-                      </IconButton>
-                      <IconButton
-                        onClick={() => deletePhase(phase)}
-                        title="Delete"
-                        className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30"
-                      >
-                        <Icon name="Trash2" size="xs" />
-                      </IconButton>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={ordered.map(p => p.uuid)} strategy={verticalListSortingStrategy}>
+            <ul className="space-y-1.5">
+              {ordered.map((phase, idx) => {
+                const stepCount = tree.steps.filter(s => s.phaseUuid === phase.uuid).length;
+                const isEditing = editingUuid === phase.uuid;
+                return (
+                  <SortableRow
+                    key={phase.uuid}
+                    id={phase.uuid}
+                    isEditing={isEditing}
+                    disabled={isEditing}
+                  >
+                    {(handleProps, isDragging) => isEditing ? (
+                      <PhaseEditor
+                        name={draftName}
+                        color={draftColor}
+                        onName={setDraftName}
+                        onColor={setDraftColor}
+                        onCancel={cancelEdit}
+                        onSave={commit}
+                      />
+                    ) : (
+                      <div className={clsx('flex items-center gap-2 px-2 py-2 transition-opacity', isDragging && 'opacity-60')}>
+                        <button
+                          type="button"
+                          aria-label="Drag to reorder"
+                          title="Drag to reorder"
+                          className="inline-flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded text-slate-400 hover:bg-slate-200 hover:text-slate-700 active:cursor-grabbing dark:hover:bg-slate-700 dark:hover:text-white"
+                          {...handleProps}
+                        >
+                          <Icon name="GripVertical" size="xs" />
+                        </button>
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full"
+                          style={{ background: phase.color }}
+                          aria-hidden
+                        />
+                        <span className="flex-1 truncate text-sm font-medium text-slate-900 dark:text-white">
+                          {phase.name}
+                        </span>
+                        <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">
+                          {stepCount} step{stepCount === 1 ? '' : 's'}
+                        </span>
+                        <div className="flex items-center gap-0.5">
+                          <IconButton
+                            onClick={() => move(phase.uuid, -1)}
+                            disabled={idx === 0}
+                            title="Move up"
+                          >
+                            <Icon name="ChevronUp" size="xs" />
+                          </IconButton>
+                          <IconButton
+                            onClick={() => move(phase.uuid, 1)}
+                            disabled={idx === ordered.length - 1}
+                            title="Move down"
+                          >
+                            <Icon name="ChevronDown" size="xs" />
+                          </IconButton>
+                          <IconButton onClick={() => startEdit(phase)} title="Edit">
+                            <Icon name="Pencil" size="xs" />
+                          </IconButton>
+                          <IconButton
+                            onClick={() => deletePhase(phase)}
+                            title="Delete"
+                            className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30"
+                          >
+                            <Icon name="Trash2" size="xs" />
+                          </IconButton>
+                        </div>
+                      </div>
+                    )}
+                  </SortableRow>
+                );
+              })}
+            </ul>
+          </SortableContext>
+        </DndContext>
 
         {editingUuid === '__new__' ? (
           <div className="rounded-lg border border-brand-200 bg-brand-50 dark:border-brand-700 dark:bg-brand-900/20">
@@ -260,6 +312,39 @@ function PhaseEditor({
         </Button>
       </div>
     </div>
+  );
+}
+
+interface SortableRowProps {
+  id: string;
+  isEditing: boolean;
+  disabled?: boolean;
+  children: (
+    handleProps: React.HTMLAttributes<HTMLButtonElement>,
+    isDragging: boolean,
+  ) => React.ReactNode;
+}
+
+function SortableRow({ id, isEditing, disabled, children }: SortableRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+  };
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className={clsx(
+        'rounded-lg border bg-slate-50 dark:bg-slate-900',
+        isDragging
+          ? 'border-brand-300 shadow-lg dark:border-brand-700'
+          : 'border-slate-200 dark:border-slate-700',
+        isEditing && 'border-brand-300 dark:border-brand-700',
+      )}
+    >
+      {children({ ...attributes, ...listeners } as React.HTMLAttributes<HTMLButtonElement>, isDragging)}
+    </li>
   );
 }
 
