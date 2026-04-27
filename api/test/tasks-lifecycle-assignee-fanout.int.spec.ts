@@ -8,7 +8,7 @@ import { ProjectsService } from '@/apps/projects/projects.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { PENDING_STEPS } from '@/common/enums/domain.enums';
+import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 
 let app: INestApplication;
 let users: UsersService;
@@ -63,9 +63,11 @@ describe('Task-level assignees are derived from lifecycle steps', () => {
     expect(fresh.assigneeId).toBe(alice.id);
     expect(fresh.allAssigneeIds).toContain(String(alice.id));
 
-    const pendingSet = new Set(PENDING_STEPS);
-    const steps = await ds.getRepository(TaskLifecycleStep).find({ where: { taskId: task.id } });
-    const nonPending = steps.filter((s) => !pendingSet.has(s.stepKey));
+    const steps = await ds.getRepository(TaskLifecycleStep).find({
+      where: { taskId: task.id },
+      relations: { workflowStep: true },
+    });
+    const nonPending = steps.filter((s) => s.workflowStep.behaviorKind !== WorkflowStepBehavior.PendingGate);
     expect(nonPending.length).toBeGreaterThan(0);
     for (const s of nonPending) {
       expect(s.assigneeId).toBe(alice.id);

@@ -9,12 +9,15 @@ import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Board } from '@/data-service/entities/board/board.entity';
+import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
+import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import {
   TaskOverallStatus,
   TaskPriority,
   TaskType,
 } from '@/common/enums/domain.enums';
 import { TaskLifecycleService } from '../tasks/task-lifecycle.service';
+import { seedDefaultWorkflow } from '@/apps/workflows/default-workflow.seed';
 import {
   ClickUpImportComment,
   ClickUpImportPayload,
@@ -202,6 +205,7 @@ export class ClickUpMapperService {
         position: 0,
       }),
     );
+    await seedDefaultWorkflow(manager, saved.id, ownerId);
     result.counts.workspaces.created++;
     return saved.id;
   }
@@ -265,6 +269,17 @@ export class ClickUpMapperService {
     await manager.save(BoardColumn, cols);
     savedProject.defaultBoardId = board.id;
     await manager.save(Project, savedProject);
+
+    const systemWorkflow = await manager.findOne(Workflow, {
+      where: { workspaceId, isSystem: true },
+    });
+    if (systemWorkflow?.currentVersionId) {
+      await manager.save(WorkflowAssignment, manager.create(WorkflowAssignment, {
+        projectId: savedProject.id,
+        workflowId: systemWorkflow.id,
+        workflowVersionId: systemWorkflow.currentVersionId,
+      }));
+    }
 
     result.counts.projects.created++;
     return savedProject.id;

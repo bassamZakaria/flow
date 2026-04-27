@@ -6,11 +6,13 @@ import { ProjectsService } from '@/apps/projects/projects.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import {
-  LifecycleStepKey,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
 } from '@/common/enums/domain.enums';
+import { DataSource } from 'typeorm';
+import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
+import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 
 let app: INestApplication;
 let users: UsersService;
@@ -18,6 +20,7 @@ let workspaces: WorkspacesService;
 let projects: ProjectsService;
 let spaces: SpacesService;
 let tasks: TasksService;
+let ds: DataSource;
 
 let counter = 0;
 const ue = (p: string) => `${p}-${++counter}@test.local`;
@@ -44,6 +47,7 @@ beforeAll(async () => {
   projects = app.get(ProjectsService);
   spaces = app.get(SpacesService);
   tasks = app.get(TasksService);
+  ds = app.get(DataSource);
 });
 
 afterAll(async () => {
@@ -376,23 +380,29 @@ describe('Tasks — Lifecycle', () => {
       title: 'lc task',
       type: TaskType.Task,
     });
-    const result = await tasks.getLifecycleSteps(task.uuid);
-    expect(result.phases.length).toBeGreaterThan(0);
-    expect(result.phases[0].steps[0].stepKey).toBeDefined();
+    const result = await tasks.getLifecycleSteps(task.uuid) as { steps: Array<{ workflowStep: { name: string } }> };
+    expect(result.steps.length).toBeGreaterThan(0);
+    expect(result.steps[0].workflowStep.name).toBeDefined();
   });
 
-  it('transitions to a new lifecycle step', async () => {
-    const { project } = await seedProject('tr');
+  it('transitions to the next lifecycle step by step UUID', async () => {
+    const { project, ws } = await seedProject('tr');
     const task = await tasks.create({
       projectUuid: project.uuid,
       title: 'tr task',
       type: TaskType.Task,
     });
-    await tasks.transitionLifecycle(task.uuid, LifecycleStepKey.Development);
-    const result = await tasks.getLifecycleSteps(task.uuid);
-    const allSteps = result.phases.flatMap((p) => p.steps);
-    const active = allSteps.find((s) => s.status === 'ACTIVE');
-    expect(active?.stepKey).toBe(LifecycleStepKey.Development);
+    // The first active step is "Research". Transition to "Pending Design" (next step),
+    // which auto-skips (PendingGate) and lands on "Design".
+    const workflow = await ds.getRepository(Workflow).findOneOrFail({ where: { workspaceId: ws.id, isSystem: true } });
+    const pendingDesignStep = await ds.getRepository(WorkflowStep).findOneOrFail({
+      where: { workflowVersionId: workflow.currentVersionId!, name: 'Pending Design' },
+    });
+    await tasks.transitionLifecycle(task.uuid, pendingDesignStep.uuid);
+    const result = await tasks.getLifecycleSteps(task.uuid) as { steps: Array<{ status: string; workflowStep: { name: string } }> };
+    const active = result.steps.find((s) => s.status === 'ACTIVE');
+    // PendingGate auto-skips, so should land on 'Design'
+    expect(active?.workflowStep.name).toBe('Design');
   });
 
   it('getLifecycleLog returns array (may be empty until transitions happen)', async () => {

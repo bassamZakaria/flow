@@ -4,6 +4,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { seedDefaultWorkflow, seedAssignProjects } from '@/apps/workflows/default-workflow.seed';
 
 type Snapshot = {
   version: number;
@@ -72,6 +73,8 @@ export class SeederService {
       const resyncTargets = snapshot.order.filter((t) => existingTables.has(t));
       await this.resyncSequences(manager, resyncTargets);
 
+      await this.seedWorkflows(manager);
+
       this.logger.log('Snapshot applied');
       return { created: true };
     });
@@ -115,6 +118,20 @@ export class SeederService {
       await fn();
     } finally {
       await manager.query("SET LOCAL session_replication_role = 'origin'");
+    }
+  }
+
+  private async seedWorkflows(manager: EntityManager): Promise<void> {
+    const workspaces = await manager.find(Workspace);
+    for (const workspace of workspaces) {
+      const ownerRow = (await manager.query(
+        `SELECT id FROM "user" WHERE id = $1 LIMIT 1`,
+        [workspace.ownerId],
+      )) as Array<{ id: number }>;
+      const ownerId = ownerRow[0]?.id ?? null;
+      await seedDefaultWorkflow(manager, workspace.id, ownerId);
+      await seedAssignProjects(manager, workspace.id);
+      this.logger.log(`  workflow: seeded Default (Web App) for workspace ${workspace.id}`);
     }
   }
 

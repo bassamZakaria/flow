@@ -41,6 +41,7 @@ import { AllowlistsModule } from '@/apps/allowlists/allowlists.module';
 import { AuditModule } from '@/apps/audit/audit.module';
 import { AuditInterceptor } from '@/apps/audit/audit-interceptor';
 import { ScheduleModule } from '@nestjs/schedule';
+import { WorkflowsModule } from '@/apps/workflows/workflows.module';
 
 export interface CreateTestAppOptions {
   /** When true, registers JwtAuthGuard + WorkspaceScopeGuard and sets FEATURE_AUTH_ENABLED=true. */
@@ -108,6 +109,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       InvitationsModule,
       AllowlistsModule,
       AuditModule,
+      WorkflowsModule,
     ],
     providers: [
       {
