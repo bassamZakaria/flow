@@ -1,19 +1,20 @@
-import { LifecycleStepKey, LifecycleStepStatus, LIFECYCLE_STEP_ORDER, PENDING_STEPS } from '@/core/types/domain';
+// TODO(workflow-engine): rewrite — LifecycleStepKey removed; step identity is now by stepUuid
+import { LifecycleStepStatus } from '@/core/types/domain';
 
-export function getAllLifecycleSteps(): LifecycleStepKey[] {
-  return LIFECYCLE_STEP_ORDER;
+export function getAllLifecycleSteps(): string[] {
+  return [];
 }
 
-export function getWorkSteps(): LifecycleStepKey[] {
-  return LIFECYCLE_STEP_ORDER.filter((s) => !PENDING_STEPS.includes(s));
+export function getWorkSteps(): string[] {
+  return [];
 }
 
-export function isPendingStep(stepKey: LifecycleStepKey): boolean {
-  return PENDING_STEPS.includes(stepKey);
+export function isPendingStep(_stepKey: string): boolean {
+  return false;
 }
 
-export function isLifecycleDone(lifecycleStatus?: LifecycleStepKey | null): boolean {
-  return lifecycleStatus === LifecycleStepKey.Deployed;
+export function isLifecycleDone(_lifecycleStatus?: string | null): boolean {
+  return false;
 }
 
 export function stepVisualState(status: LifecycleStepStatus): 'done' | 'active' | 'upcoming' | 'skipped' {
