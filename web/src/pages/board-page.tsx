@@ -19,6 +19,7 @@ import { Button, PageSpinner } from '@/ui/primitives';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageHeader } from '@/ui/layouts/page-header';
+import { ProjectMigrationBanner } from '@/ui/composites/workflow/project-migration-banner';
 
 export function BoardPage() {
   const { projectUuid, viewUuid } = useParams();
@@ -150,6 +151,7 @@ export function BoardPage() {
         }
       />
 
+      {projectUuid && <ProjectMigrationBanner projectUuid={projectUuid} />}
       <FilterBar config={localConfig} onChange={setLocalConfig} />
       {isDirty && (
         <ViewChangesBanner
