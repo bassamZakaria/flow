@@ -8,6 +8,9 @@ import {
   Handle,
   Position,
   MarkerType,
+  EdgeLabelRenderer,
+  BaseEdge,
+  getBezierPath,
   applyNodeChanges,
   applyEdgeChanges,
   addEdge,
@@ -15,6 +18,7 @@ import {
   type Node,
   type NodeProps,
   type Edge,
+  type EdgeProps,
   type Connection,
   type NodeChange,
   type EdgeChange,
@@ -31,6 +35,7 @@ import {
   type ValidationReport,
 } from '@/core/types/workflow';
 import { Icon, type IconProps } from '@/ui/atoms/icon';
+import { PhaseManagerDialog } from './phase-manager-dialog';
 
 const NODE_WIDTH = 220;
 const NODE_HEIGHT = 92;
@@ -193,6 +198,66 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
 
 const NODE_TYPES = { step: StepNode };
 
+interface DeletableEdgeData extends Record<string, unknown> {
+  color: string;
+  readOnly: boolean;
+  onDelete: (uuid: string) => void;
+  isDashed?: boolean;
+  animated?: boolean;
+}
+
+function DeletableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, selected, label, markerEnd }: EdgeProps<Edge<DeletableEdgeData>>) {
+  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  const color = data?.color ?? '#94a3b8';
+  const isDashed = data?.isDashed;
+  const animated = data?.animated;
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={path}
+        markerEnd={markerEnd}
+        style={{
+          stroke: color,
+          strokeWidth: selected ? 2.4 : 1.6,
+          ...(isDashed ? { strokeDasharray: '6 4' } : {}),
+          ...(animated ? { animation: 'dashflow 0.6s linear infinite' } : {}),
+        }}
+      />
+      <EdgeLabelRenderer>
+        <div
+          className="nodrag nopan absolute pointer-events-auto"
+          style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+        >
+          <div className="flex items-center gap-1">
+            {label && (
+              <span
+                className="rounded bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"
+                style={{ color }}
+              >
+                {label}
+              </span>
+            )}
+            {selected && !data?.readOnly && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); data?.onDelete(id); }}
+                aria-label="Delete connection"
+                title="Delete connection"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-red-200 bg-slate-50 text-red-600 shadow-sm transition-all hover:scale-110 hover:bg-red-50 dark:border-red-900/40 dark:bg-slate-900 dark:text-red-400 dark:hover:bg-red-900/30"
+              >
+                <Icon name="X" size="xs" />
+              </button>
+            )}
+          </div>
+        </div>
+      </EdgeLabelRenderer>
+    </>
+  );
+}
+
+const EDGE_TYPES = { deletable: DeletableEdge };
+
 interface Props {
   tree: WorkflowVersionTree;
   onChange: (next: WorkflowVersionTree) => void;
@@ -213,6 +278,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   const { fitView } = useReactFlow();
   const didInitialLayoutRef = useRef(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [phaseManagerOpen, setPhaseManagerOpen] = useState(false);
   const addMenuRef = useRef<HTMLDivElement>(null);
 
   // Click-away close for the Add menu
@@ -346,7 +412,18 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     [tree.steps, phaseByUuid, errorStepUuids, readOnly, handleDeleteStep, handleRenameStep],
   );
 
-  const edges = useMemo<Edge[]>(
+  const handleDeleteEdge = useCallback(
+    (edgeUuid: string) => {
+      if (readOnly) return;
+      onChange({
+        ...tree,
+        transitions: tree.transitions.filter(t => t.uuid !== edgeUuid),
+      });
+    },
+    [readOnly, tree, onChange],
+  );
+
+  const edges = useMemo<Edge<DeletableEdgeData>[]>(
     () => tree.transitions.map(t => {
       const isBounce = t.kind === WorkflowTransitionKind.Bounce;
       const isBackward = t.kind === WorkflowTransitionKind.Backward;
@@ -362,23 +439,19 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         id: t.uuid,
         source: t.fromStepUuid,
         target: t.toStepUuid,
-        type: isBackward ? 'smoothstep' : 'default',
-        animated: isBounce,
-        style: {
-          stroke: color,
-          strokeWidth: 1.6,
-          ...(isBounce ? { strokeDasharray: '6 4' } : {}),
-          ...(isBackward ? { strokeDasharray: '4 3' } : {}),
-        },
+        type: 'deletable',
         markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
         label: t.label ?? undefined,
-        labelStyle: { fontSize: 10, fontWeight: 600, fill: color },
-        labelBgStyle: { fill: '#F8FAFC' },
-        labelBgPadding: [6, 4] as [number, number],
-        labelBgBorderRadius: 4,
+        data: {
+          color,
+          readOnly,
+          onDelete: handleDeleteEdge,
+          isDashed: isBounce || isBackward,
+          animated: isBounce,
+        },
       };
     }),
-    [tree.transitions],
+    [tree.transitions, readOnly, handleDeleteEdge],
   );
 
   const handleNodesChange = useCallback(
@@ -491,7 +564,24 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
               ))}
             </div>
           )}
+          {!readOnly && tree.phases.length === 0 && (
+            <button
+              type="button"
+              onClick={() => setPhaseManagerOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-all hover:bg-brand-700"
+            >
+              <Icon name="Plus" size="xs" /> Add a phase to start
+            </button>
+          )}
         </div>
+        {!readOnly && (
+          <PhaseManagerDialog
+            tree={tree}
+            open={phaseManagerOpen}
+            onClose={() => setPhaseManagerOpen(false)}
+            onChange={onChange}
+          />
+        )}
       </div>
     );
   }
@@ -545,6 +635,16 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
           </div>
         )}
 
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => setPhaseManagerOpen(true)}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+            title="Add, edit, reorder, or delete phases"
+          >
+            <Icon name="Columns3" size="xs" /> Phases
+          </button>
+        )}
         <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
           <ToolbarButton onClick={() => fitView({ padding: 0.25, duration: 250 })} title="Fit view">
             <Icon name="Maximize2" size="xs" />
@@ -557,10 +657,20 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         </div>
       </div>
 
+      {!readOnly && (
+        <PhaseManagerDialog
+          tree={tree}
+          open={phaseManagerOpen}
+          onClose={() => setPhaseManagerOpen(false)}
+          onChange={onChange}
+        />
+      )}
+
       <ReactFlow
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         onNodesChange={handleNodesChange}
         onEdgesChange={handleEdgesChange}
         onConnect={handleConnect}
