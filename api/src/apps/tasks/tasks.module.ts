@@ -12,6 +12,10 @@ import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-s
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
+import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
+import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
+import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
+import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 import { TaskLifecycleService } from './task-lifecycle.service';
@@ -35,6 +39,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
       TaskStatusLog,
       ReviewRound,
       PhaseAttempt,
+      WorkflowAssignment,
+      WorkflowStep,
+      WorkflowTransition,
+      WorkflowDependency,
     ]),
     ProjectsModule,
     UsersModule,
