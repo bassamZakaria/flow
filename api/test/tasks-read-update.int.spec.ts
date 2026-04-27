@@ -380,9 +380,10 @@ describe('Tasks — Lifecycle', () => {
       title: 'lc task',
       type: TaskType.Task,
     });
-    const result = await tasks.getLifecycleSteps(task.uuid) as { steps: Array<{ workflowStep: { name: string } }> };
-    expect(result.steps.length).toBeGreaterThan(0);
-    expect(result.steps[0].workflowStep.name).toBeDefined();
+    const result = await tasks.getLifecycleSteps(task.uuid) as { phases: Array<{ steps: Array<{ workflowStep: { name: string } }> }> };
+    const allSteps = result.phases.flatMap(p => p.steps);
+    expect(allSteps.length).toBeGreaterThan(0);
+    expect(allSteps[0].workflowStep.name).toBeDefined();
   });
 
   it('transitions to the next lifecycle step by step UUID', async () => {
@@ -399,8 +400,9 @@ describe('Tasks — Lifecycle', () => {
       where: { workflowVersionId: workflow.currentVersionId!, name: 'Pending Design' },
     });
     await tasks.transitionLifecycle(task.uuid, pendingDesignStep.uuid);
-    const result = await tasks.getLifecycleSteps(task.uuid) as { steps: Array<{ status: string; workflowStep: { name: string } }> };
-    const active = result.steps.find((s) => s.status === 'ACTIVE');
+    const result = await tasks.getLifecycleSteps(task.uuid) as { phases: Array<{ steps: Array<{ status: string; workflowStep: { name: string } }> }> };
+    const allSteps = result.phases.flatMap(p => p.steps);
+    const active = allSteps.find((s) => s.status === 'ACTIVE');
     // PendingGate auto-skips, so should land on 'Design'
     expect(active?.workflowStep.name).toBe('Design');
   });

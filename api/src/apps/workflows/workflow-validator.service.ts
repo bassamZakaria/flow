@@ -130,6 +130,25 @@ export class WorkflowValidatorService {
       }
     }
 
-    return { errors, warnings: [] };
+    const warnings: ValidationIssue[] = [];
+
+    const stepByUuid = new Map(steps.map(s => [s.uuid, s]));
+    for (const t of transitions) {
+      if (t.kind !== undefined && t.kind !== WorkflowTransitionKind.Forward) continue;
+      const from = stepByUuid.get(t.fromUuid);
+      const to = stepByUuid.get(t.toUuid);
+      if (
+        from?.behaviorKind === WorkflowStepBehavior.PendingGate &&
+        to?.behaviorKind === WorkflowStepBehavior.PendingGate
+      ) {
+        warnings.push({
+          code: 'consecutive_pending_gates',
+          message: `Step "${from.name}" (PendingGate) connects directly to step "${to.name}" (PendingGate) via Forward transition; the engine handles this iteratively but the workflow shape is suspicious`,
+          stepUuid: from.uuid,
+        });
+      }
+    }
+
+    return { errors, warnings };
   }
 }

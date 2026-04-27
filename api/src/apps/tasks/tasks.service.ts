@@ -828,7 +828,7 @@ export class TasksService {
   async getLifecycleSteps(taskUuid: string) {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.transaction((manager) =>
-      this.lifecycle.getGroupedLifecycle(manager, task.id),
+      this.lifecycle.getGroupedLifecycle(manager, task),
     );
   }
 
@@ -836,16 +836,16 @@ export class TasksService {
     const task = await this.findByUuid(taskUuid);
     // toStep is now a workflow_step UUID
     return this.dataSource.transaction(async (manager) => {
-      await this.lifecycle.transitionTo(manager, task, toStep);
-      return this.lifecycle.getGroupedLifecycle(manager, task.id);
+      const updated = await this.lifecycle.transitionTo(manager, task, toStep);
+      return this.lifecycle.getGroupedLifecycle(manager, updated);
     });
   }
 
   async bounceFromDemo(taskUuid: string, feedback: string | null) {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.transaction(async (manager) => {
-      await this.lifecycle.bounceFromDemo(manager, task, feedback);
-      return this.lifecycle.getGroupedLifecycle(manager, task.id);
+      const updated = await this.lifecycle.bounceFromDemo(manager, task, feedback);
+      return this.lifecycle.getGroupedLifecycle(manager, updated);
     });
   }
 
@@ -860,7 +860,7 @@ export class TasksService {
         projectId: saved.projectId,
         newValue: { version: saved.deployedVersion, deployedAt: saved.deployedAt },
       });
-      return this.lifecycle.getGroupedLifecycle(manager, saved.id);
+      return this.lifecycle.getGroupedLifecycle(manager, saved);
     });
   }
 
@@ -875,7 +875,7 @@ export class TasksService {
         projectId: task.projectId,
         metadata: { scope: 'review_round', ...result },
       });
-      return this.lifecycle.getGroupedLifecycle(manager, task.id);
+      return this.lifecycle.getGroupedLifecycle(manager, task);
     });
   }
 
@@ -890,7 +890,7 @@ export class TasksService {
         projectId: task.projectId,
         metadata: { scope: 'phase_attempt', ...result },
       });
-      return this.lifecycle.getGroupedLifecycle(manager, task.id);
+      return this.lifecycle.getGroupedLifecycle(manager, task);
     });
   }
 

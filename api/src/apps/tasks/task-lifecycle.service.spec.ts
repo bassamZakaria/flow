@@ -260,14 +260,14 @@ describe('TaskLifecycleService', () => {
       (manager.find as jest.Mock)
         .mockResolvedValueOnce(allRows)
         .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ fromStepId: 2, toStepId: 3, kind: 'FORWARD' }])
         .mockResolvedValueOnce(allRows)
         .mockResolvedValueOnce([]);
 
       (manager.findOne as jest.Mock)
         .mockResolvedValueOnce({ fromStepId: 1, toStepId: 2 })
-        .mockResolvedValueOnce({ fromStepId: 2, toStepId: 3 })
         .mockResolvedValueOnce(step3)
-        .mockResolvedValueOnce({ fromStepId: 2, toStepId: 3 });
+        .mockResolvedValueOnce({ fromStepId: 1, toStepId: 3 });
 
       await service.transitionTo(manager, task, 'step-2-uuid');
 

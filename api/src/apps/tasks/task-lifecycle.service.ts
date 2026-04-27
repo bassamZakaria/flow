@@ -1,21 +1,47 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
-import { LifecycleStepStatus, ReviewRoundStatus, TaskOverallStatus, TaskType } from '@/common/enums/domain.enums';
-import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
+import { ActivityLog } from '@/data-service/entities/activity/activity-log.entity';
+import { LifecycleStepStatus, ReviewRoundStatus, TaskOverallStatus, TaskType, ActivityAction } from '@/common/enums/domain.enums';
+import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
 import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
+import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 
+export interface PreviousAttempt {
+  attemptNumber: number;
+  steps: TaskLifecycleStep[];
+}
+
+export interface GroupedPhase {
+  phaseUuid: string;
+  phaseName: string;
+  phaseColor: string;
+  status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
+  currentAttempt: number;
+  totalTimeMinutes: number;
+  steps: TaskLifecycleStep[];
+  previousAttempts?: PreviousAttempt[];
+}
+
+export interface GroupedLifecycle {
+  currentPhase: string | null;
+  currentDevAttempt: number;
+  phases: GroupedPhase[];
+}
+
 @Injectable()
 export class TaskLifecycleService {
+  private readonly logger = new Logger(TaskLifecycleService.name);
+
   constructor(private readonly sync: LifecycleAssigneeSyncService) {}
 
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
@@ -96,6 +122,10 @@ export class TaskLifecycleService {
     if (current) {
       current.status = LifecycleStepStatus.Done;
       current.completedAt = now;
+      const duration = current.enteredAt
+        ? Math.max(1, Math.round((now.getTime() - new Date(current.enteredAt).getTime()) / 60000))
+        : 0;
+      current.timeSpentMinutes = (current.timeSpentMinutes ?? 0) + duration;
       await manager.save(TaskLifecycleStep, current);
     }
 
@@ -116,6 +146,8 @@ export class TaskLifecycleService {
     }));
 
     await this.dispatchBehavior(manager, task, target!, actorId ?? null);
+
+    await this.sync.syncTaskFromSteps(manager, task.id);
 
     return task;
   }
@@ -138,15 +170,53 @@ export class TaskLifecycleService {
         break;
 
       case WorkflowStepBehavior.PendingGate: {
-        lifecycleRow.status = LifecycleStepStatus.Done;
-        lifecycleRow.completedAt = new Date();
-        await manager.save(TaskLifecycleStep, lifecycleRow);
-        const next = await manager.findOne(WorkflowTransition, {
-          where: { fromStepId: step.id },
-        });
-        if (next) {
-          const nextStep = await manager.findOne(WorkflowStep, { where: { id: next.toStepId } });
-          if (nextStep) await this.transitionTo(manager, task, nextStep.uuid, actorId);
+        const MAX_GATE_ITERATIONS = 50;
+        let currentRow = lifecycleRow;
+        let currentStep = step;
+        let iterations = 0;
+
+        while (currentStep.behaviorKind === WorkflowStepBehavior.PendingGate) {
+          if (iterations++ >= MAX_GATE_ITERATIONS) {
+            this.logger.warn(`PendingGate loop exceeded ${MAX_GATE_ITERATIONS} iterations for task ${task.id}`);
+            break;
+          }
+
+          currentRow.status = LifecycleStepStatus.Done;
+          currentRow.completedAt = new Date();
+          await manager.save(TaskLifecycleStep, currentRow);
+
+          const outgoing = await manager.find(WorkflowTransition, {
+            where: { fromStepId: currentStep.id },
+            order: { id: 'ASC' },
+          });
+          if (outgoing.length === 0) break;
+
+          const forward = outgoing.find(t => t.kind === WorkflowTransitionKind.Forward);
+          const chosen = forward ?? outgoing[0];
+          if (!forward && outgoing.length > 1) {
+            this.logger.warn(
+              `PendingGate step "${currentStep.name}" has multiple outgoing edges with no Forward kind; picking first by id`,
+            );
+          }
+
+          const nextStep = await manager.findOne(WorkflowStep, { where: { id: chosen.toStepId } });
+          if (!nextStep) break;
+
+          if (nextStep.behaviorKind !== WorkflowStepBehavior.PendingGate) {
+            await this.transitionTo(manager, task, nextStep.uuid, actorId);
+            break;
+          }
+
+          const allRows = await manager.find(TaskLifecycleStep, {
+            where: { taskId: task.id },
+            relations: { workflowStep: true },
+            order: { position: 'ASC' },
+          });
+          const nextRow = allRows.find(r => r.workflowStepId === nextStep.id);
+          if (!nextRow) break;
+
+          currentRow = nextRow;
+          currentStep = nextStep;
         }
         break;
       }
@@ -195,16 +265,22 @@ export class TaskLifecycleService {
       startedAt: new Date(),
     }));
 
-    for (const row of lifecycleRows) {
-      if (row.position >= targetRow!.position) {
-        row.status = LifecycleStepStatus.Todo;
-        row.enteredAt = null;
-        row.completedAt = null;
-      }
-    }
-    await manager.save(TaskLifecycleStep, lifecycleRows);
+    const newAttemptRows = lifecycleRows
+      .filter(r => r.position >= targetRow!.position)
+      .map(r => manager.create(TaskLifecycleStep, {
+        taskId: task.id,
+        workflowStepId: r.workflowStepId,
+        attemptNumber: task.currentDevAttempt,
+        status: LifecycleStepStatus.Todo,
+        position: r.position,
+      }));
+    await manager.save(TaskLifecycleStep, newAttemptRows);
 
-    return this.transitionTo(manager, task, targetRow!.workflowStep.uuid, actorId);
+    const result = await this.transitionTo(manager, task, targetRow!.workflowStep.uuid, actorId);
+
+    await this.sync.syncTaskFromSteps(manager, task.id);
+
+    return result;
   }
 
   async recomputeTaskEstimate(manager: EntityManager, taskId: number): Promise<void> {
@@ -237,102 +313,263 @@ export class TaskLifecycleService {
     return manager.save(Task, task);
   }
 
-  // TODO(workflow-engine): rewrite — returns minimal stub until tasks.service is fully migrated
-  async getGroupedLifecycle(manager: EntityManager, taskId: number): Promise<unknown> {
-    const steps = await manager.find(TaskLifecycleStep, {
-      where: { taskId },
-      relations: { workflowStep: true },
-      order: { position: 'ASC' },
+  async getGroupedLifecycle(manager: EntityManager, task: Task): Promise<GroupedLifecycle> {
+    const currentAttempt = task.currentDevAttempt ?? 1;
+
+    const allSteps = await manager
+      .createQueryBuilder(TaskLifecycleStep, 'ls')
+      .leftJoinAndSelect('ls.workflowStep', 'ws')
+      .leftJoinAndSelect('ws.workflowPhase', 'wp')
+      .where('ls.taskId = :taskId', { taskId: task.id })
+      .orderBy('ls.position', 'ASC')
+      .getMany();
+
+    const phaseAttempts = await manager.find(PhaseAttempt, {
+      where: { taskId: task.id },
+      order: { attemptNumber: 'ASC' },
     });
-    return { steps };
+
+    const currentSteps = allSteps.filter(s => s.attemptNumber === currentAttempt);
+    const previousSteps = allSteps.filter(s => s.attemptNumber < currentAttempt);
+
+    const phaseMap = new Map<number, GroupedPhase>();
+
+    for (const s of currentSteps) {
+      const ws = s.workflowStep;
+      const wp: WorkflowPhase = ws.workflowPhase;
+      if (!wp) continue;
+
+      if (!phaseMap.has(wp.id)) {
+        phaseMap.set(wp.id, {
+          phaseUuid: wp.uuid,
+          phaseName: wp.name,
+          phaseColor: wp.color,
+          status: 'PENDING',
+          currentAttempt,
+          totalTimeMinutes: 0,
+          steps: [],
+          previousAttempts: [],
+        });
+      }
+
+      const phase = phaseMap.get(wp.id)!;
+      phase.steps.push(s);
+      phase.totalTimeMinutes += s.timeSpentMinutes ?? 0;
+    }
+
+    for (const phase of phaseMap.values()) {
+      const steps = phase.steps;
+      const allDone = steps.every(s => s.status === LifecycleStepStatus.Done || s.status === LifecycleStepStatus.Skipped);
+      const anyActive = steps.some(s => s.status === LifecycleStepStatus.Active);
+      phase.status = allDone ? 'COMPLETED' : anyActive ? 'ACTIVE' : 'PENDING';
+    }
+
+    const prevByPhase = new Map<number, Map<number, TaskLifecycleStep[]>>();
+    for (const s of previousSteps) {
+      const wp: WorkflowPhase = s.workflowStep?.workflowPhase;
+      if (!wp) continue;
+      if (!prevByPhase.has(wp.id)) prevByPhase.set(wp.id, new Map());
+      const byAttempt = prevByPhase.get(wp.id)!;
+      if (!byAttempt.has(s.attemptNumber)) byAttempt.set(s.attemptNumber, []);
+      byAttempt.get(s.attemptNumber)!.push(s);
+    }
+
+    for (const [phaseId, phase] of phaseMap) {
+      const byAttempt = prevByPhase.get(phaseId);
+      if (!byAttempt) continue;
+      phase.previousAttempts = Array.from(byAttempt.entries())
+        .sort(([a], [b]) => a - b)
+        .map(([attemptNumber, steps]) => ({ attemptNumber, steps }));
+    }
+
+    const activeStep = currentSteps.find(s => s.status === LifecycleStepStatus.Active);
+    const currentPhaseEntry = activeStep
+      ? phaseMap.get(activeStep.workflowStep?.workflowPhaseId)
+      : null;
+
+    return {
+      currentPhase: currentPhaseEntry?.phaseName ?? null,
+      currentDevAttempt: currentAttempt,
+      phases: Array.from(phaseMap.values()),
+    };
   }
 
-  // TODO(workflow-engine): rewrite — returns minimal stub until tasks.service is fully migrated
   async computeCurrentStep(
     manager: EntityManager,
     taskId: number,
-  ): Promise<{ workflowStepId: number; stepUuid: string } | null> {
-    const steps = await manager.find(TaskLifecycleStep, {
-      where: { taskId },
-      relations: { workflowStep: true },
-      order: { position: 'ASC' },
-    });
-    if (steps.length === 0) return null;
-    const active = steps.find(s => s.status === LifecycleStepStatus.Active);
-    const pick = active ?? [...steps].reverse().find(s => s.status === LifecycleStepStatus.Done) ?? steps[0];
-    return { workflowStepId: pick.workflowStepId, stepUuid: pick.workflowStep.uuid };
-  }
-
-  // TODO(workflow-engine): rewrite — returns minimal stub until tasks.service is fully migrated
-  async computeCurrentStepsBulk(
-    manager: EntityManager,
-    taskIds: number[],
-  ): Promise<Map<number, { workflowStepId: number; stepUuid: string } | null>> {
-    const result = new Map<number, { workflowStepId: number; stepUuid: string } | null>();
-    if (taskIds.length === 0) return result;
+  ): Promise<{ workflowStepId: number; stepUuid: string; stepName: string; phaseName: string } | null> {
     const steps = await manager
       .createQueryBuilder(TaskLifecycleStep, 's')
       .leftJoinAndSelect('s.workflowStep', 'ws')
+      .leftJoinAndSelect('ws.workflowPhase', 'wp')
+      .where('s.taskId = :taskId', { taskId })
+      .orderBy('s.position', 'ASC')
+      .getMany();
+
+    if (steps.length === 0) return null;
+    const active = steps.find(s => s.status === LifecycleStepStatus.Active);
+    if (!active) return null;
+
+    return {
+      workflowStepId: active.workflowStepId,
+      stepUuid: active.workflowStep.uuid,
+      stepName: active.workflowStep.name,
+      phaseName: active.workflowStep.workflowPhase?.name ?? '',
+    };
+  }
+
+  async computeCurrentStepsBulk(
+    manager: EntityManager,
+    taskIds: number[],
+  ): Promise<Map<number, { workflowStepId: number; stepUuid: string; stepName: string; phaseName: string } | null>> {
+    const result = new Map<number, { workflowStepId: number; stepUuid: string; stepName: string; phaseName: string } | null>();
+    if (taskIds.length === 0) return result;
+
+    const steps = await manager
+      .createQueryBuilder(TaskLifecycleStep, 's')
+      .leftJoinAndSelect('s.workflowStep', 'ws')
+      .leftJoinAndSelect('ws.workflowPhase', 'wp')
       .where('s.taskId IN (:...taskIds)', { taskIds })
       .orderBy('s.taskId', 'ASC')
       .addOrderBy('s.position', 'ASC')
       .getMany();
+
     const byTask = new Map<number, TaskLifecycleStep[]>();
     for (const s of steps) {
       if (!byTask.has(s.taskId)) byTask.set(s.taskId, []);
       byTask.get(s.taskId)!.push(s);
     }
+
     for (const taskId of taskIds) {
       const rows = byTask.get(taskId) ?? [];
       if (rows.length === 0) { result.set(taskId, null); continue; }
       const active = rows.find(s => s.status === LifecycleStepStatus.Active);
-      const pick = active ?? [...rows].reverse().find(s => s.status === LifecycleStepStatus.Done) ?? rows[0];
-      result.set(taskId, { workflowStepId: pick.workflowStepId, stepUuid: pick.workflowStep.uuid });
+      if (!active) { result.set(taskId, null); continue; }
+      result.set(taskId, {
+        workflowStepId: active.workflowStepId,
+        stepUuid: active.workflowStep.uuid,
+        stepName: active.workflowStep.name,
+        phaseName: active.workflowStep.workflowPhase?.name ?? '',
+      });
     }
+
     return result;
   }
 
-  // TODO(workflow-engine): rewrite — stub to preserve tasks.service compilation
   async markDeployed(
-    _manager: EntityManager,
-    _task: Task,
-    _input: { version: string; deployedAt: Date | string },
-    _actorId?: number | null,
+    manager: EntityManager,
+    task: Task,
+    input: { version: string; deployedAt: Date | string },
+    actorId?: number | null,
   ): Promise<Task> {
-    ExceptionUtility.badRequest('markDeployed not yet implemented in workflow engine');
-    return _task;
+    task.deployedVersion = input.version;
+    task.deployedAt = input.deployedAt instanceof Date ? input.deployedAt : new Date(input.deployedAt);
+    await manager.save(Task, task);
+
+    await manager.save(ActivityLog, manager.create(ActivityLog, {
+      entityType: 'task',
+      entityId: task.id,
+      action: ActivityAction.Deployed,
+      actorId: actorId ?? null,
+      newValue: input.version,
+    }));
+
+    const terminalStep = await manager.findOne(WorkflowStep, {
+      where: { workflowVersionId: task.workflowVersionId!, behaviorKind: WorkflowStepBehavior.Terminal },
+    });
+    if (terminalStep) {
+      await this.transitionTo(manager, task, terminalStep.uuid, actorId);
+    }
+
+    return task;
   }
 
-  // TODO(workflow-engine): rewrite — stub to preserve tasks.service compilation
   async setReviewRoundCount(
-    _manager: EntityManager,
-    _task: Task,
-    _targetCount: number,
-    _actorId?: number | null,
+    manager: EntityManager,
+    task: Task,
+    targetCount: number,
+    actorId?: number | null,
   ): Promise<{ previousCount: number; newCount: number }> {
-    ExceptionUtility.badRequest('setReviewRoundCount not yet implemented in workflow engine');
-    return { previousCount: 0, newCount: 0 };
+    const activeRow = await manager.findOne(TaskLifecycleStep, {
+      where: { taskId: task.id, status: LifecycleStepStatus.Active },
+      relations: { workflowStep: true },
+    });
+
+    if (!activeRow || activeRow.workflowStep.behaviorKind !== WorkflowStepBehavior.Review) {
+      ExceptionUtility.badRequest('Task is not currently in a Review step');
+    }
+
+    const existingRounds = await manager.find(ReviewRound, {
+      where: { taskLifecycleStepId: activeRow!.id },
+      order: { roundNumber: 'DESC' },
+    });
+
+    const previousCount = existingRounds.length;
+
+    if (targetCount > previousCount) {
+      const newRounds = [];
+      for (let i = previousCount + 1; i <= targetCount; i++) {
+        newRounds.push(manager.create(ReviewRound, {
+          taskLifecycleStepId: activeRow!.id,
+          roundNumber: i,
+          status: ReviewRoundStatus.Pending,
+          startedAt: new Date(),
+        }));
+      }
+      await manager.save(ReviewRound, newRounds);
+    }
+
+    await manager.save(ActivityLog, manager.create(ActivityLog, {
+      entityType: 'task',
+      entityId: task.id,
+      action: ActivityAction.Updated,
+      actorId: actorId ?? null,
+      oldValue: String(previousCount),
+      newValue: String(targetCount),
+    }));
+
+    return { previousCount, newCount: targetCount };
   }
 
-  // TODO(workflow-engine): rewrite — stub to preserve tasks.service compilation
   async setCurrentDevAttempt(
-    _manager: EntityManager,
-    _task: Task,
-    _targetAttempt: number,
-    _actorId?: number | null,
+    manager: EntityManager,
+    task: Task,
+    targetAttempt: number,
+    actorId?: number | null,
   ): Promise<{ previousAttempt: number; newAttempt: number }> {
-    ExceptionUtility.badRequest('setCurrentDevAttempt not yet implemented in workflow engine');
-    return { previousAttempt: 0, newAttempt: 0 };
+    const previousAttempt = task.currentDevAttempt ?? 1;
+    task.currentDevAttempt = targetAttempt;
+    await manager.save(Task, task);
+
+    await manager.save(ActivityLog, manager.create(ActivityLog, {
+      entityType: 'task',
+      entityId: task.id,
+      action: ActivityAction.Updated,
+      actorId: actorId ?? null,
+      oldValue: String(previousAttempt),
+      newValue: String(targetAttempt),
+    }));
+
+    return { previousAttempt, newAttempt: targetAttempt };
   }
 
-  // TODO(workflow-engine): rewrite — stub to preserve tasks.service compilation
   async bounceFromDemo(
-    _manager: EntityManager,
-    _task: Task,
-    _feedback: string | null,
-    _actorId?: number | null,
+    manager: EntityManager,
+    task: Task,
+    feedback: string | null,
+    actorId?: number | null,
   ): Promise<Task> {
-    ExceptionUtility.badRequest('bounceFromDemo not yet implemented; use bounceFrom with a BounceCheckpoint step UUID');
-    return _task;
+    const lifecycleRows = await manager.find(TaskLifecycleStep, {
+      where: { taskId: task.id },
+      relations: { workflowStep: true },
+      order: { position: 'ASC' },
+    });
+
+    const bounceRow = lifecycleRows.find(
+      r => r.workflowStep.behaviorKind === WorkflowStepBehavior.BounceCheckpoint,
+    );
+    if (!bounceRow) ExceptionUtility.badRequest('No BounceCheckpoint step found in this task lifecycle');
+
+    return this.bounceFrom(manager, task, bounceRow.workflowStep.uuid, feedback, actorId ?? null);
   }
 }
