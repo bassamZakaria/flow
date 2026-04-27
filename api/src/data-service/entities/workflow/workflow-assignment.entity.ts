@@ -20,6 +20,7 @@ export class WorkflowAssignment extends BaseUuidEntity {
   @JoinColumn({ name: 'workflow_id' })
   workflow!: Workflow;
 
+  @Index()
   @Column({ name: 'workflow_id', type: 'int' })
   workflowId!: number;
 
@@ -27,6 +28,7 @@ export class WorkflowAssignment extends BaseUuidEntity {
   @JoinColumn({ name: 'workflow_version_id' })
   workflowVersion!: WorkflowVersion;
 
+  @Index()
   @Column({ name: 'workflow_version_id', type: 'int' })
   workflowVersionId!: number;
 
@@ -34,6 +36,7 @@ export class WorkflowAssignment extends BaseUuidEntity {
   @JoinColumn({ name: 'assigned_by_id' })
   assignedBy?: User | null;
 
+  @Index()
   @Column({ name: 'assigned_by_id', type: 'int', nullable: true })
   assignedById?: number | null;
 }

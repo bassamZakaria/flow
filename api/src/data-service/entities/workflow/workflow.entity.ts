@@ -32,6 +32,7 @@ export class Workflow extends BaseDeletableEntity {
   @Column({ name: 'is_system', type: 'boolean', default: false })
   isSystem!: boolean;
 
+  @Index()
   @Column({ name: 'current_version_id', type: 'int', nullable: true })
   currentVersionId?: number | null;
 
@@ -39,6 +40,7 @@ export class Workflow extends BaseDeletableEntity {
   @JoinColumn({ name: 'created_by_id' })
   createdBy?: User | null;
 
+  @Index()
   @Column({ name: 'created_by_id', type: 'int', nullable: true })
   createdById?: number | null;
 }

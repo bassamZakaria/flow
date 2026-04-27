@@ -27,6 +27,7 @@ export class WorkflowVersion extends BaseUuidEntity {
   @JoinColumn({ name: 'published_by_id' })
   publishedBy?: User | null;
 
+  @Index()
   @Column({ name: 'published_by_id', type: 'int', nullable: true })
   publishedById?: number | null;
 

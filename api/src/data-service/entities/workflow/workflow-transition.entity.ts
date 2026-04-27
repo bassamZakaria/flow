@@ -18,6 +18,7 @@ export class WorkflowTransition extends BaseUuidEntity {
   @JoinColumn({ name: 'from_step_id' })
   fromStep!: WorkflowStep;
 
+  @Index()
   @Column({ name: 'from_step_id', type: 'int' })
   fromStepId!: number;
 
@@ -25,6 +26,7 @@ export class WorkflowTransition extends BaseUuidEntity {
   @JoinColumn({ name: 'to_step_id' })
   toStep!: WorkflowStep;
 
+  @Index()
   @Column({ name: 'to_step_id', type: 'int' })
   toStepId!: number;
 

@@ -18,6 +18,7 @@ export class WorkflowDependency extends BaseUuidEntity {
   @JoinColumn({ name: 'blocker_step_id' })
   blockerStep!: WorkflowStep;
 
+  @Index()
   @Column({ name: 'blocker_step_id', type: 'int' })
   blockerStepId!: number;
 
@@ -25,6 +26,7 @@ export class WorkflowDependency extends BaseUuidEntity {
   @JoinColumn({ name: 'blocked_step_id' })
   blockedStep!: WorkflowStep;
 
+  @Index()
   @Column({ name: 'blocked_step_id', type: 'int' })
   blockedStepId!: number;
 }
