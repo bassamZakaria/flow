@@ -73,12 +73,10 @@ describe('Workflow editor', () => {
     cy.contains('Default (Web App)').should('exist');
   });
 
-  it('switches between editor views', () => {
+  it('renders the workflow flow chart with React Flow canvas', () => {
     cy.visit(`/workflows/${WORKFLOW.uuid}`);
     cy.waitForApp();
-    cy.get('[data-cy=workflow-view-list]').click();
-    cy.get('[data-cy=workflow-view-phases]').click();
-    cy.get('[data-cy=workflow-view-timeline]').click();
-    cy.get('[data-cy=workflow-view-graph]').click();
+    cy.get('.react-flow').should('exist');
+    cy.contains('Fit').should('exist');
   });
 });
