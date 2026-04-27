@@ -1,8 +1,8 @@
-import { X } from 'lucide-react';
 import type { WorkflowVersionTree, WorkflowStep } from '@/core/types/workflow';
 import { WorkflowStepBehavior } from '@/core/types/workflow';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
+import { Icon } from '@/ui/atoms/icon';
 
 interface Props {
   tree: WorkflowVersionTree;
@@ -36,7 +36,7 @@ export function WorkflowStepInspector({ tree, stepUuid, onChange, onClose }: Pro
     <aside className="flex w-96 shrink-0 flex-col border-l border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900" aria-label="Step inspector">
       <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-700">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Step settings</h2>
-        <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close inspector"><X size={14} /></Button>
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close inspector"><Icon name="X" size="sm" /></Button>
       </header>
       <div className="flex-1 space-y-4 overflow-auto p-4">
         <label className="block text-sm">

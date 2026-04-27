@@ -1,7 +1,7 @@
-import { MoreHorizontal } from 'lucide-react';
 import type { Workflow } from '@/core/types/workflow';
 import { Button } from '@/ui/primitives/button';
 import { Badge } from '@/ui/primitives/badge';
+import { Icon } from '@/ui/atoms/icon';
 
 interface Props {
   workflow: Workflow;
@@ -38,7 +38,7 @@ export function WorkflowCard({ workflow, onClick, onMenuClick }: Props) {
           aria-label="Workflow actions"
           className="absolute right-2 top-2 opacity-0 transition-opacity group-hover:opacity-100"
         >
-          <MoreHorizontal size={14} />
+          <Icon name="MoreHorizontal" size="sm" />
         </Button>
       )}
     </button>

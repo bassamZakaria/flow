@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search } from 'lucide-react';
 import { useWorkflows } from '@/core/hooks/use-workflows';
 import { Button } from '@/ui/primitives/button';
 import { Input } from '@/ui/primitives/input';
 import { Skeleton } from '@/ui/primitives/skeleton';
+import { Icon } from '@/ui/atoms/icon';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { WorkflowCard } from '@/ui/composites/workflow/workflow-card';
 import { NewWorkflowDialog } from '@/ui/composites/workflow/new-workflow-dialog';
@@ -28,14 +28,14 @@ export function WorkflowsPage() {
           subtitle="Manage how tasks move through stages"
           primaryAction={
             <Button onClick={() => setDialogOpen(true)} className="shrink-0 whitespace-nowrap" size="sm">
-              <Plus size={14} /> New workflow
+              <Icon name="Plus" size="sm" /> New workflow
             </Button>
           }
         />
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-6 py-3 dark:border-slate-700">
         <div className="relative min-w-0 flex-1">
-          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden />
+          <Icon name="Search" size="sm" className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
           <Input
             className="pl-7"
             placeholder="Search workflows…"
@@ -54,7 +54,7 @@ export function WorkflowsPage() {
           <div className="flex h-full flex-col items-center justify-center gap-2">
             <p className="text-sm text-slate-500 dark:text-slate-400">No workflows yet</p>
             <Button onClick={() => setDialogOpen(true)}>
-              <Plus size={14} /> Create your first workflow
+              <Icon name="Plus" size="sm" /> Create your first workflow
             </Button>
           </div>
         ) : (

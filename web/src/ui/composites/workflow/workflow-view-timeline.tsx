@@ -1,5 +1,5 @@
-import { ChevronRight } from 'lucide-react';
 import type { WorkflowVersionTree } from '@/core/types/workflow';
+import { Icon } from '@/ui/atoms/icon';
 
 interface Props { tree: WorkflowVersionTree; onChange: (next: WorkflowVersionTree) => void; onSelectStep: (uuid: string) => void; }
 
@@ -23,10 +23,10 @@ export function WorkflowViewTimeline({ tree, onSelectStep }: Props) {
                   >
                     {step.name}
                   </button>
-                  {idx < phaseSteps.length - 1 && <ChevronRight size={12} className="text-slate-400" aria-hidden />}
+                  {idx < phaseSteps.length - 1 && <Icon name="ChevronRight" size="xs" className="text-slate-400" />}
                 </div>
               ))}
-              {phaseIdx < tree.phases.length - 1 && <ChevronRight size={14} className="text-slate-400" aria-hidden />}
+              {phaseIdx < tree.phases.length - 1 && <Icon name="ChevronRight" size="sm" className="text-slate-400" />}
             </div>
           );
         })}
