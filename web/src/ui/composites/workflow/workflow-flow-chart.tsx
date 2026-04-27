@@ -43,6 +43,7 @@ const NODE_HEIGHT = 92;
 const BEHAVIOR_LABEL: Record<WorkflowStepBehavior, string> = {
   [WorkflowStepBehavior.Plain]: 'Step',
   [WorkflowStepBehavior.PendingGate]: 'Gate',
+  [WorkflowStepBehavior.Dwell]: 'Dwell',
   [WorkflowStepBehavior.Review]: 'Review',
   [WorkflowStepBehavior.BounceCheckpoint]: 'Bounce',
   [WorkflowStepBehavior.Terminal]: 'Done',
@@ -51,6 +52,7 @@ const BEHAVIOR_LABEL: Record<WorkflowStepBehavior, string> = {
 const BEHAVIOR_ICON: Record<WorkflowStepBehavior, IconProps['name']> = {
   [WorkflowStepBehavior.Plain]: 'Circle',
   [WorkflowStepBehavior.PendingGate]: 'Clock',
+  [WorkflowStepBehavior.Dwell]: 'Hourglass',
   [WorkflowStepBehavior.Review]: 'Eye',
   [WorkflowStepBehavior.BounceCheckpoint]: 'RotateCcw',
   [WorkflowStepBehavior.Terminal]: 'CheckCircle2',
@@ -59,6 +61,7 @@ const BEHAVIOR_ICON: Record<WorkflowStepBehavior, IconProps['name']> = {
 const BEHAVIOR_TONE: Record<WorkflowStepBehavior, string> = {
   [WorkflowStepBehavior.Plain]: 'bg-slate-100 text-slate-600 dark:bg-slate-700/70 dark:text-slate-300',
   [WorkflowStepBehavior.PendingGate]: 'bg-slate-100/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400',
+  [WorkflowStepBehavior.Dwell]: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300',
   [WorkflowStepBehavior.Review]: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
   [WorkflowStepBehavior.BounceCheckpoint]: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
   [WorkflowStepBehavior.Terminal]: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
