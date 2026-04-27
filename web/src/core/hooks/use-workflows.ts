@@ -56,3 +56,15 @@ export function usePublishWorkflowVersion() {
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' }),
   });
 }
+
+export function useCreateWorkflowVersion(workflowUuid: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => workflowsApi.createDraft(workflowUuid!),
+    onSuccess: (newVersion) => {
+      void qc.invalidateQueries({ queryKey: ['workflow-version'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: [...KEY, workflowUuid], refetchType: 'all' });
+      return newVersion;
+    },
+  });
+}
