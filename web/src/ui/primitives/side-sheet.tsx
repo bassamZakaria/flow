@@ -36,6 +36,17 @@ export function SideSheet({
   const contentRef = useRef<HTMLDivElement>(null);
   const previousFocus = useRef<Element | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [viewportWidth, setViewportWidth] = useState(() =>
+    typeof window === 'undefined' ? 1280 : window.innerWidth,
+  );
+
+  useEffect(() => {
+    function onResize() {
+      setViewportWidth(window.innerWidth);
+    }
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -80,10 +91,21 @@ export function SideSheet({
 
   if (!open && !mounted) return null;
 
-  const sheetWidth =
-    typeof window !== 'undefined' && window.innerWidth >= 1280
-      ? `${width}px`
-      : '100%';
+  // Responsive width:
+  // - <640px (mobile): full width, edge-to-edge
+  // - 640–1023px (tablet): 92vw, leaves a slim backdrop
+  // - 1024–1279px (laptop): 85vw
+  // - >=1280px (desktop): min(configured width, 100vw - 96px) so a backdrop strip is always visible
+  let sheetWidth: string;
+  if (viewportWidth < 640) {
+    sheetWidth = '100%';
+  } else if (viewportWidth < 1024) {
+    sheetWidth = '92vw';
+  } else if (viewportWidth < 1280) {
+    sheetWidth = '85vw';
+  } else {
+    sheetWidth = `min(${width}px, calc(100vw - 96px))`;
+  }
 
   return (
     <div
@@ -107,7 +129,7 @@ export function SideSheet({
         }}
         className={`absolute right-0 top-0 flex h-full max-w-[100vw] flex-col bg-white shadow-2xl transition-transform duration-200 ease-out dark:bg-slate-900 ${
           open ? 'translate-x-0' : 'translate-x-full'
-        } w-full md:w-[80vw] xl:w-auto`}
+        }`}
         style={{ width: sheetWidth, maxWidth: '100vw' }}
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">

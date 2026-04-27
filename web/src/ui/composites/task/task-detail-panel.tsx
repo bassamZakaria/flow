@@ -232,7 +232,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
       open={open}
       onOpenChange={onOpenChange}
       onNavigate={onNavigate}
-      width={960}
+      width={1400}
       headerRight={
         navHint ? (
           <span
