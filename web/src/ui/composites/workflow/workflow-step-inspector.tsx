@@ -23,6 +23,7 @@ const BEHAVIOR_OPTIONS: Array<{
 }> = [
   { value: WorkflowStepBehavior.Plain, label: 'Step', desc: 'Normal work step', iconName: 'Circle' },
   { value: WorkflowStepBehavior.PendingGate, label: 'Gate', desc: 'Waiting / auto-skipped inside this phase', iconName: 'Clock' },
+  { value: WorkflowStepBehavior.Dwell, label: 'Dwell', desc: 'Task waits here for a duration', iconName: 'Hourglass' },
   { value: WorkflowStepBehavior.BounceCheckpoint, label: 'Bounce', desc: 'Send the task back to an earlier phase', iconName: 'RotateCcw' },
 ];
 
@@ -164,7 +165,7 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 
         {/* BEHAVIOR */}
         <Section title="Behavior" hint="Pick what this step does">
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             {BEHAVIOR_OPTIONS.map((opt) => {
               const selected = step.behaviorKind === opt.value;
               return (
@@ -264,38 +265,40 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
           })()}
         </Section>
 
-        {/* TIMING & ASSIGNMENT */}
-        <Section title="Timing & assignment">
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="Estimate">
-              <div className="relative">
+        {/* DWELL — only the dwell behavior carries explicit timing/role overrides */}
+        {step.behaviorKind === WorkflowStepBehavior.Dwell && (
+          <Section title="Dwell" hint="The task waits here. Set how long, and who's responsible during the wait.">
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Duration">
+                <div className="relative">
+                  <Input
+                    type="number"
+                    min={0}
+                    value={step.defaultEstimatedMinutes ?? ''}
+                    onChange={(e) => patch('defaultEstimatedMinutes', e.target.value === '' ? null : Number(e.target.value))}
+                    aria-label="Dwell duration"
+                    placeholder="60"
+                    disabled={readOnly}
+                    className="pr-8 text-sm"
+                  />
+                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-slate-400">
+                    min
+                  </span>
+                </div>
+              </Field>
+              <Field label="Role">
                 <Input
-                  type="number"
-                  min={0}
-                  value={step.defaultEstimatedMinutes ?? ''}
-                  onChange={(e) => patch('defaultEstimatedMinutes', e.target.value === '' ? null : Number(e.target.value))}
-                  aria-label="Default estimate"
-                  placeholder="60"
+                  value={step.defaultAssigneeRole ?? ''}
+                  onChange={(e) => patch('defaultAssigneeRole', e.target.value || null)}
+                  aria-label="Default assignee role"
+                  placeholder="engineer"
                   disabled={readOnly}
-                  className="pr-8 text-sm"
+                  className="text-sm"
                 />
-                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-slate-400">
-                  min
-                </span>
-              </div>
-            </Field>
-            <Field label="Role">
-              <Input
-                value={step.defaultAssigneeRole ?? ''}
-                onChange={(e) => patch('defaultAssigneeRole', e.target.value || null)}
-                aria-label="Default assignee role"
-                placeholder="engineer"
-                disabled={readOnly}
-                className="text-sm"
-              />
-            </Field>
-          </div>
-        </Section>
+              </Field>
+            </div>
+          </Section>
+        )}
 
         {/* DEPENDENCIES */}
         <Section title="Dependencies" hint="Must finish before this step can become Active">
