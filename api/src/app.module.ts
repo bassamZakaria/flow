@@ -37,6 +37,7 @@ import { InvitationsModule } from '@/apps/invitations/invitations.module';
 import { AllowlistsModule } from '@/apps/allowlists/allowlists.module';
 import { AuditModule } from '@/apps/audit/audit.module';
 import { AuditInterceptor } from '@/apps/audit/audit-interceptor';
+import { WorkflowsModule } from '@/apps/workflows/workflows.module';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { SeederModule } from '@/database/seeder/seeder.module';
@@ -74,6 +75,7 @@ import { getEnv } from '@/environments';
     InvitationsModule,
     AllowlistsModule,
     AuditModule,
+    WorkflowsModule,
     SeederModule,
   ],
   providers: [
