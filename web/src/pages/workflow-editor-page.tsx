@@ -44,6 +44,10 @@ export function WorkflowEditorPage() {
         workflow={workflow}
         version={tree.version}
         isSaving={editor.isSaving}
+        dirty={editor.dirty}
+        lastSavedAt={editor.lastSavedAt}
+        saveError={editor.saveError}
+        onSaveNow={editor.saveNow}
         onPublish={() => publish.mutate(tree.version.uuid)}
         onCreateDraft={handleCreateDraft}
         isCreatingDraft={createDraft.isPending}
@@ -77,6 +81,8 @@ export function WorkflowEditorPage() {
           <WorkflowStepInspector
             tree={tree}
             stepUuid={selectedStepUuid}
+            validation={editor.validation}
+            readOnly={isReadOnly}
             onChange={isReadOnly ? () => {} : editor.update}
             onClose={() => setSelectedStepUuid(null)}
           />
