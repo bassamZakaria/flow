@@ -92,14 +92,14 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 
   return (
     <aside
-      className="flex w-[400px] shrink-0 flex-col border-l border-slate-200 bg-white shadow-[-4px_0_12px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-950"
+      className="flex w-[400px] shrink-0 flex-col border-l border-slate-200 bg-slate-50 shadow-[-4px_0_12px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-950"
       aria-label="Step inspector"
     >
       {/* Phase accent stripe */}
       <div className="h-1 w-full" style={{ background: phaseColor }} aria-hidden />
 
       {/* Sticky header */}
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 px-5 py-3.5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50/95 px-5 py-3.5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: phaseColor }}>
@@ -171,7 +171,7 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
                     'group relative flex flex-col gap-0.5 rounded-lg border p-2 text-left transition-all duration-150',
                     selected
                       ? 'border-brand-300 bg-brand-50 shadow-sm dark:border-brand-700 dark:bg-brand-900/30'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800',
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600 dark:hover:bg-slate-800',
                     readOnly && 'cursor-not-allowed opacity-60',
                   )}
                 >
@@ -327,7 +327,7 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 
       {/* Sticky footer */}
       {!readOnly && (
-        <footer className="border-t border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-slate-950">
+        <footer className="border-t border-slate-200 bg-slate-50 px-5 py-3 dark:border-slate-800 dark:bg-slate-950">
           <div className="flex items-center justify-between">
             <span className="text-[10px] text-slate-400 dark:text-slate-500">
               <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 text-[9px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">

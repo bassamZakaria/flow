@@ -99,16 +99,16 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
   return (
     <div
       className={clsx(
-        'group relative flex w-[220px] flex-col gap-1.5 rounded-xl border bg-white px-3.5 py-2.5 transition-all duration-200 dark:bg-slate-900',
+        'group relative flex w-[220px] flex-col gap-1.5 rounded-xl border bg-slate-50 px-3.5 py-2.5 transition-all duration-200 dark:bg-slate-900',
         'shadow-[0_1px_2px_rgba(15,23,42,0.04),0_1px_3px_rgba(15,23,42,0.06)]',
         'hover:-translate-y-0.5 hover:shadow-[0_4px_10px_rgba(15,23,42,0.08),0_2px_4px_rgba(15,23,42,0.06)]',
-        selected && 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-slate-950',
+        selected && 'ring-2 ring-offset-2 ring-offset-slate-100 dark:ring-offset-slate-950',
         hasError && 'ring-2 ring-red-500',
       )}
       style={{
         borderColor: `${phaseColor}55`,
         ['--ring' as string]: `${phaseColor}66`,
-        background: `linear-gradient(180deg, ${phaseColor}0a 0%, transparent 60%), var(--bg, white)`,
+        background: `linear-gradient(180deg, ${phaseColor}0a 0%, transparent 60%), var(--bg, #F8FAFC)`,
       }}
       onDoubleClick={(e) => {
         if (readOnly) return;
@@ -120,7 +120,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
       <Handle
         type="target"
         position={Position.Top}
-        style={{ background: phaseColor, width: 8, height: 8, border: '2px solid white' }}
+        style={{ background: phaseColor, width: 8, height: 8, border: '2px solid #F8FAFC' }}
       />
 
       {/* Phase ribbon */}
@@ -185,7 +185,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
       <Handle
         type="source"
         position={Position.Bottom}
-        style={{ background: phaseColor, width: 8, height: 8, border: '2px solid white' }}
+        style={{ background: phaseColor, width: 8, height: 8, border: '2px solid #F8FAFC' }}
       />
     </div>
   );
@@ -373,7 +373,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
         label: t.label ?? undefined,
         labelStyle: { fontSize: 10, fontWeight: 600, fill: color },
-        labelBgStyle: { fill: 'white' },
+        labelBgStyle: { fill: '#F8FAFC' },
         labelBgPadding: [6, 4] as [number, number],
         labelBgBorderRadius: 4,
       };
@@ -461,8 +461,8 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   // Empty state — no steps yet
   if (tree.steps.length === 0) {
     return (
-      <div className="relative flex h-full w-full items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white px-8 py-10 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-900">
+      <div className="relative flex h-full w-full items-center justify-center bg-slate-100 dark:bg-slate-950">
+        <div className="flex max-w-md flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 px-8 py-10 text-center shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-900">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-brand-100 to-brand-50 ring-1 ring-brand-200 dark:from-brand-900/40 dark:to-brand-900/10 dark:ring-brand-800">
             <Icon name="Workflow" size="lg" className="text-brand-600 dark:text-brand-400" />
           </div>
@@ -479,7 +479,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
                   key={phase.uuid}
                   type="button"
                   onClick={() => handleAddStep(phase.uuid)}
-                  className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-all hover:border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   <span
                     className="h-1.5 w-1.5 rounded-full transition-transform group-hover:scale-125"
@@ -497,7 +497,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   }
 
   return (
-    <div className="relative h-full w-full bg-slate-50 dark:bg-slate-950">
+    <div className="relative h-full w-full bg-slate-100 dark:bg-slate-950">
       {/* Toolbar dock — top-right */}
       <div className="pointer-events-none absolute right-4 top-4 z-20 flex items-center gap-2">
         {!readOnly && (
@@ -506,8 +506,8 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
               type="button"
               onClick={() => setAddMenuOpen((v) => !v)}
               className={clsx(
-                'inline-flex items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold transition-all',
-                'border-slate-200 text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50',
+                'inline-flex items-center gap-1.5 rounded-lg border bg-slate-50 px-3 py-1.5 text-xs font-semibold transition-all',
+                'border-slate-200 text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-100',
                 'dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
                 addMenuOpen && 'border-brand-300 ring-2 ring-brand-200 dark:border-brand-700 dark:ring-brand-900/50',
               )}
@@ -517,7 +517,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
             {addMenuOpen && (
               <div
                 role="menu"
-                className="animate-in fade-in slide-in-from-top-1 absolute right-0 mt-2 min-w-[220px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:border-slate-700 dark:bg-slate-900"
+                className="animate-in fade-in slide-in-from-top-1 absolute right-0 mt-2 min-w-[220px] overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:border-slate-700 dark:bg-slate-900"
               >
                 <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400 dark:text-slate-500">
                   Choose a phase
@@ -531,7 +531,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
                         type="button"
                         role="menuitem"
                         onClick={() => handleAddStep(phase.uuid)}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 transition-colors hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
                         <span className="flex-1 font-medium">{phase.name}</span>
@@ -545,7 +545,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
           </div>
         )}
 
-        <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-lg border border-slate-200 bg-slate-50 p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
           <ToolbarButton onClick={() => fitView({ padding: 0.25, duration: 250 })} title="Fit view">
             <Icon name="Maximize2" size="xs" />
           </ToolbarButton>
@@ -575,7 +575,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         <Background color="#cbd5e1" gap={24} size={1} className="opacity-50" />
         <Controls
           showInteractive={false}
-          className="!rounded-lg !border-slate-200 !bg-white !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
+          className="!rounded-lg !border-slate-200 !bg-slate-50 !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
         />
         <MiniMap
           nodeStrokeWidth={2}
@@ -583,7 +583,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
           zoomable
           nodeColor={(n) => phaseByUuid.get((n.data as StepNodeData).step.phaseUuid)?.color ?? '#6366F1'}
           nodeBorderRadius={4}
-          className="!overflow-hidden !rounded-lg !border !border-slate-200 !bg-white !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
+          className="!overflow-hidden !rounded-lg !border !border-slate-200 !bg-slate-50 !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
           style={{ width: 160, height: 110 }}
         />
       </ReactFlow>
