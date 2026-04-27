@@ -40,7 +40,7 @@ export function WorkflowEditorHeader({
     : 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700';
 
   return (
-    <header className="flex flex-wrap items-center gap-4 border-b border-slate-200 bg-white px-6 py-3 dark:border-slate-800 dark:bg-slate-950">
+    <header className="flex flex-wrap items-center gap-4 border-b border-slate-200 bg-slate-50 px-6 py-3 dark:border-slate-800 dark:bg-slate-950">
       {/* Zone 1 — identity */}
       <div className="flex min-w-0 items-center gap-3">
         <Link
