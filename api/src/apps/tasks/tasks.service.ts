@@ -251,9 +251,6 @@ export class TasksService {
     if (dto.status) qb.andWhere('t.overall_status = :status', { status: dto.status });
     if (dto.type) qb.andWhere('t.type = :type', { type: dto.type });
     if (dto.priority) qb.andWhere('t.priority = :priority', { priority: dto.priority });
-    if (dto.phase) {
-      qb.andWhere('t.current_phase = :phase', { phase: dto.phase });
-    }
     if (dto.assigneeUuid) {
       qb.andWhere(
         `t.assignee_id = (SELECT id FROM "user" WHERE uuid = :auuid)`,

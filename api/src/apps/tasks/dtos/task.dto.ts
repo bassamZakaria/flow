@@ -8,8 +8,6 @@ import {
 } from '@/common/decorators/field.decorators';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import {
-  LifecycleStepKey,
-  PhaseType,
   TaskOverallStatus,
   TaskPriority,
   TaskType,
@@ -28,8 +26,8 @@ export class TaskRecurrenceDto {
 }
 
 export class CreateTaskLifecycleStepDto {
-  @EnumField(() => LifecycleStepKey)
-  stepKey!: LifecycleStepKey;
+  @UUIDField()
+  stepUuid!: string;
 
   @UUIDField({ optional: true })
   assigneeUuid?: string;
@@ -171,8 +169,6 @@ export class ListTasksDto extends PaginationDto {
   @BooleanField({ optional: true })
   topLevelOnly?: boolean;
 
-  @EnumField(() => PhaseType, { optional: true })
-  phase?: PhaseType;
 
   @UUIDField({ optional: true })
   projectUuid?: string;
