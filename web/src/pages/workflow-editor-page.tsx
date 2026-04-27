@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useWorkflow, usePublishWorkflowVersion } from '@/core/hooks/use-workflows';
 import { useWorkflowEditor } from '@/core/hooks/use-workflow-editor';
+import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { WorkflowEditorHeader } from '@/ui/composites/workflow/workflow-editor-header';
 import { WorkflowViewSwitcher, type WorkflowEditorView } from '@/ui/composites/workflow/workflow-view-switcher';
@@ -14,7 +16,12 @@ import { WorkflowStepInspector } from '@/ui/composites/workflow/workflow-step-in
 export function WorkflowEditorPage() {
   const { workflowUuid } = useParams();
   const { data: workflow } = useWorkflow(workflowUuid);
-  const versionUuid = workflow?.currentVersion?.uuid;
+  const fallbackVersions = useQuery({
+    queryKey: ['workflow-versions', workflowUuid],
+    queryFn: () => workflowsApi.listVersions(workflowUuid!),
+    enabled: !!workflowUuid && !workflow?.currentVersion?.uuid,
+  });
+  const versionUuid = workflow?.currentVersion?.uuid ?? fallbackVersions.data?.[0]?.uuid;
   const editor = useWorkflowEditor(versionUuid);
   const publish = usePublishWorkflowVersion();
 

@@ -92,7 +92,18 @@ export class WorkflowVersionsService {
       this.transitions.find({ where: { workflowVersionId: version!.id } }),
       this.dependencies.find({ where: { workflowVersionId: version!.id } }),
     ]);
-    return { version: version!, phases, steps, transitions, dependencies };
+    const phaseUuidById = new Map(phases.map(p => [p.id, p.uuid]));
+    const stepUuidById = new Map(steps.map(s => [s.id, s.uuid]));
+    const stepsOut = steps.map(s => Object.assign({}, s, { phaseUuid: phaseUuidById.get(s.workflowPhaseId) }));
+    const transitionsOut = transitions.map(t => Object.assign({}, t, {
+      fromStepUuid: stepUuidById.get(t.fromStepId),
+      toStepUuid: stepUuidById.get(t.toStepId),
+    }));
+    const dependenciesOut = dependencies.map(d => Object.assign({}, d, {
+      blockerStepUuid: stepUuidById.get(d.blockerStepId),
+      blockedStepUuid: stepUuidById.get(d.blockedStepId),
+    }));
+    return { version: version!, phases, steps: stepsOut as never, transitions: transitionsOut as never, dependencies: dependenciesOut as never };
   }
 
   async createDraft(workflowUuid: string, opts: { cloneFromVersionUuid?: string } = {}): Promise<WorkflowVersion> {

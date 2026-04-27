@@ -7,10 +7,10 @@ import { WorkflowStatus } from '@/common/enums/workflow.enums';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
-import { BooleanField } from '@/common/decorators/field.decorators';
+import { BooleanField, EnumField } from '@/common/decorators/field.decorators';
 
 class ListWorkflowsQuery {
-  status?: WorkflowStatus;
+  @EnumField(() => WorkflowStatus, { optional: true }) status?: WorkflowStatus;
   @BooleanField({ optional: true }) includeSystem?: boolean;
 }
 
@@ -50,7 +50,7 @@ export class WorkflowsController {
     const draft = await this.versionsService.createDraft(workflow.uuid, {
       cloneFromVersionUuid: dto.cloneFromVersionUuid,
     });
-    return { workflow, draft };
+    return Object.assign(workflow, { currentVersion: draft });
   }
 
   @Get('workflows/:uuid')
