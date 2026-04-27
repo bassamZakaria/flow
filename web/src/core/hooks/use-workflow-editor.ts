@@ -33,6 +33,13 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
   });
 
   const timer = useRef<number | null>(null);
+  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [dirty]);
   function update(next: WorkflowVersionTree) {
     setDraft(next);
     setDirty(true);
