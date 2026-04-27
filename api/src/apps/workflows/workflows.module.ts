@@ -11,6 +11,7 @@ import { Project } from '@/data-service/entities/project/project.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { WorkflowsController } from './workflows.controller';
 import { WorkflowsService } from './workflows.service';
+import { WorkflowValidatorService } from './workflow-validator.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([
@@ -19,7 +20,7 @@ import { WorkflowsService } from './workflows.service';
     Project, Task,
   ])],
   controllers: [WorkflowsController],
-  providers: [WorkflowsService],
-  exports: [WorkflowsService],
+  providers: [WorkflowsService, WorkflowValidatorService],
+  exports: [WorkflowsService, WorkflowValidatorService],
 })
 export class WorkflowsModule {}
