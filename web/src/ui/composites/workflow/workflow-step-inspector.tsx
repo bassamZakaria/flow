@@ -21,12 +21,18 @@ const BEHAVIOR_OPTIONS: Array<{
   desc: string;
   iconName: IconProps['name'];
 }> = [
-  { value: WorkflowStepBehavior.Plain, label: 'Plain', desc: 'Generic work step', iconName: 'Circle' },
-  { value: WorkflowStepBehavior.PendingGate, label: 'Gate', desc: 'Auto-skipped breadcrumb', iconName: 'Clock' },
-  { value: WorkflowStepBehavior.Review, label: 'Review', desc: 'Opens a review round', iconName: 'Eye' },
-  { value: WorkflowStepBehavior.BounceCheckpoint, label: 'Bounce', desc: 'Send back, new attempt', iconName: 'RotateCcw' },
-  { value: WorkflowStepBehavior.Terminal, label: 'Done', desc: 'Marks task complete', iconName: 'CheckCircle2' },
+  { value: WorkflowStepBehavior.Plain, label: 'Step', desc: 'Normal work step', iconName: 'Circle' },
+  { value: WorkflowStepBehavior.PendingGate, label: 'Gate', desc: 'Waiting / auto-skipped inside this phase', iconName: 'Clock' },
+  { value: WorkflowStepBehavior.BounceCheckpoint, label: 'Bounce', desc: 'Send the task back to an earlier phase', iconName: 'RotateCcw' },
 ];
+
+// System behaviors are still recognized when set on a step (e.g. seeded
+// workflows have Review / Terminal), but the editor only lets users choose
+// from the simplified set above.
+const SYSTEM_BEHAVIOR_LABEL: Partial<Record<WorkflowStepBehavior, { label: string; desc: string; iconName: IconProps['name'] }>> = {
+  [WorkflowStepBehavior.Review]: { label: 'Review (system)', desc: 'Opens a review round — managed by the system', iconName: 'Eye' },
+  [WorkflowStepBehavior.Terminal]: { label: 'Terminal (system)', desc: 'Marks the task done — every workflow has exactly one', iconName: 'CheckCircle2' },
+};
 
 export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, onChange, onClose }: Props) {
   const step = tree.steps.find(s => s.uuid === stepUuid);
@@ -157,8 +163,8 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
         </Section>
 
         {/* BEHAVIOR */}
-        <Section title="Behavior" hint="What this step does in the lifecycle">
-          <div className="grid grid-cols-2 gap-1.5">
+        <Section title="Behavior" hint="Pick what this step does">
+          <div className="grid grid-cols-3 gap-1.5">
             {BEHAVIOR_OPTIONS.map((opt) => {
               const selected = step.behaviorKind === opt.value;
               return (
@@ -199,20 +205,63 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
             })}
           </div>
 
-          {step.behaviorKind === WorkflowStepBehavior.BounceCheckpoint && (
-            <Field label="Bounce target step" hint="Where the task returns when bounced">
-              <Select
-                value={(step.config as { bounceTargetStepUuid?: string }).bounceTargetStepUuid ?? ''}
-                onChange={(e) => patchConfig({ bounceTargetStepUuid: e.target.value })}
-                aria-label="Bounce target step"
-                disabled={readOnly}
-                className="w-full"
-              >
-                <option value="">— select a step —</option>
-                {otherSteps.map(s => <option key={s.uuid} value={s.uuid}>{s.name}</option>)}
-              </Select>
-            </Field>
+          {/* System behavior badge (Review / Terminal) — read-only acknowledgement */}
+          {SYSTEM_BEHAVIOR_LABEL[step.behaviorKind] && (
+            <div className="mt-2 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800">
+              <div className="flex items-center gap-1.5">
+                <Icon name={SYSTEM_BEHAVIOR_LABEL[step.behaviorKind]!.iconName} size="xs" className="text-slate-500 dark:text-slate-400" />
+                <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  {SYSTEM_BEHAVIOR_LABEL[step.behaviorKind]!.label}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                {SYSTEM_BEHAVIOR_LABEL[step.behaviorKind]!.desc}
+              </p>
+            </div>
           )}
+
+          {step.behaviorKind === WorkflowStepBehavior.BounceCheckpoint && (() => {
+            const orderedPhasesAll = [...tree.phases].sort((a, b) => a.position - b.position);
+            const currentPhasePos = phase?.position ?? Number.MAX_SAFE_INTEGER;
+            // Earlier phases only (lower position than this step's phase)
+            const earlierPhases = orderedPhasesAll.filter(p => p.position < currentPhasePos);
+            const targetStepUuid = (step.config as { bounceTargetStepUuid?: string }).bounceTargetStepUuid;
+            const targetStep = tree.steps.find(s => s.uuid === targetStepUuid);
+            const targetPhaseUuid = targetStep?.phaseUuid ?? '';
+
+            function pickPhase(phaseUuid: string) {
+              if (!phaseUuid) {
+                patchConfig({ bounceTargetStepUuid: '' });
+                return;
+              }
+              // Resolve to the FIRST step of the chosen phase (by position).
+              const firstStep = tree.steps
+                .filter(s => s.phaseUuid === phaseUuid)
+                .sort((a, b) => a.position - b.position)[0];
+              if (firstStep) patchConfig({ bounceTargetStepUuid: firstStep.uuid });
+            }
+
+            return (
+              <Field label="Back to phase" hint="Bouncing returns the task to the start of this phase">
+                {earlierPhases.length === 0 ? (
+                  <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-700 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
+                    No earlier phase to bounce to. Move this step to a later phase first.
+                  </p>
+                ) : (
+                  <Select
+                    value={targetPhaseUuid}
+                    onChange={(e) => pickPhase(e.target.value)}
+                    aria-label="Bounce target phase"
+                    disabled={readOnly}
+                    className="w-full"
+                  >
+                    <option value="">— select a phase —</option>
+                    {earlierPhases.map(p => <option key={p.uuid} value={p.uuid}>{p.name}</option>)}
+                  </Select>
+                )}
+              </Field>
+            );
+          })()}
         </Section>
 
         {/* TIMING & ASSIGNMENT */}
