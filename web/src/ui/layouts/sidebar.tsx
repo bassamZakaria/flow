@@ -29,6 +29,7 @@ interface NavItem {
   icon: typeof LayoutDashboard;
   flag?: BooleanFlagKey;
   requiresSettingsView?: boolean;
+  requiresWorkflowsView?: boolean;
 }
 
 const NAV: NavItem[] = [
@@ -43,7 +44,7 @@ const NAV: NavItem[] = [
   { to: '/standup',     label: 'Daily Standup',   icon: CalendarClock, flag: 'standupEnabled' },
   { to: '/members',     label: 'Members',         icon: Users },
   { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield, requiresSettingsView: true },
-  { to: '/workflows', label: 'Workflows', icon: Workflow, requiresSettingsView: true },
+  { to: '/workflows', label: 'Workflows', icon: Workflow, requiresWorkflowsView: true },
   { to: '/workspace/settings/audit-log', label: 'Audit log', icon: ScrollText, requiresSettingsView: true },
   { to: '/import',      label: 'Import ClickUp',  icon: Download, flag: 'importEnabled' },
   { to: '/trash',       label: 'Trash',           icon: Trash2 },
@@ -78,8 +79,12 @@ export function Sidebar() {
   const currentMember = members?.find((m) => m.user?.uuid === user?.uuid);
   const { can } = useWorkspacePermissions(ws?.uuid, currentMember?.role);
   const canSettingsView = can(PermissionKey.SettingsView);
+  const canWorkflowsView = can(PermissionKey.WorkflowsView);
   const visibleNav = NAV.filter(
-    (n) => (!n.flag || flags[n.flag]) && (!n.requiresSettingsView || canSettingsView),
+    (n) =>
+      (!n.flag || flags[n.flag]) &&
+      (!n.requiresSettingsView || canSettingsView) &&
+      (!n.requiresWorkflowsView || canWorkflowsView),
   );
   const visibleHrNav = HR_NAV.filter((n) => !n.flag || flags[n.flag]);
 
