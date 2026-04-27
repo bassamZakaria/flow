@@ -45,8 +45,11 @@ web/cypress/downloads/
 .cache/
 tmp/
 
-# Claude harness auto-updates this file mid-session
-.claude/settings.json
+# Claude harness state — settings.json auto-updates mid-session; the
+# rest is local-only (process locks, runtime worktrees, build output
+# from those worktrees, machine-specific overrides).
+.claude/
+.superpowers/
 
 # Superpowers isolated worktrees
 .worktrees/
