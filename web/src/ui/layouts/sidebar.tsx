@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Globe, Inbox, Layers, LayoutDashboard, Plane, ScrollText, Search, Shield, Star, Trash2, Users, Users2, X } from 'lucide-react';
+import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Globe, Inbox, Layers, LayoutDashboard, Plane, ScrollText, Search, Shield, Star, Trash2, Users, Users2, Workflow, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
@@ -43,6 +43,7 @@ const NAV: NavItem[] = [
   { to: '/standup',     label: 'Daily Standup',   icon: CalendarClock, flag: 'standupEnabled' },
   { to: '/members',     label: 'Members',         icon: Users },
   { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield, requiresSettingsView: true },
+  { to: '/workflows', label: 'Workflows', icon: Workflow, requiresSettingsView: true },
   { to: '/workspace/settings/audit-log', label: 'Audit log', icon: ScrollText, requiresSettingsView: true },
   { to: '/import',      label: 'Import ClickUp',  icon: Download, flag: 'importEnabled' },
   { to: '/trash',       label: 'Trash',           icon: Trash2 },

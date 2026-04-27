@@ -31,6 +31,8 @@ const WorkspaceSettingsPermissionsPage = lazy(() => import('@/pages/workspace-se
 const WorkspaceSettingsAuditLogPage = lazy(() => import('@/pages/workspace-settings-audit-log-page').then(m => ({ default: m.WorkspaceSettingsAuditLogPage })));
 const HrRequestsPage = lazy(() => import('@/pages/hr-requests-page').then(m => ({ default: m.HrRequestsPage })));
 const HrCalendarPage = lazy(() => import('@/pages/hr-calendar-page').then(m => ({ default: m.HrCalendarPage })));
+const WorkflowsPage = lazy(() => import('@/pages/workflows-page').then(m => ({ default: m.WorkflowsPage })));
+const WorkflowEditorPage = lazy(() => import('@/pages/workflow-editor-page').then(m => ({ default: m.WorkflowEditorPage })));
 
 function LoginPageWithReturnTo() {
   // Preserves the current URL so after sign-in the user is routed back to it
@@ -106,6 +108,9 @@ export function App() {
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
         <Route path="/hr/requests" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrRequestsPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/hr/calendar" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrCalendarPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/workflows" element={<ErrorBoundary><WorkflowsPage /></ErrorBoundary>} />
+        <Route path="/workflows/:workflowUuid" element={<ErrorBoundary><WorkflowEditorPage /></ErrorBoundary>} />
+        <Route path="/workflows/:workflowUuid/v/:versionUuid" element={<ErrorBoundary><WorkflowEditorPage /></ErrorBoundary>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
