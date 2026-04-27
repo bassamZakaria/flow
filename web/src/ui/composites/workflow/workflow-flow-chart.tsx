@@ -853,7 +853,14 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
           nodeStrokeWidth={2}
           pannable
           zoomable
-          nodeColor={(n) => phaseByUuid.get((n.data as StepNodeData).step.phaseUuid)?.color ?? '#6366F1'}
+          nodeColor={(n) => {
+            if (n.type === 'phase') {
+              const data = n.data as PhaseNodeData;
+              return data.phase ? `${data.phase.color}33` : '#cbd5e133';
+            }
+            const data = n.data as StepNodeData;
+            return data.phase?.color ?? '#6366F1';
+          }}
           nodeBorderRadius={4}
           className="!overflow-hidden !rounded-lg !border !border-slate-200 !bg-slate-50 !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
           style={{ width: 160, height: 110 }}
