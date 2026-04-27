@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
@@ -17,7 +17,7 @@ import { TaskTable } from '@/ui/composites/list/task-table';
 import { TaskMobileList } from '@/ui/composites/list/task-mobile-list';
 import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
-import { TaskDetailPanel } from '@/ui/composites/task/task-detail-panel';
+const TaskDetailPanel = lazy(() => import('@/ui/composites/task/task-detail-panel').then(m => ({ default: m.TaskDetailPanel })));
 import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
@@ -514,14 +514,16 @@ function TaskDetailPanelWithNav({ tasks, selected, project, onClose, onSelect }:
   };
   const navHint = selected && currentIndex >= 0 ? `${currentIndex + 1} of ${total}` : undefined;
   return (
-    <TaskDetailPanel
-      task={selected}
-      projectKey={project.key}
-      projectUuid={project.uuid}
-      open={!!selected}
-      onOpenChange={(v) => { if (!v) onClose(); }}
-      onNavigate={tasks.length > 1 ? handleNavigate : undefined}
-      navHint={navHint}
-    />
+    <Suspense fallback={null}>
+      <TaskDetailPanel
+        task={selected}
+        projectKey={project.key}
+        projectUuid={project.uuid}
+        open={!!selected}
+        onOpenChange={(v) => { if (!v) onClose(); }}
+        onNavigate={tasks.length > 1 ? handleNavigate : undefined}
+        navHint={navHint}
+      />
+    </Suspense>
   );
 }
