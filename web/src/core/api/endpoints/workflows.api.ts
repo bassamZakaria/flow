@@ -1,0 +1,54 @@
+import { apiClient } from '../client';
+import type {
+  Workflow,
+  WorkflowVersion,
+  WorkflowVersionTree,
+  ValidationReport,
+  MigrationPreview,
+  WorkflowStatus,
+} from '@/core/types/workflow';
+
+export const workflowsApi = {
+  list: (workspaceUuid: string, params: { status?: WorkflowStatus; includeSystem?: boolean } = {}) =>
+    apiClient.get<Workflow[]>(`/workspaces/${workspaceUuid}/workflows`, params as Record<string, unknown>),
+
+  create: (workspaceUuid: string, input: { name: string; description?: string; color?: string; cloneFromVersionUuid?: string }) =>
+    apiClient.post<Workflow>(`/workspaces/${workspaceUuid}/workflows`, input),
+
+  get: (uuid: string) => apiClient.get<Workflow>(`/workflows/${uuid}`),
+
+  patch: (uuid: string, patch: Partial<Pick<Workflow, 'name' | 'description' | 'color' | 'status'>>) =>
+    apiClient.patch<Workflow>(`/workflows/${uuid}`, patch),
+
+  remove: (uuid: string) => apiClient.delete(`/workflows/${uuid}`),
+
+  listVersions: (workflowUuid: string) =>
+    apiClient.get<WorkflowVersion[]>(`/workflows/${workflowUuid}/versions`),
+
+  createDraft: (workflowUuid: string) =>
+    apiClient.post<WorkflowVersion>(`/workflows/${workflowUuid}/versions`),
+
+  getTree: (versionUuid: string) =>
+    apiClient.get<WorkflowVersionTree>(`/workflow-versions/${versionUuid}`),
+
+  bulkUpsert: (versionUuid: string, tree: Omit<WorkflowVersionTree, 'version'>) =>
+    apiClient.patch<WorkflowVersionTree>(`/workflow-versions/${versionUuid}`, tree),
+
+  publish: (versionUuid: string) =>
+    apiClient.post<WorkflowVersion>(`/workflow-versions/${versionUuid}/publish`),
+
+  archive: (versionUuid: string) =>
+    apiClient.post<WorkflowVersion>(`/workflow-versions/${versionUuid}/archive`),
+
+  validate: (versionUuid: string) =>
+    apiClient.get<ValidationReport>(`/workflow-versions/${versionUuid}/validate`),
+
+  assignToProject: (projectUuid: string, workflowUuid: string) =>
+    apiClient.post(`/projects/${projectUuid}/workflow-assignment`, { workflowUuid }),
+
+  previewMigration: (taskUuid: string, targetVersionUuid: string) =>
+    apiClient.get<MigrationPreview>(`/tasks/${taskUuid}/migration-preview`, { targetVersionUuid }),
+
+  migrateTask: (taskUuid: string, targetVersionUuid: string) =>
+    apiClient.post(`/tasks/${taskUuid}/migrate-workflow-version`, { targetVersionUuid }),
+};
