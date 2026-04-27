@@ -1,0 +1,40 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { workflowsApi } from '@/core/api/endpoints/workflows.api';
+
+export function useProjectWorkflowAssignment(projectUuid: string | undefined) {
+  return useQuery({
+    queryKey: ['project-workflow-assignment', projectUuid],
+    queryFn: () => workflowsApi.getProjectAssignment(projectUuid!),
+    enabled: !!projectUuid,
+  });
+}
+
+export function useProjectMigrationPreview(
+  projectUuid: string | undefined,
+  targetVersionUuid: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['project-migration-preview', projectUuid, targetVersionUuid],
+    queryFn: () => workflowsApi.previewProjectMigration(projectUuid!, targetVersionUuid!),
+    enabled: enabled && !!projectUuid && !!targetVersionUuid,
+  });
+}
+
+export function useMigrateProjectTasks() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectUuid,
+      targetVersionUuid,
+      taskUuids,
+    }: {
+      projectUuid: string;
+      targetVersionUuid: string;
+      taskUuids: string[];
+    }) => workflowsApi.migrateProjectTasks(projectUuid, targetVersionUuid, taskUuids),
+    onSuccess: () => {
+      void qc.invalidateQueries({ refetchType: 'all' });
+    },
+  });
+}

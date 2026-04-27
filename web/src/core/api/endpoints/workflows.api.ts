@@ -51,4 +51,16 @@ export const workflowsApi = {
 
   migrateTask: (taskUuid: string, targetVersionUuid: string) =>
     apiClient.post(`/tasks/${taskUuid}/migrate-workflow-version`, { targetVersionUuid }),
+
+  getProjectAssignment: (projectUuid: string) =>
+    apiClient.get<{ workflow: Workflow; workflowVersion: WorkflowVersion }>(`/projects/${projectUuid}/workflow-assignment`),
+
+  previewProjectMigration: (projectUuid: string, targetVersionUuid: string) =>
+    apiClient.get<{ tasks: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }> }>(
+      `/projects/${projectUuid}/migration-preview`,
+      { targetVersionUuid },
+    ),
+
+  migrateProjectTasks: (projectUuid: string, targetVersionUuid: string, taskUuids: string[]) =>
+    apiClient.post(`/projects/${projectUuid}/migrate-tasks`, { targetVersionUuid, taskUuids }),
 };

@@ -29,6 +29,7 @@ import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
 import { sortTasksBy } from '@/core/utils/task-sort';
 import { useToast } from '@/ui/composites/shared/toast';
+import { ProjectMigrationBanner } from '@/ui/composites/workflow/project-migration-banner';
 
 function tasksToCsv(tasks: Task[], projectKey: string): string {
   const headers = ['Key', 'Title', 'Type', 'Status', 'Priority', 'Assignee', 'Estimate (hrs)', 'Due Date', 'Start Date', 'Description'];
@@ -422,6 +423,7 @@ export function ListPage() {
         }
       />
 
+      {projectUuid && <ProjectMigrationBanner projectUuid={projectUuid} />}
       <FilterBar config={localConfig} onChange={setConfigAndResetPage} />
       {isDirty && (
         <ViewChangesBanner
