@@ -196,7 +196,73 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
   );
 }
 
-const NODE_TYPES = { step: StepNode };
+interface PhaseNodeData extends Record<string, unknown> {
+  phase: WorkflowPhase;
+  stepCount: number;
+  width: number;
+  height: number;
+  readOnly: boolean;
+  onAddStep: (phaseUuid: string) => void;
+  onEditPhases: () => void;
+}
+
+function PhaseNode({ data }: NodeProps<Node<PhaseNodeData>>) {
+  const { phase, stepCount, width, height, readOnly, onAddStep, onEditPhases } = data;
+  return (
+    <div
+      className="relative flex flex-col rounded-2xl border-2 border-dashed transition-colors"
+      style={{
+        width,
+        height,
+        borderColor: `${phase.color}55`,
+        background: `${phase.color}0d`,
+      }}
+    >
+      <div
+        className="flex items-center gap-2 rounded-t-xl px-3 py-2"
+        style={{ background: `${phase.color}1a` }}
+      >
+        <span
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ background: phase.color }}
+          aria-hidden
+        />
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); if (!readOnly) onEditPhases(); }}
+          disabled={readOnly}
+          className="text-[11px] font-bold uppercase tracking-[0.12em] outline-none transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-100"
+          style={{ color: phase.color }}
+          title={readOnly ? phase.name : `Manage "${phase.name}"`}
+        >
+          {phase.name}
+        </button>
+        <span className="text-[10px] font-medium opacity-70" style={{ color: phase.color }}>
+          {stepCount} step{stepCount === 1 ? '' : 's'}
+        </span>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onAddStep(phase.uuid); }}
+            aria-label={`Add step to ${phase.name}`}
+            className="ml-auto inline-flex h-5 w-5 items-center justify-center rounded-md transition-colors hover:bg-white/40 dark:hover:bg-black/20"
+            style={{ color: phase.color }}
+            title={`Add step to ${phase.name}`}
+          >
+            <Icon name="Plus" size="xs" />
+          </button>
+        )}
+      </div>
+      {stepCount === 0 && (
+        <div className="flex flex-1 items-center justify-center px-4 py-4 text-center text-[11px] italic" style={{ color: `${phase.color}aa` }}>
+          No steps yet — click + to add one.
+        </div>
+      )}
+    </div>
+  );
+}
+
+const NODE_TYPES = { step: StepNode, phase: PhaseNode };
 
 interface DeletableEdgeData extends Record<string, unknown> {
   color: string;
@@ -393,7 +459,96 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     setTimeout(() => fitView({ padding: 0.25, duration: 400 }), 50);
   }, [readOnly, tree, onChange, fitView]);
 
-  const nodes = useMemo<Node<StepNodeData>[]>(
+  // Compute phase bounding boxes from contained steps; used to render
+  // phase containers behind step nodes AND to detect drag-across-phases.
+  const phaseRects = useMemo(() => {
+    const PADDING_X = 32;
+    const PADDING_Y_BOTTOM = 24;
+    const HEADER_HEIGHT = 40;
+    const PLACEHOLDER_W = 280;
+    const PLACEHOLDER_H = 132;
+    const ordered = [...tree.phases].sort((a, b) => a.position - b.position);
+    return ordered.map((phase, colIdx) => {
+      const phaseSteps = tree.steps.filter(s => s.phaseUuid === phase.uuid);
+      const stepCount = phaseSteps.length;
+      if (stepCount === 0) {
+        return {
+          uuid: phase.uuid,
+          phase,
+          stepCount,
+          x: colIdx * (PLACEHOLDER_W + 60) + 40,
+          y: 40,
+          width: PLACEHOLDER_W,
+          height: PLACEHOLDER_H,
+        };
+      }
+      const xs = phaseSteps.map(s => s.canvasX ?? 0);
+      const ys = phaseSteps.map(s => s.canvasY ?? 0);
+      const minX = Math.min(...xs);
+      const minY = Math.min(...ys);
+      const maxX = Math.max(...xs) + NODE_WIDTH;
+      const maxY = Math.max(...ys) + NODE_HEIGHT;
+      return {
+        uuid: phase.uuid,
+        phase,
+        stepCount,
+        x: minX - PADDING_X,
+        y: minY - HEADER_HEIGHT - 8,
+        width: maxX - minX + 2 * PADDING_X,
+        height: maxY - minY + HEADER_HEIGHT + 8 + PADDING_Y_BOTTOM,
+      };
+    });
+  }, [tree.phases, tree.steps]);
+
+  const handleAddStep = useCallback(
+    (phaseUuid: string) => {
+      if (readOnly) return;
+      const phaseSteps = tree.steps.filter(s => s.phaseUuid === phaseUuid);
+      const baseX = phaseSteps[0]?.canvasX ?? (phaseRects.find(r => r.uuid === phaseUuid)?.x ?? 0) + 32;
+      const lastY = Math.max(0, ...phaseSteps.map(s => s.canvasY ?? 0));
+      const newStep: WorkflowStep = {
+        uuid: crypto.randomUUID(),
+        phaseUuid,
+        name: 'New step',
+        behaviorKind: WorkflowStepBehavior.Plain,
+        position: tree.steps.length,
+        config: {},
+        defaultEstimatedMinutes: null,
+        defaultAssigneeRole: null,
+        canvasX: baseX,
+        canvasY: phaseSteps.length ? lastY + NODE_HEIGHT + 28 : (phaseRects.find(r => r.uuid === phaseUuid)?.y ?? 0) + 56,
+      };
+      onChange({ ...tree, steps: [...tree.steps, newStep] });
+      setAddMenuOpen(false);
+    },
+    [readOnly, tree, onChange, phaseRects],
+  );
+
+  const phaseNodes = useMemo<Node<PhaseNodeData>[]>(
+    () => phaseRects.map(r => ({
+      id: `phase-${r.uuid}`,
+      type: 'phase',
+      position: { x: r.x, y: r.y },
+      data: {
+        phase: r.phase,
+        stepCount: r.stepCount,
+        width: r.width,
+        height: r.height,
+        readOnly,
+        onAddStep: handleAddStep,
+        onEditPhases: () => setPhaseManagerOpen(true),
+      },
+      draggable: false,
+      selectable: false,
+      zIndex: 0,
+      width: r.width,
+      height: r.height,
+      style: { width: r.width, height: r.height, pointerEvents: 'auto' as const },
+    })),
+    [phaseRects, readOnly, handleAddStep],
+  );
+
+  const stepNodes = useMemo<Node<StepNodeData>[]>(
     () => tree.steps.map(s => ({
       id: s.uuid,
       type: 'step',
@@ -408,8 +563,14 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       },
       draggable: !readOnly,
       selectable: true,
+      zIndex: 1,
     })),
     [tree.steps, phaseByUuid, errorStepUuids, readOnly, handleDeleteStep, handleRenameStep],
+  );
+
+  const nodes = useMemo<Node[]>(
+    () => [...phaseNodes, ...stepNodes],
+    [phaseNodes, stepNodes],
   );
 
   const handleDeleteEdge = useCallback(
@@ -457,13 +618,37 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
       if (readOnly) return;
-      const updated = applyNodeChanges(changes, nodes);
-      const removed = changes.filter(c => c.type === 'remove').map(c => (c as { id: string }).id);
+      // Filter out any phase-node changes — phase containers are derived,
+      // not draggable, and shouldn't appear in 'remove' either.
+      const stepStableNodes = stepNodes;
+      const stepChanges = changes.filter((c) => {
+        const cid = (c as { id?: string }).id;
+        if (!cid) return true;
+        return !cid.startsWith('phase-');
+      });
+      const updated = applyNodeChanges(stepChanges, stepStableNodes);
+      const removed = stepChanges
+        .filter(c => c.type === 'remove')
+        .map(c => (c as { id: string }).id);
+
       const movedSteps = tree.steps.flatMap(s => {
         if (removed.includes(s.uuid)) return [];
         const n = updated.find(x => x.id === s.uuid);
-        return n ? [{ ...s, canvasX: n.position.x, canvasY: n.position.y }] : [s];
+        if (!n) return [s];
+        const next = { ...s, canvasX: n.position.x, canvasY: n.position.y };
+        // Drag-to-reassign-phase: when the step's center crosses into a
+        // different phase rect, switch its phaseUuid.
+        const cx = next.canvasX + NODE_WIDTH / 2;
+        const cy = next.canvasY + NODE_HEIGHT / 2;
+        const containing = phaseRects.find(r =>
+          cx >= r.x && cx <= r.x + r.width && cy >= r.y && cy <= r.y + r.height,
+        );
+        if (containing && containing.uuid !== next.phaseUuid) {
+          next.phaseUuid = containing.uuid;
+        }
+        return [next];
       });
+
       const transitionsAfter = removed.length
         ? tree.transitions.filter(t => !removed.includes(t.fromStepUuid) && !removed.includes(t.toStepUuid))
         : tree.transitions;
@@ -472,7 +657,7 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         : tree.dependencies;
       onChange({ ...tree, steps: movedSteps, transitions: transitionsAfter, dependencies: dependenciesAfter });
     },
-    [readOnly, nodes, tree, onChange],
+    [readOnly, stepNodes, tree, onChange, phaseRects],
   );
 
   const handleEdgesChange = useCallback(
@@ -507,29 +692,6 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     [readOnly, edges, tree, onChange],
   );
 
-  const handleAddStep = useCallback(
-    (phaseUuid: string) => {
-      if (readOnly) return;
-      const phaseSteps = tree.steps.filter(s => s.phaseUuid === phaseUuid);
-      const baseX = phaseSteps[0]?.canvasX ?? 40;
-      const lastY = Math.max(0, ...phaseSteps.map(s => s.canvasY ?? 0));
-      const newStep: WorkflowStep = {
-        uuid: crypto.randomUUID(),
-        phaseUuid,
-        name: 'New step',
-        behaviorKind: WorkflowStepBehavior.Plain,
-        position: tree.steps.length,
-        config: {},
-        defaultEstimatedMinutes: null,
-        defaultAssigneeRole: null,
-        canvasX: baseX,
-        canvasY: lastY + (phaseSteps.length ? NODE_HEIGHT + 28 : 40),
-      };
-      onChange({ ...tree, steps: [...tree.steps, newStep] });
-      setAddMenuOpen(false);
-    },
-    [readOnly, tree, onChange],
-  );
 
   // Empty state — no steps yet
   if (tree.steps.length === 0) {
