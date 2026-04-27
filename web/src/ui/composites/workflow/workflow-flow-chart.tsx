@@ -307,7 +307,23 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
       const dependenciesAfter = removed.length
         ? tree.dependencies.filter(d => !removed.includes(d.blockerStepUuid) && !removed.includes(d.blockedStepUuid))
         : tree.dependencies;
-      onChange({ ...tree, steps: movedSteps, transitions: transitionsAfter, dependencies: dependenciesAfter });
+      const movedStepsWithPhase = movedSteps.map(s => {
+        if (!s) return s;
+        const wasPositionChanged = changes.some(
+          (c) => c.type === 'position' && (c as { id: string }).id === s.uuid,
+        );
+        if (!wasPositionChanged) return s;
+        const cx = (s.canvasX ?? 0) + NODE_WIDTH / 2;
+        const cy = (s.canvasY ?? 0) + NODE_HEIGHT / 2;
+        const containingLane = swimlanes.find(
+          lane => cx >= lane.x && cx <= lane.x + lane.width && cy >= lane.y && cy <= lane.y + lane.height,
+        );
+        if (containingLane && containingLane.uuid !== s.phaseUuid) {
+          return { ...s, phaseUuid: containingLane.uuid };
+        }
+        return s;
+      });
+      onChange({ ...tree, steps: movedStepsWithPhase, transitions: transitionsAfter, dependencies: dependenciesAfter });
     },
     [readOnly, nodes, tree, onChange],
   );
