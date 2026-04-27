@@ -7,11 +7,7 @@ import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { WorkflowVersionStatus } from '@/core/types/workflow';
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { WorkflowEditorHeader } from '@/ui/composites/workflow/workflow-editor-header';
-import { WorkflowViewSwitcher, type WorkflowEditorView } from '@/ui/composites/workflow/workflow-view-switcher';
-import { WorkflowViewList } from '@/ui/composites/workflow/workflow-view-list';
-import { WorkflowViewPhases } from '@/ui/composites/workflow/workflow-view-phases';
-import { WorkflowViewTimeline } from '@/ui/composites/workflow/workflow-view-timeline';
-import { WorkflowViewGraph } from '@/ui/composites/workflow/workflow-view-graph';
+import { WorkflowFlowChart } from '@/ui/composites/workflow/workflow-flow-chart';
 import { WorkflowStepInspector } from '@/ui/composites/workflow/workflow-step-inspector';
 
 export function WorkflowEditorPage() {
@@ -28,16 +24,11 @@ export function WorkflowEditorPage() {
   const publish = usePublishWorkflowVersion();
   const createDraft = useCreateWorkflowVersion(workflowUuid);
 
-  const [view, setView] = useState<WorkflowEditorView>('phases');
   const [selectedStepUuid, setSelectedStepUuid] = useState<string | null>(null);
 
   if (!workflow || !editor.tree) return <Skeleton className="m-6 h-96" />;
   const tree = editor.tree;
   const isReadOnly = tree.version.status === WorkflowVersionStatus.Published;
-
-  const noop = () => {};
-  const handleUpdate = isReadOnly ? noop : editor.update;
-  const handleSelectStep = isReadOnly ? noop : setSelectedStepUuid;
 
   function handleCreateDraft() {
     createDraft.mutate(undefined, {
@@ -64,26 +55,29 @@ export function WorkflowEditorPage() {
           </span>
         </div>
       )}
-      <div className="flex items-center gap-3 border-b border-slate-200 px-6 py-2 dark:border-slate-700">
-        <WorkflowViewSwitcher value={view} onChange={setView} />
-        {!isReadOnly && editor.validation && editor.validation.errors.length > 0 && (
-          <span className="text-xs text-red-600 dark:text-red-400">
-            {editor.validation.errors.length} validation error(s)
+      {!isReadOnly && editor.validation && editor.validation.errors.length > 0 && (
+        <div className="flex items-center gap-3 border-b border-red-200 bg-red-50 px-6 py-2 dark:border-red-900/40 dark:bg-red-900/20">
+          <span className="text-xs text-red-700 dark:text-red-300">
+            {editor.validation.errors.length} validation error(s) — fix before publishing.
           </span>
-        )}
-      </div>
-      <div className="flex flex-1 overflow-hidden">
-        <div className="flex-1 overflow-auto">
-          {view === 'phases'   && <WorkflowViewPhases   tree={tree} onChange={handleUpdate} onSelectStep={handleSelectStep} readOnly={isReadOnly} />}
-          {view === 'timeline' && <WorkflowViewTimeline tree={tree} onChange={handleUpdate} onSelectStep={handleSelectStep} />}
-          {view === 'list'     && <WorkflowViewList     tree={tree} onChange={handleUpdate} onSelectStep={handleSelectStep} readOnly={isReadOnly} />}
-          {view === 'graph'    && <WorkflowViewGraph    tree={tree} onChange={handleUpdate} onSelectStep={handleSelectStep} />}
         </div>
-        {selectedStepUuid && !isReadOnly && (
+      )}
+
+      <div className="flex flex-1 overflow-hidden">
+        <div className="flex-1">
+          <WorkflowFlowChart
+            tree={tree}
+            onChange={editor.update}
+            onSelectStep={setSelectedStepUuid}
+            validation={editor.validation}
+            readOnly={isReadOnly}
+          />
+        </div>
+        {selectedStepUuid && (
           <WorkflowStepInspector
             tree={tree}
             stepUuid={selectedStepUuid}
-            onChange={editor.update}
+            onChange={isReadOnly ? () => {} : editor.update}
             onClose={() => setSelectedStepUuid(null)}
           />
         )}
