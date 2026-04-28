@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useWorkflow, usePublishWorkflowVersion, useCreateWorkflowVersion } from '@/core/hooks/use-workflows';
 import { useWorkflowEditor } from '@/core/hooks/use-workflow-editor';
@@ -12,14 +12,25 @@ import { WorkflowStepInspector } from '@/ui/composites/workflow/workflow-step-in
 
 export function WorkflowEditorPage() {
   const { workflowUuid, versionUuid: pinnedVersionUuid } = useParams();
-  const navigate = useNavigate();
   const { data: workflow } = useWorkflow(workflowUuid);
-  const fallbackVersions = useQuery({
+
+  // Always fetch the version list — it powers the "prefer the latest draft"
+  // resolution below. When the user clicks Edit, the new draft lands in this
+  // list and the editor transparently switches to it without a route change.
+  const versionsQuery = useQuery({
     queryKey: ['workflow-versions', workflowUuid],
     queryFn: () => workflowsApi.listVersions(workflowUuid!),
-    enabled: !!workflowUuid && !pinnedVersionUuid && !workflow?.currentVersion?.uuid,
+    enabled: !!workflowUuid,
   });
-  const versionUuid = pinnedVersionUuid ?? workflow?.currentVersion?.uuid ?? fallbackVersions.data?.[0]?.uuid;
+  const versions = versionsQuery.data;
+  const latestDraft = versions?.find(v => v.status === WorkflowVersionStatus.Draft);
+
+  const versionUuid =
+    pinnedVersionUuid
+    ?? latestDraft?.uuid
+    ?? workflow?.currentVersion?.uuid
+    ?? versions?.[0]?.uuid;
+
   const editor = useWorkflowEditor(versionUuid);
   const publish = usePublishWorkflowVersion();
   const createDraft = useCreateWorkflowVersion(workflowUuid);
@@ -31,11 +42,10 @@ export function WorkflowEditorPage() {
   const isReadOnly = tree.version.status === WorkflowVersionStatus.Published;
 
   function handleCreateDraft() {
-    createDraft.mutate(undefined, {
-      onSuccess: (newVersion) => {
-        navigate(`/workflows/${workflowUuid}/v/${newVersion.uuid}`);
-      },
-    });
+    // Don't navigate. The mutation invalidates the workflow + version list
+    // queries; the resolver above sees the new draft and the editor switches
+    // to it in place.
+    createDraft.mutate(undefined);
   }
 
   return (
@@ -55,7 +65,7 @@ export function WorkflowEditorPage() {
       {isReadOnly && (
         <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2 dark:border-amber-800/40 dark:bg-amber-900/20">
           <span className="text-xs text-amber-700 dark:text-amber-300">
-            This version is published and read-only. Click &ldquo;Edit&rdquo; to create v{tree.version.versionNumber + 1} draft.
+            This is the published v{tree.version.versionNumber}. Click &ldquo;Edit&rdquo; to switch to an editable draft of this workflow.
           </span>
         </div>
       )}
