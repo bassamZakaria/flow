@@ -27,6 +27,9 @@ import { useUsers } from '@/core/hooks/use-users';
 import { useUploadAttachment } from '@/core/hooks/use-attachments';
 import { SlashCommand } from './rich-editor/slash-command';
 import { buildMentionSuggestion } from './rich-editor/mention-suggestion';
+import { usePrompt } from './confirm-dialog';
+
+type PromptFn = ReturnType<typeof usePrompt>;
 
 interface RichTextEditorProps {
   value: string;
@@ -125,6 +128,13 @@ export function RichTextEditor({
     usersRef.current = users;
   }, [users]);
 
+  const promptDialog = usePrompt();
+  const promptRef = useRef(promptDialog);
+  useEffect(() => {
+    promptRef.current = promptDialog;
+  }, [promptDialog]);
+  const stablePrompt = useRef<PromptFn>(((options) => promptRef.current(options))).current;
+
   const uploadAttachment = useUploadAttachment();
 
   const initialHtml = useMemo(() => markdownToHtml(value), []);
@@ -190,7 +200,7 @@ export function RichTextEditor({
           ] as any,
         suggestion: buildMentionSuggestion(() => usersRef.current),
       }),
-      SlashCommand,
+      SlashCommand.configure({ prompt: stablePrompt }),
       CharacterCount,
     ],
     content: initialHtml,
@@ -254,14 +264,14 @@ export function RichTextEditor({
 
   return (
     <div className="rounded-md border border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800 focus-within:border-brand dark:focus-within:border-brand">
-      <Toolbar editor={editor} onUpload={handleUpload} />
+      <Toolbar editor={editor} onUpload={handleUpload} prompt={stablePrompt} />
       <BubbleMenu
         editor={editor}
         shouldShow={({ editor, from, to }: { editor: Editor; from: number; to: number }) =>
           from !== to && !editor.isActive('image') && !editor.isActive('codeBlock')
         }
       >
-        <BubbleToolbar editor={editor} />
+        <BubbleToolbar editor={editor} prompt={stablePrompt} />
       </BubbleMenu>
       <div style={{ minHeight }}>
         <EditorContent editor={editor} />
@@ -274,7 +284,7 @@ export function RichTextEditor({
   );
 }
 
-function Toolbar({ editor, onUpload }: { editor: Editor; onUpload: (f: File) => Promise<string | null> }) {
+function Toolbar({ editor, onUpload, prompt }: { editor: Editor; onUpload: (f: File) => Promise<string | null>; prompt: PromptFn }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 px-1.5 py-1 dark:border-slate-600">
@@ -302,7 +312,7 @@ function Toolbar({ editor, onUpload }: { editor: Editor; onUpload: (f: File) => 
       <ToolButton label="Code block" onClick={() => editor.chain().focus().toggleCodeBlock().run()} active={editor.isActive('codeBlock')} icon={<Icon name="Code2" className="h-3.5 w-3.5" />} />
       <ToolButton label="Divider" onClick={() => editor.chain().focus().setHorizontalRule().run()} icon={<Icon name="Minus" className="h-3.5 w-3.5" />} />
       <Divider />
-      <ToolButton label="Link (⌘K)" onClick={() => promptLink(editor)} active={editor.isActive('link')} icon={<Icon name="Link" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Link (⌘K)" onClick={() => promptLink(editor, prompt)} active={editor.isActive('link')} icon={<Icon name="Link" className="h-3.5 w-3.5" />} />
       <ToolButton
         label="Image"
         onClick={() => fileInputRef.current?.click()}
@@ -334,7 +344,7 @@ function Toolbar({ editor, onUpload }: { editor: Editor; onUpload: (f: File) => 
   );
 }
 
-function BubbleToolbar({ editor }: { editor: Editor }) {
+function BubbleToolbar({ editor, prompt }: { editor: Editor; prompt: PromptFn }) {
   if (editor.isActive('table')) {
     return (
       <div className="flex items-center gap-0.5 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-600 dark:bg-slate-800">
@@ -355,7 +365,7 @@ function BubbleToolbar({ editor }: { editor: Editor }) {
       <ToolButton label="Underline" onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive('underline')} icon={<Icon name="Underline" className="h-3.5 w-3.5" />} />
       <ToolButton label="Strike" onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive('strike')} icon={<Icon name="Strikethrough" className="h-3.5 w-3.5" />} />
       <ToolButton label="Code" onClick={() => editor.chain().focus().toggleCode().run()} active={editor.isActive('code')} icon={<Icon name="Code" className="h-3.5 w-3.5" />} />
-      <ToolButton label="Link" onClick={() => promptLink(editor)} active={editor.isActive('link')} icon={<Icon name="Link" className="h-3.5 w-3.5" />} />
+      <ToolButton label="Link" onClick={() => promptLink(editor, prompt)} active={editor.isActive('link')} icon={<Icon name="Link" className="h-3.5 w-3.5" />} />
       <ToolButton label="Highlight" onClick={() => editor.chain().focus().toggleHighlight().run()} active={editor.isActive('highlight')} icon={<Icon name="Highlighter" className="h-3.5 w-3.5" />} />
     </div>
   );
@@ -445,9 +455,15 @@ function ColorButton({ editor }: { editor: Editor }) {
   );
 }
 
-function promptLink(editor: Editor) {
+async function promptLink(editor: Editor, prompt: PromptFn) {
   const prev = editor.getAttributes('link').href as string | undefined;
-  const url = window.prompt('URL', prev ?? 'https://');
+  const url = await prompt({
+    title: prev ? 'Edit link' : 'Insert link',
+    label: 'URL',
+    placeholder: 'https://…',
+    defaultValue: prev ?? 'https://',
+    confirmLabel: 'Save',
+  });
   if (url === null) return;
   if (url === '') {
     editor.chain().focus().unsetLink().run();

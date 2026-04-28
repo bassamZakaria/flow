@@ -29,6 +29,7 @@ import {
 import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
 import { Icon, type IconProps } from '@/ui/atoms/icon';
+import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 
 const PHASE_SWATCHES = [
   '#A855F7', '#3B82F6', '#06B6D4', '#10B981',
@@ -103,6 +104,7 @@ function PhasesSection({
   const [editingUuid, setEditingUuid] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
   const [draftColor, setDraftColor] = useState(PHASE_SWATCHES[0]);
+  const confirm = useConfirm();
 
   function startCreate() {
     setEditingUuid('__new__');
@@ -145,12 +147,15 @@ function PhasesSection({
     });
   }
 
-  function deletePhase(p: WorkflowPhase) {
+  async function deletePhase(p: WorkflowPhase) {
     const stepsInPhase = tree.steps.filter(s => s.phaseUuid === p.uuid);
     if (stepsInPhase.length > 0) {
-      const ok = window.confirm(
-        `Delete "${p.name}" and its ${stepsInPhase.length} step(s)?`,
-      );
+      const ok = await confirm({
+        title: `Delete "${p.name}"?`,
+        message: `This will also remove its ${stepsInPhase.length} step(s) and any related connections.`,
+        confirmLabel: 'Delete',
+        danger: true,
+      });
       if (!ok) return;
       const removedStepUuids = new Set(stepsInPhase.map(s => s.uuid));
       onChange({
@@ -403,6 +408,7 @@ function StepCard({
 }) {
   const errors = (validation?.errors ?? []).filter(e => e.stepUuid === step.uuid);
   const hasError = errors.length > 0;
+  const confirm = useConfirm();
 
   function patch<K extends keyof WorkflowStep>(key: K, value: WorkflowStep[K]) {
     onChange({
@@ -411,8 +417,14 @@ function StepCard({
     });
   }
 
-  function deleteStep() {
-    if (!window.confirm(`Delete step "${step.name}"?`)) return;
+  async function deleteStep() {
+    const ok = await confirm({
+      title: `Delete step "${step.name}"?`,
+      message: 'This also removes any transitions and dependencies that reference it.',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     onChange({
       ...tree,
       steps: tree.steps.filter(s => s.uuid !== step.uuid),

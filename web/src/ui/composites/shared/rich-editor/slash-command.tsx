@@ -4,6 +4,9 @@ import Suggestion from '@tiptap/suggestion';
 import { ReactRenderer } from '@tiptap/react';
 import tippy, { Instance as TippyInstance } from 'tippy.js';
 import { SuggestionItem, SuggestionList } from './suggestion-list';
+import type { PromptOptions } from '@/core/dialogs/confirm-context';
+
+export type SlashCommandPromptFn = (options: PromptOptions) => Promise<string | null>;
 
 interface SlashItem {
   title: string;
@@ -13,7 +16,8 @@ interface SlashItem {
   command: (editor: Editor, range: Range) => void;
 }
 
-const items: SlashItem[] = [
+function buildItems(prompt: SlashCommandPromptFn): SlashItem[] {
+  return [
   {
     title: 'Text',
     subtitle: 'Plain paragraph',
@@ -97,8 +101,13 @@ const items: SlashItem[] = [
     subtitle: 'Insert from URL',
     keywords: ['image', 'img', 'picture'],
     icon: <Icon name="Image" className="h-3.5 w-3.5" />,
-    command: (editor, range) => {
-      const url = window.prompt('Image URL');
+    command: async (editor, range) => {
+      const url = await prompt({
+        title: 'Insert image',
+        label: 'Image URL',
+        placeholder: 'https://…',
+        required: true,
+      });
       if (!url) return;
       editor.chain().focus().deleteRange(range).setImage({ src: url }).run();
     },
@@ -108,8 +117,13 @@ const items: SlashItem[] = [
     subtitle: 'Embed YouTube video',
     keywords: ['youtube', 'video', 'embed'],
     icon: <Icon name="Youtube" className="h-3.5 w-3.5" />,
-    command: (editor, range) => {
-      const url = window.prompt('YouTube URL');
+    command: async (editor, range) => {
+      const url = await prompt({
+        title: 'Embed YouTube video',
+        label: 'YouTube URL',
+        placeholder: 'https://www.youtube.com/watch?v=…',
+        required: true,
+      });
       if (!url) return;
       editor
         .chain()
@@ -119,29 +133,42 @@ const items: SlashItem[] = [
         .run();
     },
   },
-];
+  ];
+}
 
-export const SlashCommand = Extension.create({
+export interface SlashCommandOptions {
+  prompt: SlashCommandPromptFn;
+  suggestion: {
+    char: string;
+    startOfLine: boolean;
+    command: (args: { editor: Editor; range: Range; props: SlashItem }) => void;
+  };
+}
+
+export const SlashCommand = Extension.create<SlashCommandOptions>({
   name: 'slashCommand',
   addOptions() {
     return {
+      prompt: () =>
+        Promise.reject(new Error('SlashCommand: configure with a prompt function')),
       suggestion: {
         char: '/',
         startOfLine: false,
-        command: ({ editor, range, props }: any) => {
+        command: ({ editor, range, props }) => {
           props.command(editor, range);
         },
       },
     };
   },
   addProseMirrorPlugins() {
+    const allItems = buildItems(this.options.prompt);
     return [
       Suggestion({
         editor: this.editor,
         ...this.options.suggestion,
         items: ({ query }: { query: string }) => {
           const q = query.toLowerCase();
-          return items
+          return allItems
             .filter((it) =>
               !q
                 ? true

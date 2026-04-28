@@ -27,6 +27,7 @@ import { useAuth } from '@/core/hooks/use-auth';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { SideSheet, Button, Select, Input } from '@/ui/primitives';
+import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { Avatar } from '../../primitives/avatar';
 import { AssigneePicker } from './assignee-picker';
 import { AttachmentsSection } from './attachments-section';
@@ -121,6 +122,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const hasUnsavedDescription = editingDesc && descDraft !== originalDescription;
   const location = useLocation();
   const pathRef = useRef(location.pathname);
+  const confirm = useConfirm();
 
   useEffect(() => {
     if (!hasUnsavedDescription) return;
@@ -134,16 +136,24 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
 
   useEffect(() => {
     if (location.pathname === pathRef.current) return;
-    if (hasUnsavedDescription) {
-      const leave = window.confirm('You have unsaved changes to the description. Leave anyway?');
+    const oldPath = pathRef.current;
+    pathRef.current = location.pathname;
+    if (!hasUnsavedDescription) return;
+    confirm({
+      title: 'Unsaved changes',
+      message: 'You have unsaved changes to the description. Leave anyway?',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Stay',
+      danger: true,
+    }).then((leave) => {
       if (!leave) {
-        window.history.pushState(null, '', pathRef.current);
+        pathRef.current = oldPath;
+        window.history.pushState(null, '', oldPath);
         return;
       }
       setEditingDesc(false);
-    }
-    pathRef.current = location.pathname;
-  }, [location.pathname, hasUnsavedDescription]);
+    });
+  }, [location.pathname, hasUnsavedDescription, confirm]);
 
   if (!task) return null;
 

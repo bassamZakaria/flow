@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeContext, useThemeProvider } from '@/core/hooks/use-theme';
 import { ToastProvider } from '@/ui/composites/shared/toast';
+import { ConfirmDialogProvider } from '@/ui/composites/shared/confirm-dialog';
 import { AuthProvider } from '@/core/hooks/use-auth';
 import { UndoProvider } from '@/core/hooks/use-undo-context';
 import { App } from './App';
@@ -25,13 +26,15 @@ function Root() {
   return (
     <ThemeContext.Provider value={themeCtx}>
       <ToastProvider>
-        <UndoProvider>
-          <BrowserRouter>
-            <AuthProvider>
-              <App />
-            </AuthProvider>
-          </BrowserRouter>
-        </UndoProvider>
+        <ConfirmDialogProvider>
+          <UndoProvider>
+            <BrowserRouter>
+              <AuthProvider>
+                <App />
+              </AuthProvider>
+            </BrowserRouter>
+          </UndoProvider>
+        </ConfirmDialogProvider>
       </ToastProvider>
     </ThemeContext.Provider>
   );
