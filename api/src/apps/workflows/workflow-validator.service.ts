@@ -110,18 +110,10 @@ export class WorkflowValidatorService {
       errors.push({ code: 'dependency_cycle', message: 'Dependency graph has a cycle' });
     }
 
-    const stepUuids = new Set(steps.map(s => s.uuid));
-    for (const s of steps) {
-      if (s.behaviorKind === WorkflowStepBehavior.BounceCheckpoint) {
-        const target = (s.config as { bounceTargetStepUuid?: string }).bounceTargetStepUuid;
-        if (!target || !stepUuids.has(target)) {
-          errors.push({
-            code: 'bounce_target_missing',
-            message: `Step "${s.name}" has no valid bounce target`, stepUuid: s.uuid,
-          });
-        }
-      }
-    }
+    // Bounce semantics are now edge-driven (any outgoing transition with
+    // kind=Bounce). The legacy "BounceCheckpoint without target" check has
+    // been removed — a step can have any number of Bounce edges fanning out
+    // to different targets.
 
     const phaseHasStep = new Map(phases.map(p => [p.uuid, false]));
     for (const s of steps) phaseHasStep.set(s.phaseUuid, true);
