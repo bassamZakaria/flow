@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
-import { getEnv, isTest } from '@/environments';
+import { getEnv, isProd, isTest } from '@/environments';
 
 export interface SendArgs {
   to: string;
@@ -10,9 +10,9 @@ export interface SendArgs {
 }
 
 /**
- * Gmail-only mailer. Uses Gmail SMTP with an app password (requires 2FA on the
- * Google account). No dry-run, no fallback transports — boot fails loudly if
- * GMAIL_APP_PASSWORD is missing outside of tests.
+ * Gmail-only mailer. Production must set GMAIL_APP_PASSWORD or boot fails.
+ * In dev/test the transporter is left null and `send()` becomes a no-op so
+ * a fresh checkout works without a Gmail app password.
  */
 @Injectable()
 export class MailService implements OnModuleInit {
@@ -20,15 +20,16 @@ export class MailService implements OnModuleInit {
   private transporter: nodemailer.Transporter | null = null;
 
   onModuleInit(): void {
-    if (isTest()) {
-      // Tests stub `send()` directly via jest.spyOn — no real transport needed.
-      return;
-    }
+    if (isTest()) return;
     const env = getEnv();
     if (!env.GMAIL_APP_PASSWORD) {
-      throw new Error(
-        'GMAIL_APP_PASSWORD is required. Generate one at https://myaccount.google.com/apppasswords (2FA must be enabled on the Google account).',
-      );
+      if (isProd()) {
+        throw new Error(
+          'GMAIL_APP_PASSWORD is required in production. Generate one at https://myaccount.google.com/apppasswords (2FA must be enabled on the Google account).',
+        );
+      }
+      this.logger.warn('GMAIL_APP_PASSWORD not set — outgoing mail will be skipped (dev mode).');
+      return;
     }
     this.transporter = nodemailer.createTransport({
       service: 'gmail',
@@ -37,12 +38,10 @@ export class MailService implements OnModuleInit {
   }
 
   async send(args: SendArgs): Promise<void> {
-    if (isTest()) {
-      // Test env: no real transport. Suites that care assert via jest.spyOn(mail, 'send').
-      return;
-    }
+    if (isTest()) return;
     if (!this.transporter) {
-      throw new Error('MailService transporter not initialised');
+      this.logger.warn(`Mail skipped (no transporter): to=${args.to} subject="${args.subject}"`);
+      return;
     }
     const env = getEnv();
     const from = env.MAIL_FROM || `Flow <${env.GMAIL_USER}>`;

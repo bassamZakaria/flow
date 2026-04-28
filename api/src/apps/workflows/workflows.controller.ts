@@ -1,8 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { WorkflowsService } from './workflows.service';
 import { WorkflowVersionsService } from './workflow-versions.service';
 import { CreateWorkflowDto, PatchWorkflowDto } from './dtos/workflow.dto';
+import { resolveWorkspaceIdOrDevFallback } from './dev-workspace-fallback';
 import { WorkflowStatus } from '@/common/enums/workflow.enums';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
@@ -20,16 +23,18 @@ export class WorkflowsController {
   constructor(
     private readonly workflowsService: WorkflowsService,
     private readonly versionsService: WorkflowVersionsService,
+    @InjectDataSource() private readonly ds: DataSource,
   ) {}
 
   @Get('workspaces/:workspaceUuid/workflows')
   @RequirePermission(PermissionKey.WorkflowsView)
-  list(
+  async list(
     @Param('workspaceUuid') _workspaceUuid: string,
     @Query() query: ListWorkflowsQuery,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.workflowsService.list(user?.workspaceId ?? 0, {
+    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    return this.workflowsService.list(workspaceId, {
       status: query.status,
       includeSystem: query.includeSystem,
     });
@@ -42,12 +47,13 @@ export class WorkflowsController {
     @Body() dto: CreateWorkflowDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workflow = await this.workflowsService.create(user?.workspaceId ?? 0, {
+    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workflow = await this.workflowsService.create(workspaceId, {
       name: dto.name,
       description: dto.description,
       color: dto.color,
     });
-    const draft = await this.versionsService.createDraft(user?.workspaceId ?? 0, workflow.uuid, {
+    const draft = await this.versionsService.createDraft(workspaceId, workflow.uuid, {
       cloneFromVersionUuid: dto.cloneFromVersionUuid,
     });
     return Object.assign(workflow, { currentVersion: draft });
@@ -55,21 +61,23 @@ export class WorkflowsController {
 
   @Get('workflows/:uuid')
   @RequirePermission(PermissionKey.WorkflowsView)
-  get(
+  async get(
     @Param('uuid') uuid: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.workflowsService.getByUuid(user?.workspaceId ?? 0, uuid);
+    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    return this.workflowsService.getByUuid(workspaceId, uuid);
   }
 
   @Patch('workflows/:uuid')
   @RequirePermission(PermissionKey.WorkflowsManage)
-  patch(
+  async patch(
     @Param('uuid') uuid: string,
     @Body() dto: PatchWorkflowDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.workflowsService.patch(user?.workspaceId ?? 0, uuid, dto);
+    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    return this.workflowsService.patch(workspaceId, uuid, dto);
   }
 
   @Delete('workflows/:uuid')
@@ -79,7 +87,8 @@ export class WorkflowsController {
     @Param('uuid') uuid: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    await this.workflowsService.softDelete(user?.workspaceId ?? 0, uuid);
+    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    await this.workflowsService.softDelete(workspaceId, uuid);
     return null;
   }
 }

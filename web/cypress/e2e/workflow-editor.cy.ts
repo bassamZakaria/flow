@@ -77,6 +77,6 @@ describe('Workflow editor', () => {
     cy.visit(`/workflows/${WORKFLOW.uuid}`);
     cy.waitForApp();
     cy.get('.react-flow').should('exist');
-    cy.contains('Fit').should('exist');
+    cy.get('[aria-label="Fit View"]').should('exist');
   });
 });

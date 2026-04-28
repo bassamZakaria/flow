@@ -442,7 +442,7 @@ export function stubAllApis() {
   cy.intercept('PATCH', '/api/v1/users/*', { body: USER_1 }).as('updateUser');
 
   // Members
-  cy.intercept('GET', '/api/v1/workspaces/*/members', { body: { items: [MEMBER_1, MEMBER_2] } }).as('members');
+  cy.intercept('GET', '/api/v1/workspaces/*/members', { body: [MEMBER_1, MEMBER_2] }).as('members');
   cy.intercept('POST', '/api/v1/workspaces/*/members', { body: MEMBER_2 }).as('addMember');
   cy.intercept('PATCH', '/api/v1/workspaces/*/members/*', { body: MEMBER_2 }).as('updateMember');
   cy.intercept('DELETE', '/api/v1/workspaces/*/members/*', { statusCode: 204, body: '' }).as('removeMember');

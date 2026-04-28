@@ -69,7 +69,6 @@ export async function seedDefaultWorkflow(
   }
 
   const stepIdByName = new Map<string, number>();
-  const stepUuidByName = new Map<string, string>();
   for (let i = 0; i < STEPS.length; i++) {
     const s = STEPS[i];
     const saved = await manager.save(WorkflowStep, manager.create(WorkflowStep, {
@@ -79,16 +78,6 @@ export async function seedDefaultWorkflow(
       config: {},
     }));
     stepIdByName.set(s.name, saved.id);
-    stepUuidByName.set(s.name, saved.uuid);
-  }
-
-  // Resolve Demo → Development bounce target
-  const demoId = stepIdByName.get('Demo')!;
-  const devUuid = stepUuidByName.get('Development')!;
-  const demo = await manager.findOne(WorkflowStep, { where: { id: demoId } });
-  if (demo) {
-    demo.config = { bounceTargetStepUuid: devUuid };
-    await manager.save(WorkflowStep, demo);
   }
 
   // Forward transitions between consecutive steps

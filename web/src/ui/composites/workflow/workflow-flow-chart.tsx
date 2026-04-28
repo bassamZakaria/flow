@@ -292,14 +292,19 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
       const right = next
         ? Math.min(p.stepMaxX + PADDING_X, (p.stepMaxX + next.stepMinX) / 2 - PHASE_GAP / 2)
         : p.stepMaxX + PADDING_X;
+      // Clamp to a positive minimum: when neighbouring phases compute a
+      // half-overlapping boundary, `right - left` can go negative and SVG
+      // <rect> rejects negative width with a console error.
+      const width = Math.max(NODE_WIDTH, right - left);
+      const height = Math.max(NODE_HEIGHT, p.stepMaxY - p.stepMinY + HEADER_HEIGHT + 8 + PADDING_Y_BOTTOM);
       return {
         uuid: p.phase.uuid,
         phase: p.phase,
         stepCount: p.stepCount,
         x: left,
         y: p.stepMinY - HEADER_HEIGHT - 8,
-        width: right - left,
-        height: p.stepMaxY - p.stepMinY + HEADER_HEIGHT + 8 + PADDING_Y_BOTTOM,
+        width,
+        height,
       };
     });
 

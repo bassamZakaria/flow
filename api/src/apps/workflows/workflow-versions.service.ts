@@ -138,6 +138,18 @@ export class WorkflowVersionsService {
     if (!wf) ExceptionUtility.notFound('Workflow not found');
 
     return this.dataSource.transaction(async (tx) => {
+      // Idempotency: a workflow has at most one draft at a time. If one
+      // already exists, return it instead of creating yet another empty
+      // version. Repeated Edit clicks would otherwise pile up empty drafts.
+      // Cloning is only respected when no draft exists yet.
+      const existingDraft = await tx.findOne(WorkflowVersion, {
+        where: { workflowId: wf!.id, status: WorkflowVersionStatus.Draft },
+        order: { versionNumber: 'DESC' },
+      });
+      if (existingDraft && !opts.cloneFromVersionUuid) {
+        return existingDraft;
+      }
+
       const last = await tx.findOne(WorkflowVersion, {
         where: { workflowId: wf!.id }, order: { versionNumber: 'DESC' },
       });
@@ -147,8 +159,17 @@ export class WorkflowVersionsService {
         status: WorkflowVersionStatus.Draft,
       }));
 
-      if (opts.cloneFromVersionUuid) {
-        const source = await tx.findOne(WorkflowVersion, { where: { uuid: opts.cloneFromVersionUuid } });
+      // If no explicit clone source was given, fall back to the workflow's
+      // current published version so the Edit flow produces a populated
+      // draft (preserving phase/step/edge layout) rather than a blank one.
+      let effectiveCloneUuid = opts.cloneFromVersionUuid;
+      if (!effectiveCloneUuid && wf!.currentVersionId) {
+        const current = await tx.findOne(WorkflowVersion, { where: { id: wf!.currentVersionId } });
+        if (current) effectiveCloneUuid = current.uuid;
+      }
+
+      if (effectiveCloneUuid) {
+        const source = await tx.findOne(WorkflowVersion, { where: { uuid: effectiveCloneUuid } });
         if (!source) ExceptionUtility.notFound('Source version not found');
         const sourceWf = await tx.findOne(Workflow, { where: { id: source!.workflowId } });
         if (!sourceWf || sourceWf.workspaceId !== workspaceId) ExceptionUtility.notFound('Source version not found');
@@ -161,7 +182,7 @@ export class WorkflowVersionsService {
         const phaseIdMap = new Map<number, number>();
         for (const p of srcPhases) {
           const np = await tx.save(WorkflowPhase, tx.create(WorkflowPhase, {
-            workflowVersionId: draft.id, name: p.name, color: p.color, position: p.position, uuid: p.uuid,
+            workflowVersionId: draft.id, name: p.name, color: p.color, position: p.position,
           }));
           phaseIdMap.set(p.id, np.id);
         }
@@ -172,7 +193,6 @@ export class WorkflowVersionsService {
             workflowPhaseId: phaseIdMap.get(s.workflowPhaseId)!,
             name: s.name, behaviorKind: s.behaviorKind, position: s.position,
             config: s.config, canvasX: s.canvasX, canvasY: s.canvasY,
-            uuid: s.uuid,
           }));
           stepIdMap.set(s.id, ns.id);
         }

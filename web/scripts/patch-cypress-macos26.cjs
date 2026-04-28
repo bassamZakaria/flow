@@ -27,11 +27,20 @@ if (darwinMajor < 25) {
   process.exit(0);
 }
 
-// Find the spawn file — could be in web/node_modules or root node_modules
-const candidates = [
-  path.resolve(__dirname, '..', 'node_modules', 'cypress', 'dist'),
-  path.resolve(__dirname, '..', '..', 'node_modules', 'cypress', 'dist'),
-];
+// Find the spawn file — walk up from this script until we hit a
+// `node_modules/cypress/dist` directory. Handles web/node_modules,
+// root node_modules, and git worktrees that share the parent's
+// node_modules (where neither relative path matches directly).
+const candidates = [];
+{
+  let dir = path.resolve(__dirname, '..');
+  for (let i = 0; i < 6; i++) {
+    candidates.push(path.join(dir, 'node_modules', 'cypress', 'dist'));
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+}
 
 let spawnFile = null;
 for (const dir of candidates) {

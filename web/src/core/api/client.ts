@@ -20,7 +20,10 @@ async function request<T>(
   path: string,
   options: { body?: unknown; query?: Record<string, unknown>; isForm?: boolean } = {},
 ): Promise<T> {
-  const url = new URL(path.startsWith('http') ? path : `${BASE_URL}${path}`);
+  const target = path.startsWith('http') ? path : `${BASE_URL}${path}`;
+  const url = target.startsWith('http')
+    ? new URL(target)
+    : new URL(target, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
   if (options.query) {
     Object.entries(options.query).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') {

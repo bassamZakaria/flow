@@ -52,7 +52,18 @@ export function WorkflowEditorPage() {
   const isReadOnly = tree.version.status === WorkflowVersionStatus.Published;
 
   function handleCreateDraft() {
-    createDraft.mutate(undefined);
+    createDraft.mutate(undefined, {
+      onSuccess: (newVersion) => {
+        // When the URL pins a specific version (e.g. user came from the
+        // version switcher on the published v1), the resolver above prefers
+        // pinnedVersionUuid over the new draft, so the editor would NOT
+        // switch in place. Navigate to the new draft so the URL pin
+        // matches the editable version.
+        if (pinnedVersionUuid && pinnedVersionUuid !== newVersion.uuid) {
+          navigate(`/workflows/${workflowUuid}/v/${newVersion.uuid}`);
+        }
+      },
+    });
   }
 
   function handleToggleStatus(next: WorkflowStatus) {
