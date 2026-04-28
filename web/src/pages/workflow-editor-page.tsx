@@ -7,16 +7,13 @@ import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { WorkflowVersionStatus } from '@/core/types/workflow';
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { WorkflowEditorHeader } from '@/ui/composites/workflow/workflow-editor-header';
+import { WorkflowEditorPanel } from '@/ui/composites/workflow/workflow-editor-panel';
 import { WorkflowFlowChart } from '@/ui/composites/workflow/workflow-flow-chart';
-import { WorkflowStepInspector } from '@/ui/composites/workflow/workflow-step-inspector';
 
 export function WorkflowEditorPage() {
   const { workflowUuid, versionUuid: pinnedVersionUuid } = useParams();
   const { data: workflow } = useWorkflow(workflowUuid);
 
-  // Always fetch the version list — it powers the "prefer the latest draft"
-  // resolution below. When the user clicks Edit, the new draft lands in this
-  // list and the editor transparently switches to it without a route change.
   const versionsQuery = useQuery({
     queryKey: ['workflow-versions', workflowUuid],
     queryFn: () => workflowsApi.listVersions(workflowUuid!),
@@ -42,9 +39,6 @@ export function WorkflowEditorPage() {
   const isReadOnly = tree.version.status === WorkflowVersionStatus.Published;
 
   function handleCreateDraft() {
-    // Don't navigate. The mutation invalidates the workflow + version list
-    // queries; the resolver above sees the new draft and the editor switches
-    // to it in place.
     createDraft.mutate(undefined);
   }
 
@@ -65,7 +59,7 @@ export function WorkflowEditorPage() {
       {isReadOnly && (
         <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2 dark:border-amber-800/40 dark:bg-amber-900/20">
           <span className="text-xs text-amber-700 dark:text-amber-300">
-            This is the published v{tree.version.versionNumber}. Click &ldquo;Edit&rdquo; to switch to an editable draft of this workflow.
+            This is the published v{tree.version.versionNumber}. Click &ldquo;Edit&rdquo; to switch to an editable draft.
           </span>
         </div>
       )}
@@ -78,25 +72,22 @@ export function WorkflowEditorPage() {
       )}
 
       <div className="flex flex-1 overflow-hidden">
+        <WorkflowEditorPanel
+          tree={tree}
+          validation={editor.validation}
+          readOnly={isReadOnly}
+          onChange={isReadOnly ? () => {} : editor.update}
+          selectedStepUuid={selectedStepUuid}
+          onSelectStep={setSelectedStepUuid}
+        />
         <div className="flex-1">
           <WorkflowFlowChart
             tree={tree}
-            onChange={editor.update}
-            onSelectStep={setSelectedStepUuid}
             validation={editor.validation}
-            readOnly={isReadOnly}
+            selectedStepUuid={selectedStepUuid}
+            onSelectStep={setSelectedStepUuid}
           />
         </div>
-        {selectedStepUuid && (
-          <WorkflowStepInspector
-            tree={tree}
-            stepUuid={selectedStepUuid}
-            validation={editor.validation}
-            readOnly={isReadOnly}
-            onChange={isReadOnly ? () => {} : editor.update}
-            onClose={() => setSelectedStepUuid(null)}
-          />
-        )}
       </div>
     </div>
   );
