@@ -7,6 +7,7 @@ export interface ValidationStep {
   behaviorKind: WorkflowStepBehavior;
   phaseUuid: string;
   config: Record<string, unknown>;
+  defaultEstimatedMinutes?: number | null;
 }
 
 export interface ValidationPhase { uuid: string; name: string; }
@@ -146,6 +147,22 @@ export class WorkflowValidatorService {
           message: `Step "${from.name}" (PendingGate) connects directly to step "${to.name}" (PendingGate) via Forward transition; the engine handles this iteratively but the workflow shape is suspicious`,
           stepUuid: from.uuid,
         });
+      }
+    }
+
+    // Dwell steps should declare a duration — without one, they're functionally
+    // identical to Plain. Warn so the user can either set a duration or pick
+    // a different behavior.
+    for (const s of steps) {
+      if (s.behaviorKind === WorkflowStepBehavior.Dwell) {
+        const duration = s.defaultEstimatedMinutes;
+        if (duration == null || duration <= 0) {
+          warnings.push({
+            code: 'dwell_without_duration',
+            message: `Dwell step "${s.name}" has no duration set — task will sit indefinitely`,
+            stepUuid: s.uuid,
+          });
+        }
       }
     }
 
