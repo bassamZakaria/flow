@@ -11,6 +11,7 @@ import { AllowlistsModule } from '../allowlists/allowlists.module';
 import { AuditModule } from '../audit/audit.module';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
+import { WorkspaceInvitation } from '@/data-service/entities/workspace/workspace-invitation.entity';
 
 @Module({
   imports: [
@@ -19,7 +20,7 @@ import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-mem
     InvitationsModule,
     AllowlistsModule,
     AuditModule,
-    TypeOrmModule.forFeature([Workspace, WorkspaceMember]),
+    TypeOrmModule.forFeature([Workspace, WorkspaceMember, WorkspaceInvitation]),
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtAuthGuard, WorkspaceScopeGuard],
