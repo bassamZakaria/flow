@@ -187,7 +187,7 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
         </div>
 
         <p className="text-center text-xs text-slate-400 dark:text-slate-500">
-          Only authorized email domains can sign in.
+          Only invited members can sign in. Ask an admin to invite you.
         </p>
       </div>
     </div>

@@ -1,6 +1,6 @@
 /**
- * Integration tests for the invitations flow: create, accept, revoke, auto-accept on login,
- * and @acme.test domain auto-admit on workspace opt-in.
+ * Integration tests for the invitations flow: create, accept, revoke,
+ * auto-accept on login, and the membership/invitation gate on login.
  */
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -107,13 +107,21 @@ describe('Invitations flow', () => {
 
   it('accept by token (correct user) → membership created, status Accepted', async () => {
     const email = 'accepter@external.test';
-    // Create the user + obtain a token BEFORE the invitation exists so that
-    // login's autoAcceptPendingForUser doesn't accept it behind our back.
-    const user = await users.create({ email, firstName: 'Acc', lastName: 'Ept' });
-    const token = (await auth.loginByEmail(email)).token;
-
+    // Create the invitation FIRST so the user has the right to log in. The
+    // auto-accept-on-login bridge would normally accept it, so we manually
+    // revert the membership immediately and replay the explicit accept path.
     const r = await invitations.create(workspaceUuid, 0, [email]);
     expect(r[0].status).toBe('created');
+    const user = await users.create({ email, firstName: 'Acc', lastName: 'Ept' });
+    const token = (await auth.loginByEmail(email)).token;
+    // Roll back the auto-accept side effect so we can exercise the explicit
+    // POST /invitations/accept path below.
+    const ws = await workspacesRepo.findOne({ where: { uuid: workspaceUuid } });
+    await membersRepo.delete({ workspaceId: ws!.id, userId: user.id });
+    const accepted = await invitationsRepo.findOne({ where: { uuid: r[0].invitation!.uuid } });
+    accepted!.status = InvitationStatus.Pending;
+    accepted!.acceptedAt = null;
+    await invitationsRepo.save(accepted!);
 
     mailSpy.mockClear();
     await invitations.resend(workspaceUuid, r[0].invitation!.uuid);
@@ -131,7 +139,6 @@ describe('Invitations flow', () => {
     const reloaded = await invitationsRepo.findOne({ where: { uuid: r[0].invitation!.uuid } });
     expect(reloaded?.status).toBe(InvitationStatus.Accepted);
 
-    const ws = await workspacesRepo.findOne({ where: { uuid: workspaceUuid } });
     const membership = await membersRepo.findOne({ where: { workspaceId: ws!.id, userId: user.id } });
     expect(membership).toBeTruthy();
   });
@@ -145,7 +152,9 @@ describe('Invitations flow', () => {
     const rawToken = decodeURIComponent(match[1]);
 
     await users.create({ email, firstName: 'Int', lastName: 'End' });
-    await users.create({ email: 'other@external.test', firstName: 'O', lastName: 'T' });
+    const other = await users.create({ email: 'other@external.test', firstName: 'O', lastName: 'T' });
+    // `other` must be a member to be allowed to log in under the new rule.
+    await workspaces.addMember(workspaceUuid, { userUuid: other.uuid, role: WorkspaceRole.Member });
     const otherToken = (await auth.loginByEmail('other@external.test')).token;
 
     const res = await request(app.getHttpServer())
@@ -163,13 +172,21 @@ describe('Invitations flow', () => {
     const match = (mailSpy.mock.calls[0][0].html as string).match(/\/invite\/([^"'\s<]+)/)!;
     const rawToken = decodeURIComponent(match[1]);
 
-    // Force-expire row
+    // Login while still pending so the user is allowed in. Auto-accept fires
+    // and creates a membership — that's fine; we still want to exercise the
+    // accept-by-token expired path with a fresh invitation.
+    const user = await users.create({ email, firstName: 'Ex', lastName: 'P' });
+    const token = (await auth.loginByEmail(email)).token;
+
+    // Roll back the auto-accept side effect, then force-expire the row.
+    const ws = await workspacesRepo.findOne({ where: { uuid: workspaceUuid } });
+    await membersRepo.delete({ workspaceId: ws!.id, userId: user.id });
     const row = await invitationsRepo.findOne({ where: { uuid: r[0].invitation!.uuid } });
+    row!.status = InvitationStatus.Pending;
+    row!.acceptedAt = null;
     row!.expiresAt = new Date(Date.now() - 60_000);
     await invitationsRepo.save(row!);
 
-    await users.create({ email, firstName: 'Ex', lastName: 'P' });
-    const token = (await auth.loginByEmail(email)).token;
     const res = await request(app.getHttpServer())
       .post('/invitations/accept')
       .set('Authorization', `Bearer ${token}`)
@@ -226,31 +243,18 @@ describe('Invitations flow', () => {
     expect(reloaded?.status).toBe(InvitationStatus.Accepted);
   });
 
-  it('@acme.test auto-admit: Viewer membership created when autoAdmitAcmeDomain=true', async () => {
-    const owner = await users.create({ email: 'acme-owner@test', firstName: 'M', lastName: 'O' });
-    const ws = await workspaces.create({ ownerUuid: owner.uuid, name: 'Acme WS' } as Parameters<WorkspacesService['create']>[0]);
-    // default is true for autoAdmitAcmeDomain
-
-    const acmeUser = await users.create({ email: 'alpha@acme.test', firstName: 'Alpha', lastName: 'M' });
-    await auth.loginByEmail('alpha@acme.test');
-
-    const wsRow = await workspacesRepo.findOne({ where: { uuid: ws.uuid } });
-    const membership = await membersRepo.findOne({ where: { workspaceId: wsRow!.id, userId: acmeUser.id } });
-    expect(membership).toBeTruthy();
-    expect(membership?.role).toBe(WorkspaceRole.Viewer);
+  it('login is rejected for an email with no membership and no pending invitation', async () => {
+    await expect(auth.loginByEmail('outsider@external.test')).rejects.toThrow(
+      /not a member/i,
+    );
   });
 
-  it('@acme.test auto-admit disabled: no membership created when autoAdmitAcmeDomain=false', async () => {
-    const owner = await users.create({ email: 'noadmit-owner@test', firstName: 'N', lastName: 'A' });
-    const ws = await workspaces.create({ ownerUuid: owner.uuid, name: 'NoAdmit WS' } as Parameters<WorkspacesService['create']>[0]);
-    const wsRow = await workspacesRepo.findOne({ where: { uuid: ws.uuid } });
-    wsRow!.autoAdmitAcmeDomain = false;
-    await workspacesRepo.save(wsRow!);
+  it('login is allowed for a brand-new email that has a pending invitation', async () => {
+    const email = 'invitee-first-login@external.test';
+    const r = await invitations.create(workspaceUuid, 0, [email]);
+    expect(r[0].status).toBe('created');
 
-    const acmeUser = await users.create({ email: 'beta@acme.test', firstName: 'Beta', lastName: 'M' });
-    await auth.loginByEmail('beta@acme.test');
-
-    const membership = await membersRepo.findOne({ where: { workspaceId: wsRow!.id, userId: acmeUser.id } });
-    expect(membership).toBeNull();
+    const result = await auth.loginByEmail(email);
+    expect(result.token).toBeTruthy();
   });
 });

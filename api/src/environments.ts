@@ -165,32 +165,17 @@ export class Environment {
   @IsOptional()
   GITHUB_WEBHOOK_SECRET: string = '';
 
-  // --- SMTP / Mail ---
-  @IsOptional()
+  // --- Mail (Gmail SMTP via app password) ---
   @IsString()
-  SMTP_HOST?: string;
+  GMAIL_USER: string = 'alex@example.com';
 
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(65535)
-  SMTP_PORT?: number = 465;
-
-  @IsOptional()
-  @IsBoolean()
-  SMTP_SECURE?: boolean = true;
-
-  @IsOptional()
   @IsString()
-  SMTP_USER?: string;
-
   @IsOptional()
-  @IsString()
-  SMTP_PASS?: string;
+  GMAIL_APP_PASSWORD: string = '';
 
-  @IsOptional()
   @IsString()
-  SMTP_FROM?: string;
+  @IsOptional()
+  MAIL_FROM: string = '';
 }
 
 let cachedEnv: Environment | null = null;
@@ -253,13 +238,9 @@ export function getEnv(): Environment {
     WEB_APP_URL: process.env.WEB_APP_URL,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
-    SMTP_HOST: process.env.SMTP_HOST,
-    SMTP_PORT: process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : undefined,
-    SMTP_SECURE:
-      process.env.SMTP_SECURE !== undefined ? toBool(process.env.SMTP_SECURE) : undefined,
-    SMTP_USER: process.env.SMTP_USER,
-    SMTP_PASS: process.env.SMTP_PASS,
-    SMTP_FROM: process.env.SMTP_FROM,
+    GMAIL_USER: process.env.GMAIL_USER,
+    GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
+    MAIL_FROM: process.env.MAIL_FROM,
   };
 
   // Drop undefined so class defaults kick in

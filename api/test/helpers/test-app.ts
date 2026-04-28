@@ -54,7 +54,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   } else {
     process.env.FEATURE_AUTH_ENABLED = 'false';
   }
-  const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'test'];
+  const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'acme.test', 'test'];
   const existingDomains = (process.env.AUTH_ALLOWED_DOMAIN ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   for (const d of TEST_DOMAINS) {
     if (!existingDomains.includes(d)) {

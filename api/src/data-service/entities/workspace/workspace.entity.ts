@@ -33,7 +33,4 @@ export class Workspace extends BaseDeletableEntity {
 
   @Column({ type: 'varchar', length: 32, nullable: true })
   externalSource?: string | null;
-
-  @Column({ name: 'auto_admit_acme_domain', type: 'boolean', default: true })
-  autoAdmitAcmeDomain!: boolean;
 }

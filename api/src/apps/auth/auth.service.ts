@@ -8,8 +8,9 @@ import { signJwt, verifyJwt, JwtPayload } from './jwt.util';
 import { getEnv } from '@/environments';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
+import { WorkspaceInvitation } from '@/data-service/entities/workspace/workspace-invitation.entity';
+import { InvitationStatus } from '@/apps/invitations/invitation-status.enum';
 import { User } from '@/data-service/entities/user/user.entity';
-import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 
@@ -17,6 +18,9 @@ export interface AuthResult {
   token: string;
   user: { uuid: string; email: string; firstName: string; lastName: string; avatarUrl?: string | null };
 }
+
+const NOT_A_MEMBER_MESSAGE =
+  'This email is not a member of any workspace. Ask an admin to invite you.';
 
 @Injectable()
 export class AuthService {
@@ -27,6 +31,7 @@ export class AuthService {
     private readonly invitations: InvitationsService,
     @InjectRepository(Workspace) private readonly workspaces: Repository<Workspace>,
     @InjectRepository(WorkspaceMember) private readonly members: Repository<WorkspaceMember>,
+    @InjectRepository(WorkspaceInvitation) private readonly invites: Repository<WorkspaceInvitation>,
     private readonly audit: AuditService,
   ) {
     const env = getEnv();
@@ -35,7 +40,11 @@ export class AuthService {
     }
   }
 
-  /** Look up or create user by email, issue a JWT. No password for MVP. */
+  /**
+   * Login by email. Allowed only if the email is already a workspace member,
+   * or has a pending non-expired invitation. New users cannot self-onboard —
+   * they must be invited.
+   */
   async loginByEmail(email: string): Promise<AuthResult> {
     const normalized = email.trim().toLowerCase();
     this.assertDomainAllowed(normalized);
@@ -47,9 +56,12 @@ export class AuthService {
       skip: 0,
       take: 10,
     } as Parameters<UsersService['findAll']>[0]);
-    let user = list.items.find((u) => u.email.toLowerCase() === normalized);
+    const existing = list.items.find((u) => u.email.toLowerCase() === normalized);
 
+    let user = existing;
     if (!user) {
+      // No account yet — only allowed if a pending invitation exists for this email.
+      await this.assertInvitedOrFail(normalized);
       const local = normalized.split('@')[0] ?? '';
       const created = await this.usersService.create({
         email: normalized,
@@ -57,6 +69,8 @@ export class AuthService {
         lastName: '',
       });
       user = created as unknown as typeof user;
+    } else {
+      await this.assertMemberOrInvited(user as unknown as User, normalized);
     }
 
     await this.applyLoginSideEffects(user! as unknown as User);
@@ -78,6 +92,29 @@ export class AuthService {
       throw new ForbiddenException(
         `Email domain @${domain ?? ''} is not allowed. Only ${env.AUTH_ALLOWED_DOMAIN} can sign in.`,
       );
+    }
+  }
+
+  /** Existing user must already be a member somewhere, or have a pending invite for this email. */
+  private async assertMemberOrInvited(user: User, normalizedEmail: string): Promise<void> {
+    const membership = await this.members.findOne({ where: { userId: user.id } });
+    if (membership) return;
+    await this.assertInvitedOrFail(normalizedEmail);
+  }
+
+  /** Throw 403 unless a pending non-expired invitation exists for this email. */
+  private async assertInvitedOrFail(normalizedEmail: string): Promise<void> {
+    const pending = await this.invites.findOne({
+      where: { email: normalizedEmail, status: InvitationStatus.Pending },
+    });
+    if (!pending || pending.expiresAt.getTime() < Date.now()) {
+      await this.audit.log({
+        action: AuditAction.AuthLoginFailed,
+        actorUserUuid: null,
+        workspaceUuid: null,
+        metadata: { email: normalizedEmail, reason: 'not-a-member' },
+      });
+      throw new ForbiddenException(NOT_A_MEMBER_MESSAGE);
     }
   }
 
@@ -114,9 +151,22 @@ export class AuthService {
       throw new ForbiddenException('Invalid Google token');
     }
 
-    this.assertDomainAllowed(payload.email);
+    const email = payload.email.toLowerCase();
+    this.assertDomainAllowed(email);
 
-    const user = await this.findOrCreateGoogleUser(payload);
+    const existing = await this.findUserByEmail(email);
+    if (!existing) {
+      await this.assertInvitedOrFail(email);
+    } else {
+      await this.assertMemberOrInvited(existing as unknown as User, email);
+    }
+
+    const user = existing ?? (await this.createGoogleUser(payload));
+    if (existing && payload.picture && existing.avatarUrl !== payload.picture) {
+      await this.usersService.update(existing.uuid, { avatarUrl: payload.picture });
+      existing.avatarUrl = payload.picture;
+    }
+
     await this.applyLoginSideEffects(user as unknown as User);
     await this.audit.log({
       action: AuditAction.AuthLogin,
@@ -132,48 +182,12 @@ export class AuthService {
   }
 
   private async applyLoginSideEffects(user: User): Promise<void> {
-    // Auto-accept pending invitations for this email
+    // Auto-accept pending invitations for this email — this is the bridge
+    // from "invited" to "member" on first login.
     await this.invitations.autoAcceptPendingForUser(user);
-
-    // Auto-admit @acme.test users into workspaces with the
-    // `autoAdmitAcmeDomain` flag set. Other domains never auto-admit, even
-    // when listed in AUTH_ALLOWED_DOMAIN — admitting a stranger to every
-    // workspace on first login would be a security bug.
-    const emailLc = user.email.toLowerCase();
-    const domain = emailLc.split('@')[1] ?? '';
-    if (domain === 'acme.test') {
-      const role = WorkspaceRole.Viewer;
-      const workspaces = await this.workspaces.find({ where: { autoAdmitAcmeDomain: true } });
-      for (const ws of workspaces) {
-        const existing = await this.members.findOne({ where: { workspaceId: ws.id, userId: user.id } });
-        if (existing) continue;
-        await this.members.save(
-          this.members.create({
-            workspaceId: ws.id,
-            userId: user.id,
-            role,
-          }),
-        );
-        await this.audit.log({
-          action: AuditAction.MemberAutoAdmitted,
-          workspaceUuid: ws.uuid,
-          actorUserUuid: user.uuid,
-          resourceType: 'Member',
-          resourceUuid: user.uuid,
-          metadata: { role, reason: `@${domain}` },
-        });
-      }
-    }
   }
 
-  private async findOrCreateGoogleUser(payload: {
-    email?: string;
-    given_name?: string;
-    family_name?: string;
-    picture?: string;
-    sub: string;
-  }) {
-    const email = payload.email!.toLowerCase();
+  private async findUserByEmail(email: string) {
     const list = await this.usersService.findAll({
       q: email,
       page: 1,
@@ -181,16 +195,17 @@ export class AuthService {
       skip: 0,
       take: 10,
     } as Parameters<UsersService['findAll']>[0]);
-    const existing = list.items.find((u) => u.email.toLowerCase() === email);
+    return list.items.find((u) => u.email.toLowerCase() === email);
+  }
 
-    if (existing) {
-      if (payload.picture && existing.avatarUrl !== payload.picture) {
-        await this.usersService.update(existing.uuid, { avatarUrl: payload.picture });
-        existing.avatarUrl = payload.picture;
-      }
-      return existing;
-    }
-
+  private async createGoogleUser(payload: {
+    email?: string;
+    given_name?: string;
+    family_name?: string;
+    picture?: string;
+    sub: string;
+  }) {
+    const email = payload.email!.toLowerCase();
     return this.usersService.create({
       email,
       firstName: payload.given_name || email.split('@')[0],
