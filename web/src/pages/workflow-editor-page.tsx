@@ -83,6 +83,8 @@ export function WorkflowEditorPage() {
       <WorkflowEditorHeader
         workflow={workflow}
         version={tree.version}
+        versions={versions}
+        onSelectVersion={(uuid) => navigate(`/workflows/${workflowUuid}/v/${uuid}`)}
         isSaving={editor.isSaving}
         dirty={editor.dirty}
         lastSavedAt={editor.lastSavedAt}
