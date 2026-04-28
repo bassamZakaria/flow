@@ -72,16 +72,24 @@ describe('WorkflowValidatorService', () => {
     expect(report.errors.map(e => e.code)).toContain('dependency_cycle');
   });
 
-  it('errors when BounceCheckpoint has no bounceTargetStepUuid in config', () => {
+  it('accepts a step with multiple outgoing Bounce edges (edge-driven bounces)', () => {
+    // Demo step fans out: bounce to Design OR bounce to Dev OR forward to Done.
     const report = validator.validate(buildVersion({
       steps: [
-        { uuid: 'a' },
-        { uuid: 'b', behaviorKind: WorkflowStepBehavior.BounceCheckpoint, config: {} },
+        { uuid: 'design' },
+        { uuid: 'dev' },
+        { uuid: 'demo' },
         { uuid: 't', behaviorKind: WorkflowStepBehavior.Terminal },
       ],
-      transitions: [{ fromUuid: 'a', toUuid: 'b' }, { fromUuid: 'b', toUuid: 't' }],
+      transitions: [
+        { fromUuid: 'design', toUuid: 'dev' },
+        { fromUuid: 'dev', toUuid: 'demo' },
+        { fromUuid: 'demo', toUuid: 't' },
+        { fromUuid: 'demo', toUuid: 'design', kind: WorkflowTransitionKind.Bounce },
+        { fromUuid: 'demo', toUuid: 'dev', kind: WorkflowTransitionKind.Bounce },
+      ],
     }));
-    expect(report.errors.map(e => e.code)).toContain('bounce_target_missing');
+    expect(report.errors).toEqual([]);
   });
 
   it('errors when a phase has no steps', () => {

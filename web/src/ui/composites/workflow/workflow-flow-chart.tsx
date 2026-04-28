@@ -275,16 +275,25 @@ const NODE_TYPES = { step: StepNode, phase: PhaseNode };
 interface DeletableEdgeData extends Record<string, unknown> {
   color: string;
   readOnly: boolean;
+  kind: WorkflowTransitionKind;
   onDelete: (uuid: string) => void;
+  onChangeKind: (uuid: string, kind: WorkflowTransitionKind) => void;
   isDashed?: boolean;
   animated?: boolean;
 }
+
+const KIND_OPTIONS: Array<{ value: WorkflowTransitionKind; label: string; color: string }> = [
+  { value: WorkflowTransitionKind.Forward, label: 'Forward', color: EDGE_PALETTE.forward },
+  { value: WorkflowTransitionKind.Backward, label: 'Backward', color: EDGE_PALETTE.backward },
+  { value: WorkflowTransitionKind.Bounce, label: 'Bounce', color: EDGE_PALETTE.bounce },
+];
 
 function DeletableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, selected, label, markerEnd }: EdgeProps<Edge<DeletableEdgeData>>) {
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
   const color = data?.color ?? '#94a3b8';
   const isDashed = data?.isDashed;
   const animated = data?.animated;
+  const currentKind = data?.kind ?? WorkflowTransitionKind.Forward;
   return (
     <>
       <BaseEdge
@@ -303,27 +312,47 @@ function DeletableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition,
           className="nodrag nopan absolute pointer-events-auto"
           style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
         >
-          <div className="flex items-center gap-1">
-            {label && (
-              <span
-                className="rounded bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"
-                style={{ color }}
-              >
-                {label}
-              </span>
-            )}
-            {selected && !data?.readOnly && (
+          {selected && !data?.readOnly ? (
+            <div className="flex items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 p-0.5 shadow-md dark:border-slate-700 dark:bg-slate-900">
+              {KIND_OPTIONS.map((opt) => {
+                const active = opt.value === currentKind;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); data?.onChangeKind(id, opt.value); }}
+                    title={opt.label}
+                    aria-label={opt.label}
+                    aria-pressed={active}
+                    className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-colors"
+                    style={{
+                      color: active ? '#fff' : opt.color,
+                      background: active ? opt.color : 'transparent',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+              <span className="mx-0.5 h-3 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); data?.onDelete(id); }}
                 aria-label="Delete connection"
                 title="Delete connection"
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-red-200 bg-slate-50 text-red-600 shadow-sm transition-all hover:scale-110 hover:bg-red-50 dark:border-red-900/40 dark:bg-slate-900 dark:text-red-400 dark:hover:bg-red-900/30"
+                className="inline-flex h-5 w-5 items-center justify-center rounded-full text-red-600 transition-all hover:scale-110 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/30"
               >
                 <Icon name="X" size="xs" />
               </button>
-            )}
-          </div>
+            </div>
+          ) : label ? (
+            <span
+              className="rounded bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"
+              style={{ color }}
+            >
+              {label}
+            </span>
+          ) : null}
         </div>
       </EdgeLabelRenderer>
     </>
@@ -592,6 +621,17 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
     [readOnly, tree, onChange],
   );
 
+  const handleChangeEdgeKind = useCallback(
+    (edgeUuid: string, kind: WorkflowTransitionKind) => {
+      if (readOnly) return;
+      onChange({
+        ...tree,
+        transitions: tree.transitions.map(t => t.uuid === edgeUuid ? { ...t, kind } : t),
+      });
+    },
+    [readOnly, tree, onChange],
+  );
+
   const edges = useMemo<Edge<DeletableEdgeData>[]>(
     () => tree.transitions.map(t => {
       const isBounce = t.kind === WorkflowTransitionKind.Bounce;
@@ -614,13 +654,15 @@ function Inner({ tree, onChange, onSelectStep, validation, readOnly = false }: P
         data: {
           color,
           readOnly,
+          kind: t.kind,
           onDelete: handleDeleteEdge,
+          onChangeKind: handleChangeEdgeKind,
           isDashed: isBounce || isBackward,
           animated: isBounce,
         },
       };
     }),
-    [tree.transitions, readOnly, handleDeleteEdge],
+    [tree.transitions, readOnly, handleDeleteEdge, handleChangeEdgeKind],
   );
 
   const handleNodesChange = useCallback(

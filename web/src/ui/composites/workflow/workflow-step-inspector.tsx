@@ -24,8 +24,11 @@ const BEHAVIOR_OPTIONS: Array<{
   { value: WorkflowStepBehavior.Plain, label: 'Step', desc: 'Normal work step', iconName: 'Circle' },
   { value: WorkflowStepBehavior.PendingGate, label: 'Gate', desc: 'Waiting / auto-skipped inside this phase', iconName: 'Clock' },
   { value: WorkflowStepBehavior.Dwell, label: 'Dwell', desc: 'Task waits here for a duration', iconName: 'Hourglass' },
-  { value: WorkflowStepBehavior.BounceCheckpoint, label: 'Bounce', desc: 'Send the task back to an earlier phase', iconName: 'RotateCcw' },
 ];
+
+// Bouncing is now an edge property — to send a task back, mark the outgoing
+// connection as 'Bounce' on the canvas. A single step can have many bounce
+// edges fanning out to different earlier targets.
 
 // System behaviors are still recognized when set on a step (e.g. seeded
 // workflows have Review / Terminal), but the editor only lets users choose
@@ -75,13 +78,6 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
     onChange({
       ...tree,
       steps: tree.steps.map(s => s.uuid === stepUuid ? { ...s, [key]: value } : s),
-    });
-  }
-
-  function patchConfig(p: Record<string, unknown>) {
-    onChange({
-      ...tree,
-      steps: tree.steps.map(s => s.uuid === stepUuid ? { ...s, config: { ...s.config, ...p } } : s),
     });
   }
 
@@ -165,7 +161,7 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
 
         {/* BEHAVIOR */}
         <Section title="Behavior" hint="Pick what this step does">
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5">
             {BEHAVIOR_OPTIONS.map((opt) => {
               const selected = step.behaviorKind === opt.value;
               return (
@@ -221,48 +217,6 @@ export function WorkflowStepInspector({ tree, stepUuid, validation, readOnly, on
             </div>
           )}
 
-          {step.behaviorKind === WorkflowStepBehavior.BounceCheckpoint && (() => {
-            const orderedPhasesAll = [...tree.phases].sort((a, b) => a.position - b.position);
-            const currentPhasePos = phase?.position ?? Number.MAX_SAFE_INTEGER;
-            // Earlier phases only (lower position than this step's phase)
-            const earlierPhases = orderedPhasesAll.filter(p => p.position < currentPhasePos);
-            const targetStepUuid = (step.config as { bounceTargetStepUuid?: string }).bounceTargetStepUuid;
-            const targetStep = tree.steps.find(s => s.uuid === targetStepUuid);
-            const targetPhaseUuid = targetStep?.phaseUuid ?? '';
-
-            function pickPhase(phaseUuid: string) {
-              if (!phaseUuid) {
-                patchConfig({ bounceTargetStepUuid: '' });
-                return;
-              }
-              // Resolve to the FIRST step of the chosen phase (by position).
-              const firstStep = tree.steps
-                .filter(s => s.phaseUuid === phaseUuid)
-                .sort((a, b) => a.position - b.position)[0];
-              if (firstStep) patchConfig({ bounceTargetStepUuid: firstStep.uuid });
-            }
-
-            return (
-              <Field label="Back to phase" hint="Bouncing returns the task to the start of this phase">
-                {earlierPhases.length === 0 ? (
-                  <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-700 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-300">
-                    No earlier phase to bounce to. Move this step to a later phase first.
-                  </p>
-                ) : (
-                  <Select
-                    value={targetPhaseUuid}
-                    onChange={(e) => pickPhase(e.target.value)}
-                    aria-label="Bounce target phase"
-                    disabled={readOnly}
-                    className="w-full"
-                  >
-                    <option value="">— select a phase —</option>
-                    {earlierPhases.map(p => <option key={p.uuid} value={p.uuid}>{p.name}</option>)}
-                  </Select>
-                )}
-              </Field>
-            );
-          })()}
         </Section>
 
         {/* DWELL — only the dwell behavior carries explicit timing/role overrides */}

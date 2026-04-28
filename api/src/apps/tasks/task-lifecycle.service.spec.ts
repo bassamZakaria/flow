@@ -292,14 +292,16 @@ describe('TaskLifecycleService', () => {
       await expect(service.bounceFrom(manager, task, 'missing-uuid', null, null)).rejects.toThrow(/not found/);
     });
 
-    it('throws if step is not a BounceCheckpoint', async () => {
+    it('throws if the step has no Bounce edge and no legacy bounceTargetStepUuid', async () => {
       const manager = makeMockManager();
       const task = makeTask();
-      const step = makeStep({ uuid: 'bounce-uuid', behaviorKind: WorkflowStepBehavior.Plain });
+      const step = makeStep({ uuid: 'bounce-uuid', behaviorKind: WorkflowStepBehavior.Plain, config: {} });
       (manager.find as jest.Mock).mockResolvedValueOnce([
         makeLifecycleRow({ workflowStep: step }),
       ]);
-      await expect(service.bounceFrom(manager, task, 'bounce-uuid', null, null)).rejects.toThrow(/BounceCheckpoint/);
+      // No bounce edge from this step
+      (manager.findOne as jest.Mock).mockResolvedValueOnce(null);
+      await expect(service.bounceFrom(manager, task, 'bounce-uuid', null, null)).rejects.toThrow(/No bounce edge/);
     });
 
     it('increments currentDevAttempt and resets downstream rows to Todo', async () => {
