@@ -57,8 +57,6 @@ export interface WorkflowStep {
   name: string;
   behaviorKind: WorkflowStepBehavior;
   position: number;
-  defaultEstimatedMinutes?: number | null;
-  defaultAssigneeRole?: string | null;
   config: Record<string, unknown>;
   canvasX?: number | null;
   canvasY?: number | null;

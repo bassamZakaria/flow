@@ -31,12 +31,6 @@ export class WorkflowStep extends BaseUuidEntity {
   @Column({ type: 'int', default: 0 })
   position!: number;
 
-  @Column({ name: 'default_estimated_minutes', type: 'int', nullable: true })
-  defaultEstimatedMinutes?: number | null;
-
-  @Column({ name: 'default_assignee_role', type: 'varchar', length: 64, nullable: true })
-  defaultAssigneeRole?: string | null;
-
   @Column({ type: 'jsonb', default: () => "'{}'" })
   config!: Record<string, unknown>;
 

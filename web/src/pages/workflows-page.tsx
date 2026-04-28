@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useWorkflows } from '@/core/hooks/use-workflows';
+import { useWorkflows, usePatchWorkflow, useDeleteWorkflow } from '@/core/hooks/use-workflows';
+import type { WorkflowStatus } from '@/core/types/workflow';
 import { Button } from '@/ui/primitives/button';
 import { Input } from '@/ui/primitives/input';
 import { Skeleton } from '@/ui/primitives/skeleton';
@@ -14,11 +15,27 @@ export function WorkflowsPage() {
   const [query, setQuery] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const { data: workflows, isLoading } = useWorkflows();
+  const patchWorkflow = usePatchWorkflow();
+  const deleteWorkflow = useDeleteWorkflow();
 
   const filtered = (workflows ?? []).filter(wf =>
     wf.name.toLowerCase().includes(query.toLowerCase()) ||
     (wf.description ?? '').toLowerCase().includes(query.toLowerCase()),
   );
+
+  function handleToggleStatus(uuid: string, next: WorkflowStatus) {
+    patchWorkflow.mutate({ uuid, patch: { status: next } });
+  }
+
+  function handleDelete(uuid: string, name: string) {
+    if (!window.confirm(`Delete workflow "${name}"? This cannot be undone.`)) return;
+    deleteWorkflow.mutate(uuid, {
+      onError: (err) => {
+        const message = err instanceof Error ? err.message : 'Failed to delete workflow';
+        window.alert(message);
+      },
+    });
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -60,7 +77,13 @@ export function WorkflowsPage() {
         ) : (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
             {filtered.map(wf => (
-              <WorkflowCard key={wf.uuid} workflow={wf} onClick={() => navigate(`/workflows/${wf.uuid}`)} />
+              <WorkflowCard
+                key={wf.uuid}
+                workflow={wf}
+                onClick={() => navigate(`/workflows/${wf.uuid}`)}
+                onToggleStatus={(next) => handleToggleStatus(wf.uuid, next)}
+                onDelete={() => handleDelete(wf.uuid, wf.name)}
+              />
             ))}
           </div>
         )}

@@ -46,8 +46,6 @@ export interface StepInput {
   name: string;
   behaviorKind: WorkflowStepBehavior;
   position: number;
-  defaultEstimatedMinutes?: number | null;
-  defaultAssigneeRole?: string | null;
   config?: Record<string, unknown>;
   canvasX?: number | null;
   canvasY?: number | null;
@@ -173,8 +171,6 @@ export class WorkflowVersionsService {
             workflowVersionId: draft.id,
             workflowPhaseId: phaseIdMap.get(s.workflowPhaseId)!,
             name: s.name, behaviorKind: s.behaviorKind, position: s.position,
-            defaultEstimatedMinutes: s.defaultEstimatedMinutes,
-            defaultAssigneeRole: s.defaultAssigneeRole,
             config: s.config, canvasX: s.canvasX, canvasY: s.canvasY,
             uuid: s.uuid,
           }));
@@ -234,8 +230,6 @@ export class WorkflowVersionsService {
           workflowVersionId: version!.id,
           workflowPhaseId: phaseId!,
           name: s.name, behaviorKind: s.behaviorKind, position: s.position,
-          defaultEstimatedMinutes: s.defaultEstimatedMinutes ?? null,
-          defaultAssigneeRole: s.defaultAssigneeRole ?? null,
           config: s.config ?? {},
           canvasX: s.canvasX ?? null, canvasY: s.canvasY ?? null,
           uuid: stepUuid,
@@ -320,7 +314,6 @@ export class WorkflowVersionsService {
         uuid: s.uuid, name: s.name, behaviorKind: s.behaviorKind,
         phaseUuid: phaseIdToUuid.get(s.workflowPhaseId)!,
         config: s.config ?? {},
-        defaultEstimatedMinutes: s.defaultEstimatedMinutes,
       })),
       transitions: tree.transitions.map(t => ({
         fromUuid: stepIdToUuid.get(t.fromStepId)!,

@@ -268,11 +268,6 @@ export class TaskLifecycleService {
       case WorkflowStepBehavior.BounceCheckpoint:
       case WorkflowStepBehavior.Plain:
       case WorkflowStepBehavior.Dwell:
-        // No automatic side-effect on entry. The task simply sits at this step
-        // until something (a user action, a scheduled job, a completion event)
-        // transitions it forward. Dwell carries an explicit duration in
-        // workflowStep.defaultEstimatedMinutes, but acting on that duration
-        // (e.g. auto-advancing) is the responsibility of a separate scheduler.
         break;
     }
   }

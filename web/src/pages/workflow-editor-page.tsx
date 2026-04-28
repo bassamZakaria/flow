@@ -1,18 +1,27 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useWorkflow, usePublishWorkflowVersion, useCreateWorkflowVersion } from '@/core/hooks/use-workflows';
+import {
+  useWorkflow,
+  usePublishWorkflowVersion,
+  useCreateWorkflowVersion,
+  usePatchWorkflow,
+  useDeleteWorkflow,
+} from '@/core/hooks/use-workflows';
 import { useWorkflowEditor } from '@/core/hooks/use-workflow-editor';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
-import { WorkflowVersionStatus } from '@/core/types/workflow';
+import { WorkflowVersionStatus, type WorkflowStatus } from '@/core/types/workflow';
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { WorkflowEditorHeader } from '@/ui/composites/workflow/workflow-editor-header';
 import { WorkflowEditorPanel } from '@/ui/composites/workflow/workflow-editor-panel';
 import { WorkflowFlowChart } from '@/ui/composites/workflow/workflow-flow-chart';
 
 export function WorkflowEditorPage() {
+  const navigate = useNavigate();
   const { workflowUuid, versionUuid: pinnedVersionUuid } = useParams();
   const { data: workflow } = useWorkflow(workflowUuid);
+  const patchWorkflow = usePatchWorkflow();
+  const deleteWorkflow = useDeleteWorkflow();
 
   const versionsQuery = useQuery({
     queryKey: ['workflow-versions', workflowUuid],
@@ -42,6 +51,23 @@ export function WorkflowEditorPage() {
     createDraft.mutate(undefined);
   }
 
+  function handleToggleStatus(next: WorkflowStatus) {
+    if (!workflow) return;
+    patchWorkflow.mutate({ uuid: workflow.uuid, patch: { status: next } });
+  }
+
+  function handleDelete() {
+    if (!workflow) return;
+    if (!window.confirm(`Delete workflow "${workflow.name}"? This cannot be undone.`)) return;
+    deleteWorkflow.mutate(workflow.uuid, {
+      onSuccess: () => navigate('/workflows'),
+      onError: (err) => {
+        const message = err instanceof Error ? err.message : 'Failed to delete workflow';
+        window.alert(message);
+      },
+    });
+  }
+
   return (
     <div className="flex h-full flex-col">
       <WorkflowEditorHeader
@@ -55,6 +81,8 @@ export function WorkflowEditorPage() {
         onPublish={() => publish.mutate(tree.version.uuid)}
         onCreateDraft={handleCreateDraft}
         isCreatingDraft={createDraft.isPending}
+        onToggleStatus={handleToggleStatus}
+        onDelete={handleDelete}
       />
       {isReadOnly && (
         <div className="flex items-center gap-3 border-b border-amber-200 bg-amber-50 px-6 py-2 dark:border-amber-800/40 dark:bg-amber-900/20">

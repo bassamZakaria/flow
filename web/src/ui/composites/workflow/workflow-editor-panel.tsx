@@ -327,8 +327,6 @@ function StepsSection({
       behaviorKind: WorkflowStepBehavior.Plain,
       position: tree.steps.length,
       config: {},
-      defaultEstimatedMinutes: null,
-      defaultAssigneeRole: null,
     };
     onChange({ ...tree, steps: [...tree.steps, newStep] });
     onSelectStep(newStep.uuid);
@@ -507,31 +505,6 @@ function StepCard({
               })}
             </div>
           </Field>
-
-          {step.behaviorKind === WorkflowStepBehavior.Dwell && (
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Duration">
-                <div className="relative">
-                  <Input
-                    type="number" min={0}
-                    value={step.defaultEstimatedMinutes ?? ''}
-                    onChange={(e) => patch('defaultEstimatedMinutes', e.target.value === '' ? null : Number(e.target.value))}
-                    placeholder="60" disabled={readOnly}
-                    aria-label="Dwell duration" className="pr-8 text-sm"
-                  />
-                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-medium text-slate-400">min</span>
-                </div>
-              </Field>
-              <Field label="Role">
-                <Input
-                  value={step.defaultAssigneeRole ?? ''}
-                  onChange={(e) => patch('defaultAssigneeRole', e.target.value || null)}
-                  placeholder="engineer" disabled={readOnly}
-                  aria-label="Default role" className="text-sm"
-                />
-              </Field>
-            </div>
-          )}
 
           <ConnectionsField
             tree={tree} step={step} otherSteps={otherSteps} outgoing={outgoing}

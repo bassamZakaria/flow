@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/ui/primitives/button';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/primitives/menu';
 import { Icon } from '@/ui/atoms/icon';
-import type { Workflow, WorkflowVersion } from '@/core/types/workflow';
-import { WorkflowVersionStatus } from '@/core/types/workflow';
+import type { Workflow, WorkflowVersion, WorkflowStatus } from '@/core/types/workflow';
+import { WorkflowVersionStatus, WorkflowStatus as WorkflowStatusEnum } from '@/core/types/workflow';
 import { SaveStatePill } from './save-state-pill';
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
   onPublish: () => void;
   onCreateDraft?: () => void;
   isCreatingDraft?: boolean;
+  onToggleStatus?: (next: WorkflowStatus) => void;
+  onDelete?: () => void;
 }
 
 export function WorkflowEditorHeader({
@@ -29,9 +32,13 @@ export function WorkflowEditorHeader({
   onPublish,
   onCreateDraft,
   isCreatingDraft,
+  onToggleStatus,
+  onDelete,
 }: Props) {
   const isPublished = version.status === WorkflowVersionStatus.Published;
   const isDraft = version.status === WorkflowVersionStatus.Draft;
+  const isActive = workflow.status === WorkflowStatusEnum.Active;
+  const showMenu = !!onToggleStatus || (!!onDelete && !workflow.isSystem);
   const statusLabel = isDraft ? 'Draft' : isPublished ? 'Published' : 'Archived';
   const statusToneClass = isPublished
     ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-800'
@@ -107,6 +114,38 @@ export function WorkflowEditorHeader({
           >
             <Icon name="Pencil" size="xs" /> Edit
           </Button>
+        )}
+        {showMenu && (
+          <Menu
+            align="end"
+            trigger={
+              <button
+                type="button"
+                aria-label="Workflow actions"
+                data-cy="workflow-editor-menu"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                <Icon name="MoreHorizontal" size="sm" />
+              </button>
+            }
+          >
+            {onToggleStatus && (
+              <MenuItem
+                icon={isActive ? 'PauseCircle' : 'PlayCircle'}
+                onClick={() => onToggleStatus(isActive ? WorkflowStatusEnum.Inactive : WorkflowStatusEnum.Active)}
+              >
+                {isActive ? 'Deactivate workflow' : 'Activate workflow'}
+              </MenuItem>
+            )}
+            {onDelete && !workflow.isSystem && (
+              <>
+                <MenuSeparator />
+                <MenuItem icon="Trash2" danger onClick={onDelete}>
+                  Delete workflow
+                </MenuItem>
+              </>
+            )}
+          </Menu>
         )}
       </div>
     </header>

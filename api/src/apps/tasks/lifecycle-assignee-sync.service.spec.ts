@@ -9,7 +9,7 @@ function makeStep(overrides: Partial<TaskLifecycleStep> = {}): TaskLifecycleStep
   return {
     taskId: 1,
     workflowStepId: 1,
-    workflowStep: { defaultAssigneeRole: null } as WorkflowStep,
+    workflowStep: {} as WorkflowStep,
     status: LifecycleStepStatus.Todo,
     position: 0,
     attemptNumber: 1,

@@ -18,25 +18,25 @@ const PHASES = [
 ];
 
 const STEPS: Array<{
-  phaseName: string; name: string; behavior: WorkflowStepBehavior; role: string | null;
+  phaseName: string; name: string; behavior: WorkflowStepBehavior;
 }> = [
-  { phaseName: 'Design',      name: 'Research',                    behavior: WorkflowStepBehavior.Plain,            role: 'designer' },
-  { phaseName: 'Design',      name: 'Pending Design',              behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Design',      name: 'Design',                      behavior: WorkflowStepBehavior.Plain,            role: 'designer' },
-  { phaseName: 'Design',      name: 'Pending Design Review',       behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Design',      name: 'Design Review',               behavior: WorkflowStepBehavior.Review,           role: 'design-reviewer' },
-  { phaseName: 'Design',      name: 'Pending Fix Design Comments', behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Design',      name: 'Fix Design Comments',         behavior: WorkflowStepBehavior.Plain,            role: 'designer' },
-  { phaseName: 'Development', name: 'Pending Development',         behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Development', name: 'Development',                 behavior: WorkflowStepBehavior.Plain,            role: 'engineer' },
-  { phaseName: 'Development', name: 'Pending PR Review',           behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Development', name: 'PR Review',                   behavior: WorkflowStepBehavior.Review,           role: 'pr-reviewer' },
-  { phaseName: 'Development', name: 'Pending Fix Review Comments', behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Development', name: 'Fix Review Comments',         behavior: WorkflowStepBehavior.Plain,            role: 'engineer' },
-  { phaseName: 'Demo',        name: 'Pending Demo',                behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Demo',        name: 'Demo',                        behavior: WorkflowStepBehavior.BounceCheckpoint, role: null },
-  { phaseName: 'Done',        name: 'Pending Deployment',          behavior: WorkflowStepBehavior.PendingGate,      role: null },
-  { phaseName: 'Done',        name: 'Deployed',                    behavior: WorkflowStepBehavior.Terminal,         role: null },
+  { phaseName: 'Design',      name: 'Research',                    behavior: WorkflowStepBehavior.Plain            },
+  { phaseName: 'Design',      name: 'Pending Design',              behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Design',      name: 'Design',                      behavior: WorkflowStepBehavior.Plain            },
+  { phaseName: 'Design',      name: 'Pending Design Review',       behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Design',      name: 'Design Review',               behavior: WorkflowStepBehavior.Review           },
+  { phaseName: 'Design',      name: 'Pending Fix Design Comments', behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Design',      name: 'Fix Design Comments',         behavior: WorkflowStepBehavior.Plain            },
+  { phaseName: 'Development', name: 'Pending Development',         behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Development', name: 'Development',                 behavior: WorkflowStepBehavior.Plain            },
+  { phaseName: 'Development', name: 'Pending PR Review',           behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Development', name: 'PR Review',                   behavior: WorkflowStepBehavior.Review           },
+  { phaseName: 'Development', name: 'Pending Fix Review Comments', behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Development', name: 'Fix Review Comments',         behavior: WorkflowStepBehavior.Plain            },
+  { phaseName: 'Demo',        name: 'Pending Demo',                behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Demo',        name: 'Demo',                        behavior: WorkflowStepBehavior.BounceCheckpoint },
+  { phaseName: 'Done',        name: 'Pending Deployment',          behavior: WorkflowStepBehavior.PendingGate      },
+  { phaseName: 'Done',        name: 'Deployed',                    behavior: WorkflowStepBehavior.Terminal         },
 ];
 
 export async function seedDefaultWorkflow(
@@ -76,7 +76,7 @@ export async function seedDefaultWorkflow(
       workflowVersionId: version.id,
       workflowPhaseId: phaseIdByName.get(s.phaseName)!,
       name: s.name, behaviorKind: s.behavior, position: i,
-      defaultAssigneeRole: s.role, config: {},
+      config: {},
     }));
     stepIdByName.set(s.name, saved.id);
     stepUuidByName.set(s.name, saved.uuid);

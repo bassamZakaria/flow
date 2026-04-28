@@ -16,8 +16,6 @@ export class StepInputDto {
   @StringField({ maxLength: 120 }) name!: string;
   @EnumField(() => WorkflowStepBehavior) behaviorKind!: WorkflowStepBehavior;
   @NumberField({ int: true, min: 0 }) position!: number;
-  @NumberField({ int: true, optional: true }) defaultEstimatedMinutes?: number;
-  @StringField({ maxLength: 64, optional: true }) defaultAssigneeRole?: string;
   @IsOptional() @IsObject() config?: Record<string, unknown>;
   @NumberField({ optional: true }) canvasX?: number;
   @NumberField({ optional: true }) canvasY?: number;

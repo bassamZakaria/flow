@@ -5,7 +5,7 @@ describe('WorkflowValidatorService', () => {
   const validator = new WorkflowValidatorService();
 
   function buildVersion(overrides: Partial<{
-    steps: Array<Partial<{ uuid: string; name: string; behaviorKind: WorkflowStepBehavior; phaseUuid: string; config: Record<string, unknown>; defaultEstimatedMinutes: number | null }>>;
+    steps: Array<Partial<{ uuid: string; name: string; behaviorKind: WorkflowStepBehavior; phaseUuid: string; config: Record<string, unknown> }>>;
     phases: Array<Partial<{ uuid: string; name: string }>>;
     transitions: Array<{ fromUuid: string; toUuid: string; kind?: WorkflowTransitionKind }>;
     dependencies: Array<{ blockerUuid: string; blockedUuid: string }>;
@@ -19,7 +19,6 @@ describe('WorkflowValidatorService', () => {
       behaviorKind: s.behaviorKind ?? WorkflowStepBehavior.Plain,
       phaseUuid: s.phaseUuid ?? phases[0].uuid,
       config: s.config ?? {},
-      defaultEstimatedMinutes: (s as { defaultEstimatedMinutes?: number | null }).defaultEstimatedMinutes,
     }));
     return { phases, steps, transitions: overrides.transitions ?? [], dependencies: overrides.dependencies ?? [] };
   }
@@ -99,28 +98,6 @@ describe('WorkflowValidatorService', () => {
       transitions: [{ fromUuid: 'a', toUuid: 't' }],
     }));
     expect(report.errors.map(e => e.code)).toContain('empty_phase');
-  });
-
-  it('warns when a Dwell step has no duration', () => {
-    const report = validator.validate(buildVersion({
-      steps: [
-        { uuid: 'd', behaviorKind: WorkflowStepBehavior.Dwell },
-        { uuid: 't', behaviorKind: WorkflowStepBehavior.Terminal },
-      ],
-      transitions: [{ fromUuid: 'd', toUuid: 't' }],
-    }));
-    expect(report.warnings.map(w => w.code)).toContain('dwell_without_duration');
-  });
-
-  it('does NOT warn when a Dwell step has a positive duration', () => {
-    const report = validator.validate(buildVersion({
-      steps: [
-        { uuid: 'd', behaviorKind: WorkflowStepBehavior.Dwell, defaultEstimatedMinutes: 30 },
-        { uuid: 't', behaviorKind: WorkflowStepBehavior.Terminal },
-      ],
-      transitions: [{ fromUuid: 'd', toUuid: 't' }],
-    }));
-    expect(report.warnings.map(w => w.code)).not.toContain('dwell_without_duration');
   });
 
   it('passes a minimal valid workflow', () => {

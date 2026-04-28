@@ -116,12 +116,6 @@ function StepNode({ data }: NodeProps<Node<StepNodeData>>) {
           <Icon name={BEHAVIOR_ICON[step.behaviorKind]} size="xs" />
           {BEHAVIOR_LABEL[step.behaviorKind]}
         </span>
-        {step.defaultAssigneeRole && (
-          <span className="truncate text-[10px] text-slate-500 dark:text-slate-400">· {step.defaultAssigneeRole}</span>
-        )}
-        {step.defaultEstimatedMinutes ? (
-          <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{step.defaultEstimatedMinutes}m</span>
-        ) : null}
       </div>
 
       <Handle type="source" position={Position.Bottom} style={{ background: phaseColor, width: 8, height: 8, border: '2px solid #F8FAFC' }} />
@@ -267,24 +261,46 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
     const PADDING_X = 32;
     const PADDING_Y_BOTTOM = 24;
     const HEADER_HEIGHT = 40;
-    const rects = orderedPhases.flatMap(phase => {
+    const PHASE_GAP = 12;
+
+    const extents = orderedPhases.flatMap(phase => {
       const phaseSteps = tree.steps.filter(s => s.phaseUuid === phase.uuid);
       if (phaseSteps.length === 0) return [];
       const xs = phaseSteps.map(s => layouts.get(s.uuid)?.x ?? 0);
       const ys = phaseSteps.map(s => layouts.get(s.uuid)?.y ?? 0);
-      const minX = Math.min(...xs);
-      const minY = Math.min(...ys);
-      const maxX = Math.max(...xs) + NODE_WIDTH;
-      const maxY = Math.max(...ys) + NODE_HEIGHT;
       return [{
-        uuid: phase.uuid,
         phase,
         stepCount: phaseSteps.length,
-        x: minX - PADDING_X,
-        y: minY - HEADER_HEIGHT - 8,
-        width: maxX - minX + 2 * PADDING_X,
-        height: maxY - minY + HEADER_HEIGHT + 8 + PADDING_Y_BOTTOM,
+        stepMinX: Math.min(...xs),
+        stepMaxX: Math.max(...xs) + NODE_WIDTH,
+        stepMinY: Math.min(...ys),
+        stepMaxY: Math.max(...ys) + NODE_HEIGHT,
       }];
+    });
+
+    // Sort by visual left-edge so adjacency reasoning matches the rendered order.
+    extents.sort((a, b) => a.stepMinX - b.stepMinX);
+
+    // When two phases would overlap horizontally, settle on the midpoint between
+    // their nearest steps (with a small gap) instead of letting padding collide.
+    const rects = extents.map((p, i) => {
+      const prev = extents[i - 1];
+      const next = extents[i + 1];
+      const left = prev
+        ? Math.max(p.stepMinX - PADDING_X, (prev.stepMaxX + p.stepMinX) / 2 + PHASE_GAP / 2)
+        : p.stepMinX - PADDING_X;
+      const right = next
+        ? Math.min(p.stepMaxX + PADDING_X, (p.stepMaxX + next.stepMinX) / 2 - PHASE_GAP / 2)
+        : p.stepMaxX + PADDING_X;
+      return {
+        uuid: p.phase.uuid,
+        phase: p.phase,
+        stepCount: p.stepCount,
+        x: left,
+        y: p.stepMinY - HEADER_HEIGHT - 8,
+        width: right - left,
+        height: p.stepMaxY - p.stepMinY + HEADER_HEIGHT + 8 + PADDING_Y_BOTTOM,
+      };
     });
 
     return { stepLayouts: layouts, phaseRects: rects };
