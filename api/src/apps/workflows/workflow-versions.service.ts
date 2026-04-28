@@ -320,6 +320,7 @@ export class WorkflowVersionsService {
         uuid: s.uuid, name: s.name, behaviorKind: s.behaviorKind,
         phaseUuid: phaseIdToUuid.get(s.workflowPhaseId)!,
         config: s.config ?? {},
+        defaultEstimatedMinutes: s.defaultEstimatedMinutes,
       })),
       transitions: tree.transitions.map(t => ({
         fromUuid: stepIdToUuid.get(t.fromStepId)!,
