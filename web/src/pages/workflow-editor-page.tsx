@@ -15,6 +15,8 @@ import { Skeleton } from '@/ui/primitives/skeleton';
 import { WorkflowEditorHeader } from '@/ui/composites/workflow/workflow-editor-header';
 import { WorkflowEditorPanel } from '@/ui/composites/workflow/workflow-editor-panel';
 import { WorkflowFlowChart } from '@/ui/composites/workflow/workflow-flow-chart';
+import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
+import { useToast } from '@/ui/composites/shared/toast';
 
 export function WorkflowEditorPage() {
   const navigate = useNavigate();
@@ -40,6 +42,8 @@ export function WorkflowEditorPage() {
   const editor = useWorkflowEditor(versionUuid);
   const publish = usePublishWorkflowVersion();
   const createDraft = useCreateWorkflowVersion(workflowUuid);
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const [selectedStepUuid, setSelectedStepUuid] = useState<string | null>(null);
 
@@ -56,14 +60,20 @@ export function WorkflowEditorPage() {
     patchWorkflow.mutate({ uuid: workflow.uuid, patch: { status: next } });
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (!workflow) return;
-    if (!window.confirm(`Delete workflow "${workflow.name}"? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: `Delete workflow "${workflow.name}"?`,
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     deleteWorkflow.mutate(workflow.uuid, {
       onSuccess: () => navigate('/workflows'),
       onError: (err) => {
         const message = err instanceof Error ? err.message : 'Failed to delete workflow';
-        window.alert(message);
+        toast.error(message);
       },
     });
   }

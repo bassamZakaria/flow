@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Icon } from '@/ui/atoms';
 import { GroupedPhase, TaskLifecycleStep } from '@/core/types/domain';
 import { Button, Badge } from '@/ui/primitives';
+import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { useSetCurrentDevAttempt } from '@/core/hooks/use-lifecycle';
 
 const STATUS_TONE: Record<'PENDING' | 'ACTIVE' | 'COMPLETED', string> = {
@@ -31,6 +32,7 @@ export function PhaseSection({ phase, phaseName, phaseColor = 'bg-slate-500', ta
   const [editingAttempt, setEditingAttempt] = useState(false);
   const [draft, setDraft] = useState('');
   const setAttempt = useSetCurrentDevAttempt();
+  const confirm = useConfirm();
 
   const doneCount = phase.steps.filter(
     (s) => s.status === 'DONE' || s.status === 'SKIPPED',
@@ -45,7 +47,7 @@ export function PhaseSection({ phase, phaseName, phaseColor = 'bg-slate-500', ta
     setEditingAttempt(true);
   }
 
-  function commitAttempt() {
+  async function commitAttempt() {
     const parsed = parseInt(draft, 10);
     if (!Number.isFinite(parsed) || parsed < 1 || parsed > phase.currentAttempt) {
       setEditingAttempt(false);
@@ -56,7 +58,13 @@ export function PhaseSection({ phase, phaseName, phaseColor = 'bg-slate-500', ta
       return;
     }
     const lost = phase.currentAttempt - parsed;
-    if (!window.confirm(`Override attempt to #${parsed}? This discards ${lost} attempt(s) of work and cannot be undone.`)) {
+    const ok = await confirm({
+      title: `Override attempt to #${parsed}?`,
+      message: `This discards ${lost} attempt(s) of work and cannot be undone.`,
+      confirmLabel: 'Override',
+      danger: true,
+    });
+    if (!ok) {
       setEditingAttempt(false);
       return;
     }

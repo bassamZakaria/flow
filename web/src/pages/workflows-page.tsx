@@ -9,6 +9,8 @@ import { Icon } from '@/ui/atoms/icon';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { WorkflowCard } from '@/ui/composites/workflow/workflow-card';
 import { NewWorkflowDialog } from '@/ui/composites/workflow/new-workflow-dialog';
+import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
+import { useToast } from '@/ui/composites/shared/toast';
 
 export function WorkflowsPage() {
   const navigate = useNavigate();
@@ -17,6 +19,8 @@ export function WorkflowsPage() {
   const { data: workflows, isLoading } = useWorkflows();
   const patchWorkflow = usePatchWorkflow();
   const deleteWorkflow = useDeleteWorkflow();
+  const confirm = useConfirm();
+  const toast = useToast();
 
   const filtered = (workflows ?? []).filter(wf =>
     wf.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -27,12 +31,18 @@ export function WorkflowsPage() {
     patchWorkflow.mutate({ uuid, patch: { status: next } });
   }
 
-  function handleDelete(uuid: string, name: string) {
-    if (!window.confirm(`Delete workflow "${name}"? This cannot be undone.`)) return;
+  async function handleDelete(uuid: string, name: string) {
+    const ok = await confirm({
+      title: `Delete workflow "${name}"?`,
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     deleteWorkflow.mutate(uuid, {
       onError: (err) => {
         const message = err instanceof Error ? err.message : 'Failed to delete workflow';
-        window.alert(message);
+        toast.error(message);
       },
     });
   }

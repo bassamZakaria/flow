@@ -3,6 +3,7 @@ import { Icon } from '@/ui/atoms';
 import { useReviewRounds } from '@/core/hooks/use-review-rounds';
 import { useSetReviewRoundCount } from '@/core/hooks/use-lifecycle';
 import { Skeleton } from '@/ui/primitives';
+import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 
 interface Props {
   taskUuid: string;
@@ -19,6 +20,7 @@ export function ReviewRoundsSection({ taskUuid, reviewStepUuids }: Props) {
   const setCount = useSetReviewRoundCount();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const confirm = useConfirm();
 
   const count = useMemo(() => {
     const all = rounds ?? [];
@@ -37,7 +39,7 @@ export function ReviewRoundsSection({ taskUuid, reviewStepUuids }: Props) {
     setEditing(true);
   }
 
-  function commit() {
+  async function commit() {
     const parsed = parseInt(draft, 10);
     if (!Number.isFinite(parsed) || parsed < 1 || parsed > count) {
       setEditing(false);
@@ -47,7 +49,13 @@ export function ReviewRoundsSection({ taskUuid, reviewStepUuids }: Props) {
       setEditing(false);
       return;
     }
-    if (!window.confirm(`Override review rounds to ${parsed}? This deletes ${count - parsed} round(s) and cannot be undone.`)) {
+    const ok = await confirm({
+      title: `Override review rounds to ${parsed}?`,
+      message: `This deletes ${count - parsed} round(s) and cannot be undone.`,
+      confirmLabel: 'Override',
+      danger: true,
+    });
+    if (!ok) {
       setEditing(false);
       return;
     }
