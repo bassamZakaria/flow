@@ -107,7 +107,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
   return (
     <div
       className={clsx(
-        'group relative flex w-[220px] flex-col gap-1.5 rounded-xl border bg-slate-50 px-3.5 py-2.5 transition-all duration-200 dark:bg-slate-900',
+        'group relative flex w-[220px] flex-col gap-1.5 overflow-hidden rounded-xl border bg-slate-50 px-3.5 py-2.5 transition-all duration-200 dark:bg-slate-900',
         'shadow-[0_1px_2px_rgba(15,23,42,0.04),0_1px_3px_rgba(15,23,42,0.06)]',
         'hover:-translate-y-0.5 hover:shadow-[0_4px_10px_rgba(15,23,42,0.08),0_2px_4px_rgba(15,23,42,0.06)]',
         selected && 'ring-2 ring-offset-2 ring-offset-slate-100 dark:ring-offset-slate-950',
@@ -116,7 +116,6 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
       style={{
         borderColor: `${phaseColor}55`,
         ['--ring' as string]: `${phaseColor}66`,
-        background: `linear-gradient(180deg, ${phaseColor}0a 0%, transparent 60%), var(--bg, #F8FAFC)`,
       }}
       onDoubleClick={(e) => {
         if (readOnly) return;
@@ -125,6 +124,12 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
         setEditing(true);
       }}
     >
+      {/* Phase-tinted overlay — separate layer so Tailwind's dark:bg-slate-900 base survives. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{ background: `linear-gradient(180deg, ${phaseColor}1a 0%, transparent 60%)` }}
+      />
       <Handle
         type="target"
         position={Position.Top}
@@ -133,7 +138,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
 
       {/* Phase ribbon */}
       {phase && (
-        <div className="flex items-center gap-1.5">
+        <div className="relative z-10 flex items-center gap-1.5">
           <span className="h-1 w-1 rounded-full" style={{ background: phaseColor }} aria-hidden />
           <span
             className="text-[9px] font-bold uppercase tracking-[0.12em]"
@@ -145,7 +150,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
       )}
 
       {/* Name */}
-      <div className="flex items-center gap-2">
+      <div className="relative z-10 flex items-center gap-2">
         {editing ? (
           <input
             ref={inputRef}
@@ -157,7 +162,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
               if (e.key === 'Escape') { e.preventDefault(); setDraftName(step.name); setEditing(false); }
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full rounded border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 outline-none ring-1 ring-brand-400 focus:ring-2 focus:ring-brand-500 dark:text-white"
+            className="relative z-10 w-full rounded border-0 bg-transparent p-0 text-[13px] font-semibold text-slate-900 outline-none ring-1 ring-brand-400 focus:ring-2 focus:ring-brand-500 dark:text-white"
           />
         ) : (
           <span className="truncate text-[13px] font-semibold leading-tight text-slate-900 dark:text-white">
@@ -177,7 +182,7 @@ function StepNode({ data, selected }: NodeProps<Node<StepNodeData>>) {
       </div>
 
       {/* Behavior + role */}
-      <div className="flex items-center gap-1.5">
+      <div className="relative z-10 flex items-center gap-1.5">
         <span className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium', BEHAVIOR_TONE[step.behaviorKind])}>
           <Icon name={BEHAVIOR_ICON[step.behaviorKind]} size="xs" />
           {BEHAVIOR_LABEL[step.behaviorKind]}
