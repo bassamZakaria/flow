@@ -473,4 +473,48 @@ export interface GoogleCalendarStatus {
   scope?: string | null;
 }
 
+export interface DemoSessionTaskItem {
+  uuid: string;
+  taskUuid: string;
+  taskTitle: string;
+  durationMinutes: number;
+  taskNote: string | null;
+  timeEntryUuid: string | null;
+  taskCommentUuid: string | null;
+}
+
+export interface DemoSessionSummary {
+  uuid: string;
+  projectUuid: string;
+  projectName: string;
+  title: string;
+  heldAt: string;
+  totalDurationMinutes: number;
+  taskCount: number;
+  concludedByUuid: string | null;
+  concludedByName: string | null;
+  concludedAt: string;
+}
+
+export interface DemoSessionDetail extends DemoSessionSummary {
+  sessionNote: string | null;
+  tasks: DemoSessionTaskItem[];
+}
+
+export interface ConcludeDemoTaskInput {
+  taskUuid: string;
+  durationMinutes?: number;
+  note?: string | null;
+}
+
+export interface ConcludeDemoInput {
+  projectUuid: string;
+  title: string;
+  heldAt?: string;
+  totalDurationMinutes: number;
+  sessionNote?: string | null;
+  concludedByUuid: string;
+  tasks: ConcludeDemoTaskInput[];
+}
+
 export * from './view';
