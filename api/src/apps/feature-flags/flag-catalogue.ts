@@ -6,7 +6,7 @@ export interface FlagMeta {
 }
 
 export const FLAG_CATALOGUE: readonly FlagMeta[] = [
-  { key: 'authEnabled',         envVar: 'FEATURE_AUTH_ENABLED',          defaultValue: false, description: 'Require Google OAuth + JWT on API requests' },
+  { key: 'authEnabled',         envVar: 'FEATURE_AUTH_ENABLED',          defaultValue: true,  description: 'Require Google OAuth + JWT on API requests' },
   { key: 'watchersEnabled',     envVar: 'FEATURE_WATCHERS_ENABLED',      defaultValue: true, description: 'Show the Watchers section on task detail' },
   { key: 'checklistsEnabled',   envVar: 'FEATURE_CHECKLISTS_ENABLED',    defaultValue: true, description: 'Show the Checklists section on task detail' },
   { key: 'attachmentsEnabled',  envVar: 'FEATURE_ATTACHMENTS_ENABLED',   defaultValue: true, description: 'Show the Attachments section on task detail (UI not yet built)' },

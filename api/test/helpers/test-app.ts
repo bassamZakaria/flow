@@ -54,6 +54,15 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   } else {
     process.env.FEATURE_AUTH_ENABLED = 'false';
   }
+  // Always provide a strong test JWT secret — env validator requires ≥32 chars
+  // when FEATURE_AUTH_ENABLED=true, and the auth/invitations services still
+  // call jwt.util when called directly even in dev-mode tests.
+  if (!process.env.AUTH_JWT_SECRET) {
+    process.env.AUTH_JWT_SECRET = 'test-jwt-secret-please-do-not-use-in-prod-32+chars';
+  }
+  if (!process.env.OAUTH_STATE_SECRET) {
+    process.env.OAUTH_STATE_SECRET = 'test-oauth-state-secret-please-do-not-use-32+chars';
+  }
   const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'acme.test', 'test'];
   const existingDomains = (process.env.AUTH_ALLOWED_DOMAIN ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   for (const d of TEST_DOMAINS) {

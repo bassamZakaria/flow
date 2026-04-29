@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -44,6 +45,56 @@ import { v4 as uuidv4 } from 'uuid';
 const env = getEnv();
 const uploadsDir = path.resolve(env.UPLOAD_DIR);
 if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+
+const ALLOWED_UPLOAD_MIME = new Set<string>([
+  'application/pdf',
+  'application/zip',
+  'application/json',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/svg+xml',
+  'text/plain',
+  'text/csv',
+  'text/markdown',
+  'video/mp4',
+  'video/webm',
+]);
+
+const ALLOWED_UPLOAD_EXT = new Set<string>([
+  '.pdf', '.zip', '.json', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
+  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg',
+  '.txt', '.csv', '.md',
+  '.mp4', '.webm',
+]);
+
+/** Trim path-traversal/null-bytes/separators out of a user-supplied filename. */
+function sanitizeUploadFilename(originalName: string): string {
+  const base = path.basename(originalName).replace(/\0/g, '');
+  // Collapse anything that isn't a safe filename char.
+  const cleaned = base.replace(/[^A-Za-z0-9._\-\s]/g, '_').slice(0, 200);
+  return cleaned || 'upload';
+}
+
+function uploadFileFilter(
+  _req: unknown,
+  file: Express.Multer.File,
+  cb: (err: Error | null, accept: boolean) => void,
+): void {
+  const mime = (file.mimetype || '').toLowerCase();
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (!ALLOWED_UPLOAD_MIME.has(mime) || !ALLOWED_UPLOAD_EXT.has(ext)) {
+    return cb(new BadRequestException(`File type not allowed: ${mime || ext || 'unknown'}`), false);
+  }
+  cb(null, true);
+}
 
 @ApiTags('tasks')
 @Controller()
@@ -231,9 +282,14 @@ export class TasksController {
     FileInterceptor('file', {
       storage: diskStorage({
         destination: uploadsDir,
-        filename: (_, file, cb) => cb(null, `${uuidv4()}${path.extname(file.originalname)}`),
+        filename: (_, file, cb) => {
+          const ext = path.extname(file.originalname || '').toLowerCase();
+          const safeExt = ALLOWED_UPLOAD_EXT.has(ext) ? ext : '';
+          cb(null, `${uuidv4()}${safeExt}`);
+        },
       }),
       limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024 },
+      fileFilter: uploadFileFilter,
     }),
   )
   addAttachment(
@@ -241,8 +297,11 @@ export class TasksController {
     @UploadedFile() file: Express.Multer.File,
     @Body('uploaderUuid') uploaderUuid?: string,
   ) {
+    if (!file) {
+      throw new BadRequestException('No file uploaded');
+    }
     return this.tasksService.addAttachment(uuid, {
-      fileName: file.originalname,
+      fileName: sanitizeUploadFilename(file.originalname),
       fileUrl: `/uploads/${file.filename}`,
       fileSize: file.size,
       mimeType: file.mimetype,

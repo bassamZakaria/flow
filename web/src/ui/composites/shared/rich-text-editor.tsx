@@ -23,6 +23,7 @@ import { marked } from 'marked';
 import TurndownService from 'turndown';
 import { useEffect, useMemo, useRef } from 'react';
 import { User } from '@/core/types/domain';
+import { escapeHtml, sanitizeHtml } from '@/core/utils/sanitize';
 import { useUsers } from '@/core/hooks/use-users';
 import { useUploadAttachment } from '@/core/hooks/use-attachments';
 import { SlashCommand } from './rich-editor/slash-command';
@@ -93,14 +94,17 @@ function createTurndown(): TurndownService {
 
 /** Turn stored markdown-ish mention syntax back into TipTap mention HTML before parsing. */
 function preprocessMarkdown(md: string): string {
-  return md.replace(/@\[([^\]]+)\]\(user:([^)]+)\)/g, (_m, label, id) => {
-    return `<span data-type="mention" data-id="${id}" data-label="${label}">@${label}</span>`;
+  return md.replace(/@\[([^\]]+)\]\(user:([^)]+)\)/g, (_m, label: string, id: string) => {
+    const safeLabel = escapeHtml(label);
+    const safeId = escapeHtml(id);
+    return `<span data-type="mention" data-id="${safeId}" data-label="${safeLabel}">@${safeLabel}</span>`;
   });
 }
 
 function markdownToHtml(md: string): string {
   if (!md) return '';
-  return marked.parse(preprocessMarkdown(md), { async: false }) as string;
+  const rendered = marked.parse(preprocessMarkdown(md), { async: false }) as string;
+  return sanitizeHtml(rendered);
 }
 
 function htmlToMarkdown(html: string, td: TurndownService): string {

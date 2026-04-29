@@ -55,8 +55,12 @@ export class GoogleCalendarController {
     if (!code || !state) {
       return res.redirect('/profile?google_calendar=error');
     }
+    const userUuid = this.svc.verifyState(state);
+    if (!userUuid) {
+      return res.redirect('/profile?google_calendar=error&message=invalid_state');
+    }
     try {
-      const user = await this.usersService.findByUuid(state);
+      const user = await this.usersService.findByUuid(userUuid);
       const tokens = await this.svc.exchangeCode(code);
       await this.svc.saveIntegration(user.id, tokens);
       return res.redirect('/profile?google_calendar=connected');

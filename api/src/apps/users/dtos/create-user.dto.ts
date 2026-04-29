@@ -1,4 +1,4 @@
-import { BooleanField, EmailField, StringField } from '@/common/decorators/field.decorators';
+import { BooleanField, EmailField, StringField, UrlField } from '@/common/decorators/field.decorators';
 
 export class CreateUserDto {
   @EmailField()
@@ -10,7 +10,7 @@ export class CreateUserDto {
   @StringField({ maxLength: 100 })
   lastName!: string;
 
-  @StringField({ optional: true, maxLength: 500 })
+  @UrlField({ optional: true, maxLength: 500 })
   avatarUrl?: string;
 
   @BooleanField({ optional: true })

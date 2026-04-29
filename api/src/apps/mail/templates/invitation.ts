@@ -21,7 +21,7 @@ export function buildInvitationEmail(vars: InvitationEmailVars): {
     <strong>${escapeHtml(roleLabel)}</strong>.
   </p>
   <p style="margin:24px 0">
-    <a href="${vars.acceptUrl}"
+    <a href="${escapeHtml(vars.acceptUrl)}"
        style="background:#2563eb;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block">
       Accept invitation
     </a>

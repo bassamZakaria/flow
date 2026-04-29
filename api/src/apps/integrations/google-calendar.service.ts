@@ -3,8 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { google, calendar_v3 } from 'googleapis';
 import { OAuth2Client } from 'google-auth-library';
+import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 import { UserGoogleIntegration } from '@/data-service/entities/hr/user-google-integration.entity';
 import { getEnv } from '@/environments';
+
+const STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 export interface CreateEventInput {
   userId: number;
@@ -37,14 +40,57 @@ export class GoogleCalendarService {
     );
   }
 
-  buildAuthUrl(state: string): string {
+  buildAuthUrl(userUuid: string): string {
     const client = this.buildOAuthClient();
     return client.generateAuthUrl({
       access_type: 'offline',
       prompt: 'consent',
       scope: ['https://www.googleapis.com/auth/calendar.events'],
-      state,
+      state: this.signState(userUuid),
     });
+  }
+
+  /**
+   * Sign the OAuth state with HMAC-SHA256 + a random nonce + 10-minute expiry.
+   * Layout: `${userUuid}.${expiresAt}.${nonce}.${hex(hmac)}`. Verified on the
+   * callback so an attacker can't drive a victim's userUuid through OAuth and
+   * link their own Google account to that user record.
+   */
+  signState(userUuid: string): string {
+    const expiresAt = Date.now() + STATE_TTL_MS;
+    const nonce = randomBytes(16).toString('hex');
+    const body = `${userUuid}.${expiresAt}.${nonce}`;
+    const sig = createHmac('sha256', this.stateSecret()).update(body).digest('hex');
+    return `${body}.${sig}`;
+  }
+
+  /** Validates and returns the userUuid embedded in `state`, or null if invalid. */
+  verifyState(state: string): string | null {
+    const parts = state.split('.');
+    if (parts.length !== 4) return null;
+    const [userUuid, expiresAtRaw, nonce, sigHex] = parts;
+    const expiresAt = Number(expiresAtRaw);
+    if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) return null;
+    const body = `${userUuid}.${expiresAtRaw}.${nonce}`;
+    const expected = createHmac('sha256', this.stateSecret()).update(body).digest();
+    let provided: Buffer;
+    try {
+      provided = Buffer.from(sigHex, 'hex');
+    } catch {
+      return null;
+    }
+    if (provided.length !== expected.length) return null;
+    if (!timingSafeEqual(provided, expected)) return null;
+    return userUuid;
+  }
+
+  private stateSecret(): string {
+    const env = getEnv();
+    const s = env.OAUTH_STATE_SECRET || env.AUTH_JWT_SECRET;
+    if (!s) {
+      throw new Error('OAUTH_STATE_SECRET (or AUTH_JWT_SECRET) is not configured');
+    }
+    return s;
   }
 
   async exchangeCode(code: string): Promise<{

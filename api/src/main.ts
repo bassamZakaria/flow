@@ -1,9 +1,26 @@
 import 'reflect-metadata';
+import helmet from 'helmet';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { getEnv } from './environments';
+
+function parseAllowedOrigins(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((origin) => {
+      if (origin === '*') return false;
+      try {
+        const url = new URL(origin);
+        return url.protocol === 'http:' || url.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    });
+}
 
 async function bootstrap() {
   const env = getEnv();
@@ -16,8 +33,19 @@ async function bootstrap() {
 
   app.setGlobalPrefix(env.API_PREFIX.replace(/^\//, ''));
 
+  app.use(
+    helmet({
+      contentSecurityPolicy: env.SWAGGER_ENABLED ? false : undefined,
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+
+  const allowedOrigins = parseAllowedOrigins(env.CORS_ORIGIN);
+  if (env.NODE_ENV === 'production' && allowedOrigins.length === 0) {
+    throw new Error('CORS_ORIGIN must list at least one http(s):// origin in production');
+  }
   app.enableCors({
-    origin: env.CORS_ORIGIN.split(',').map((s) => s.trim()),
+    origin: allowedOrigins,
     credentials: true,
   });
 

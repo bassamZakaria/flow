@@ -192,6 +192,9 @@ export class InvitationsService {
     await this.attachMembership(ws.id, user.id, invitation.role);
     invitation.status = InvitationStatus.Accepted;
     invitation.acceptedAt = new Date();
+    // Revoke the token so it can never be replayed even if the row's status is
+    // ever flipped back to Pending by an admin tool / migration / future bug.
+    invitation.tokenHash = '';
     await this.invites.save(invitation);
     await this.audit.log({
       action: AuditAction.InvitationAccepted,
@@ -294,7 +297,11 @@ export class InvitationsService {
   }
 
   private secret(): string {
-    return process.env.AUTH_JWT_SECRET || `flow-dev-secret-${getEnv().NODE_ENV}`;
+    const s = getEnv().AUTH_JWT_SECRET;
+    if (!s) {
+      throw new Error('AUTH_JWT_SECRET is not configured');
+    }
+    return s;
   }
 
   private async sendMail(

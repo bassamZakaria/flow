@@ -1,7 +1,19 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { plainToInstance } from 'class-transformer';
-import { IsBoolean, IsEnum, IsInt, IsOptional, IsString, Matches, Max, Min, validateSync } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  Min,
+  MinLength,
+  ValidateIf,
+  validateSync,
+} from 'class-validator';
 
 // Tiny .env loader — only runs once, reads `.env` from process.cwd() and the
 // api package root. Existing process.env values take precedence.
@@ -97,7 +109,7 @@ export class Environment {
 
   // --- Feature flags ---
   @IsBoolean()
-  FEATURE_AUTH_ENABLED: boolean = false;
+  FEATURE_AUTH_ENABLED: boolean = true;
 
   @IsBoolean()
   FEATURE_WATCHERS_ENABLED: boolean = true;
@@ -160,14 +172,33 @@ export class Environment {
   @IsOptional()
   AUTH_ALLOWED_DOMAIN: string = '';
 
-  // --- GitHub webhook ---
+  // --- JWT signing secret ---
+  // Required when FEATURE_AUTH_ENABLED=true, must be ≥32 chars in production.
+  // No fallback default — predictable secrets allow trivial token forgery.
+  @ValidateIf((o: Environment) => o.FEATURE_AUTH_ENABLED)
   @IsString()
-  @IsOptional()
+  @MinLength(32, { message: 'AUTH_JWT_SECRET must be at least 32 characters' })
+  AUTH_JWT_SECRET: string = '';
+
+  // --- OAuth state-token signing secret ---
+  // Used to HMAC-sign the Google OAuth `state` parameter so the callback
+  // can't be forged with another user's UUID. Required when OAuth is wired.
+  @ValidateIf((o: Environment) => o.GOOGLE_CLIENT_ID.length > 0)
+  @IsString()
+  @MinLength(32, { message: 'OAUTH_STATE_SECRET must be at least 32 characters' })
+  OAUTH_STATE_SECRET: string = '';
+
+  // --- GitHub webhook ---
+  // Mandatory in production: unsigned webhooks let anyone forge PR events.
+  @ValidateIf((o: Environment) => o.NODE_ENV === NodeEnv.Production)
+  @IsString()
+  @MinLength(16, { message: 'GITHUB_WEBHOOK_SECRET must be set in production' })
   GITHUB_WEBHOOK_SECRET: string = '';
 
   // --- Mail (Gmail SMTP via app password) ---
   @IsString()
-  GMAIL_USER: string = 'alex@example.com';
+  @IsOptional()
+  GMAIL_USER: string = '';
 
   @IsString()
   @IsOptional()
@@ -237,6 +268,8 @@ export function getEnv(): Environment {
     APP_URL: process.env.APP_URL,
     WEB_APP_URL: process.env.WEB_APP_URL,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
+    AUTH_JWT_SECRET: process.env.AUTH_JWT_SECRET,
+    OAUTH_STATE_SECRET: process.env.OAUTH_STATE_SECRET,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
     GMAIL_USER: process.env.GMAIL_USER,
     GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,

@@ -2,6 +2,7 @@ import { Module, ValidationPipe, Provider } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ClsModule } from 'nestjs-cls';
 
 import { GlobalExceptionFilter } from '@/common/filters/global-exception.filter';
@@ -48,6 +49,12 @@ import { getEnv } from '@/environments';
   imports: [
     ClsModule.forRoot(clsConfig),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot([
+      // Default bucket: protects every endpoint.
+      { name: 'default', ttl: 60_000, limit: 200 },
+      // Tighter bucket reserved for `@Throttle({ auth: {...} })` on auth + webhook routes.
+      { name: 'auth', ttl: 60_000, limit: 10 },
+    ]),
     TypeOrmModule.forRoot(buildTypeOrmOptions()),
     DataServiceModule,
     HealthModule,
@@ -93,6 +100,7 @@ import { getEnv } from '@/environments';
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
     { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     // Guard ordering matters: JwtAuthGuard attaches req.user first, then
     // WorkspaceScopeGuard consumes it to enforce workspace membership.
     ...(getEnv().FEATURE_AUTH_ENABLED

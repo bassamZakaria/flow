@@ -1,6 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptions } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -12,12 +12,15 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+
+import { sanitizeHtml, stripControlChars } from './sanitize';
 
 type BaseApiOptions = Omit<ApiPropertyOptions, 'type' | 'required'>;
 
@@ -31,6 +34,8 @@ interface StringFieldOptions extends CommonOptions {
   minLength?: number;
   maxLength?: number;
   allowEmpty?: boolean;
+  /** When false, skip the default trim+strip-control-chars sanitizer. Default: true. */
+  sanitize?: boolean;
 }
 
 interface NumberFieldOptions extends CommonOptions {
@@ -46,8 +51,25 @@ function required(options?: CommonOptions): boolean {
 export function StringField(
   options: BaseApiOptions & StringFieldOptions = {},
 ): PropertyDecorator {
-  const { each, optional, swagger, minLength, maxLength, allowEmpty } = options;
-  const decorators: PropertyDecorator[] = [Type(() => String), IsString({ each })];
+  const { each, optional, swagger, minLength, maxLength, allowEmpty, sanitize = true } = options;
+  const decorators: PropertyDecorator[] = [Type(() => String)];
+
+  if (sanitize) {
+    decorators.push(
+      Transform(({ value }) => {
+        if (value == null) return value;
+        const apply = (v: unknown): unknown => {
+          if (typeof v !== 'string') return v;
+          let cleaned = stripControlChars(v).trim();
+          if (maxLength && cleaned.length > maxLength) cleaned = cleaned.slice(0, maxLength);
+          return cleaned;
+        };
+        return Array.isArray(value) ? value.map(apply) : apply(value);
+      }),
+    );
+  }
+
+  decorators.push(IsString({ each }));
 
   if (each) decorators.push(IsArray());
   if (optional) decorators.push(IsOptional({ each }));
@@ -63,6 +85,71 @@ export function StringField(
         required: required(options),
         ...options,
       }),
+    );
+  }
+  return applyDecorators(...decorators);
+}
+
+interface HtmlFieldOptions extends CommonOptions {
+  maxLength?: number;
+}
+
+/**
+ * Rich-text / markdown / comment-body field. Runs the value through a strict
+ * HTML sanitizer that drops <script>/<iframe>/event handlers and rewrites any
+ * `href`/`src` with a non-http(s)/mailto/tel scheme. Use for descriptions,
+ * comments, and other free-form content rendered as HTML.
+ */
+export function HtmlField(
+  options: BaseApiOptions & HtmlFieldOptions = {},
+): PropertyDecorator {
+  const { optional, swagger, maxLength } = options;
+  const decorators: PropertyDecorator[] = [
+    Type(() => String),
+    Transform(({ value }) => {
+      if (typeof value !== 'string') return value;
+      let cleaned = sanitizeHtml(value);
+      if (maxLength && cleaned.length > maxLength) cleaned = cleaned.slice(0, maxLength);
+      return cleaned;
+    }),
+    IsString(),
+  ];
+  if (optional) decorators.push(IsOptional());
+  if (maxLength) decorators.push(MaxLength(maxLength));
+  if (swagger !== false) {
+    decorators.push(ApiProperty({ type: String, required: required(options), ...options }));
+  }
+  return applyDecorators(...decorators);
+}
+
+interface UrlFieldOptions extends CommonOptions {
+  maxLength?: number;
+}
+
+/**
+ * HTTP(S) URL field. Strips control chars and rejects schemes other than
+ * http/https. Use for fileUrl, externalLink, PR URL, redirect URI, etc.
+ */
+export function UrlField(
+  options: BaseApiOptions & UrlFieldOptions = {},
+): PropertyDecorator {
+  const { optional, swagger, maxLength } = options;
+  const decorators: PropertyDecorator[] = [
+    Type(() => String),
+    Transform(({ value }) => {
+      if (value == null || value === '') return value;
+      if (typeof value !== 'string') return value;
+      // Strip control chars; let IsUrl below reject the value if scheme is bad.
+      return stripControlChars(value).trim();
+    }),
+    IsString(),
+    IsUrl({ require_protocol: true, protocols: ['http', 'https'] }),
+  ];
+  if (optional) decorators.push(IsOptional());
+  if (maxLength) decorators.push(MaxLength(maxLength));
+  if (swagger !== false) {
+    decorators.push(
+      ApiProperty({ type: String, format: 'uri', required: required(options), ...options }),
     );
   }
   return applyDecorators(...decorators);

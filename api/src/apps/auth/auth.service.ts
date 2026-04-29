@@ -232,6 +232,13 @@ export class AuthService {
   }
 
   private secret(): string {
-    return process.env.AUTH_JWT_SECRET || `flow-dev-secret-${getEnv().NODE_ENV}`;
+    const s = getEnv().AUTH_JWT_SECRET;
+    if (!s) {
+      // Env validator only enforces this when FEATURE_AUTH_ENABLED=true. If we
+      // reach this code path with auth disabled and no secret set, fail closed
+      // rather than fall back to a predictable default.
+      throw new Error('AUTH_JWT_SECRET is not configured');
+    }
+    return s;
   }
 }

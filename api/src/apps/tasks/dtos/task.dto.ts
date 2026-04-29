@@ -2,6 +2,7 @@ import {
   BooleanField,
   DateField,
   EnumField,
+  HtmlField,
   NumberField,
   StringField,
   UUIDField,
@@ -51,7 +52,7 @@ export class CreateTaskDto {
   @StringField({ maxLength: 300 })
   title!: string;
 
-  @StringField({ optional: true })
+  @HtmlField({ optional: true, maxLength: 50_000 })
   description?: string;
 
   @EnumField(() => TaskType, { optional: true })
@@ -99,7 +100,7 @@ export class UpdateTaskDto {
   @StringField({ optional: true, maxLength: 300 })
   title?: string;
 
-  @StringField({ optional: true })
+  @HtmlField({ optional: true, maxLength: 50_000 })
   description?: string;
 
   @EnumField(() => TaskPriority, { optional: true })
@@ -185,7 +186,7 @@ export class BulkUpdateTasksDto {
 }
 
 export class CreateCommentDto {
-  @StringField({ maxLength: 10_000 })
+  @HtmlField({ maxLength: 50_000 })
   content!: string;
 
   @UUIDField({ optional: true })
@@ -193,7 +194,7 @@ export class CreateCommentDto {
 }
 
 export class UpdateCommentDto {
-  @StringField({ maxLength: 10_000 })
+  @HtmlField({ maxLength: 50_000 })
   content!: string;
 }
 

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { marked, Marked } from 'marked';
+import { escapeHtml, sanitizeHtml } from '@/core/utils/sanitize';
 
 interface MarkdownProps {
   content: string;
@@ -9,9 +10,13 @@ interface MarkdownProps {
 marked.setOptions({ gfm: true, breaks: true });
 
 function preprocess(md: string): string {
-  return md.replace(/@\[([^\]]+)\]\(user:([^)]+)\)/g, (_m, label, id) =>
-    `<span data-type="mention" data-id="${id}" data-label="${label}">@${label}</span>`,
-  );
+  // Escape user-controlled label/id before they land in HTML attributes —
+  // otherwise a label like `" onmouseover="alert(1)` breaks out of the attr.
+  return md.replace(/@\[([^\]]+)\]\(user:([^)]+)\)/g, (_m, label: string, id: string) => {
+    const safeLabel = escapeHtml(label);
+    const safeId = escapeHtml(id);
+    return `<span data-type="mention" data-id="${safeId}" data-label="${safeLabel}">@${safeLabel}</span>`;
+  });
 }
 
 const renderer = {
@@ -37,7 +42,8 @@ export function Markdown({ content, className }: MarkdownProps) {
     if (!content) return '';
     const instance = new Marked({ gfm: true, breaks: true });
     instance.use({ renderer: renderer as any });
-    return instance.parse(preprocess(content), { async: false }) as string;
+    const rendered = instance.parse(preprocess(content), { async: false }) as string;
+    return sanitizeHtml(rendered);
   }, [content]);
   return <div className={`tiptap ${className ?? ''}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
