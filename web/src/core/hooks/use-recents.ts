@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 export interface RecentItem {
   label: string;
@@ -8,6 +8,12 @@ export interface RecentItem {
 
 const STORAGE_KEY = 'fp-recents';
 const MAX_ITEMS = 5;
+const PROJECT_PATH_PATTERN = /^\/(board|list|gantt|calendar|mindmap)\/([0-9a-f-]{36})/i;
+
+/** Extract the project UUID embedded in a recents entry path, if any. */
+function projectUuidOf(path: string): string | null {
+  return path.match(PROJECT_PATH_PATTERN)?.[2] ?? null;
+}
 
 export function useRecents() {
   const [items, setItems] = useState<RecentItem[]>(() => {
@@ -27,5 +33,19 @@ export function useRecents() {
     });
   }
 
-  return { items, addRecent };
+  /** Drop entries whose project UUID is not in the supplied set. Used by the
+   *  sidebar to prune ghost entries pointing to deleted/inaccessible projects. */
+  const pruneToKnownProjects = useCallback((knownProjectUuids: Set<string>) => {
+    setItems((prev) => {
+      const next = prev.filter((i) => {
+        const uuid = projectUuidOf(i.path);
+        return uuid === null || knownProjectUuids.has(uuid);
+      });
+      if (next.length === prev.length) return prev;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  return { items, addRecent, pruneToKnownProjects };
 }

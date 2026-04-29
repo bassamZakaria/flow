@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { Icon } from '@/ui/atoms';
 import { useProjectWorkflowAssignment, useProjectMigrationPreview } from '@/core/hooks/use-project-workflow';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
 import { ProjectMigrationDialog } from './project-migration-dialog';
 
 interface Props {
@@ -8,7 +13,13 @@ interface Props {
 }
 
 export function ProjectMigrationBanner({ projectUuid }: Props) {
-  const { data: assignment } = useProjectWorkflowAssignment(projectUuid);
+  const { workspace } = useCurrentWorkspace();
+  const { user } = useAuth();
+  const { data: members } = useWorkspaceMembers(workspace?.uuid);
+  const currentMember = members?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canViewWorkflows = can(PermissionKey.WorkflowsView);
+  const { data: assignment } = useProjectWorkflowAssignment(projectUuid, canViewWorkflows);
   const targetVersionUuid = assignment?.workflow?.currentVersion?.uuid;
   const isMismatched = !!targetVersionUuid && targetVersionUuid !== assignment?.workflowVersion?.uuid;
   const preview = useProjectMigrationPreview(projectUuid, targetVersionUuid, isMismatched);

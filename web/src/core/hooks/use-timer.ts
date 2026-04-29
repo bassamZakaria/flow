@@ -7,7 +7,11 @@ export function useRunningTimer(userUuid: string | undefined) {
     queryKey: ['running-timer', userUuid],
     queryFn: () => timeTrackingApi.running(userUuid!),
     enabled: !!userUuid,
-    refetchInterval: 10_000,
+    // 30s is enough freshness for the elapsed-time display (which ticks
+    // client-side from `startTime` anyway). 10s burned the throttle bucket.
+    refetchInterval: 30_000,
+    // Pause polling while the tab is hidden — saves battery and rate-limit budget.
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnMount: 'always',
   });

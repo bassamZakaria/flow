@@ -50,8 +50,10 @@ import { getEnv } from '@/environments';
     ClsModule.forRoot(clsConfig),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([
-      // Default bucket: protects every endpoint.
-      { name: 'default', ttl: 60_000, limit: 200 },
+      // Default bucket: protects every endpoint. The SPA fires several ambient
+      // polls per page nav (auth/me, notifications, unread-count, health,
+      // running-timer, feature-flags), so this needs headroom for normal use.
+      { name: 'default', ttl: 60_000, limit: 1200 },
       // Tighter bucket reserved for `@Throttle({ auth: {...} })` on auth + webhook routes.
       { name: 'auth', ttl: 60_000, limit: 10 },
     ]),

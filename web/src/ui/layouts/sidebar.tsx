@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Globe, Inbox, Layers, LayoutDashboard, Plane, ScrollText, Search, Shield, Star, Trash2, Users, Users2, Workflow, X } from 'lucide-react';
 import clsx from 'clsx';
@@ -70,7 +70,7 @@ const SECTION_LABEL = 'mb-1 flex items-center gap-1.5 px-2.5 text-[10px] font-se
 export function Sidebar() {
   const location = useLocation();
   const { items: favorites, removeFavorite } = useFavorites();
-  const { items: recents } = useRecents();
+  const { items: recents, pruneToKnownProjects } = useRecents();
   const { workspace: ws } = useCurrentWorkspace();
   const { data: hierarchyData } = useHierarchy(ws?.uuid);
   const flags = useFeatureFlags();
@@ -87,6 +87,24 @@ export function Sidebar() {
       (!n.requiresWorkflowsView || canWorkflowsView),
   );
   const visibleHrNav = HR_NAV.filter((n) => !n.flag || flags[n.flag]);
+
+  // Prune Recent items pointing to projects that no longer exist (e.g. after a
+  // DB reseed or project deletion). D-002.
+  const knownProjectUuids = useMemo(() => {
+    const set = new Set<string>();
+    if (!hierarchyData) return set;
+    for (const space of hierarchyData.spaces) {
+      for (const project of space.projects ?? []) set.add(project.uuid);
+      for (const folder of space.folders ?? []) {
+        for (const project of folder.projects ?? []) set.add(project.uuid);
+      }
+    }
+    return set;
+  }, [hierarchyData]);
+  useEffect(() => {
+    if (!hierarchyData) return;
+    pruneToKnownProjects(knownProjectUuids);
+  }, [hierarchyData, knownProjectUuids, pruneToKnownProjects]);
 
   return (
     <aside

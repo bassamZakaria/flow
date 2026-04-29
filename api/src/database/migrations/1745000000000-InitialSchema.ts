@@ -1,11 +1,8 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
 /**
- * Baseline migration — generated from the entity model after the SQLite →
- * Postgres migration. It creates the full schema in one shot.
- *
- * The previous SQLite-era incremental migrations have been collapsed into
- * this baseline. Going forward, write standalone migrations against the
+ * Baseline migration — generated from the entity model. It creates the full
+ * schema in one shot. Going forward, write standalone migrations against the
  * existing schema (`npm run migration:create`).
  */
 

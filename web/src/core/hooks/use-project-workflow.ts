@@ -1,11 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 
-export function useProjectWorkflowAssignment(projectUuid: string | undefined) {
+export function useProjectWorkflowAssignment(
+  projectUuid: string | undefined,
+  /** Endpoint requires WorkflowsView permission. Pass `false` for callers that
+   *  cannot read workflows so we don't generate 403 noise. */
+  enabled: boolean = true,
+) {
   return useQuery({
     queryKey: ['project-workflow-assignment', projectUuid],
     queryFn: () => workflowsApi.getProjectAssignment(projectUuid!),
-    enabled: !!projectUuid,
+    enabled: !!projectUuid && enabled,
   });
 }
 

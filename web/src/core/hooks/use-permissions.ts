@@ -3,11 +3,21 @@ import { permissionsApi } from '@/core/api/endpoints/permissions.api';
 import { PermissionKey, type MatrixRow } from '@/core/types/permission';
 import { WorkspaceRole } from '@/core/types/domain';
 
-export function usePermissionsMatrix(workspaceUuid: string | undefined) {
+export function usePermissionsMatrix(
+  workspaceUuid: string | undefined,
+  /** When provided, only Owners and Admins fire the request — the endpoint is
+   *  admin-only and would otherwise return 403 (D-004). Non-admin callers still
+   *  receive `data === undefined` and can fall back to default-deny. */
+  currentUserRole?: WorkspaceRole,
+) {
+  const allowed =
+    currentUserRole == null ||
+    currentUserRole === WorkspaceRole.Owner ||
+    currentUserRole === WorkspaceRole.Admin;
   return useQuery({
     queryKey: ['permissions', workspaceUuid],
     queryFn: () => permissionsApi.get(workspaceUuid!),
-    enabled: !!workspaceUuid,
+    enabled: !!workspaceUuid && allowed,
   });
 }
 
@@ -34,7 +44,7 @@ export function useWorkspacePermissions(
   workspaceUuid: string | undefined,
   currentUserRole: WorkspaceRole | undefined,
 ) {
-  const { data, isLoading } = usePermissionsMatrix(workspaceUuid);
+  const { data, isLoading } = usePermissionsMatrix(workspaceUuid, currentUserRole);
   const matrix = data?.matrix ?? [];
   const can = (key: PermissionKey): boolean => {
     // Dev mode / no membership row: backend WorkspaceScopeGuard short-circuits when
@@ -42,6 +52,10 @@ export function useWorkspacePermissions(
     // remain reachable instead of self-403'ing.
     if (currentUserRole == null) return true;
     if (currentUserRole === WorkspaceRole.Owner) return true;
+    // Non-admins cannot read the matrix (admin-only endpoint). For Members and
+    // Viewers we conservatively deny — backend remains the source of truth on
+    // every mutation.
+    if (matrix.length === 0) return false;
     const row = matrix.find(
       (r) => r.role === currentUserRole && r.permissionKey === key,
     );
