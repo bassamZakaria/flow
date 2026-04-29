@@ -15,7 +15,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { TasksService } from './tasks.service';
-import { DeployTaskDto } from './dtos/deploy-task.dto';
+import { DeployTaskDto } from './dtos/request-dtos/deploy-task.dto';
 import {
   AddWatcherDto,
   BounceFromDemoDto,
@@ -33,7 +33,7 @@ import {
   UpdateChecklistItemDto,
   UpdateCommentDto,
   UpdateTaskDto,
-} from './dtos/task.dto';
+} from './dtos/request-dtos/task.dto';
 import { getEnv } from '@/environments';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UnauthorizedException, UseGuards, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -10,6 +10,7 @@ import { JwtPayload } from './jwt.util';
 import { UsersService } from '../users/users.service';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 class LoginDto {
   @EmailField()
@@ -48,7 +49,7 @@ export class AuthController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async me(@Req() req: Request & { user?: JwtPayload }) {
-    if (!req.user?.sub) throw new UnauthorizedException();
+    if (!req.user?.sub) ExceptionUtility.unauthorized();
     const user = await this.usersService.findByUuid(req.user.sub);
     return {
       user: {

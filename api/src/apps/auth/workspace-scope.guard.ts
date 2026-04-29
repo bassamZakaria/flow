@@ -1,9 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
-  NotFoundException,
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -13,6 +11,7 @@ import { Request } from 'express';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { PermissionKey } from '@/common/enums/permission.enums';
 import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
 import { auditContext } from '@/apps/audit/audit-context';
@@ -102,14 +101,14 @@ export class WorkspaceScopeGuard implements CanActivate {
     if (workspaceId === null) return true; // non-workspace-scoped route
 
     const userId = await this.resolveUserId(req);
-    if (userId === null) throw new ForbiddenException('User account not found');
+    if (userId === null) ExceptionUtility.forbidden('User account not found');
 
     const membership = await this.dataSource.query(
       'SELECT role FROM workspace_member WHERE workspace_id = $1 AND user_id = $2 LIMIT 1',
       [workspaceId, userId],
     );
     const row = Array.isArray(membership) ? (membership[0] as { role?: string } | undefined) : undefined;
-    if (!row?.role) throw new ForbiddenException('Not a member of this workspace');
+    if (!row?.role) ExceptionUtility.forbidden('Not a member of this workspace');
 
     const handlerMinRole =
       this.reflector.getAllAndOverride<WorkspaceRole>(MIN_ROLE_KEY, [
@@ -118,7 +117,7 @@ export class WorkspaceScopeGuard implements CanActivate {
       ]) ?? this.defaultMinRole(req.method);
 
     if (ROLE_RANK[row.role as WorkspaceRole] < ROLE_RANK[handlerMinRole]) {
-      throw new ForbiddenException(
+      ExceptionUtility.forbidden(
         `Requires ${handlerMinRole} role on this workspace (have ${row.role})`,
       );
     }
@@ -134,7 +133,7 @@ export class WorkspaceScopeGuard implements CanActivate {
         requiredPermission,
       );
       if (!allowed) {
-        throw new ForbiddenException(
+        ExceptionUtility.forbidden(
           `Permission '${requiredPermission}' is disabled for role ${row.role} on this workspace`,
         );
       }
@@ -188,7 +187,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     for (const a of attempts) {
       if (!a.uuid) continue;
       const allowed = await this.allowlists.isAllowed(a.type, a.uuid, email);
-      if (!allowed) throw new NotFoundException();
+      if (!allowed) ExceptionUtility.notFound('Resource');
     }
   }
 

@@ -36,7 +36,7 @@ import {
   UpdateChecklistItemDto,
   UpdateCommentDto,
   UpdateTaskDto,
-} from './dtos/task.dto';
+} from './dtos/request-dtos/task.dto';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
