@@ -32,11 +32,13 @@ export class GoogleCalendarService {
 
   buildOAuthClient(): OAuth2Client {
     const env = getEnv();
+    const redirectUri =
+      env.GOOGLE_CALENDAR_REDIRECT_URI ||
+      `${env.APP_URL}/api/v1/auth/google/calendar/callback`;
     return new google.auth.OAuth2(
       env.GOOGLE_CLIENT_ID,
-      process.env.GOOGLE_CLIENT_SECRET,
-      process.env.GOOGLE_CALENDAR_REDIRECT_URI ||
-        `${process.env.APP_URL ?? 'http://localhost:4000'}/api/v1/auth/google/calendar/callback`,
+      env.GOOGLE_CLIENT_SECRET,
+      redirectUri,
     );
   }
 

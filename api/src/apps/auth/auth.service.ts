@@ -1,4 +1,4 @@
-import { Injectable, ForbiddenException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OAuth2Client } from 'google-auth-library';
@@ -6,6 +6,7 @@ import { UsersService } from '../users/users.service';
 import { InvitationsService } from '../invitations/invitations.service';
 import { signJwt, verifyJwt, JwtPayload } from './jwt.util';
 import { getEnv } from '@/environments';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 import { WorkspaceInvitation } from '@/data-service/entities/workspace/workspace-invitation.entity';
@@ -89,7 +90,7 @@ export class AuthService {
     const domain = email.split('@')[1]?.toLowerCase();
     const allowed = env.AUTH_ALLOWED_DOMAIN.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
     if (!domain || !allowed.includes(domain)) {
-      throw new ForbiddenException(
+      ExceptionUtility.forbidden(
         `Email domain @${domain ?? ''} is not allowed. Only ${env.AUTH_ALLOWED_DOMAIN} can sign in.`,
       );
     }
@@ -114,7 +115,7 @@ export class AuthService {
         workspaceUuid: null,
         metadata: { email: normalizedEmail, reason: 'not-a-member' },
       });
-      throw new ForbiddenException(NOT_A_MEMBER_MESSAGE);
+      ExceptionUtility.forbidden(NOT_A_MEMBER_MESSAGE);
     }
   }
 
@@ -122,7 +123,7 @@ export class AuthService {
   async loginWithGoogle(idToken: string): Promise<AuthResult> {
     const env = getEnv();
     if (!this.googleClient || !env.GOOGLE_CLIENT_ID) {
-      throw new ForbiddenException('Google sign-in is not configured');
+      ExceptionUtility.forbidden('Google sign-in is not configured');
     }
 
     let ticket;
@@ -148,7 +149,7 @@ export class AuthService {
         workspaceUuid: null,
         metadata: { reason: 'Invalid Google token' },
       });
-      throw new ForbiddenException('Invalid Google token');
+      ExceptionUtility.forbidden('Invalid Google token');
     }
 
     const email = payload.email.toLowerCase();
