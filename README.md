@@ -2,7 +2,8 @@
 
 Internal project management tool — a ClickUp/Jira clone built for our team. Full task lifecycle with Design + Development phases, Kanban boards, time tracking, and auto-scheduling.
 
-Architecture and technical spec: [docs/architecture.md](./docs/architecture.md).
+- **Roadmap:** [ROADMAP.md](./ROADMAP.md) — what's shipped, in flight, and on the wishlist. PRs welcome.
+- **Architecture & technical spec:** [docs/architecture.md](./docs/architecture.md).
 
 ---
 
@@ -182,80 +183,8 @@ Features can be disabled per deploy via `FEATURE_*_ENABLED` env vars — see [ap
 
 ---
 
-## Upcoming
+## Roadmap
 
-### Task Model
+See [ROADMAP.md](./ROADMAP.md) for the full picture: what's shipped, what's in flight, what's next, and the ClickUp / Jira parity gap. PRs to the roadmap are welcome.
 
-- **Per-list custom statuses** — different status workflows per list (Medium priority).
-- **Task in multiple lists** — ClickUp's "Tasks in Multiple Lists" (Low).
-- **Custom fields system** — major ClickUp feature (Medium).
-- **Story points** — alongside time estimates (Low).
-- **Recurring tasks** — auto-recreate on completion (Medium).
-- **Task templates** — save + apply task structures (Medium).
-- **Custom task categories** — beyond EPIC/TASK/BUG (Low).
-- **Estimate rollup (subtask → parent)** — auto-sum children's estimates (Medium).
-- **Date closed tracking** — record when a task moved to DONE (Low).
-
-### Collaboration
-
-- **Real-time updates (WebSocket)** — live task changes (Medium).
-- **Presence indicators** — who's currently viewing (Low).
-- **Watcher count on cards/rows** — eye icon + count (Low).
-
-### Views & UI
-
-- **Table view (spreadsheet-style)** — distinct from the list view, more compact (Medium).
-- **Timeline / Activity page** — dedicated audit-trail page (Low).
-- **Burndown / burnup charts** — sprint tracking (Medium).
-- **Velocity chart** — completed points per sprint (Low).
-- **Gantt UX pass** — drag-to-reschedule, dependency arrows, zoom levels, proper timeline scrubbing (current build renders but is flagged as ugly / limited).
-
-### Planning & Process
-
-- **Sprint / iteration entity** — group tasks into sprints (Medium).
-- **Sprint planning (backlog → sprint)** — drag from backlog into the active sprint (Medium).
-- **Goals / OKRs** — (Low).
-- **Milestones** — (Low).
-- **Automations** — trigger/action rules (Low).
-- **Checklist templates** — reusable checklist presets (Low).
-
-### Hierarchy & Workspace
-
-- **Workspace switcher UI** — frontend currently hardcodes the first workspace (Medium).
-- **Move project between spaces UI** — not in `projects-require-space` scope; needs a dedicated dialog (Low).
-
-### HR Module
-
-- **Mini HR system — Vacation requests + Calendar** — request vacations/time-off, update the internal calendar, integrate with Google Calendar for syncing. Placeholders exist at `/hr-requests` and `/hr-calendar`.
-
-### Timesheet App
-
-- **ClickUp-style timesheet** — replicate ClickUp's timesheet feature (icons, layout, placement).
-
-### Frontend Production
-
-- **Test suite expansion** — see [docs/superpowers/specs/2026-04-19-test-coverage-expansion-design.md](./docs/superpowers/specs/2026-04-19-test-coverage-expansion-design.md) (Medium).
-- **Error tracking (Sentry)** — frontend + backend (Medium).
-
-### Integrations
-
-- **Chat / messaging** — in-app chat (Low).
-- **Docs / Wiki** — internal knowledge base (Low).
-- **Forms (intake)** — task intake forms (Low).
-- **Email notifications** — transactional email on mentions, assignments, reviews (Low).
-
----
-
-## Specs & Plans
-
-Design work lives under [docs/superpowers/](./docs/superpowers/):
-
-- **Specs** — [docs/superpowers/specs/](./docs/superpowers/specs/)
-- **Plans** — [docs/superpowers/plans/](./docs/superpowers/plans/)
-
-Shipped (all merged to `main`):
-- [Task lifecycle phases (spec)](./docs/superpowers/specs/2026-04-19-task-lifecycle-phases-design.md) · [plan](./docs/superpowers/plans/2026-04-19-task-lifecycle-phases.md)
-- [Test coverage expansion (spec)](./docs/superpowers/specs/2026-04-19-test-coverage-expansion-design.md)
-- [Projects require space (spec)](./docs/superpowers/specs/2026-04-21-projects-require-space-design.md) · [plan](./docs/superpowers/plans/2026-04-21-projects-require-space.md)
-
-No specs are currently in-flight. New work goes through [brainstorming → spec → plan → implement].
+Design work lives under [docs/superpowers/](./docs/superpowers/) — `specs/` for design, `plans/` for implementation. New work flows: brainstorm → spec → plan → implement.
