@@ -21,6 +21,7 @@ const GanttPage = lazy(() => import('@/pages/gantt-page').then(m => ({ default: 
 const CalendarPage = lazy(() => import('@/pages/calendar-page').then(m => ({ default: m.CalendarPage })));
 const MindMapPage = lazy(() => import('@/pages/mindmap-page').then(m => ({ default: m.MindMapPage })));
 const TimesheetsPage = lazy(() => import('@/pages/timesheets-page').then(m => ({ default: m.TimesheetsPage })));
+const DemosPage = lazy(() => import('@/pages/demos-page').then(m => ({ default: m.DemosPage })));
 const WorkloadPage = lazy(() => import('@/pages/workload-page').then(m => ({ default: m.WorkloadPage })));
 const StandupPage = lazy(() => import('@/pages/standup-page').then(m => ({ default: m.StandupPage })));
 const ImportPage = lazy(() => import('@/pages/import-page').then(m => ({ default: m.ImportPage })));
@@ -98,6 +99,7 @@ export function App() {
         <Route path="/mindmap/:projectUuid" element={<ErrorBoundary><MindMapPage /></ErrorBoundary>} />
         <Route path="/calendar/:projectUuid/v/:viewUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
         <Route path="/timesheets" element={<FeatureRoute flag="timesheetsEnabled"><ErrorBoundary><TimesheetsPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/demos" element={<ErrorBoundary><DemosPage /></ErrorBoundary>} />
         <Route path="/squads" element={<FeatureRoute flag="squadsEnabled"><ErrorBoundary><SquadsPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/workload" element={<FeatureRoute flag="workloadEnabled"><ErrorBoundary><WorkloadPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/standup" element={<FeatureRoute flag="standupEnabled"><ErrorBoundary><StandupPage /></ErrorBoundary></FeatureRoute>} />
