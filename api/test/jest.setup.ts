@@ -3,3 +3,7 @@ process.env.DATABASE_URL = 'postgres://flow:flow@localhost:5432/flow_test';
 process.env.DATABASE_SYNC = 'true';
 process.env.SEED_ON_STARTUP = 'false';
 process.env.SWAGGER_ENABLED = 'false';
+// Secrets required by the env validator. These values are test-only.
+process.env.AUTH_JWT_SECRET ??= 'test-jwt-secret-please-do-not-use-in-prod-32+chars';
+process.env.OAUTH_STATE_SECRET ??= 'test-oauth-state-secret-please-do-not-use-in-prod-32+chars';
+process.env.GITHUB_WEBHOOK_SECRET ??= 'test-github-webhook-secret-16+';
