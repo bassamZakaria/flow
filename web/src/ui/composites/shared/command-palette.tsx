@@ -9,6 +9,7 @@ import {
 import { Icon } from '@/ui/atoms';
 import { useNavigate } from 'react-router-dom';
 import { tasksApi, GlobalSearchResult } from '@/core/api/endpoints/tasks.api';
+import { ConcludeDemoDialog } from '@/ui/composites/demo/conclude-demo-dialog';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -48,6 +49,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [concludeDemoOpen, setConcludeDemoOpen] = useState(false);
   const [searchResults, setSearchResults] = useState<PaletteItem[]>([]);
   const [searching, setSearching] = useState(false);
 
@@ -124,10 +126,21 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         section: 'actions',
         onSelect: () => navigate('/spaces'),
       },
+      {
+        id: 'action-conclude-demo',
+        icon: <Icon name="Calendar" size="md" />,
+        title: 'Conclude demo',
+        subtitle: 'Log time and comments for tasks demoed in a session',
+        section: 'actions',
+        onSelect: () => {
+          onOpenChange(false);
+          setConcludeDemoOpen(true);
+        },
+      },
     ];
 
     return [...nav, ...actions];
-  }, [navigate]);
+  }, [navigate, onOpenChange]);
 
   // ---------------------------------------------------------------------------
   // Debounce the search query
@@ -329,13 +342,22 @@ export function CommandPalette({ open, onOpenChange }: Props) {
   // Render
   // ---------------------------------------------------------------------------
 
-  if (!open) return null;
+  if (!open) {
+    return (
+      <ConcludeDemoDialog
+        open={concludeDemoOpen}
+        onOpenChange={setConcludeDemoOpen}
+      />
+    );
+  }
 
   const activeItemId = allItems[activeIndex]?.id;
 
   let flatIndex = -1;
 
   return (
+    <>
+    <ConcludeDemoDialog open={concludeDemoOpen} onOpenChange={setConcludeDemoOpen} />
     <div
       className="fixed inset-0 z-[100] flex items-start justify-center bg-black/50 backdrop-blur-sm pt-[5vh] sm:pt-[15vh]"
       onClick={() => onOpenChange(false)}
@@ -473,5 +495,6 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         </div>
       </div>
     </div>
+    </>
   );
 }
