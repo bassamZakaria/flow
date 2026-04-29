@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { authApi, AuthUser } from '@/core/api/endpoints/auth.api';
+import { ApiError } from '@/core/api/client';
 
 const TOKEN_KEY = 'fp_token';
 const USER_KEY = 'fp_user';
@@ -38,11 +39,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     authApi
       .me()
       .then((res) => setUser(res.user))
-      .catch(() => {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
-        setToken(null);
-        setUser(null);
+      .catch((err: unknown) => {
+        // Only drop the session for a real auth failure. Transient errors
+        // (429 throttle, 500, network blip) must not log the user out.
+        if (err instanceof ApiError && err.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+          setToken(null);
+          setUser(null);
+        }
       })
       .finally(() => setLoading(false));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

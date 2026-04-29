@@ -53,15 +53,17 @@ export function WorkspaceSwitcher() {
         data-cy="workspace-switcher"
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-white/5"
-        aria-label={`Switch workspace, currently ${workspace?.name ?? 'Flow'}`}
+        aria-label={
+          workspace ? `Switch workspace, currently ${workspace.name}` : 'Switch workspace'
+        }
         aria-expanded={open}
       >
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-brand-400 to-brand-600 text-xs font-bold text-white shadow-sm shadow-brand-900/30">
-          {workspace ? initials(workspace.name) : 'F'}
+          {workspace ? initials(workspace.name) : '…'}
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-white">
-            {workspace?.name ?? 'Flow'}
+            {workspace?.name ?? 'Loading…'}
           </div>
           <div className="truncate text-[10px] text-slate-400">
             {workspaces.length} workspace{workspaces.length === 1 ? '' : 's'}

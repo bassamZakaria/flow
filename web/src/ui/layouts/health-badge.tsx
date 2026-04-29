@@ -16,7 +16,8 @@ export function HealthBadge() {
   const { data, isError, isLoading, dataUpdatedAt } = useQuery({
     queryKey: ['health'],
     queryFn: () => apiClient.get<HealthPayload>('/health'),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
     retry: false,
   });
 

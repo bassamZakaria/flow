@@ -5,7 +5,8 @@ export function useNotifications(params: ListNotificationsParams = {}) {
   return useQuery({
     queryKey: ['notifications', 'list', params],
     queryFn: () => notificationsApi.list(params),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -13,7 +14,8 @@ export function useUnreadCount() {
   return useQuery({
     queryKey: ['notifications', 'unread-count'],
     queryFn: () => notificationsApi.unreadCount(),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }
 

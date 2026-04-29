@@ -166,14 +166,16 @@ export function AppShell() {
         onClick={() => setDrawerOpen(false)}
         aria-hidden="true"
       />
-      {/* Mobile drawer */}
+      {/* Mobile drawer. role="dialog" + aria-modal are only set when actually open
+          (D-011) so AT users aren't told a hidden modal is blocking the page. */}
       <div
         className={`fixed inset-y-0 left-0 z-50 w-72 transform transition-transform duration-200 md:hidden ${
           drawerOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Navigation"
+        role={drawerOpen ? 'dialog' : undefined}
+        aria-modal={drawerOpen ? true : undefined}
+        aria-label={drawerOpen ? 'Navigation' : undefined}
+        aria-hidden={drawerOpen ? undefined : true}
       >
         <Sidebar />
       </div>

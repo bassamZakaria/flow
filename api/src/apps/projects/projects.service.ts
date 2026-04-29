@@ -156,8 +156,9 @@ export class ProjectsService {
     );
     const idToUuid = new Map<number, string>();
     if (spaceIds.length > 0) {
+      const placeholders = spaceIds.map((_, i) => `$${i + 1}`).join(',');
       const rows = (await this.projectRepo.manager.query(
-        `SELECT id, uuid FROM space WHERE id IN (${spaceIds.map(() => '?').join(',')})`,
+        `SELECT id, uuid FROM space WHERE id IN (${placeholders})`,
         spaceIds,
       )) as Array<{ id: number; uuid: string }>;
       for (const r of rows) idToUuid.set(r.id, r.uuid);

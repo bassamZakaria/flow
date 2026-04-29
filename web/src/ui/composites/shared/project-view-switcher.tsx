@@ -37,6 +37,8 @@ export function ProjectViewSwitcher({ projectUuid }: Props) {
             to={`/${path}/${projectUuid}`}
             role="tab"
             aria-selected={isActive}
+            aria-label={label}
+            title={label}
             data-cy={`project-view-${key}`}
             className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-2.5 py-1 text-xs font-medium transition-colors ${
               isActive
@@ -44,7 +46,7 @@ export function ProjectViewSwitcher({ projectUuid }: Props) {
                 : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200'
             }`}
           >
-            <Icon size={13} />
+            <Icon size={13} aria-hidden="true" />
             <span className="hidden sm:inline">{label}</span>
           </Link>
         );

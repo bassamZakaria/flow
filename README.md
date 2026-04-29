@@ -13,7 +13,7 @@ Internal project management tool — a ClickUp/Jira clone built for our team. Fu
 # 1. Install JS deps
 npm install
 
-# 2. Start the local Postgres (required — SQLite is no longer supported)
+# 2. Start the local Postgres
 docker compose up -d postgres
 
 # 3. Start both api + web concurrently. The api will bootstrap its schema from
@@ -43,7 +43,7 @@ flow/
 
 ## Stack
 
-- **Backend:** NestJS 11 + TypeORM + PostgreSQL (single dialect, dev → prod). SQLite is no longer supported.
+- **Backend:** NestJS 11 + TypeORM + PostgreSQL (single dialect, dev → prod).
 - **Frontend:** Vite + React 19 + Tailwind + TanStack Query
 - **Package manager:** npm workspaces
 - **Deploy target:** Railway

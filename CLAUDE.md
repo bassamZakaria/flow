@@ -2,7 +2,7 @@
 
 ## Database (Postgres only)
 
-- **Postgres is the only supported database.** SQLite has been removed end-to-end (driver, code branches, env enum, migrations, tests, docs). Don't reintroduce SQLite or any other dialect — feature flags are not the right tool for a database swap.
+- **Postgres is the only supported database.** Don't introduce a second dialect — feature flags are not the right tool for a database swap.
 - Local dev: start Postgres with `docker compose up -d postgres` (defined in [docker-compose.yml](./docker-compose.yml)). The init script auto-creates `flow` (dev) and `flow_test` (tests).
 - Connection string lives in `DATABASE_URL`. The env validator rejects anything that doesn't start with `postgres://` or `postgresql://`.
 - Migrations: all SQL is hand-written `QueryRunner.query` (no schema-builder DSL), naming `TIMESTAMP-Description.ts` under `api/src/database/migrations/`. Use the canonical TypeORM scripts (`migration:create`, `migration:generate`, `migration:run`, `migration:revert`).

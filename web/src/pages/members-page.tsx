@@ -36,6 +36,8 @@ export function MembersPage() {
   const currentMember = members?.find((m) => m.user?.uuid === user?.uuid);
   const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
   const canInvite = can(PermissionKey.MembersInvite);
+  const canChangeRole = can(PermissionKey.MembersChangeRole);
+  const canRemove = can(PermissionKey.MembersRemove);
 
   const updateRole = useUpdateWorkspaceMemberRole();
   const removeMember = useRemoveWorkspaceMember();
@@ -164,7 +166,7 @@ export function MembersPage() {
                   <Badge tone={ROLE_COLORS.OWNER}>
                     <Shield size={12} /> {humanizeStatus(member.role)}
                   </Badge>
-                ) : (
+                ) : canChangeRole ? (
                   <Select
                     value={member.role}
                     onChange={(e) => {
@@ -183,8 +185,12 @@ export function MembersPage() {
                     <option value="MEMBER">Member</option>
                     <option value="VIEWER">Viewer</option>
                   </Select>
+                ) : (
+                  <Badge tone={ROLE_COLORS[member.role as keyof typeof ROLE_COLORS] ?? 'neutral'}>
+                    {humanizeStatus(member.role)}
+                  </Badge>
                 )}
-                {member.role !== 'OWNER' && (
+                {member.role !== 'OWNER' && canRemove && (
                   <button
                     onClick={() => {
                       if (workspace) {
