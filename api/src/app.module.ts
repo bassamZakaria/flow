@@ -19,6 +19,7 @@ import { BoardsModule } from '@/apps/boards/boards.module';
 import { TasksModule } from '@/apps/tasks/tasks.module';
 import { PullRequestsModule } from '@/apps/pull-requests/pull-requests.module';
 import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
+import { DemosModule } from '@/apps/demos/demos.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
 import { ImportModule } from '@/apps/import/import.module';
 import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
@@ -58,6 +59,7 @@ import { getEnv } from '@/environments';
     TasksModule,
     PullRequestsModule,
     TimeTrackingModule,
+    DemosModule,
     ActivityModule,
     ImportModule,
     SchedulingModule,
