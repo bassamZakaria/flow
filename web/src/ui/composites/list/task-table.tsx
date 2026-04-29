@@ -23,6 +23,7 @@ import { Spinner } from '@/ui/primitives';
 import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
+import { ConcludeDemoDialog } from '@/ui/composites/demo/conclude-demo-dialog';
 import { Icon } from '@/ui/atoms';
 import { DropIndicator, nestClasses } from './drop-indicator';
 import {
@@ -297,6 +298,7 @@ export function TaskTable({
     (t) => !selected.has(t.uuid),
   );
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [concludeDemoOpen, setConcludeDemoOpen] = useState(false);
 
   // Context menu state
   const [contextMenu, setContextMenu] = useState<{ position: { x: number; y: number }; task: Task } | null>(null);
@@ -661,6 +663,18 @@ export function TaskTable({
                 )}
               </div>
             )}
+            {/* Conclude demo */}
+            {projectUuid && (
+              <button
+                type="button"
+                data-cy="bulk-action-conclude-demo"
+                onClick={() => setConcludeDemoOpen(true)}
+                className="rounded bg-slate-700 px-3 py-1 text-xs font-medium hover:bg-slate-800"
+              >
+                <Icon name="Calendar" size="sm" className="inline mr-1" />
+                Conclude demo
+              </button>
+            )}
             {/* Cancel (soft cancel via overallStatus) */}
             <button
               onClick={() => handleBulkAction({ overallStatus: 'CANCELLED' })}
@@ -854,6 +868,16 @@ export function TaskTable({
           onClose={() => setContextMenu(null)}
         />
       )}
+
+      <ConcludeDemoDialog
+        open={concludeDemoOpen}
+        onOpenChange={(next) => {
+          setConcludeDemoOpen(next);
+          if (!next) clearSelection();
+        }}
+        initialProjectUuid={projectUuid ?? null}
+        initialTaskUuids={Array.from(selected)}
+      />
     </div>
   );
 }
