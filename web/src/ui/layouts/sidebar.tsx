@@ -33,27 +33,66 @@ interface NavItem {
   requiresWorkflowsView?: boolean;
 }
 
-const NAV: NavItem[] = [
-  { to: '/dashboard',   label: 'Dashboard',       icon: LayoutDashboard },
-  { to: '/inbox',       label: 'Inbox',           icon: Inbox },
-  { to: '/search',      label: 'Search',          icon: Search },
-  { to: '/everything',  label: 'Everything',      icon: Globe },
-  { to: '/spaces',      label: 'Spaces',          icon: Layers },
-  { to: '/timesheets',  label: 'Timesheets',      icon: Clock, flag: 'timesheetsEnabled' },
-  { to: '/squads',      label: 'Squads',          icon: Users2, flag: 'squadsEnabled' },
-  { to: '/workload',    label: 'Workload',        icon: Users, flag: 'workloadEnabled' },
-  { to: '/standup',     label: 'Daily Standup',   icon: CalendarClock, flag: 'standupEnabled' },
-  { to: '/members',     label: 'Members',         icon: Users },
-  { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield, requiresSettingsView: true },
-  { to: '/workflows', label: 'Workflows', icon: Workflow, requiresWorkflowsView: true },
-  { to: '/workspace/settings/audit-log', label: 'Audit log', icon: ScrollText, requiresSettingsView: true },
-  { to: '/import',      label: 'Import ClickUp',  icon: Download, flag: 'importEnabled' },
-  { to: '/trash',       label: 'Trash',           icon: Trash2 },
-];
+interface NavGroup {
+  label: string;
+  iconName: string;
+  items: NavItem[];
+}
 
-const HR_NAV: NavItem[] = [
-  { to: '/hr/requests', label: 'My Time Off',   icon: Plane, flag: 'hrEnabled' },
-  { to: '/hr/calendar', label: 'Team Calendar', icon: CalendarDays, flag: 'hrEnabled' },
+const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Workspace',
+    iconName: 'LayoutDashboard',
+    items: [
+      { to: '/dashboard',  label: 'Dashboard',     icon: LayoutDashboard },
+      { to: '/standup',    label: 'Daily Standup', icon: CalendarClock, flag: 'standupEnabled' },
+      { to: '/timesheets', label: 'Timesheets',    icon: Clock, flag: 'timesheetsEnabled' },
+      { to: '/workflows',  label: 'Workflows',     icon: Workflow, requiresWorkflowsView: true },
+      { to: '/inbox',      label: 'Inbox',         icon: Inbox },
+    ],
+  },
+  {
+    label: 'Browse',
+    iconName: 'Search',
+    items: [
+      { to: '/search',     label: 'Search',     icon: Search },
+      { to: '/everything', label: 'Everything', icon: Globe },
+      { to: '/spaces',     label: 'Spaces',     icon: Layers },
+    ],
+  },
+  {
+    label: 'Team',
+    iconName: 'Users',
+    items: [
+      { to: '/members',  label: 'Members',  icon: Users },
+      { to: '/squads',   label: 'Squads',   icon: Users2, flag: 'squadsEnabled' },
+      { to: '/workload', label: 'Workload', icon: Users, flag: 'workloadEnabled' },
+    ],
+  },
+  {
+    label: 'HR',
+    iconName: 'Plane',
+    items: [
+      { to: '/hr/requests', label: 'My Time Off',   icon: Plane, flag: 'hrEnabled' },
+      { to: '/hr/calendar', label: 'Team Calendar', icon: CalendarDays, flag: 'hrEnabled' },
+    ],
+  },
+  {
+    label: 'Admin',
+    iconName: 'Shield',
+    items: [
+      { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield, requiresSettingsView: true },
+      { to: '/workspace/settings/audit-log',   label: 'Audit log',   icon: ScrollText, requiresSettingsView: true },
+    ],
+  },
+  {
+    label: 'Utilities',
+    iconName: 'Download',
+    items: [
+      { to: '/import', label: 'Import ClickUp', icon: Download, flag: 'importEnabled' },
+      { to: '/trash',  label: 'Trash',          icon: Trash2 },
+    ],
+  },
 ];
 
 // Tailwind classes for a nav link — extracted so every level of the sidebar
@@ -81,13 +120,14 @@ export function Sidebar() {
   const { can } = useWorkspacePermissions(ws?.uuid, currentMember?.role);
   const canSettingsView = can(PermissionKey.SettingsView);
   const canWorkflowsView = can(PermissionKey.WorkflowsView);
-  const visibleNav = NAV.filter(
-    (n) =>
-      (!n.flag || flags[n.flag]) &&
-      (!n.requiresSettingsView || canSettingsView) &&
-      (!n.requiresWorkflowsView || canWorkflowsView),
-  );
-  const visibleHrNav = HR_NAV.filter((n) => !n.flag || flags[n.flag]);
+  const isItemVisible = (n: NavItem) =>
+    (!n.flag || flags[n.flag]) &&
+    (!n.requiresSettingsView || canSettingsView) &&
+    (!n.requiresWorkflowsView || canWorkflowsView);
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter(isItemVisible),
+  })).filter((group) => group.items.length > 0);
 
   // Prune Recent items pointing to projects that no longer exist (e.g. after a
   // DB reseed or project deletion). D-002.
@@ -131,51 +171,35 @@ export function Sidebar() {
           </div>
         )}
 
-        <ul className="space-y-0.5" role="list">
-          {visibleNav.map(({ to, label, icon: NavIcon }) => {
-            const active = location.pathname.startsWith(to);
-            return (
-              <li key={to}>
-                <Link
-                  to={to}
-                  data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
-                  aria-current={active ? 'page' : undefined}
-                  className={clsx(NAV_LINK_BASE, active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE)}
-                >
-                  <NavIcon size={15} aria-hidden="true" className="shrink-0" />
-                  <span className="truncate">{label}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-
-        {visibleHrNav.length > 0 && (
-          <div className="mt-5">
-            <div className={SECTION_LABEL}>
-              <Icon name="Plane" size={10} />
-              HR
+        {visibleGroups.map((group, idx) => {
+          const headingId = `sidebar-heading-${group.label.toLowerCase()}`;
+          return (
+            <div key={group.label} className={idx === 0 ? '' : 'mt-5'}>
+              <h3 id={headingId} className={SECTION_LABEL}>
+                <Icon name={group.iconName} size={10} />
+                {group.label}
+              </h3>
+              <ul className="space-y-0.5" role="list" aria-labelledby={headingId}>
+                {group.items.map(({ to, label, icon: NavIcon }) => {
+                  const active = location.pathname.startsWith(to);
+                  return (
+                    <li key={to}>
+                      <Link
+                        to={to}
+                        data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
+                        aria-current={active ? 'page' : undefined}
+                        className={clsx(NAV_LINK_BASE, active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE)}
+                      >
+                        <NavIcon size={15} aria-hidden="true" className="shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-            <ul className="space-y-0.5" role="list">
-              {visibleHrNav.map(({ to, label, icon: NavIcon }) => {
-                const active = location.pathname.startsWith(to);
-                return (
-                  <li key={to}>
-                    <Link
-                      to={to}
-                      data-cy={`nav-${label.toLowerCase().replace(/\s+/g, '-')}`}
-                      aria-current={active ? 'page' : undefined}
-                      className={clsx(NAV_LINK_BASE, active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE)}
-                    >
-                      <NavIcon size={15} aria-hidden="true" className="shrink-0" />
-                      <span className="truncate">{label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+          );
+        })}
 
         {favorites.length > 0 && (
           <div className="mt-5">
