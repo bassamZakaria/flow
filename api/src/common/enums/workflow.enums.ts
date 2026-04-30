@@ -12,7 +12,6 @@ export enum WorkflowVersionStatus {
 export enum WorkflowStepBehavior {
   Plain = 'PLAIN',
   PendingGate = 'PENDING_GATE',
-  Dwell = 'DWELL',
   Review = 'REVIEW',
   BounceCheckpoint = 'BOUNCE_CHECKPOINT',
   Terminal = 'TERMINAL',

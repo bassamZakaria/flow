@@ -294,7 +294,6 @@ export class TaskLifecycleService {
 
       case WorkflowStepBehavior.BounceCheckpoint:
       case WorkflowStepBehavior.Plain:
-      case WorkflowStepBehavior.Dwell:
         break;
     }
   }
