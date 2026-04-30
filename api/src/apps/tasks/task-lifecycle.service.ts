@@ -12,13 +12,18 @@ import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.ent
 import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
 import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
 import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.entity';
+import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
+import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '@/apps/activity/activity.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 
+export type LifecycleStepResponse = TaskLifecycleStep & { workflowStepUuid: string };
+
 export interface PreviousAttempt {
   attemptNumber: number;
-  steps: TaskLifecycleStep[];
+  steps: LifecycleStepResponse[];
 }
 
 export interface GroupedPhase {
@@ -28,12 +33,14 @@ export interface GroupedPhase {
   status: 'PENDING' | 'ACTIVE' | 'COMPLETED';
   currentAttempt: number;
   totalTimeMinutes: number;
-  steps: TaskLifecycleStep[];
+  steps: LifecycleStepResponse[];
   previousAttempts?: PreviousAttempt[];
 }
 
 export interface GroupedLifecycle {
   currentPhase: string | null;
+  currentPhaseUuid: string | null;
+  currentStepUuid: string | null;
   currentDevAttempt: number;
   phases: GroupedPhase[];
 }
@@ -47,10 +54,30 @@ export class TaskLifecycleService {
     private readonly activityService: ActivityService,
   ) {}
 
+  private async assignSystemWorkflowFallback(
+    manager: EntityManager,
+    projectId: number,
+  ): Promise<WorkflowAssignment | null> {
+    const project = await manager.findOne(Project, { where: { id: projectId } });
+    if (!project) return null;
+    const systemWorkflow = await manager.findOne(Workflow, {
+      where: { workspaceId: project.workspaceId, isSystem: true },
+    });
+    if (!systemWorkflow?.currentVersionId) return null;
+    return manager.save(WorkflowAssignment, manager.create(WorkflowAssignment, {
+      projectId,
+      workflowId: systemWorkflow.id,
+      workflowVersionId: systemWorkflow.currentVersionId,
+    }));
+  }
+
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
     if (task.type === TaskType.Epic) return [];
 
-    const assignment = await manager.findOne(WorkflowAssignment, { where: { projectId: task.projectId } });
+    let assignment = await manager.findOne(WorkflowAssignment, { where: { projectId: task.projectId } });
+    if (!assignment) {
+      assignment = await this.assignSystemWorkflowFallback(manager, task.projectId);
+    }
     if (!assignment) ExceptionUtility.badRequest('Project has no workflow assigned');
 
     const steps = await manager.find(WorkflowStep, {
@@ -434,8 +461,11 @@ export class TaskLifecycleService {
       order: { attemptNumber: 'ASC' },
     });
 
-    const currentSteps = allSteps.filter(s => s.attemptNumber === currentAttempt);
-    const previousSteps = allSteps.filter(s => s.attemptNumber < currentAttempt);
+    const decorate = (s: TaskLifecycleStep): LifecycleStepResponse =>
+      Object.assign(s, { workflowStepUuid: s.workflowStep?.uuid ?? '' });
+
+    const currentSteps = allSteps.filter(s => s.attemptNumber === currentAttempt).map(decorate);
+    const previousSteps = allSteps.filter(s => s.attemptNumber < currentAttempt).map(decorate);
 
     const phaseMap = new Map<number, GroupedPhase>();
 
@@ -469,7 +499,7 @@ export class TaskLifecycleService {
       phase.status = allDone ? 'COMPLETED' : anyActive ? 'ACTIVE' : 'PENDING';
     }
 
-    const prevByPhase = new Map<number, Map<number, TaskLifecycleStep[]>>();
+    const prevByPhase = new Map<number, Map<number, LifecycleStepResponse[]>>();
     for (const s of previousSteps) {
       const wp: WorkflowPhase = s.workflowStep?.workflowPhase;
       if (!wp) continue;
@@ -494,9 +524,44 @@ export class TaskLifecycleService {
 
     return {
       currentPhase: currentPhaseEntry?.phaseName ?? null,
+      currentPhaseUuid: currentPhaseEntry?.phaseUuid ?? null,
+      currentStepUuid: activeStep?.workflowStep?.uuid ?? null,
       currentDevAttempt: currentAttempt,
       phases: Array.from(phaseMap.values()),
     };
+  }
+
+  /**
+   * Resolves task FK ids to UUIDs the frontend needs:
+   * `workflowVersionUuid` (loads the workflow tree), and the active
+   * step/phase UUIDs (used by the lifecycle UI to highlight current).
+   */
+  async resolveTaskWorkflowUuids(
+    manager: EntityManager,
+    task: Task,
+  ): Promise<{
+    workflowVersionUuid: string | null;
+    currentPhaseUuid: string | null;
+    currentStepUuid: string | null;
+  }> {
+    const out = {
+      workflowVersionUuid: null as string | null,
+      currentPhaseUuid: null as string | null,
+      currentStepUuid: null as string | null,
+    };
+    if (task.workflowVersionId) {
+      const wv = await manager.findOne(WorkflowVersion, { where: { id: task.workflowVersionId } });
+      out.workflowVersionUuid = wv?.uuid ?? null;
+    }
+    if (task.currentPhaseId) {
+      const wp = await manager.findOne(WorkflowPhase, { where: { id: task.currentPhaseId } });
+      out.currentPhaseUuid = wp?.uuid ?? null;
+    }
+    if (task.currentStepId) {
+      const ws = await manager.findOne(WorkflowStep, { where: { id: task.currentStepId } });
+      out.currentStepUuid = ws?.uuid ?? null;
+    }
+    return out;
   }
 
   async computeCurrentStep(

@@ -175,6 +175,8 @@ export interface PreviousAttempt {
 
 export interface GroupedPhase {
   phaseUuid: string;
+  phaseName: string;
+  phaseColor: string;
   currentAttempt: number;
   status: PhaseStatus;
   totalTimeMinutes: number;
@@ -183,6 +185,7 @@ export interface GroupedPhase {
 }
 
 export interface GroupedLifecycle {
+  currentPhase: string | null;
   currentStepUuid: string | null;
   currentPhaseUuid: string | null;
   currentDevAttempt: number;
