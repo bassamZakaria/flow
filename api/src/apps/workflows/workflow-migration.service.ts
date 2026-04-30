@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
@@ -15,6 +16,10 @@ export interface MigrationPreview {
   renamed: Array<{ from: WorkflowStep; to: WorkflowStep }>;
   kept: Array<{ from: WorkflowStep; to: WorkflowStep }>;
   currentMappable: boolean;
+  /** Surviving steps in the target version, in position order, for the picker. */
+  targetSteps: WorkflowStep[];
+  /** Removed steps that have ≥1 active task on them in this scope. */
+  removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
 }
 
 @Injectable()
@@ -40,7 +45,8 @@ export class WorkflowMigrationService {
     if (!targetVersion) ExceptionUtility.notFound('Target version not found');
 
     const sourceSteps = await this.steps.find({ where: { workflowVersionId: task!.workflowVersionId! } });
-    const targetSteps = await this.steps.find({ where: { workflowVersionId: targetVersion!.id } });
+    const targetStepsUnsorted = await this.steps.find({ where: { workflowVersionId: targetVersion!.id } });
+    const targetSteps = [...targetStepsUnsorted].sort((a, b) => a.position - b.position);
 
     const sourceByUuid = new Map(sourceSteps.map(s => [s.uuid, s]));
     const targetByUuid = new Map(targetSteps.map(s => [s.uuid, s]));
@@ -63,13 +69,42 @@ export class WorkflowMigrationService {
     const currentMappable =
       currentLifecycle.length === 0 || targetByUuid.has(currentLifecycle[0].workflowStep.uuid);
 
-    return { added, removed, renamed, kept, currentMappable };
+    const removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }> = [];
+    if (currentLifecycle.length > 0) {
+      const currentStepUuid = currentLifecycle[0].workflowStep.uuid;
+      for (const r of removed) {
+        if (r.uuid === currentStepUuid) {
+          removedWithUsage.push({ step: r, taskCount: 1 });
+        }
+      }
+    }
+
+    return { added, removed, renamed, kept, currentMappable, targetSteps, removedWithUsage };
   }
 
-  async migrateTask(workspaceId: number, taskUuid: string, targetVersionUuid: string): Promise<Task> {
+  async migrateTask(
+    workspaceId: number,
+    taskUuid: string,
+    targetVersionUuid: string,
+    stepMapping?: Record<string, string>,
+  ): Promise<Task> {
     const preview = await this.previewTask(workspaceId, taskUuid, targetVersionUuid);
-    if (!preview.currentMappable) {
-      ExceptionUtility.badRequest('Current step does not exist in target version; cannot auto-migrate');
+
+    if (stepMapping) {
+      const removedUuids = new Set(preview.removed.map(s => s.uuid));
+      const targetUuids = new Set(preview.targetSteps.map(s => s.uuid));
+      for (const [fromUuid, toUuid] of Object.entries(stepMapping)) {
+        if (!removedUuids.has(fromUuid)) {
+          ExceptionUtility.badRequest(
+            `Mapping key ${fromUuid} is not a removed step in the target version`,
+          );
+        }
+        if (!targetUuids.has(toUuid)) {
+          ExceptionUtility.badRequest(
+            `Mapping destination ${toUuid} does not exist in the target version`,
+          );
+        }
+      }
     }
 
     return this.dataSource.transaction(async (tx) => {
@@ -78,14 +113,39 @@ export class WorkflowMigrationService {
       const targetSteps = await tx.find(WorkflowStep, {
         where: { workflowVersionId: targetVersion!.id }, order: { position: 'ASC' },
       });
+      const targetByUuid = new Map(targetSteps.map(s => [s.uuid, s]));
       const oldRows = await tx.find(TaskLifecycleStep, {
         where: { taskId: task!.id }, relations: { workflowStep: true },
       });
       const oldByUuid = new Map(oldRows.map(r => [r.workflowStep.uuid, r]));
+      const oldActive = oldRows.find(r => r.status === LifecycleStepStatus.Active) ?? null;
+
+      const activeStepUuid = oldActive?.workflowStep.uuid ?? null;
+      const activeMappedToUuid =
+        activeStepUuid && !targetByUuid.has(activeStepUuid)
+          ? stepMapping?.[activeStepUuid] ?? null
+          : null;
+      if (activeStepUuid && !targetByUuid.has(activeStepUuid) && !activeMappedToUuid) {
+        ExceptionUtility.badRequest(
+          `No mapping provided for removed step "${oldActive!.workflowStep.name}"`,
+        );
+      }
 
       await tx.delete(TaskLifecycleStep, { taskId: task!.id });
 
       const newRows = targetSteps.map((s, idx) => {
+        if (activeMappedToUuid && activeMappedToUuid === s.uuid) {
+          return tx.create(TaskLifecycleStep, {
+            taskId: task!.id, workflowStepId: s.id, position: idx,
+            status: LifecycleStepStatus.Active,
+            attemptNumber: oldActive!.attemptNumber ?? 1,
+            assigneeId: oldActive!.assigneeId ?? null,
+            estimatedMinutes: oldActive!.estimatedMinutes ?? null,
+            timeSpentMinutes: oldActive!.timeSpentMinutes ?? 0,
+            enteredAt: oldActive!.enteredAt ?? new Date(),
+            completedAt: null,
+          });
+        }
         const old = oldByUuid.get(s.uuid);
         return tx.create(TaskLifecycleStep, {
           taskId: task!.id, workflowStepId: s.id, position: idx,
@@ -99,6 +159,18 @@ export class WorkflowMigrationService {
         });
       });
       await tx.save(TaskLifecycleStep, newRows);
+
+      if (activeMappedToUuid && oldActive) {
+        const destStep = targetByUuid.get(activeMappedToUuid)!;
+        await tx.save(TaskStatusLog, tx.create(TaskStatusLog, {
+          taskId: task!.id,
+          fromWorkflowStepId: oldActive.workflowStepId,
+          toWorkflowStepId: destStep.id,
+          changedAt: new Date(),
+        }));
+        task!.currentStepId = destStep.id;
+        task!.currentPhaseId = destStep.workflowPhaseId;
+      }
 
       task!.workflowVersionId = targetVersion!.id;
       await tx.save(Task, task!);
@@ -123,9 +195,23 @@ export class WorkflowMigrationService {
     });
 
     const results: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }> = [];
+    const aggregateUsage = new Map<string, { step: WorkflowStep; taskCount: number }>();
     for (const task of inFlightTasks) {
       const preview = await this.previewTask(workspaceId, task.uuid, targetVersionUuid);
       results.push({ taskUuid: task.uuid, taskTitle: task.title, preview });
+      for (const usage of preview.removedWithUsage) {
+        const existing = aggregateUsage.get(usage.step.uuid);
+        if (existing) existing.taskCount += usage.taskCount;
+        else aggregateUsage.set(usage.step.uuid, { step: usage.step, taskCount: usage.taskCount });
+      }
+    }
+    // Stamp the project-level aggregate onto each task preview so the FE can show
+    // counts based on full project usage rather than per-task (always 0 or 1).
+    const aggregateArray = Array.from(aggregateUsage.values());
+    for (const r of results) {
+      r.preview.removedWithUsage = aggregateArray.filter(u =>
+        r.preview.removed.some(rs => rs.uuid === u.step.uuid),
+      );
     }
     return results;
   }
@@ -135,6 +221,7 @@ export class WorkflowMigrationService {
     projectUuid: string,
     targetVersionUuid: string,
     taskUuids: string[],
+    stepMapping?: Record<string, string>,
   ): Promise<void> {
     const project = await this.projects.findOne({ where: { uuid: projectUuid } });
     if (!project || project.workspaceId !== workspaceId) ExceptionUtility.notFound('Project not found');
@@ -149,7 +236,7 @@ export class WorkflowMigrationService {
 
     await this.dataSource.transaction(async () => {
       for (const task of tasks) {
-        await this.migrateTask(workspaceId, task.uuid, targetVersionUuid);
+        await this.migrateTask(workspaceId, task.uuid, targetVersionUuid, stepMapping);
       }
     });
   }
