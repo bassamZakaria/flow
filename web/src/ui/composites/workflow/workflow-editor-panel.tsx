@@ -2,12 +2,15 @@ import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
   KeyboardSensor,
   closestCenter,
+  useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -30,6 +33,7 @@ import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
 import { Icon, type IconProps } from '@/ui/atoms/icon';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
+import { reorderStep } from '@/core/utils/workflow-reorder';
 
 const PHASE_SWATCHES = [
   '#A855F7', '#3B82F6', '#06B6D4', '#10B981',
@@ -337,64 +341,187 @@ function StepsSection({
     onSelectStep(newStep.uuid);
   }
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const [activeStepUuid, setActiveStepUuid] = useState<string | null>(null);
+  const activeStep = activeStepUuid ? tree.steps.find((s) => s.uuid === activeStepUuid) ?? null : null;
+
+  function handleDragStart(event: DragStartEvent) {
+    setActiveStepUuid(String(event.active.id));
+  }
+
+  function handleDragEnd(event: DragEndEvent) {
+    setActiveStepUuid(null);
+    const { active, over } = event;
+    if (!over) return;
+    const movedUuid = String(active.id);
+    const overId = String(over.id);
+
+    const overStep = tree.steps.find((s) => s.uuid === overId);
+    let targetPhaseUuid: string;
+    let targetIndexInPhase: number;
+    if (overStep) {
+      // Dropped on another step row.
+      targetPhaseUuid = overStep.phaseUuid;
+      const phaseStepsExclMoved = (stepsByPhase.get(targetPhaseUuid) ?? []).filter(
+        (s) => s.uuid !== movedUuid,
+      );
+      targetIndexInPhase = phaseStepsExclMoved.findIndex((s) => s.uuid === overStep.uuid);
+      if (targetIndexInPhase < 0) targetIndexInPhase = phaseStepsExclMoved.length;
+    } else if (overId.startsWith('phase-drop:')) {
+      // Dropped on an empty phase container.
+      targetPhaseUuid = overId.slice('phase-drop:'.length);
+      const list = stepsByPhase.get(targetPhaseUuid) ?? [];
+      targetIndexInPhase = list.filter((s) => s.uuid !== movedUuid).length;
+    } else {
+      return;
+    }
+
+    const result = reorderStep(
+      { phases: tree.phases, steps: tree.steps, transitions: tree.transitions },
+      movedUuid,
+      targetPhaseUuid,
+      targetIndexInPhase,
+    );
+    if (result.steps === tree.steps && result.transitions === tree.transitions) return;
+    onChange({ ...tree, steps: result.steps, transitions: result.transitions });
+  }
+
   return (
-    <Section title="Steps" hint="Each step is one stage in the lifecycle, grouped by phase.">
+    <Section title="Steps" hint="Each step is one stage in the lifecycle, grouped by phase. Drag to reorder.">
       {orderedPhases.length === 0 ? (
         <p className="rounded-md border border-dashed border-slate-300 px-3 py-4 text-center text-[11px] italic text-slate-500 dark:border-slate-700 dark:text-slate-400">
           Create at least one phase first.
         </p>
       ) : (
-        <div className="space-y-3">
-          {orderedPhases.map(phase => {
-            const phaseSteps = stepsByPhase.get(phase.uuid) ?? [];
-            return (
-              <div key={phase.uuid}>
-                <div className="flex items-center gap-2 px-1 pb-1.5">
-                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: phase.color }} aria-hidden />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
-                    {phase.name}
-                  </span>
-                  <span className="text-[10px] text-slate-400">{phaseSteps.length}</span>
-                  {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => addStep(phase.uuid)}
-                      className="ml-auto inline-flex h-5 items-center gap-1 rounded px-1.5 text-[10px] font-medium text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
-                    >
-                      <Icon name="Plus" size="xs" /> Step
-                    </button>
-                  )}
-                </div>
-                <ul className="space-y-1.5">
-                  {phaseSteps.map(step => (
-                    <li key={step.uuid}>
-                      <StepCard
-                        tree={tree} step={step} phase={phase}
-                        validation={validation} readOnly={readOnly}
-                        expanded={selectedStepUuid === step.uuid}
-                        onToggle={() => onSelectStep(selectedStepUuid === step.uuid ? null : step.uuid)}
-                        onChange={onChange}
-                        onDeselect={() => onSelectStep(null)}
-                      />
-                    </li>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        >
+          <div className="space-y-3">
+            {orderedPhases.map((phase) => {
+              const phaseSteps = stepsByPhase.get(phase.uuid) ?? [];
+              return (
+                <PhaseStepGroup
+                  key={phase.uuid}
+                  phase={phase}
+                  phaseSteps={phaseSteps}
+                  readOnly={readOnly}
+                  onAdd={() => addStep(phase.uuid)}
+                >
+                  {phaseSteps.map((step) => (
+                    <SortableStepRow key={step.uuid} id={step.uuid} disabled={readOnly}>
+                      {(handleProps, isDragging) => (
+                        <StepCard
+                          tree={tree} step={step} phase={phase}
+                          validation={validation} readOnly={readOnly}
+                          expanded={selectedStepUuid === step.uuid}
+                          onToggle={() => onSelectStep(selectedStepUuid === step.uuid ? null : step.uuid)}
+                          onChange={onChange}
+                          onDeselect={() => onSelectStep(null)}
+                          dragHandleProps={handleProps}
+                          isDragging={isDragging}
+                        />
+                      )}
+                    </SortableStepRow>
                   ))}
-                  {phaseSteps.length === 0 && (
-                    <li className="rounded-md border border-dashed border-slate-200 px-3 py-2 text-center text-[11px] italic text-slate-400 dark:border-slate-700">
-                      No steps in this phase.
-                    </li>
-                  )}
-                </ul>
+                </PhaseStepGroup>
+              );
+            })}
+          </div>
+          <DragOverlay>
+            {activeStep ? (
+              <div className="rounded-lg border border-brand-300 bg-white px-3 py-2 text-[13px] font-semibold shadow-md dark:border-brand-700 dark:bg-slate-900 dark:text-white">
+                {activeStep.name}
               </div>
-            );
-          })}
-        </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
       )}
     </Section>
   );
 }
 
+function PhaseStepGroup({
+  phase, phaseSteps, readOnly, onAdd, children,
+}: {
+  phase: WorkflowPhase;
+  phaseSteps: WorkflowStep[];
+  readOnly?: boolean;
+  onAdd: () => void;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `phase-drop:${phase.uuid}` });
+  return (
+    <div>
+      <div className="flex items-center gap-2 px-1 pb-1.5">
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: phase.color }} aria-hidden />
+        <span className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
+          {phase.name}
+        </span>
+        <span className="text-[10px] text-slate-400">{phaseSteps.length}</span>
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="ml-auto inline-flex h-5 items-center gap-1 rounded px-1.5 text-[10px] font-medium text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+          >
+            <Icon name="Plus" size="xs" /> Step
+          </button>
+        )}
+      </div>
+      <SortableContext items={phaseSteps.map((s) => s.uuid)} strategy={verticalListSortingStrategy}>
+        <ul
+          ref={setNodeRef}
+          className={clsx(
+            'space-y-1.5 rounded-md',
+            isOver && phaseSteps.length === 0 && 'bg-brand-50/50 dark:bg-brand-900/10',
+          )}
+        >
+          {children}
+          {phaseSteps.length === 0 && (
+            <li className={clsx(
+              'rounded-md border border-dashed px-3 py-2 text-center text-[11px] italic',
+              isOver
+                ? 'border-brand-300 text-brand-700 dark:border-brand-700 dark:text-brand-300'
+                : 'border-slate-200 text-slate-400 dark:border-slate-700',
+            )}>
+              {isOver ? 'Drop step here' : 'No steps in this phase.'}
+            </li>
+          )}
+        </ul>
+      </SortableContext>
+    </div>
+  );
+}
+
+function SortableStepRow({
+  id, disabled, children,
+}: {
+  id: string;
+  disabled?: boolean;
+  children: (handleProps: React.HTMLAttributes<HTMLButtonElement>, isDragging: boolean) => React.ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.4 : 1,
+  };
+  return (
+    <li ref={setNodeRef} style={style}>
+      {children({ ...attributes, ...listeners } as React.HTMLAttributes<HTMLButtonElement>, isDragging)}
+    </li>
+  );
+}
+
 function StepCard({
   tree, step, phase, validation, readOnly, expanded, onToggle, onChange, onDeselect,
+  dragHandleProps, isDragging,
 }: {
   tree: WorkflowVersionTree;
   step: WorkflowStep;
@@ -405,6 +532,8 @@ function StepCard({
   onToggle: () => void;
   onChange: (next: WorkflowVersionTree) => void;
   onDeselect: () => void;
+  dragHandleProps?: React.HTMLAttributes<HTMLButtonElement>;
+  isDragging?: boolean;
 }) {
   const errors = (validation?.errors ?? []).filter(e => e.stepUuid === step.uuid);
   const hasError = errors.length > 0;
@@ -443,12 +572,25 @@ function StepCard({
       'overflow-hidden rounded-lg border transition-shadow',
       expanded ? 'border-brand-300 bg-white shadow-sm dark:border-brand-700 dark:bg-slate-900' : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900',
       hasError && 'ring-1 ring-red-300 dark:ring-red-800',
+      isDragging && 'shadow-lg',
     )}>
-      <button
-        type="button"
-        onClick={onToggle}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-800"
-      >
+      <div className="flex items-center gap-1 px-1.5 py-2 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800">
+        {!readOnly && dragHandleProps && (
+          <button
+            type="button"
+            aria-label="Drag to reorder step"
+            title="Drag to reorder"
+            className="inline-flex h-6 w-5 shrink-0 cursor-grab items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing dark:hover:bg-slate-800 dark:hover:text-white"
+            {...dragHandleProps}
+          >
+            <Icon name="GripVertical" size="xs" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex flex-1 items-center gap-2 text-left"
+        >
         <Icon
           name={expanded ? 'ChevronDown' : 'ChevronRight'}
           size="xs"
@@ -466,7 +608,8 @@ function StepCard({
             <Icon name="AlertCircle" size="xs" />
           </span>
         )}
-      </button>
+        </button>
+      </div>
 
       {expanded && (
         <div className="space-y-4 border-t border-slate-200 px-3 py-3 dark:border-slate-700">
