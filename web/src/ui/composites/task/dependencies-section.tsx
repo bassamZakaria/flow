@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { GitBranch, Plus, X } from 'lucide-react';
+import { GitBranch } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useDependencies, useAddDependency, useRemoveDependency, useTasksForProject } from '@/core/hooks/use-tasks';
 import { Task, TaskDependency } from '@/core/types/domain';
 import { Badge } from '../../primitives/badge';
@@ -65,7 +66,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
   function renderDepRow(dep: TaskDependency, task: Task) {
     return (
       <div key={dep.uuid} className="group flex items-center gap-3 py-2">
-        <GitBranch size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
+        <Icon name="GitBranch" size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
         <div className="flex-1 min-w-0">
           <span className="mr-2 font-mono text-xs text-slate-500 dark:text-slate-400">
             {formatTaskNumber(projectKey, task.taskNumber)}
@@ -80,7 +81,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
           className="rounded p-0.5 text-slate-300 opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:text-red-400"
           aria-label={`Remove dependency ${task.title}`}
         >
-          <X size={14} />
+          <Icon name="X" size={14} />
         </button>
       </div>
     );
@@ -95,7 +96,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
       count={totalCount}
       action={
         <Button size="sm" variant="ghost" onClick={() => setShowAdd((v) => !v)}>
-          <Plus size={14} /> Add
+          <Icon name="Plus" size={14} /> Add
         </Button>
       }
       isEmpty={totalCount === 0 && !showAdd}

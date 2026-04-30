@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { CopyCheck, Link2, Plus, X } from 'lucide-react';
+import { CopyCheck, Link2 } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useRelationships, useAddRelationship, useRemoveRelationship, useTasksForProject } from '@/core/hooks/use-tasks';
 import { Badge } from '../../primitives/badge';
 import { Button, Select } from '@/ui/primitives';
@@ -50,10 +51,10 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
       action={
         <div className="flex items-center gap-1.5">
           <Button size="sm" variant="ghost" onClick={() => setAddingKind('RELATES_TO')}>
-            <Plus size={13} /> Relate
+            <Icon name="Plus" size={13} /> Relate
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setAddingKind('DUPLICATES')}>
-            <Plus size={13} /> Duplicate
+            <Icon name="Plus" size={13} /> Duplicate
           </Button>
         </div>
       }
@@ -150,7 +151,7 @@ function RelationshipGroup({
               className="rounded p-0.5 text-slate-300 opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:text-red-400"
               aria-label={`Unlink ${rel.task.title}`}
             >
-              <X size={14} />
+              <Icon name="X" size={14} />
             </button>
           </div>
         ))}

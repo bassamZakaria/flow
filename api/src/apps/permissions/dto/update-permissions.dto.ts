@@ -1,18 +1,22 @@
-import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsBoolean, IsEnum, ValidateNested } from 'class-validator';
+import {
+  BooleanField,
+  EnumField,
+  NestedField,
+} from '@/common/decorators/field.decorators';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { PermissionKey } from '@/common/enums/permission.enums';
 
 export class PermissionUpdateItem {
-  @IsEnum(WorkspaceRole) role!: WorkspaceRole;
-  @IsEnum(PermissionKey) permissionKey!: PermissionKey;
-  @IsBoolean() enabled!: boolean;
+  @EnumField(() => WorkspaceRole) role!: WorkspaceRole;
+  @EnumField(() => PermissionKey) permissionKey!: PermissionKey;
+  @BooleanField() enabled!: boolean;
 }
 
 export class UpdatePermissionsDto {
-  @IsArray()
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => PermissionUpdateItem)
+  @NestedField({
+    isArray: true,
+    arrayMinSize: 1,
+    type: () => PermissionUpdateItem,
+  })
   updates!: PermissionUpdateItem[];
 }

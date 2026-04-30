@@ -1,24 +1,20 @@
 import {
   Column,
-  CreateDateColumn,
   Entity,
   Generated,
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { InvitationMode, InvitationStatus } from '@/apps/invitations/invitation-status.enum';
+import { BaseEntity } from '@/data-service/entities/base.entity';
 import { Workspace } from './workspace.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 
 @Entity('workspace_invitation')
 @Index('idx_workspace_invitation_email_status', ['email', 'status'])
-export class WorkspaceInvitation {
-  @PrimaryGeneratedColumn() id!: number;
-
+export class WorkspaceInvitation extends BaseEntity {
   @Column({ type: 'uuid' })
   @Generated('uuid')
   @Index({ unique: true })
@@ -58,7 +54,4 @@ export class WorkspaceInvitation {
 
   @Column({ name: 'accepted_at', type: 'timestamp', nullable: true })
   acceptedAt!: Date | null;
-
-  @CreateDateColumn({ name: 'created_at' }) createdAt!: Date;
-  @UpdateDateColumn({ name: 'updated_at' }) updatedAt!: Date;
 }

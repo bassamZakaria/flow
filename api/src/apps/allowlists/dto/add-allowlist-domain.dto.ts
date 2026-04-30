@@ -1,12 +1,11 @@
-import { IsString, Matches, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { RegexField } from '@/common/decorators/field.decorators';
 
 export class AddAllowlistDomainDto {
-  @IsString()
-  @MaxLength(255)
   @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value))
-  @Matches(/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/, {
-    message: 'Must be a valid domain (e.g., acme.test)',
+  @RegexField({
+    pattern: /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/,
+    maxLength: 255,
   })
   domain!: string;
 }

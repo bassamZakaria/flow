@@ -1,21 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  BarChart3,
-  Calendar,
-  ChevronDown,
-  ChevronRight,
-  FileText,
-  FolderClosed,
-  FolderOpen,
-  FolderPlus,
-  Layers,
-  List,
-  Plus,
-  Settings,
-  Star,
-  Trello,
-} from 'lucide-react';
+import { FolderOpen } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useWorkspaces, useCreateWorkspace, useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
@@ -74,14 +60,14 @@ export function SpacesPage() {
         tools={
           primaryWorkspace ? (
             <Button variant="secondary" data-cy="new-space-button" onClick={() => setShowCreateSpace(true)}>
-              <Layers size={16} /> New space
+              <Icon name="Layers" size={16} /> New space
             </Button>
           ) : undefined
         }
         primaryAction={
           primaryWorkspace ? (
             <Button data-cy="new-project-button" onClick={() => setShowCreateProject({})}>
-              <Plus size={16} /> New project
+              <Icon name="Plus" size={16} /> New project
             </Button>
           ) : undefined
         }
@@ -95,7 +81,7 @@ export function SpacesPage() {
           description="Create your first workspace — this is where projects and teams live."
           action={
             <Button onClick={() => setShowCreateWs(true)}>
-              <Plus size={16} /> Create workspace
+              <Icon name="Plus" size={16} /> Create workspace
             </Button>
           }
         />
@@ -127,10 +113,10 @@ export function SpacesPage() {
           action={
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setShowCreateSpace(true)}>
-                <Layers size={16} /> Create space
+                <Icon name="Layers" size={16} /> Create space
               </Button>
               <Button onClick={() => setShowCreateProject({})}>
-                <Plus size={16} /> Create project
+                <Icon name="Plus" size={16} /> Create project
               </Button>
             </div>
           }
@@ -221,9 +207,9 @@ function SpaceNode({
           aria-label={`${expanded ? 'Collapse' : 'Expand'} space ${space.name}`}
         >
           {expanded ? (
-            <ChevronDown size={16} className="text-slate-400 shrink-0" />
+            <Icon name="ChevronDown" size={16} className="text-slate-400 shrink-0" />
           ) : (
-            <ChevronRight size={16} className="text-slate-400 shrink-0" />
+            <Icon name="ChevronRight" size={16} className="text-slate-400 shrink-0" />
           )}
           <span
             className="h-3 w-3 rounded-full shrink-0"
@@ -242,7 +228,7 @@ function SpaceNode({
           aria-label={`Manage access for space ${space.name}`}
           title="Manage access"
         >
-          <Settings size={14} />
+          <Icon name="Settings" size={14} />
         </button>
       </div>
       <ManageAccessDialog
@@ -283,13 +269,13 @@ function SpaceNode({
               onClick={onCreateFolder}
               className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300"
             >
-              <FolderPlus size={14} /> Add folder
+              <Icon name="FolderPlus" size={14} /> Add folder
             </button>
             <button
               onClick={() => onCreateProject()}
               className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-300"
             >
-              <Plus size={14} /> Add project
+              <Icon name="Plus" size={14} /> Add project
             </button>
           </div>
         </div>
@@ -318,14 +304,14 @@ function FolderNode({
         className="flex w-full items-center gap-2 py-2 pl-6 sm:pl-10 pr-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
       >
         {expanded ? (
-          <ChevronDown size={14} className="text-slate-400 dark:text-slate-500" />
+          <Icon name="ChevronDown" size={14} className="text-slate-400 dark:text-slate-500" />
         ) : (
-          <ChevronRight size={14} className="text-slate-400 dark:text-slate-500" />
+          <Icon name="ChevronRight" size={14} className="text-slate-400 dark:text-slate-500" />
         )}
         {expanded ? (
-          <FolderOpen size={14} className="text-amber-500" />
+          <Icon name="FolderOpen" size={14} className="text-amber-500" />
         ) : (
-          <FolderClosed size={14} className="text-amber-500" />
+          <Icon name="FolderClosed" size={14} className="text-amber-500" />
         )}
         <span className="truncate text-sm font-medium text-slate-700 dark:text-slate-300">
           {folder.name}
@@ -349,7 +335,7 @@ function FolderNode({
             onClick={onCreateProject}
             className="flex items-center gap-1.5 py-1.5 pl-10 sm:pl-20 pr-4 text-xs font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-400"
           >
-            <Plus size={12} /> Add project
+            <Icon name="Plus" size={12} /> Add project
           </button>
         </div>
       )}
@@ -372,7 +358,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
     <div
       className={`group flex items-center gap-2 py-1.5 pr-4 hover:bg-slate-50 dark:hover:bg-slate-800/50 ${paddingLeft}`}
     >
-      <FileText size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
+      <Icon name="FileText" size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
       <span
         className="h-2.5 w-2.5 rounded-full shrink-0"
         style={{ background: p.color }}
@@ -393,28 +379,28 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
           className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="Board"
         >
-          <Trello size={13} />
+          <Icon name="Trello" size={13} />
         </Link>
         <Link
           to={`/list/${p.uuid}`}
           className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="List"
         >
-          <List size={13} />
+          <Icon name="List" size={13} />
         </Link>
         <Link
           to={`/gantt/${p.uuid}`}
           className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="Gantt"
         >
-          <BarChart3 size={13} />
+          <Icon name="BarChart3" size={13} />
         </Link>
         <Link
           to={`/calendar/${p.uuid}`}
           className="rounded p-1.5 sm:p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-slate-200"
           title="Calendar"
         >
-          <Calendar size={13} />
+          <Icon name="Calendar" size={13} />
         </Link>
         <button
           onClick={() =>
@@ -423,7 +409,7 @@ function ProjectRow({ project: p, indent }: { project: Project; indent: number }
           className="rounded p-1.5 sm:p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
           aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
         >
-          <Star size={13} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
+          <Icon name="Star" size={13} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
         </button>
       </div>
     </div>
@@ -467,7 +453,7 @@ function ProjectCard({
             className="rounded p-1 text-slate-400 hover:text-amber-500 dark:hover:text-amber-400"
             aria-label={fav ? 'Remove from favorites' : 'Add to favorites'}
           >
-            <Star size={14} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
+            <Icon name="Star" size={14} className={fav ? 'fill-amber-400 text-amber-400' : ''} />
           </button>
           <span
             className="h-3 w-3 rounded-full"
@@ -482,17 +468,17 @@ function ProjectCard({
       <div className="mt-3 flex gap-2">
         <Link to={`/board/${p.uuid}`}>
           <Button size="sm" variant="secondary">
-            <Trello size={14} /> Board
+            <Icon name="Trello" size={14} /> Board
           </Button>
         </Link>
         <Link to={`/list/${p.uuid}`}>
           <Button size="sm" variant="ghost">
-            <List size={14} /> List
+            <Icon name="List" size={14} /> List
           </Button>
         </Link>
         <Link to={`/gantt/${p.uuid}`}>
           <Button size="sm" variant="ghost">
-            <BarChart3 size={14} /> Gantt
+            <Icon name="BarChart3" size={14} /> Gantt
           </Button>
         </Link>
       </div>

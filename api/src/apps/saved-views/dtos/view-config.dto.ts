@@ -1,37 +1,42 @@
-import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsIn, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator';
+import {
+  BooleanField,
+  IsInField,
+  NestedField,
+  StringField,
+} from '@/common/decorators/field.decorators';
 
 export class ViewFiltersDto {
-  @IsString() @IsOptional() q?: string;
-  @IsString() @IsOptional() status?: string;
-  @IsString() @IsOptional() priority?: string;
-  @IsString() @IsOptional() type?: string;
-  @IsString() @IsOptional() phase?: string;
-  @IsString() @IsOptional() assignee?: string;
-  @IsBoolean() @IsOptional() meMode?: boolean;
+  @StringField({ optional: true, allowEmpty: true }) q?: string;
+  @StringField({ optional: true, allowEmpty: true }) status?: string;
+  @StringField({ optional: true, allowEmpty: true }) priority?: string;
+  @StringField({ optional: true, allowEmpty: true }) type?: string;
+  @StringField({ optional: true, allowEmpty: true }) phase?: string;
+  @StringField({ optional: true, allowEmpty: true }) assignee?: string;
+  @BooleanField({ optional: true }) meMode?: boolean;
 }
 
 export class ViewSortDto {
-  @IsString() field!: string;
-  @IsIn(['ASC', 'DESC']) order!: 'ASC' | 'DESC';
+  @StringField() field!: string;
+  @IsInField({ values: ['ASC', 'DESC'] as const }) order!: 'ASC' | 'DESC';
 }
 
 export class ViewConfigDto {
-  @ValidateNested() @Type(() => ViewFiltersDto) @IsObject()
+  @NestedField({ type: () => ViewFiltersDto })
   filters!: ViewFiltersDto;
 
-  @ValidateNested() @Type(() => ViewSortDto) @IsObject()
+  @NestedField({ type: () => ViewSortDto })
   sort!: ViewSortDto;
 
-  @IsString()
-  @IsIn(['', 'overallStatus', 'priority', 'type', 'assignee'])
+  @IsInField({
+    values: ['', 'overallStatus', 'priority', 'type', 'assignee'] as const,
+  })
   groupBy!: '' | 'overallStatus' | 'priority' | 'type' | 'assignee';
 
-  @IsArray() @IsString({ each: true }) @IsOptional()
+  @StringField({ optional: true, each: true, allowEmpty: true })
   columns?: string[];
 
-  @IsString() @IsOptional() boardGroupKey?: string;
-  @IsString() @IsOptional() calendarDateField?: string;
+  @StringField({ optional: true, allowEmpty: true }) boardGroupKey?: string;
+  @StringField({ optional: true, allowEmpty: true }) calendarDateField?: string;
 }
 
 export const EMPTY_CONFIG: ViewConfigDto = {

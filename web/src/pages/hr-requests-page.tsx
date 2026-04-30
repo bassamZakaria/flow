@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plane, Plus } from 'lucide-react';
+import { Plane } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { Card, Button, Select, Textarea, Skeleton, EmptyState, Dialog } from '@/ui/primitives';
 import { VacationRequestForm } from '@/ui/composites/hr/vacation-request-form';
@@ -96,7 +97,7 @@ export function HrRequestsPage() {
         subtitle="Request, track, and manage vacations."
         primaryAction={
           <Button onClick={() => setCreateOpen(true)}>
-            <Plus size={16} aria-hidden="true" /> New request
+            <Icon name="Plus" size={16} /> New request
           </Button>
         }
       />
@@ -141,7 +142,7 @@ export function HrRequestsPage() {
           action={
             tab === 'mine' ? (
               <Button onClick={() => setCreateOpen(true)}>
-                <Plus size={14} /> New request
+                <Icon name="Plus" size={14} /> New request
               </Button>
             ) : undefined
           }

@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 
 interface SideSheetProps {
   open: boolean;
@@ -147,7 +147,7 @@ export function SideSheet({
               aria-label="Close panel (Esc)"
               className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
-              <X size={16} />
+              <Icon name="X" size={16} />
             </button>
           </div>
         </div>

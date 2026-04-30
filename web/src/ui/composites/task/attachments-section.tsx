@@ -1,5 +1,6 @@
 import { useRef, useState, DragEvent, ChangeEvent } from 'react';
-import { Paperclip, Trash2, Upload } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { TaskAttachment } from '@/core/types/domain';
 import {
   useAttachments,
@@ -124,7 +125,7 @@ export function AttachmentsSection({ taskUuid }: Props) {
             : 'border-slate-200 bg-slate-50 dark:border-slate-600 dark:bg-slate-700/30'
         }`}
       >
-        <Upload size={14} className="shrink-0 text-slate-400" />
+        <Icon name="Upload" size={14} className="shrink-0 text-slate-400" />
         <span className="truncate text-slate-500 dark:text-slate-400">
           Drop a file here, or
         </span>
@@ -202,7 +203,7 @@ function AttachmentRow({
       data-cy="attachment-row"
       className="group flex items-center gap-2 py-2 text-sm"
     >
-      <Paperclip size={14} className="shrink-0 text-slate-400" />
+      <Icon name="Paperclip" size={14} className="shrink-0 text-slate-400" />
       <a
         href={buildDownloadHref(attachment.fileUrl)}
         target="_blank"
@@ -224,7 +225,7 @@ function AttachmentRow({
         data-cy="attachment-delete"
         className="shrink-0 rounded p-1 text-slate-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
       >
-        <Trash2 size={12} />
+        <Icon name="Trash2" size={12} />
       </button>
     </li>
   );

@@ -2,22 +2,30 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptions } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
+  IsBooleanString,
   IsDate,
   IsEmail,
   IsEnum,
+  IsIn,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUrl,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 import { sanitizeHtml, stripControlChars } from './sanitize';
@@ -233,14 +241,46 @@ export function UUIDField(
   return applyDecorators(...decorators);
 }
 
+interface EmailFieldOptions extends CommonOptions {
+  arrayMinSize?: number;
+  arrayMaxSize?: number;
+}
+
 export function EmailField(
+  options: BaseApiOptions & EmailFieldOptions = {},
+): PropertyDecorator {
+  const { each, optional, swagger, arrayMinSize, arrayMaxSize } = options;
+  const decorators: PropertyDecorator[] = [IsEmail({}, { each })];
+  if (each) {
+    decorators.push(IsArray());
+    decorators.push(Type(() => String));
+  }
+  if (typeof arrayMinSize === 'number') decorators.push(ArrayMinSize(arrayMinSize));
+  if (typeof arrayMaxSize === 'number') decorators.push(ArrayMaxSize(arrayMaxSize));
+  if (optional) decorators.push(IsOptional({ each }));
+  if (swagger !== false) {
+    decorators.push(
+      ApiProperty({
+        type: each ? 'array' : String,
+        items: each ? { type: 'string', format: 'email' } : undefined,
+        format: each ? undefined : 'email',
+        required: required(options),
+        ...options,
+      }),
+    );
+  }
+  return applyDecorators(...decorators);
+}
+
+/** Query-param boolean field: validates a string is "true" or "false". */
+export function BooleanStringField(
   options: BaseApiOptions & CommonOptions = {},
 ): PropertyDecorator {
-  const decorators: PropertyDecorator[] = [IsEmail()];
+  const decorators: PropertyDecorator[] = [IsBooleanString()];
   if (options.optional) decorators.push(IsOptional());
   if (options.swagger !== false) {
     decorators.push(
-      ApiProperty({ type: String, format: 'email', required: required(options), ...options }),
+      ApiProperty({ type: String, enum: ['true', 'false'], required: required(options), ...options }),
     );
   }
   return applyDecorators(...decorators);
@@ -254,6 +294,119 @@ export function DateField(
   if (options.swagger !== false) {
     decorators.push(
       ApiProperty({ type: String, format: 'date-time', required: required(options), ...options }),
+    );
+  }
+  return applyDecorators(...decorators);
+}
+
+interface IsoDateFieldOptions extends CommonOptions {}
+
+/** ISO-8601 date-string field (kept as string, not parsed to Date). */
+export function IsoDateField(
+  options: BaseApiOptions & IsoDateFieldOptions = {},
+): PropertyDecorator {
+  const decorators: PropertyDecorator[] = [IsISO8601()];
+  if (options.optional) decorators.push(IsOptional());
+  if (options.swagger !== false) {
+    decorators.push(
+      ApiProperty({ type: String, format: 'date', required: required(options), ...options }),
+    );
+  }
+  return applyDecorators(...decorators);
+}
+
+interface RegexFieldOptions extends CommonOptions {
+  pattern: RegExp;
+  maxLength?: number;
+  minLength?: number;
+}
+
+/** String field that must match `pattern`. Use for slug-like or formatted strings. */
+export function RegexField(
+  options: Omit<BaseApiOptions, 'pattern'> & RegexFieldOptions,
+): PropertyDecorator {
+  const { pattern, optional, swagger, minLength, maxLength, ...rest } = options;
+  const decorators: PropertyDecorator[] = [IsString(), Matches(pattern)];
+  if (optional) decorators.push(IsOptional());
+  if (minLength) decorators.push(MinLength(minLength));
+  if (maxLength) decorators.push(MaxLength(maxLength));
+  if (swagger !== false) {
+    decorators.push(
+      ApiProperty({
+        ...rest,
+        type: String,
+        required: required(options),
+        pattern: pattern.source,
+      }),
+    );
+  }
+  return applyDecorators(...decorators);
+}
+
+interface IsInFieldOptions<T extends string | number> extends CommonOptions {
+  values: readonly T[];
+}
+
+/** Field constrained to a fixed set of literal values (string or number). */
+export function IsInField<T extends string | number>(
+  options: BaseApiOptions & IsInFieldOptions<T>,
+): PropertyDecorator {
+  const { values, optional, swagger } = options;
+  const decorators: PropertyDecorator[] = [IsIn(values as readonly unknown[])];
+  if (optional) decorators.push(IsOptional());
+  if (swagger !== false) {
+    decorators.push(
+      ApiProperty({ enum: values as unknown as readonly string[], required: required(options), ...options }),
+    );
+  }
+  return applyDecorators(...decorators);
+}
+
+interface NestedFieldOptions extends CommonOptions {
+  type: () => unknown;
+  isArray?: boolean;
+  arrayMinSize?: number;
+  arrayMaxSize?: number;
+}
+
+/** Nested DTO field (or array of nested DTOs). Validates with ValidateNested + transforms via class-transformer. */
+export function NestedField(
+  options: BaseApiOptions & NestedFieldOptions,
+): PropertyDecorator {
+  const { type, optional, swagger, isArray, arrayMinSize, arrayMaxSize } = options;
+  const decorators: PropertyDecorator[] = [
+    Type(type as () => never),
+    ValidateNested({ each: !!isArray }),
+  ];
+  if (isArray) decorators.push(IsArray());
+  if (typeof arrayMinSize === 'number') decorators.push(ArrayMinSize(arrayMinSize));
+  if (typeof arrayMaxSize === 'number') decorators.push(ArrayMaxSize(arrayMaxSize));
+  if (optional) decorators.push(IsOptional({ each: !!isArray }));
+  if (swagger !== false) {
+    decorators.push(
+      ApiProperty({
+        isArray,
+        required: required(options),
+        ...options,
+        type: type as () => unknown,
+      }),
+    );
+  }
+  return applyDecorators(...decorators);
+}
+
+interface ObjectFieldOptions extends CommonOptions {}
+
+/** Plain JSON object field (no schema validation beyond "is an object"). */
+export function ObjectField(
+  options: BaseApiOptions & ObjectFieldOptions = {},
+): PropertyDecorator {
+  const decorators: PropertyDecorator[] = [IsObject()];
+  if (options.optional) decorators.push(IsOptional());
+  if (options.swagger !== false) {
+    const { optional: _o, swagger: _s, each: _e, ...rest } = options;
+    decorators.push(
+      ApiProperty({ ...rest, type: Object, required: required(options) }),
     );
   }
   return applyDecorators(...decorators);

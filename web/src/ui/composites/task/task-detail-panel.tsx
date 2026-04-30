@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Activity, ArrowRight, Calendar, CalendarClock, CheckCircle2, Circle, Clock, ExternalLink, Eye, Flag, GitPullRequest, Hourglass, Layers, MessageSquare, PanelRight, Play, Plus, Rows, Square, Trash2, Users, X } from 'lucide-react';
+import { Eye, GitPullRequest, Layers } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
 import { WorkflowStepBehavior } from '@/core/types/workflow';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
@@ -324,7 +325,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 data-cy="task-external-link"
                 className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:ring-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
-                <ExternalLink className="h-3 w-3" />
+                <Icon name="ExternalLink" className="h-3 w-3" />
                 {task.externalSource === 'clickup' ? 'ClickUp' : 'External'}
               </a>
             );
@@ -427,7 +428,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           {/* Dates — two columns */}
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
-              <FieldLabel icon={<Calendar size={12} />}>Start date</FieldLabel>
+              <FieldLabel icon={<Icon name="Calendar" size={12} />}>Start date</FieldLabel>
               <FieldRow>
                 <DateField
                   value={task.startDate}
@@ -439,7 +440,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               </FieldRow>
             </div>
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
-              <FieldLabel icon={<CalendarClock size={12} className={dueDateIconColor(task.dueDate)} />}>
+              <FieldLabel icon={<Icon name="CalendarClock" size={12} className={dueDateIconColor(task.dueDate)} />}>
                 Due date
               </FieldLabel>
               <FieldRow>
@@ -464,7 +465,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
               <FieldLabel
-                icon={<Hourglass size={12} />}
+                icon={<Icon name="Hourglass" size={12} />}
                 title="Sum of non-pending lifecycle step estimates"
               >
                 Estimate
@@ -476,7 +477,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               </FieldRow>
             </div>
             <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
-              <FieldLabel icon={<Clock size={12} className={loggedMinutes > 0 ? 'text-blue-500' : undefined} />}>
+              <FieldLabel icon={<Icon name="Clock" size={12} className={loggedMinutes > 0 ? 'text-blue-500' : undefined} />}>
                 Tracked
               </FieldLabel>
               <FieldRow>
@@ -498,7 +499,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
 
           {/* Assignees — union of non-pending lifecycle step assignees */}
           <div className="grid grid-cols-[90px_1fr] items-center gap-x-2">
-            <FieldLabel icon={<Users size={12} />}>Assignees</FieldLabel>
+            <FieldLabel icon={<Icon name="Users" size={12} />}>Assignees</FieldLabel>
             <FieldRow>
               {(() => {
                 const list = task.assignees ?? (task.assignee ? [task.assignee] : []);
@@ -572,8 +573,8 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
         <div>
           <div className="flex gap-1 border-b border-slate-200 dark:border-slate-700">
             {([
-              { key: 'comments' as const, label: 'Comments', icon: <MessageSquare size={14} /> },
-              { key: 'activity' as const, label: 'Activity', icon: <Activity size={14} /> },
+              { key: 'comments' as const, label: 'Comments', icon: <Icon name="MessageSquare" size={14} /> },
+              { key: 'activity' as const, label: 'Activity', icon: <Icon name="Activity" size={14} /> },
             ]).map((tab) => (
               <button
                 key={tab.key}
@@ -661,10 +662,10 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
       } ${isSkipped ? 'opacity-40' : ''}`}
     >
       <div className="w-5 shrink-0 text-center">
-        {isDone && <CheckCircle2 size={16} className="text-green-500" />}
-        {isActive && <Circle size={16} className="text-brand-500 fill-brand-500" />}
-        {isSkipped && <X size={16} className="text-slate-400" />}
-        {step.status === LifecycleStepStatus.Todo && <Circle size={16} className="text-slate-300 dark:text-slate-600" />}
+        {isDone && <Icon name="CheckCircle2" size={16} className="text-green-500" />}
+        {isActive && <Icon name="Circle" size={16} className="text-brand-500 fill-brand-500" />}
+        {isSkipped && <Icon name="X" size={16} className="text-slate-400" />}
+        {step.status === LifecycleStepStatus.Todo && <Icon name="Circle" size={16} className="text-slate-300 dark:text-slate-600" />}
       </div>
 
       <div className="flex-1 min-w-0">
@@ -704,7 +705,7 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
             className="shrink-0 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
             title="Click to set estimate — e.g. 5m, 5h, 5h30m, 1d 2h"
           >
-            <Hourglass size={10} className="mr-0.5 inline" />
+            <Icon name="Hourglass" size={10} className="mr-0.5 inline" />
             {step.estimatedMinutes ? formatDuration(step.estimatedMinutes) : 'Est.'}
           </button>
         )
@@ -712,7 +713,7 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
 
       {step.timeSpentMinutes > 0 && (
         <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400" title="Time spent">
-          <Clock size={10} className="mr-0.5 inline" />{formatDuration(step.timeSpentMinutes)}
+          <Icon name="Clock" size={10} className="mr-0.5 inline" />{formatDuration(step.timeSpentMinutes)}
         </span>
       )}
 
@@ -761,9 +762,9 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
 
   const statusIcon = (status: string) => {
     switch (status) {
-      case 'MERGED': return <CheckCircle2 size={14} className="text-purple-500" />;
-      case 'CLOSED': return <X size={14} className="text-red-500" />;
-      default: return <GitPullRequest size={14} className="text-green-500" />;
+      case 'MERGED': return <Icon name="CheckCircle2" size={14} className="text-purple-500" />;
+      case 'CLOSED': return <Icon name="X" size={14} className="text-red-500" />;
+      default: return <Icon name="GitPullRequest" size={14} className="text-green-500" />;
     }
   };
 
@@ -774,7 +775,7 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
       count={prList.length}
       action={
         <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
-          <Plus size={14} /> Link
+          <Icon name="Plus" size={14} /> Link
         </Button>
       }
     >
@@ -818,7 +819,7 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
                 onClick={() => removePr.mutate(pr.uuid)}
                 className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
               >
-                <Trash2 size={12} />
+                <Icon name="Trash2" size={12} />
               </button>
             </li>
           ))}
@@ -876,7 +877,7 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
             </span>
           )}
           <Button size="sm" variant="ghost" onClick={() => setShowAdd(!showAdd)}>
-            <Plus size={14} /> Add
+            <Icon name="Plus" size={14} /> Add
           </Button>
         </div>
       }
@@ -921,9 +922,9 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
               className="flex items-center gap-3 py-2"
             >
               {sub.overallStatus === 'DONE' ? (
-                <CheckCircle2 size={16} className="shrink-0 text-green-500" />
+                <Icon name="CheckCircle2" size={16} className="shrink-0 text-green-500" />
               ) : (
-                <Circle size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
+                <Icon name="Circle" size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
               )}
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -988,7 +989,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
               className="ml-0.5 rounded-full p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-500 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-slate-600 dark:hover:text-red-400"
               aria-label={`Remove watcher ${u.firstName}`}
             >
-              <X size={12} />
+              <Icon name="X" size={12} />
             </button>
           </span>
         ))}
@@ -1090,7 +1091,7 @@ function LayoutToggle({
       onClick={() => onChange(next)}
       className="shrink-0 rounded-md border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
     >
-      {layout === 'split' ? <Rows size={14} /> : <PanelRight size={14} />}
+      {layout === 'split' ? <Icon name="Rows" size={14} /> : <Icon name="PanelRight" size={14} />}
     </button>
   );
 }

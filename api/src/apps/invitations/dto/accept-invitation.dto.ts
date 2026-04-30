@@ -1,7 +1,6 @@
-import { IsString, MinLength } from 'class-validator';
+import { StringField } from '@/common/decorators/field.decorators';
 
 export class AcceptInvitationDto {
-  @IsString()
-  @MinLength(10)
+  @StringField({ minLength: 10 })
   token!: string;
 }

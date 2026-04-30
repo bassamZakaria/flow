@@ -32,11 +32,15 @@ core/   ────────────────────────
 - **`web/src/ui/tokens.ts`** — single source of truth for color/spacing/radius/typography tokens. Components reference tokens, never raw Tailwind palette colors (`text-slate-500` is OK; `text-[#94a3b8]` is not).
 - **`web/src/ui/atoms/`** — irreducible building blocks: `Icon`, `Text`, `Stack`, `Inline`, `Surface`, `VisuallyHidden`. Pure JSX + className. No state, no callbacks beyond DOM events.
 - **`web/src/ui/primitives/`** — composed UI atoms: `Button`, `Input`, `Select`, `Textarea`, `Checkbox`, `Card`, `Dialog`, `SideSheet`, `Badge`, `Chip`, `Menu`, `MenuItem`, `Tooltip`, `Spinner`, `Skeleton`, `Avatar`, `EmptyState`. Only depend on `atoms/` and `tokens.ts`. No business logic, no API calls, no React Query.
-- **`web/src/ui/composites/`** (formerly `ui/components/`) — feature-shaped views: `KanbanColumn`, `TaskCard`, `Sidebar`, `FilterBar`. Compose primitives + atoms; receive data via props.
+- **`web/src/ui/composites/`** (formerly `ui/components/`) — feature-shaped views: `KanbanColumn`, `TaskCard`, `FilterBar`. Compose primitives + atoms; receive data via props.
+- **`web/src/ui/layouts/`** — application chrome: `AppShell`, `Sidebar`, `PageHeader`, `WorkspaceSwitcher`, `MobileBottomNav`, `HealthBadge`, `FeatureRoute`. Same dependency rules as `composites/` (atoms + primitives + `core/` hooks where the widget is shell-scoped — see "shell widget exception" below).
+- **`web/src/ui/members/`, `web/src/ui/settings/`** — domain-specific views that don't fit `composites/` because they are glue between `core/` hooks and a single page. Treat them as `composites/` for layering purposes.
 - **`web/src/core/`** — business logic, API clients, hooks, types, utils. **Never imports from `ui/`.**
 - **`web/src/pages/`** — glue layer; imports from both `core/` and `ui/`, wires them together.
 
-**The swap rule:** to change the visual theme or replace the underlying component library, only `ui/atoms/`, `ui/primitives/`, `ui/tokens.ts`, and `tailwind.config.ts` change. `core/`, `pages/`, and `ui/composites/` stay untouched. PRs that violate this layering are rejected.
+**The swap rule:** to change the visual theme or replace the underlying component library, only `ui/atoms/`, `ui/primitives/`, `ui/tokens.ts`, and `tailwind.config.ts` change. `core/`, `pages/`, `ui/composites/`, and `ui/layouts/` stay untouched. PRs that violate this layering are rejected.
+
+**Shell-widget exception:** a small set of self-contained widgets that have no single owning page may call `core/hooks/` directly. These are: `HeaderTimer`, `HealthBadge`, `NotificationInbox`, dashboard widgets (`MyTasks`, `RecentActivity`, `TimeSummary`), `MigrationPreviewDialog`, and the task `TaskDetailPanel` shell. Composites OUTSIDE this allowlist must remain pure and receive data via props.
 
 ### Frontend layout rules
 - Every element must fit without overflow or text wrapping on 1280px+ screens. Mentally test: "would this break on a 13-inch MacBook?"

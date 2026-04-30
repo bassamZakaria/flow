@@ -1,5 +1,5 @@
 import { useCallback, useState, ReactNode } from 'react';
-import { CheckCircle2, AlertTriangle, Info, X, XCircle } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import clsx from 'clsx';
 import {
   ToastContext,
@@ -55,11 +55,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const icons: Record<ToastType, typeof CheckCircle2> = {
-  success: CheckCircle2,
-  error: XCircle,
-  warning: AlertTriangle,
-  info: Info,
+const icons: Record<ToastType, IconName> = {
+  success: 'CheckCircle2',
+  error: 'XCircle',
+  warning: 'AlertTriangle',
+  info: 'Info',
 };
 
 const tones: Record<ToastType, string> = {
@@ -70,7 +70,7 @@ const tones: Record<ToastType, string> = {
 };
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
-  const Icon = icons[toast.type];
+  const iconName = icons[toast.type];
   return (
     <div
       className={clsx(
@@ -80,7 +80,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
       )}
       role="alert"
     >
-      <Icon size={18} className="shrink-0" />
+      <Icon name={iconName} size={18} className="shrink-0" />
       <span className="flex-1 text-sm font-medium">{toast.message}</span>
       {toast.action && (
         <button
@@ -91,7 +91,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
         </button>
       )}
       <button onClick={onDismiss} className="shrink-0 rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/5" aria-label="Dismiss">
-        <X size={14} />
+        <Icon name="X" size={14} />
       </button>
     </div>
   );

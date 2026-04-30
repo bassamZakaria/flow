@@ -1,33 +1,19 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { EnumField, NumberField, StringField } from '@/common/decorators/field.decorators';
 import { SortDirection } from '../enums/sort-direction.enum';
 
 export class PaginationDto {
-  @ApiPropertyOptional({ default: 1, minimum: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @IsOptional()
+  @NumberField({ optional: true, int: true, min: 1, default: 1 })
   page: number = 1;
 
-  @ApiPropertyOptional({ default: 25, minimum: 1, maximum: 100 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  @IsOptional()
+  @NumberField({ optional: true, int: true, min: 1, max: 100, default: 25 })
   pageSize: number = 25;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
+  @StringField({ optional: true, allowEmpty: true })
   sort?: string;
 
-  @ApiPropertyOptional({ enum: SortDirection })
-  @IsOptional()
   @Transform(({ value }) => typeof value === 'string' ? value.toUpperCase() : value)
-  @IsEnum(SortDirection)
+  @EnumField(() => SortDirection, { optional: true })
   order?: SortDirection;
 
   get skip(): number {

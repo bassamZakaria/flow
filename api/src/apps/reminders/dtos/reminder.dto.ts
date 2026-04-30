@@ -1,8 +1,11 @@
-import { IsBooleanString, IsISO8601, IsOptional } from 'class-validator';
-import { StringField } from '@/common/decorators/field.decorators';
+import {
+  BooleanStringField,
+  IsoDateField,
+  StringField,
+} from '@/common/decorators/field.decorators';
 
 export class CreateReminderDto {
-  @IsISO8601()
+  @IsoDateField()
   triggerAt!: string;
 
   @StringField({ optional: true, maxLength: 500 })
@@ -10,7 +13,6 @@ export class CreateReminderDto {
 }
 
 export class ListRemindersDto {
-  @IsOptional()
-  @IsBooleanString()
+  @BooleanStringField({ optional: true })
   upcoming?: string;
 }

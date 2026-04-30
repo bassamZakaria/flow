@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { BarChart3, Calendar, Dot, List, Lock, Star, Trello } from 'lucide-react';
+import { BarChart3, Calendar, List, Trello } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import clsx from 'clsx';
 import type { SavedView, ViewType } from '@/core/types/view';
 
@@ -19,7 +20,7 @@ interface Props {
 }
 
 export function ViewTab({ view, isActive, isDirty, href, actionsMenu }: Props) {
-  const Icon = ICONS[view.viewType];
+  const ViewIcon = ICONS[view.viewType];
   const classes = clsx(
     'group inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors shrink-0',
     isActive
@@ -30,11 +31,11 @@ export function ViewTab({ view, isActive, isDirty, href, actionsMenu }: Props) {
   return (
     <div className={classes} role="tab" aria-selected={isActive}>
       <Link to={href} className="inline-flex items-center gap-1.5" tabIndex={isActive ? -1 : 0}>
-        <Icon size={13} />
+        <ViewIcon size={13} />
         <span className="max-w-[140px] truncate">{view.name}</span>
-        {view.visibility === 'private' && <Lock size={10} className="text-slate-400" />}
-        {view.isDefault && <Star size={10} className="text-amber-500" />}
-        {isDirty && isActive && <Dot size={20} className="-mx-1 text-brand-600 dark:text-brand-400" />}
+        {view.visibility === 'private' && <Icon name="Lock" size={10} className="text-slate-400" />}
+        {view.isDefault && <Icon name="Star" size={10} className="text-amber-500" />}
+        {isDirty && isActive && <Icon name="Dot" size={20} className="-mx-1 text-brand-600 dark:text-brand-400" />}
       </Link>
       {actionsMenu}
     </div>

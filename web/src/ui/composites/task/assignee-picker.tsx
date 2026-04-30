@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Plus, Search, X } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import type { User } from '@/core/types/domain';
 import { Avatar } from '@/ui/primitives';
 
@@ -88,7 +88,7 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
           >
             <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
             <span className="absolute -right-0.5 -top-0.5 hidden h-3 w-3 items-center justify-center rounded-full bg-red-500 text-white group-hover:flex">
-              <X size={8} strokeWidth={3} />
+              <Icon name="X" size={8} strokeWidth={3} />
             </span>
           </button>
         ))}
@@ -101,7 +101,7 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
         onClick={() => setOpen((v) => !v)}
         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 transition-colors hover:border-brand-500 hover:bg-brand-50 hover:text-brand-500 dark:border-slate-600 dark:hover:border-brand-400 dark:hover:bg-brand-900/20 dark:hover:text-brand-400"
       >
-        <Plus size={12} strokeWidth={2.5} />
+        <Icon name="Plus" size={12} strokeWidth={2.5} />
       </button>
 
       {open && (
@@ -112,7 +112,7 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
           className="absolute left-0 top-8 z-30 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800"
         >
           <div className="flex items-center gap-2 border-b border-slate-200 px-2.5 py-2 dark:border-slate-700">
-            <Search size={14} className="text-slate-400" />
+            <Icon name="Search" size={14} className="text-slate-400" />
             <input
               ref={inputRef}
               data-cy="assignee-search"
@@ -155,7 +155,7 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
                       </div>
                     </div>
                     {selected && (
-                      <Check size={14} className="shrink-0 text-brand-500" aria-hidden />
+                      <Icon name="Check" size={14} className="shrink-0 text-brand-500" />
                     )}
                   </button>
                 </li>

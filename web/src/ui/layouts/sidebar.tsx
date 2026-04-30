@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, CalendarDays, ChevronDown, ChevronRight, Clock, Download, FileText, FolderClosed, FolderOpen, Globe, Inbox, Layers, LayoutDashboard, Plane, ScrollText, Search, Shield, Star, Trash2, Users, Users2, Workflow, X } from 'lucide-react';
+import { CalendarClock, CalendarDays, Clock, Download, Globe, Inbox, Layers, LayoutDashboard, Plane, ScrollText, Search, Shield, Star, Trash2, Users, Users2, Workflow } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
@@ -119,7 +120,7 @@ export function Sidebar() {
         {hierarchyData && hierarchyData.spaces.length > 0 && (
           <div data-cy="sidebar-spaces" className="mb-5">
             <h3 id="sidebar-heading-spaces" className={SECTION_LABEL}>
-              <Layers size={10} aria-hidden="true" />
+              <Icon name="Layers" size={10} />
               Spaces
             </h3>
             <ul className="space-y-0.5" role="list" aria-labelledby="sidebar-heading-spaces">
@@ -131,7 +132,7 @@ export function Sidebar() {
         )}
 
         <ul className="space-y-0.5" role="list">
-          {visibleNav.map(({ to, label, icon: Icon }) => {
+          {visibleNav.map(({ to, label, icon: NavIcon }) => {
             const active = location.pathname.startsWith(to);
             return (
               <li key={to}>
@@ -141,7 +142,7 @@ export function Sidebar() {
                   aria-current={active ? 'page' : undefined}
                   className={clsx(NAV_LINK_BASE, active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE)}
                 >
-                  <Icon size={15} aria-hidden="true" className="shrink-0" />
+                  <NavIcon size={15} aria-hidden="true" className="shrink-0" />
                   <span className="truncate">{label}</span>
                 </Link>
               </li>
@@ -152,11 +153,11 @@ export function Sidebar() {
         {visibleHrNav.length > 0 && (
           <div className="mt-5">
             <div className={SECTION_LABEL}>
-              <Plane size={10} aria-hidden="true" />
+              <Icon name="Plane" size={10} />
               HR
             </div>
             <ul className="space-y-0.5" role="list">
-              {visibleHrNav.map(({ to, label, icon: Icon }) => {
+              {visibleHrNav.map(({ to, label, icon: NavIcon }) => {
                 const active = location.pathname.startsWith(to);
                 return (
                   <li key={to}>
@@ -166,7 +167,7 @@ export function Sidebar() {
                       aria-current={active ? 'page' : undefined}
                       className={clsx(NAV_LINK_BASE, active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE)}
                     >
-                      <Icon size={15} aria-hidden="true" className="shrink-0" />
+                      <NavIcon size={15} aria-hidden="true" className="shrink-0" />
                       <span className="truncate">{label}</span>
                     </Link>
                   </li>
@@ -179,7 +180,7 @@ export function Sidebar() {
         {favorites.length > 0 && (
           <div className="mt-5">
             <h3 id="sidebar-heading-favorites" className={SECTION_LABEL}>
-              <Star size={10} aria-hidden="true" />
+              <Icon name="Star" size={10} />
               Favorites
             </h3>
             <KeyNavList ariaLabelledBy="sidebar-heading-favorites" data-cy="sidebar-favorites">
@@ -194,7 +195,7 @@ export function Sidebar() {
                         data-keynav-item
                         className={clsx('flex-1 truncate', SUB_LINK_BASE, active ? SUB_LINK_ACTIVE : SUB_LINK_IDLE)}
                       >
-                        <Star size={11} className="shrink-0 fill-amber-400 text-amber-400" aria-hidden="true" />
+                        <Icon name="Star" size={11} className="shrink-0 fill-amber-400 text-amber-400" />
                         <span className="truncate">{fav.label}</span>
                       </Link>
                       <button
@@ -204,7 +205,7 @@ export function Sidebar() {
                         aria-label={`Remove ${fav.label} from favorites`}
                         title={`Remove ${fav.label} from favorites`}
                       >
-                        <X size={11} />
+                        <Icon name="X" size={11} />
                       </button>
                     </div>
                   </li>
@@ -217,7 +218,7 @@ export function Sidebar() {
         {recents.length > 0 && (
           <div className="mt-5">
             <h3 id="sidebar-heading-recents" className={SECTION_LABEL}>
-              <Clock size={10} aria-hidden="true" />
+              <Icon name="Clock" size={10} />
               Recent
             </h3>
             <KeyNavList ariaLabelledBy="sidebar-heading-recents" data-cy="sidebar-recents">
@@ -317,7 +318,7 @@ function SidebarSpaceItem({
         className={clsx(SUB_LINK_BASE, 'w-full font-medium', SUB_LINK_IDLE)}
         aria-expanded={expanded}
       >
-        {expanded ? <ChevronDown size={11} aria-hidden="true" /> : <ChevronRight size={11} aria-hidden="true" />}
+        {expanded ? <Icon name="ChevronDown" size={11} /> : <Icon name="ChevronRight" size={11} />}
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: space.color }} aria-hidden />
         <span className="truncate">{space.name}</span>
         <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">{totalProjects}</span>
@@ -365,11 +366,11 @@ function SidebarFolderItem({
         className={clsx(SUB_LINK_BASE, 'w-full', SUB_LINK_IDLE)}
         aria-label={`${expanded ? 'Collapse' : 'Expand'} folder ${folder.name}`}
       >
-        {expanded ? <ChevronDown size={10} aria-hidden="true" /> : <ChevronRight size={10} aria-hidden="true" />}
+        {expanded ? <Icon name="ChevronDown" size={10} /> : <Icon name="ChevronRight" size={10} />}
         {expanded ? (
-          <FolderOpen size={11} className="shrink-0 text-amber-400" aria-hidden="true" />
+          <Icon name="FolderOpen" size={11} className="shrink-0 text-amber-400" />
         ) : (
-          <FolderClosed size={11} className="shrink-0 text-amber-400" aria-hidden="true" />
+          <Icon name="FolderClosed" size={11} className="shrink-0 text-amber-400" />
         )}
         <span className="truncate">{folder.name}</span>
         <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">{folder.projects.length}</span>
@@ -421,7 +422,7 @@ function SidebarProjectItem({
         )}
         aria-label={`Open project ${project.name}`}
       >
-        <FileText size={11} className="shrink-0" aria-hidden="true" />
+        <Icon name="FileText" size={11} className="shrink-0" />
         <span className="truncate">{project.name}</span>
       </Link>
     </li>

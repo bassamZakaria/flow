@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CheckSquare, Plus, X } from 'lucide-react';
+import { CheckSquare } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { TaskChecklist } from '@/core/types/domain';
 import {
   useChecklists,
@@ -38,7 +39,7 @@ export function ChecklistSection({ taskUuid }: Props) {
       count={checklists.length}
       action={
         <Button size="sm" variant="ghost" onClick={() => setShowNewCl((v) => !v)}>
-          <Plus size={14} /> Add checklist
+          <Icon name="Plus" size={14} /> Add checklist
         </Button>
       }
       isEmpty={checklists.length === 0 && !showNewCl}
@@ -124,7 +125,7 @@ function ChecklistCard({ checklist }: { checklist: TaskChecklist }) {
               className="rounded p-0.5 text-slate-300 opacity-0 transition-opacity hover:text-red-500 group-hover:opacity-100 dark:text-slate-600 dark:hover:text-red-400"
               aria-label={`Remove ${item.name}`}
             >
-              <X size={14} />
+              <Icon name="X" size={14} />
             </button>
           </div>
         ))}
@@ -147,7 +148,7 @@ function ChecklistCard({ checklist }: { checklist: TaskChecklist }) {
           onClick={() => setShowAdd(true)}
           className="mt-1.5 flex items-center gap-1 rounded px-1 py-1 text-xs text-slate-400 hover:text-brand-500 dark:text-slate-500 dark:hover:text-brand-400"
         >
-          <Plus size={12} /> Add item
+          <Icon name="Plus" size={12} /> Add item
         </button>
       )}
     </div>
