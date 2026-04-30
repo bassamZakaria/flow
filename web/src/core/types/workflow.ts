@@ -99,4 +99,6 @@ export interface MigrationPreview {
   renamed: Array<{ from: WorkflowStep; to: WorkflowStep }>;
   kept: Array<{ from: WorkflowStep; to: WorkflowStep }>;
   currentMappable: boolean;
+  targetSteps: WorkflowStep[];
+  removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
 }

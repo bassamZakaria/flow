@@ -26,7 +26,7 @@ export function ProjectMigrationBanner({ projectUuid }: Props) {
   const [open, setOpen] = useState(false);
 
   if (!assignment || !isMismatched) return null;
-  const taskCount = preview.data?.tasks?.length ?? 0;
+  const taskCount = preview.data?.length ?? 0;
   if (taskCount === 0 && !preview.isLoading) return null;
 
   return (

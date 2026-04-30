@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { IsObject, IsOptional } from 'class-validator';
 import { WorkflowMigrationService } from './workflow-migration.service';
 import { resolveWorkspaceIdOrDevFallback } from './dev-workspace-fallback';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
@@ -11,6 +12,7 @@ import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorat
 
 class MigrateTaskDto {
   @UUIDField() targetVersionUuid!: string;
+  @IsOptional() @IsObject() stepMapping?: Record<string, string>;
 }
 
 class MigrationPreviewQuery {
@@ -20,6 +22,7 @@ class MigrationPreviewQuery {
 export class MigrateProjectTasksDto {
   @UUIDField() targetVersionUuid!: string;
   @UUIDField({ each: true }) taskUuids!: string[];
+  @IsOptional() @IsObject() stepMapping?: Record<string, string>;
 }
 
 @ApiTags('workflow-migration')
@@ -49,7 +52,9 @@ export class WorkflowMigrationController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
-    return this.migrationService.migrateTask(workspaceId, taskUuid, dto.targetVersionUuid);
+    return this.migrationService.migrateTask(
+      workspaceId, taskUuid, dto.targetVersionUuid, dto.stepMapping,
+    );
   }
 
   @Get('projects/:uuid/migration-preview')
@@ -71,6 +76,8 @@ export class WorkflowMigrationController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
-    return this.migrationService.migrateProjectTasks(workspaceId, projectUuid, dto.targetVersionUuid, dto.taskUuids);
+    return this.migrationService.migrateProjectTasks(
+      workspaceId, projectUuid, dto.targetVersionUuid, dto.taskUuids, dto.stepMapping,
+    );
   }
 }
