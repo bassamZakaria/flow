@@ -1,18 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  BarChart3,
-  Calendar,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  FileText,
-  Plus,
-  Timer,
-  Trash2,
-  User as UserIcon,
-} from 'lucide-react';
+import { BarChart3, Calendar, Clock, FileText } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { apiClient } from '@/core/api/client';
 import {
@@ -206,7 +195,7 @@ export function TimesheetsPage() {
           { key: 'entries' as const, icon: Clock, label: 'Time Entries' },
           { key: 'estimates' as const, icon: BarChart3, label: 'Estimates vs Actuals' },
           { key: 'reports' as const, icon: FileText, label: 'Reports' },
-        ]).map(({ key, icon: Icon, label }) => (
+        ]).map(({ key, icon: TabIcon, label }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -217,7 +206,7 @@ export function TimesheetsPage() {
                 : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
             }`}
           >
-            <Icon size={14} /> <span>{label}</span>
+            <TabIcon size={14} /> <span>{label}</span>
           </button>
         ))}
       </div>
@@ -238,7 +227,7 @@ export function TimesheetsPage() {
                 }`}
                 aria-label="All members"
               >
-                <UserIcon size={12} /> All Members
+                <Icon name="User" size={12} /> All Members
               </button>
               <button
                 onClick={() => setTimesheetView('me')}
@@ -249,7 +238,7 @@ export function TimesheetsPage() {
                 }`}
                 aria-label="My timesheet"
               >
-                <Timer size={12} /> My Timesheet
+                <Icon name="Timer" size={12} /> My Timesheet
               </button>
             </div>
 
@@ -260,13 +249,13 @@ export function TimesheetsPage() {
               className="whitespace-nowrap shrink-0"
               aria-label="Log time manually"
             >
-              <Plus size={14} /> Log time
+              <Icon name="Plus" size={14} /> Log time
             </Button>
 
             {/* Week navigation */}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <Button variant="ghost" size="sm" onClick={goToPrevWeek} aria-label="Previous week" className="whitespace-nowrap shrink-0">
-                <ChevronLeft size={16} />
+                <Icon name="ChevronLeft" size={16} />
               </Button>
               <button
                 onClick={goToThisWeek}
@@ -275,7 +264,7 @@ export function TimesheetsPage() {
                 This Week
               </button>
               <Button variant="ghost" size="sm" onClick={goToNextWeek} aria-label="Next week" className="whitespace-nowrap shrink-0">
-                <ChevronRight size={16} />
+                <Icon name="ChevronRight" size={16} />
               </Button>
               <span className="ml-1 truncate text-sm font-medium text-slate-700 dark:text-slate-300">
                 {formatWeekRange(weekStart)}
@@ -400,7 +389,7 @@ export function TimesheetsPage() {
               {/* Empty state */}
               {tsData.members.length === 0 && (
                 <div className="px-4 py-16 text-center">
-                  <Clock size={40} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
+                  <Icon name="Clock" size={40} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
                   <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
                     No time entries this week
                   </p>
@@ -907,7 +896,8 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
         aria-label={`${expanded ? 'Collapse' : 'Expand'} ${member.firstName} ${member.lastName}`}
       >
         <div className="flex items-center gap-3 px-4 py-3">
-          <ChevronDown
+          <Icon
+            name="ChevronDown"
             size={14}
             className={`shrink-0 text-slate-400 transition-transform ${expanded ? '' : '-rotate-90'}`}
           />
@@ -951,7 +941,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
                   style={{ gridTemplateColumns: '1fr repeat(7, 80px) 90px' }}
                 >
                   <div className="flex items-center gap-2 pl-9">
-                    <FileText size={12} className="shrink-0 text-slate-400 dark:text-slate-500" />
+                    <Icon name="FileText" size={12} className="shrink-0 text-slate-400 dark:text-slate-500" />
                     <div className="min-w-0">
                       <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-300">
                         {entry.projectKey && entry.taskNumber
@@ -979,7 +969,7 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
                       className="ml-1 shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 dark:text-slate-500"
                       aria-label="Delete entry"
                     >
-                      <Trash2 size={12} />
+                      <Icon name="Trash2" size={12} />
                     </button>
                   </div>
                   {days.map((day) => (

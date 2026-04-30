@@ -1,16 +1,14 @@
 import {
-  Column, CreateDateColumn, Entity, Generated, Index, ManyToOne,
-  PrimaryGeneratedColumn, UpdateDateColumn, JoinColumn, Unique,
+  Column, Entity, Generated, Index, ManyToOne, JoinColumn, Unique,
 } from 'typeorm';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { PermissionKey } from '@/common/enums/permission.enums';
+import { BaseEntity } from '@/data-service/entities/base.entity';
 import { Workspace } from './workspace.entity';
 
 @Entity('role_permission')
 @Unique('uq_role_permission', ['workspace', 'role', 'permissionKey'])
-export class RolePermission {
-  @PrimaryGeneratedColumn() id!: number;
-
+export class RolePermission extends BaseEntity {
   @Column({ type: 'uuid' })
   @Generated('uuid')
   @Index({ unique: true })
@@ -31,7 +29,4 @@ export class RolePermission {
 
   @Column({ type: 'boolean', default: false })
   enabled!: boolean;
-
-  @CreateDateColumn({ name: 'created_at' }) createdAt!: Date;
-  @UpdateDateColumn({ name: 'updated_at' }) updatedAt!: Date;
 }

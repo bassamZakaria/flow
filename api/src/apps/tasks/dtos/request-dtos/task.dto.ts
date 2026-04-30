@@ -3,6 +3,8 @@ import {
   DateField,
   EnumField,
   HtmlField,
+  IsInField,
+  NestedField,
   NumberField,
   StringField,
   UUIDField,
@@ -13,16 +15,13 @@ import {
   TaskPriority,
   TaskType,
 } from '@/common/enums/domain.enums';
-import { IsIn, IsInt, IsOptional, IsUUID, Max, Min, ValidateIf, ValidateNested } from 'class-validator';
-import { Type } from 'class-transformer';
+import { ValidateIf } from 'class-validator';
 
 export class TaskRecurrenceDto {
-  @IsIn(['DAILY', 'WEEKLY', 'MONTHLY'])
+  @IsInField({ values: ['DAILY', 'WEEKLY', 'MONTHLY'] as const })
   freq!: 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
-  @IsInt()
-  @Min(1)
-  @Max(365)
+  @NumberField({ int: true, min: 1, max: 365 })
   interval!: number;
 }
 
@@ -33,9 +32,7 @@ export class CreateTaskLifecycleStepDto {
   @UUIDField({ optional: true })
   assigneeUuid?: string;
 
-  @IsOptional()
-  @IsInt()
-  @Min(0)
+  @NumberField({ optional: true, int: true, min: 0 })
   estimatedMinutes?: number;
 }
 
@@ -79,14 +76,10 @@ export class CreateTaskDto {
   @DateField({ optional: true })
   startDate?: Date;
 
-  @IsOptional()
-  @IsInt()
-  @Min(0)
+  @NumberField({ optional: true, int: true, min: 0 })
   estimatedMinutes?: number;
 
-  @IsOptional()
-  @ValidateNested({ each: true })
-  @Type(() => CreateTaskLifecycleStepDto)
+  @NestedField({ optional: true, isArray: true, type: () => CreateTaskLifecycleStepDto })
   lifecycleSteps?: CreateTaskLifecycleStepDto[];
 }
 
@@ -118,9 +111,7 @@ export class UpdateTaskDto {
   @DateField({ optional: true })
   startDate?: Date;
 
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => TaskRecurrenceDto)
+  @NestedField({ optional: true, type: () => TaskRecurrenceDto })
   recurrence?: TaskRecurrenceDto | null;
 }
 
@@ -139,9 +130,8 @@ export class MoveTaskDto {
    * position among target siblings. Explicit `null` unparents (promotes to
    * top level). `undefined` leaves the parent untouched.
    */
-  @IsOptional()
   @ValidateIf((_o, v) => v !== null)
-  @IsUUID('4')
+  @UUIDField({ optional: true })
   parentTaskUuid?: string | null;
 }
 
@@ -232,8 +222,7 @@ export class CreateRelationshipDto {
   @UUIDField()
   targetTaskUuid!: string;
 
-  @IsIn(['RELATES_TO', 'DUPLICATES'])
-  @IsOptional()
+  @IsInField({ values: ['RELATES_TO', 'DUPLICATES'] as const, optional: true })
   kind?: 'RELATES_TO' | 'DUPLICATES';
 
   @StringField({ optional: true, maxLength: 64 })
@@ -241,18 +230,17 @@ export class CreateRelationshipDto {
 }
 
 export class BulkRemoveTasksDto {
-  @IsUUID('4', { each: true })
+  @UUIDField({ each: true })
   uuids!: string[];
 }
 
 export class BulkMoveTasksDto {
-  @IsUUID('4', { each: true })
+  @UUIDField({ each: true })
   uuids!: string[];
 
   /** New parent task UUID, or explicit null to promote all to top level. */
-  @IsOptional()
   @ValidateIf((_o, v) => v !== null)
-  @IsUUID('4')
+  @UUIDField({ optional: true })
   parentTaskUuid?: string | null;
 }
 

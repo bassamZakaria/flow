@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Search, User as UserIcon } from 'lucide-react';
+import { User as UserIcon } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { StandupData } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { EmptyState } from '@/ui/primitives';
@@ -39,7 +40,7 @@ export function FocusView({ report }: Props) {
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <div className="flex flex-col gap-2">
         <div className="relative">
-          <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Icon name="Search" size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             value={query}

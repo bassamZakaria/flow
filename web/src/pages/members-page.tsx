@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Mail, Shield, Trash2, Users } from 'lucide-react';
+import { Mail, Users } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { EmptyState, Card, Button, Input, Select, Avatar, Badge, Skeleton } from '@/ui/primitives';
 import {
@@ -72,7 +73,7 @@ export function MembersPage() {
             aria-label="Invite members"
             className="whitespace-nowrap shrink-0"
           >
-            <Mail size={14} /> Invite members
+            <Icon name="Mail" size={14} /> Invite members
           </Button>
         }
       />
@@ -140,7 +141,7 @@ export function MembersPage() {
               description="Invite teammates to collaborate on this workspace."
               action={
                 <Button onClick={() => setInviteOpen(true)} disabled={!canInvite}>
-                  <Mail size={14} /> Invite members
+                  <Icon name="Mail" size={14} /> Invite members
                 </Button>
               }
             />
@@ -164,7 +165,7 @@ export function MembersPage() {
                 </div>
                 {member.role === 'OWNER' ? (
                   <Badge tone={ROLE_COLORS.OWNER}>
-                    <Shield size={12} /> {humanizeStatus(member.role)}
+                    <Icon name="Shield" size={12} /> {humanizeStatus(member.role)}
                   </Badge>
                 ) : canChangeRole ? (
                   <Select
@@ -203,7 +204,7 @@ export function MembersPage() {
                     className="shrink-0 rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
                     aria-label="Remove member"
                   >
-                    <Trash2 size={14} />
+                    <Icon name="Trash2" size={14} />
                   </button>
                 )}
               </Card>
@@ -227,7 +228,7 @@ export function MembersPage() {
               description="Invitations you send appear here until accepted."
               action={
                 <Button onClick={() => setInviteOpen(true)} disabled={!canInvite}>
-                  <Mail size={14} /> Invite members
+                  <Icon name="Mail" size={14} /> Invite members
                 </Button>
               }
             />

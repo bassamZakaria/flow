@@ -1,22 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  CheckCircle2,
-  ChevronDown,
-  Circle,
-  Filter,
-  Flag,
-  Group,
-  Layers,
-  Search,
-  Tag,
-  UserCircle2,
-  Users,
-  X,
-} from 'lucide-react';
+import { CheckCircle2, Flag, Layers, Tag } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { Input, Avatar } from '@/ui/primitives';
 import { useUsers } from '@/core/hooks/use-users';
 import { useAuth } from '@/core/hooks/use-auth';
@@ -192,7 +177,7 @@ export function FilterBar({ config, onChange }: Props) {
             data-cy="filter-clear"
             className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-700/60 dark:hover:text-red-400"
           >
-            <X size={12} /> Clear all
+            <Icon name="X" size={12} /> Clear all
           </button>
         )}
       </div>
@@ -208,7 +193,7 @@ export function FilterBar({ config, onChange }: Props) {
           </span>
           {f.status && (
             <FilterChip
-              icon={<CheckCircle2 size={11} />}
+              icon={<Icon name="CheckCircle2" size={11} />}
               label="Status"
               value={labelFor('status', f.status)}
               onRemove={() => setFilters({ status: '' })}
@@ -216,7 +201,7 @@ export function FilterBar({ config, onChange }: Props) {
           )}
           {f.priority && (
             <FilterChip
-              icon={<Flag size={11} className={priorityIconColor(f.priority)} />}
+              icon={<Icon name="Flag" size={11} className={priorityIconColor(f.priority)} />}
               label="Priority"
               value={labelFor('priority', f.priority)}
               onRemove={() => setFilters({ priority: '' })}
@@ -224,7 +209,7 @@ export function FilterBar({ config, onChange }: Props) {
           )}
           {f.type && (
             <FilterChip
-              icon={<Tag size={11} />}
+              icon={<Icon name="Tag" size={11} />}
               label="Type"
               value={labelFor('type', f.type)}
               onRemove={() => setFilters({ type: '' })}
@@ -232,7 +217,7 @@ export function FilterBar({ config, onChange }: Props) {
           )}
           {f.phase && (
             <FilterChip
-              icon={<Layers size={11} />}
+              icon={<Icon name="Layers" size={11} />}
               label="Phase"
               value={labelFor('phase', f.phase)}
               onRemove={() => setFilters({ phase: '' })}
@@ -240,7 +225,7 @@ export function FilterBar({ config, onChange }: Props) {
           )}
           {f.assignee && selectedAssignee && (
             <FilterChip
-              icon={<Circle size={11} />}
+              icon={<Icon name="Circle" size={11} />}
               label="Assignee"
               value={`${selectedAssignee.firstName} ${selectedAssignee.lastName}`}
               onRemove={() => setFilters({ assignee: '', meMode: false })}
@@ -248,7 +233,7 @@ export function FilterBar({ config, onChange }: Props) {
           )}
           {f.meMode && !f.assignee && (
             <FilterChip
-              icon={<UserCircle2 size={11} />}
+              icon={<Icon name="UserCircle2" size={11} />}
               label="Assigned"
               value="Me"
               onRemove={() => setFilters({ meMode: false })}
@@ -285,14 +270,14 @@ function SearchControl({ value, onChange }: { value: string; onChange: (v: strin
         className={`${toolbarBtnBase} ${toolbarBtnIdle}`}
         aria-label="Search"
       >
-        <Search size={12} /> Search
+        <Icon name="Search" size={12} /> Search
       </button>
     );
   }
 
   return (
     <div className="relative h-7 w-44 shrink-0">
-      <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+      <Icon name="Search" size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
       <Input
         ref={inputRef}
         data-search-input
@@ -312,7 +297,7 @@ function SearchControl({ value, onChange }: { value: string; onChange: (v: strin
           className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700"
           aria-label="Clear search"
         >
-          <X size={11} />
+          <Icon name="X" size={11} />
         </button>
       )}
     </div>
@@ -373,7 +358,7 @@ function AssigneeControl({
           </>
         ) : meLabel ? (
           <>
-            <UserCircle2 size={12} />
+            <Icon name="UserCircle2" size={12} />
             <span>{meLabel}</span>
           </>
         ) : (
@@ -391,12 +376,12 @@ function AssigneeControl({
                 ))}
               </span>
             ) : (
-              <Users size={12} />
+              <Icon name="Users" size={12} />
             )}
             Assignee
           </>
         )}
-        <ChevronDown size={11} className="text-slate-400 dark:text-slate-500" />
+        <Icon name="ChevronDown" size={11} className="text-slate-400 dark:text-slate-500" />
       </button>
       {open && (
         <div className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
@@ -411,7 +396,7 @@ function AssigneeControl({
                 className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60"
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 dark:border-slate-600">
-                  <X size={10} />
+                  <Icon name="X" size={10} />
                 </span>
                 <span className="font-medium">All assignees</span>
               </button>
@@ -432,10 +417,10 @@ function AssigneeControl({
                   }`}
                 >
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-500/10 text-brand-600 dark:bg-brand-400/10 dark:text-brand-300">
-                    <UserCircle2 size={12} />
+                    <Icon name="UserCircle2" size={12} />
                   </span>
                   <span className="font-medium">Me</span>
-                  {meMode && <CheckCircle2 size={12} className="ml-auto" />}
+                  {meMode && <Icon name="CheckCircle2" size={12} className="ml-auto" />}
                 </button>
               </li>
             )}
@@ -492,7 +477,7 @@ function AddFilterControl({
         className={`${toolbarBtnBase} ${toolbarBtnIdle}`}
         aria-label="Add filter"
       >
-        <Filter size={12} /> Filter
+        <Icon name="Filter" size={12} /> Filter
       </button>
       {open && (
         <div className="absolute left-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
@@ -547,7 +532,7 @@ function AddFilterControl({
                       className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
                     >
                       {field === 'priority' ? (
-                        <Flag size={12} className={priorityIconColor(o.value)} />
+                        <Icon name="Flag" size={12} className={priorityIconColor(o.value)} />
                       ) : (
                         <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-slate-600" />
                       )}
@@ -585,8 +570,8 @@ function GroupByControl({
         className={`${toolbarBtnBase} ${active ? toolbarBtnActive : toolbarBtnIdle}`}
         aria-pressed={active}
       >
-        <Group size={12} /> {active ? `Group: ${current.label}` : 'Group'}
-        <ChevronDown size={11} className="text-slate-400 dark:text-slate-500" />
+        <Icon name="Group" size={12} /> {active ? `Group: ${current.label}` : 'Group'}
+        <Icon name="ChevronDown" size={11} className="text-slate-400 dark:text-slate-500" />
       </button>
       {open && (
         <div className="absolute left-0 top-full z-40 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
@@ -607,7 +592,7 @@ function GroupByControl({
                   }`}
                 >
                   <span>{g.label}</span>
-                  {value === g.value && <CheckCircle2 size={12} />}
+                  {value === g.value && <Icon name="CheckCircle2" size={12} />}
                 </button>
               </li>
             ))}
@@ -647,9 +632,9 @@ function SortControl({
           aria-pressed={active}
           aria-label="Sort"
         >
-          <ArrowUpDown size={12} />
+          <Icon name="ArrowUpDown" size={12} />
           {active ? `Sort: ${current.label}` : 'Sort'}
-          <ChevronDown size={11} className="text-slate-400 dark:text-slate-500" />
+          <Icon name="ChevronDown" size={11} className="text-slate-400 dark:text-slate-500" />
         </button>
         {active && (
           <button
@@ -660,7 +645,7 @@ function SortControl({
             title={order === 'ASC' ? 'Sorting ascending — click for descending' : 'Sorting descending — click for ascending'}
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center border-l border-brand-500/20 text-brand-700 transition-colors hover:bg-brand-500/15 dark:border-brand-400/20 dark:text-brand-300"
           >
-            {order === 'ASC' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+            {order === 'ASC' ? <Icon name="ArrowUp" size={12} /> : <Icon name="ArrowDown" size={12} />}
           </button>
         )}
       </div>
@@ -683,7 +668,7 @@ function SortControl({
                   }`}
                 >
                   <span>{s.label}</span>
-                  {field === s.value && <CheckCircle2 size={12} />}
+                  {field === s.value && <Icon name="CheckCircle2" size={12} />}
                 </button>
               </li>
             ))}
@@ -698,7 +683,7 @@ function SortControl({
                   : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700/60'
               }`}
             >
-              <ArrowUp size={11} /> Ascending
+              <Icon name="ArrowUp" size={11} /> Ascending
             </button>
             <button
               type="button"
@@ -709,7 +694,7 @@ function SortControl({
                   : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700/60'
               }`}
             >
-              <ArrowDown size={11} /> Descending
+              <Icon name="ArrowDown" size={11} /> Descending
             </button>
           </div>
         </div>
@@ -742,7 +727,7 @@ function FilterChip({
         aria-label={`Remove ${label} filter`}
         className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-600 dark:hover:text-white"
       >
-        <X size={10} />
+        <Icon name="X" size={10} />
       </button>
     </span>
   );

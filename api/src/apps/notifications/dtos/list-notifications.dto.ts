@@ -1,4 +1,4 @@
-import { IsBooleanString, IsIn, IsOptional } from 'class-validator';
+import { BooleanStringField, IsInField } from '@/common/decorators/field.decorators';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 
 const TYPES = [
@@ -12,11 +12,9 @@ const TYPES = [
 ] as const;
 
 export class ListNotificationsDto extends PaginationDto {
-  @IsOptional()
-  @IsIn(TYPES)
+  @IsInField({ values: TYPES, optional: true })
   type?: (typeof TYPES)[number];
 
-  @IsOptional()
-  @IsBooleanString()
+  @BooleanStringField({ optional: true })
   unread?: string;
 }

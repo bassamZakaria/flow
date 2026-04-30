@@ -1,6 +1,11 @@
-import { Type } from 'class-transformer';
-import { IsArray, IsObject, IsOptional, ValidateNested } from 'class-validator';
-import { EnumField, NumberField, StringField, UUIDField } from '@/common/decorators/field.decorators';
+import {
+  EnumField,
+  NestedField,
+  NumberField,
+  ObjectField,
+  StringField,
+  UUIDField,
+} from '@/common/decorators/field.decorators';
 import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
 
 export class PhaseInputDto {
@@ -16,7 +21,7 @@ export class StepInputDto {
   @StringField({ maxLength: 120 }) name!: string;
   @EnumField(() => WorkflowStepBehavior) behaviorKind!: WorkflowStepBehavior;
   @NumberField({ int: true, min: 0 }) position!: number;
-  @IsOptional() @IsObject() config?: Record<string, unknown>;
+  @ObjectField({ optional: true }) config?: Record<string, unknown>;
   @NumberField({ optional: true }) canvasX?: number;
   @NumberField({ optional: true }) canvasY?: number;
 }
@@ -36,10 +41,10 @@ export class DependencyInputDto {
 }
 
 export class BulkUpsertVersionDto {
-  @IsArray() @ValidateNested({ each: true }) @Type(() => PhaseInputDto) phases!: PhaseInputDto[];
-  @IsArray() @ValidateNested({ each: true }) @Type(() => StepInputDto) steps!: StepInputDto[];
-  @IsArray() @ValidateNested({ each: true }) @Type(() => TransitionInputDto) transitions!: TransitionInputDto[];
-  @IsArray() @ValidateNested({ each: true }) @Type(() => DependencyInputDto) dependencies!: DependencyInputDto[];
+  @NestedField({ isArray: true, type: () => PhaseInputDto }) phases!: PhaseInputDto[];
+  @NestedField({ isArray: true, type: () => StepInputDto }) steps!: StepInputDto[];
+  @NestedField({ isArray: true, type: () => TransitionInputDto }) transitions!: TransitionInputDto[];
+  @NestedField({ isArray: true, type: () => DependencyInputDto }) dependencies!: DependencyInputDto[];
 }
 
 export class AssignWorkflowDto {

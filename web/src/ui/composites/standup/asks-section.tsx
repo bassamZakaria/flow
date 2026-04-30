@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronRight, Clock, Copy, GitMerge, Target } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { Callout } from '../../primitives';
 import { StandupConsolidatedAsk } from '@/core/types/standup';
 
@@ -9,25 +9,25 @@ interface Props {
 
 const kindMeta: Record<
   StandupConsolidatedAsk['kind'],
-  { icon: typeof AlertTriangle; label: string; tone: string }
+  { icon: IconName; label: string; tone: string }
 > = {
   'log-time': {
-    icon: Clock,
+    icon: 'Clock',
     label: 'Log missing time',
     tone: 'text-red-600 dark:text-red-400',
   },
   'reconcile-clickup': {
-    icon: AlertTriangle,
+    icon: 'AlertTriangle',
     label: 'Reconcile ClickUp',
     tone: 'text-amber-600 dark:text-amber-400',
   },
   'dedupe-parents': {
-    icon: Copy,
+    icon: 'Copy',
     label: 'Dedupe parents',
     tone: 'text-purple-600 dark:text-purple-400',
   },
   'estimate-schedule': {
-    icon: Target,
+    icon: 'Target',
     label: 'Estimate + schedule',
     tone: 'text-blue-600 dark:text-blue-400',
   },
@@ -56,7 +56,7 @@ export function StandupAsksSection({ asks }: Props) {
   return (
     <section className="rounded-md border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
       <header className="flex items-center gap-2 border-b border-gray-200 px-4 py-2.5 dark:border-gray-800">
-        <GitMerge size={14} className="shrink-0 text-gray-500" />
+        <Icon name="GitMerge" size={14} className="shrink-0 text-gray-500" />
         <h2 className="text-sm font-medium text-gray-900 dark:text-gray-100">Today's asks</h2>
         <span className="ml-auto text-xs text-gray-500">{asks.length} items</span>
       </header>
@@ -71,7 +71,6 @@ export function StandupAsksSection({ asks }: Props) {
 
 function AskGroup({ kind, items }: { kind: StandupConsolidatedAsk['kind']; items: StandupConsolidatedAsk[] }) {
   const meta = kindMeta[kind];
-  const Icon = meta.icon;
   // Collapse groups with more than 3 items by default to keep the page scannable
   const [expanded, setExpanded] = useState(items.length <= 3);
 
@@ -84,11 +83,11 @@ function AskGroup({ kind, items }: { kind: StandupConsolidatedAsk['kind']; items
         aria-expanded={expanded}
       >
         {expanded ? (
-          <ChevronDown size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
+          <Icon name="ChevronDown" size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
         ) : (
-          <ChevronRight size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
+          <Icon name="ChevronRight" size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
         )}
-        <Icon size={14} className={`shrink-0 ${meta.tone}`} />
+        <Icon name={meta.icon} size={14} className={`shrink-0 ${meta.tone}`} />
         <span className={`text-[11px] font-medium uppercase tracking-wide ${meta.tone}`}>{meta.label}</span>
         <span className="ml-auto text-xs text-gray-500">{items.length}</span>
       </button>

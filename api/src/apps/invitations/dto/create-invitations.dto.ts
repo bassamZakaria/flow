@@ -1,21 +1,14 @@
-import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsEmail, IsEnum, IsOptional } from 'class-validator';
+import { EmailField, EnumField } from '@/common/decorators/field.decorators';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { InvitationMode } from '../invitation-status.enum';
 
 export class CreateInvitationsDto {
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(100)
-  @Type(() => String)
-  @IsEmail({}, { each: true })
+  @EmailField({ each: true, arrayMinSize: 1, arrayMaxSize: 100 })
   emails!: string[];
 
-  @IsOptional()
-  @IsEnum(WorkspaceRole)
+  @EnumField(() => WorkspaceRole, { optional: true })
   role?: WorkspaceRole;
 
-  @IsOptional()
-  @IsEnum(InvitationMode)
+  @EnumField(() => InvitationMode, { optional: true })
   mode?: InvitationMode;
 }

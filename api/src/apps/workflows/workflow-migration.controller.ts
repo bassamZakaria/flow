@@ -7,7 +7,6 @@ import { resolveWorkspaceIdOrDevFallback } from './dev-workspace-fallback';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
 import { UUIDField } from '@/common/decorators/field.decorators';
-import { IsArray } from 'class-validator';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 class MigrateTaskDto {
@@ -20,7 +19,7 @@ class MigrationPreviewQuery {
 
 export class MigrateProjectTasksDto {
   @UUIDField() targetVersionUuid!: string;
-  @IsArray() @UUIDField({ each: true }) taskUuids!: string[];
+  @UUIDField({ each: true }) taskUuids!: string[];
 }
 
 @ApiTags('workflow-migration')

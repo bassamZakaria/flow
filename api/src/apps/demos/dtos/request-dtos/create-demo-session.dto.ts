@@ -1,7 +1,6 @@
-import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, ValidateNested } from 'class-validator';
 import {
   DateField,
+  NestedField,
   NumberField,
   StringField,
   UUIDField,
@@ -37,9 +36,6 @@ export class CreateDemoSessionDto {
   @UUIDField()
   concludedByUuid!: string;
 
-  @IsArray()
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
-  @Type(() => CreateDemoSessionTaskDto)
+  @NestedField({ type: () => CreateDemoSessionTaskDto, isArray: true, arrayMinSize: 1 })
   tasks!: CreateDemoSessionTaskDto[];
 }

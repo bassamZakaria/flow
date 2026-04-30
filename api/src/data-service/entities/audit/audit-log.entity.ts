@@ -1,6 +1,14 @@
 import { Column, CreateDateColumn, Entity, Generated, Index, PrimaryGeneratedColumn } from 'typeorm';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 
+/**
+ * AuditLog — append-only by design.
+ *
+ * Intentionally does NOT extend `BaseEntity`: audit rows are immutable once
+ * written, so an `updated_at` column would be misleading. This is the single
+ * accepted exception to the "all entities extend a base class" rule
+ * documented in CLAUDE.md.
+ */
 @Entity('audit_log')
 @Index('idx_audit_workspace_created', ['workspaceUuid', 'createdAt'])
 @Index('idx_audit_actor_created', ['actorUserUuid', 'createdAt'])

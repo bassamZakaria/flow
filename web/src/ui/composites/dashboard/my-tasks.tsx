@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { User, CheckCircle2, Circle, PlayCircle, XCircle } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { Card, Badge } from '@/ui/primitives';
 import { Task, TaskOverallStatus, Project } from '@/core/types/domain';
 import { statusColor, humanizeStatus } from '@/core/utils/formatters';
@@ -17,11 +17,11 @@ const STATUS_ORDER: TaskOverallStatus[] = [
   TaskOverallStatus.Cancelled,
 ];
 
-const STATUS_ICONS: Record<TaskOverallStatus, typeof Circle> = {
-  [TaskOverallStatus.Todo]: Circle,
-  [TaskOverallStatus.Active]: PlayCircle,
-  [TaskOverallStatus.Done]: CheckCircle2,
-  [TaskOverallStatus.Cancelled]: XCircle,
+const STATUS_ICONS: Record<TaskOverallStatus, IconName> = {
+  [TaskOverallStatus.Todo]: 'Circle',
+  [TaskOverallStatus.Active]: 'PlayCircle',
+  [TaskOverallStatus.Done]: 'CheckCircle2',
+  [TaskOverallStatus.Cancelled]: 'XCircle',
 };
 
 function getProjectKey(task: Task, projects: Project[]): string {
@@ -50,7 +50,7 @@ export function MyTasks({ tasks, projects, currentUserId }: MyTasksProps) {
   return (
     <Card className="p-5">
       <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-        <User size={16} className="text-brand-500" />
+        <Icon name="User" size={16} className="text-brand-500" />
         My Tasks
         {myTasks.length > 0 && (
           <Badge tone="bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-400">
@@ -72,11 +72,11 @@ export function MyTasks({ tasks, projects, currentUserId }: MyTasksProps) {
           {STATUS_ORDER.map((status) => {
             const items = grouped[status];
             if (items.length === 0) return null;
-            const Icon = STATUS_ICONS[status];
+            const iconName = STATUS_ICONS[status];
             return (
               <div key={status}>
                 <div className="mb-2 flex items-center gap-2">
-                  <Icon size={14} className="text-slate-400 dark:text-slate-500" />
+                  <Icon name={iconName} size={14} className="text-slate-400 dark:text-slate-500" />
                   <span className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {humanizeStatus(status)}
                   </span>

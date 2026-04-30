@@ -1,4 +1,5 @@
 import { AlertTriangle, CalendarClock, Clock, ClipboardList, Sparkles } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { Card, Avatar } from '@/ui/primitives';
 import { StandupMember } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
@@ -27,7 +28,7 @@ export function StandupMemberCard({ member: m, dayName, expanded = false }: Prop
             </span>
           </div>
           <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <Clock size={11} className="shrink-0" />
+            <Icon name="Clock" size={11} className="shrink-0" />
             <span className="truncate">{formatDuration(m.totalMinutes)} · {dayName}</span>
           </div>
         </div>
@@ -181,7 +182,7 @@ function EntriesList({ entries }: { entries: StandupMember['entries'] }) {
   return (
     <div>
       <h4 className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
-        <Clock size={11} /> Time entries ({entries.length})
+        <Icon name="Clock" size={11} /> Time entries ({entries.length})
       </h4>
       <ul className="space-y-0.5 text-sm">
         {entries.map((e, i) => (
@@ -215,7 +216,7 @@ function TaskSection({
   return (
     <div>
       <h4 className={`mb-1 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide ${toneClass}`}>
-        <AlertTriangle size={11} /> {title} ({tasks.length})
+        <Icon name="AlertTriangle" size={11} /> {title} ({tasks.length})
       </h4>
       <ul className="space-y-0.5 text-sm">
         {tasks.map((t) => (

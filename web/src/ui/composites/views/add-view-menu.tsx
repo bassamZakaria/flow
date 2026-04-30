@@ -1,4 +1,5 @@
-import { BarChart3, Calendar, List, Plus, Trello } from 'lucide-react';
+import { BarChart3, Calendar, List, Trello } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { useEffect, useRef, useState } from 'react';
 import type { ViewType } from '@/core/types/view';
 import { VIEW_TYPE_LABELS } from '@/core/types/view';
@@ -40,7 +41,7 @@ export function AddViewMenu({ onCreate, disabled }: Props) {
         aria-label="Add view"
         className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-100"
       >
-        <Plus size={14} />
+        <Icon name="Plus" size={14} />
       </button>
       {open && (
         <div className="absolute left-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">

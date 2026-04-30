@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 
 interface PaginationProps {
   page: number;
@@ -29,7 +29,7 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-sm text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-700"
           aria-label="Previous page"
         >
-          <ChevronLeft size={16} />
+          <Icon name="ChevronLeft" size={16} />
         </button>
 
         {pages.map((p, i) =>
@@ -62,7 +62,7 @@ export function Pagination({ page, pageSize, total, onPageChange }: PaginationPr
           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-sm text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-700"
           aria-label="Next page"
         >
-          <ChevronRight size={16} />
+          <Icon name="ChevronRight" size={16} />
         </button>
       </div>
     </div>

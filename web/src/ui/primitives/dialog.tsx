@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useId } from 'react';
-import { X } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 
 /**
  * Standard form-label styling for dialog fields — matches the uppercase
@@ -117,7 +117,7 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md', heade
               onClick={() => onOpenChange(false)}
               aria-label="Close dialog"
             >
-              <X size={18} />
+              <Icon name="X" size={18} />
             </button>
           </div>
         </div>

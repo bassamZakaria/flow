@@ -1,21 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
-import {
-  ArrowRightLeft,
-  ChevronDown,
-  ChevronRight,
-  Crown,
-  Edit2,
-  GripVertical,
-  List as ListIcon,
-  Network,
-  Plus,
-  Search,
-  Shield,
-  Trash2,
-  UserMinus,
-  UserPlus,
-  Users2,
-} from 'lucide-react';
+import { Users2 } from 'lucide-react';
+import { Icon } from '@/ui/atoms';
 import { SquadTreeView } from '@/ui/composites/squads/squad-tree-view';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useUsers } from '@/core/hooks/use-users';
@@ -43,13 +28,13 @@ function roleBadge(role: SquadRole) {
   if (role === SquadRole.Lead) {
     return (
       <Badge tone="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-        <Crown size={10} /> Lead
+        <Icon name="Crown" size={10} /> Lead
       </Badge>
     );
   }
   return (
     <Badge>
-      <Shield size={10} /> Member
+      <Icon name="Shield" size={10} /> Member
     </Badge>
   );
 }
@@ -177,7 +162,7 @@ function SquadCard({
         aria-expanded={expanded}
       >
         <span className="text-slate-400 dark:text-slate-500">
-          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          {expanded ? <Icon name="ChevronDown" size={16} /> : <Icon name="ChevronRight" size={16} />}
         </span>
         <div
           className="h-9 w-9 rounded-lg flex items-center justify-center text-white text-sm font-bold shrink-0 shadow-sm"
@@ -200,12 +185,12 @@ function SquadCard({
         <div className="flex items-center gap-2 shrink-0">
           {expanded && leadCount > 0 && (
             <Badge tone="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-              <Crown size={10} /> {leadCount} {leadCount === 1 ? 'lead' : 'leads'}
+              <Icon name="Crown" size={10} /> {leadCount} {leadCount === 1 ? 'lead' : 'leads'}
             </Badge>
           )}
           {expanded && (
             <Badge>
-              <Users2 size={10} /> {members.length}
+              <Icon name="Users2" size={10} /> {members.length}
             </Badge>
           )}
         </div>
@@ -216,14 +201,14 @@ function SquadCard({
             className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300 transition-colors dark:text-slate-500"
             aria-label="Edit squad"
           >
-            <Edit2 size={14} />
+            <Icon name="Edit2" size={14} />
           </button>
           <button
             onClick={() => onDelete(squad)}
             className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors dark:text-slate-500"
             aria-label="Delete squad"
           >
-            <Trash2 size={14} />
+            <Icon name="Trash2" size={14} />
           </button>
         </div>
       </button>
@@ -235,7 +220,7 @@ function SquadCard({
           <div className="flex items-center gap-2 px-4 pt-3 pb-2">
             {members.length > 3 && (
               <div className="relative flex-1 max-w-xs">
-                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+                <Icon name="Search" size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                 <input
                   type="text"
                   value={memberSearch}
@@ -251,7 +236,7 @@ function SquadCard({
                 onClick={() => setShowAddMember(true)}
                 className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/20 transition-colors"
               >
-                <UserPlus size={13} /> Add member
+                <Icon name="UserPlus" size={13} /> Add member
               </button>
             )}
           </div>
@@ -274,7 +259,7 @@ function SquadCard({
 
             {!isLoading && members.length === 0 && (
               <div className="text-center py-6">
-                <Users2 size={28} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+                <Icon name="Users2" size={28} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
                 <p className="text-sm text-slate-400 dark:text-slate-500">No members yet</p>
                 <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
                   Add team members to this squad
@@ -290,7 +275,7 @@ function SquadCard({
                     className="group flex items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-2.5 transition-colors hover:border-slate-300 dark:border-slate-600 dark:bg-slate-700/50 dark:hover:border-slate-500"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <GripVertical size={14} className="text-slate-300 dark:text-slate-600 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab" />
+                      <Icon name="GripVertical" size={14} className="text-slate-300 dark:text-slate-600 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab" />
                       <Avatar
                         name={`${m.user.firstName} ${m.user.lastName}`}
                         src={m.user.avatarUrl}
@@ -313,7 +298,7 @@ function SquadCard({
                           className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-amber-600 dark:hover:bg-slate-600 dark:hover:text-amber-400 transition-colors dark:text-slate-500"
                           title={m.role === SquadRole.Lead ? 'Demote to member' : 'Promote to lead'}
                         >
-                          <Crown size={13} />
+                          <Icon name="Crown" size={13} />
                         </button>
                         {otherSquads.length > 0 && (
                           <button
@@ -324,7 +309,7 @@ function SquadCard({
                             className="rounded p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20 dark:hover:text-blue-400 transition-colors dark:text-slate-500"
                             title="Move to another squad"
                           >
-                            <ArrowRightLeft size={13} />
+                            <Icon name="ArrowRightLeft" size={13} />
                           </button>
                         )}
                         <button
@@ -332,7 +317,7 @@ function SquadCard({
                           className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20 dark:hover:text-red-400 transition-colors dark:text-slate-500"
                           title="Remove from squad"
                         >
-                          <UserMinus size={13} />
+                          <Icon name="UserMinus" size={13} />
                         </button>
                       </div>
                     </div>
@@ -450,7 +435,7 @@ function SquadCard({
                   {squad.name.charAt(0)}
                 </div>
                 <span className="text-sm text-slate-600 dark:text-slate-400">{squad.name}</span>
-                <ArrowRightLeft size={14} className="text-slate-400 mx-1 dark:text-slate-500" />
+                <Icon name="ArrowRightLeft" size={14} className="text-slate-400 mx-1 dark:text-slate-500" />
                 <span className="text-sm font-medium text-slate-900 dark:text-white">
                   {moveToSquadUuid
                     ? otherSquads.find((s) => s.uuid === moveToSquadUuid)?.name
@@ -609,7 +594,7 @@ export function SquadsPage() {
         primaryAction={
           squads.length > 0 ? (
             <Button size="sm" data-cy="new-squad-button" onClick={openCreate}>
-              <Plus size={14} /> New Squad
+              <Icon name="Plus" size={14} /> New Squad
             </Button>
           ) : undefined
         }
@@ -627,7 +612,7 @@ export function SquadsPage() {
             }`}
             aria-pressed={viewMode === 'list'}
           >
-            <ListIcon size={13} /> List
+            <Icon name="List" size={13} /> List
           </button>
           <button
             onClick={() => setViewMode('mindmap')}
@@ -639,7 +624,7 @@ export function SquadsPage() {
             aria-pressed={viewMode === 'mindmap'}
             data-cy="squads-mindmap-toggle"
           >
-            <Network size={13} /> Mindmap
+            <Icon name="Network" size={13} /> Mindmap
           </button>
         </div>
       )}
@@ -647,7 +632,7 @@ export function SquadsPage() {
       {/* Search bar (only if squads exist and list view) */}
       {squads.length > 0 && viewMode === 'list' && (
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+          <Icon name="Search" size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
             value={searchQuery}
@@ -685,7 +670,7 @@ export function SquadsPage() {
           description="Create your first squad to organize your team. You can add members, set leads, and easily move people between squads."
           action={
             <Button size="sm" onClick={openCreate}>
-              <Plus size={14} /> Create Squad
+              <Icon name="Plus" size={14} /> Create Squad
             </Button>
           }
         />
@@ -702,7 +687,7 @@ export function SquadsPage() {
       {/* No search results */}
       {!isLoading && squads.length > 0 && viewMode === 'list' && filteredSquads.length === 0 && (
         <div className="text-center py-10">
-          <Search size={32} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
+          <Icon name="Search" size={32} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
           <p className="text-sm text-slate-500 dark:text-slate-400">
             No squads match "{searchQuery}"
           </p>
