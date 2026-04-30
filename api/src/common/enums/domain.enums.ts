@@ -90,13 +90,6 @@ export enum LifecycleStepStatus {
   Skipped = 'SKIPPED',
 }
 
-export enum ReviewRoundStatus {
-  Pending = 'PENDING',
-  InReview = 'IN_REVIEW',
-  ChangesRequested = 'CHANGES_REQUESTED',
-  Approved = 'APPROVED',
-}
-
 // ------------------ Time tracking categories ------------------
 export enum TimeCategory {
   Support = 'SUPPORT',
@@ -120,9 +113,6 @@ export enum ActivityAction {
   Assigned = 'ASSIGNED',
   StatusChanged = 'STATUS_CHANGED',
   LifecycleTransition = 'LIFECYCLE_TRANSITION',
-  ReviewRequested = 'REVIEW_REQUESTED',
-  ReviewCompleted = 'REVIEW_COMPLETED',
-  ChangesRequested = 'CHANGES_REQUESTED',
   TimerStarted = 'TIMER_STARTED',
   TimerStopped = 'TIMER_STOPPED',
   Moved = 'MOVED',

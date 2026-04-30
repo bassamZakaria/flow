@@ -1,11 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
-import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
-import { LifecycleStepStatus, ReviewRoundStatus, TaskOverallStatus, TaskType, ActivityAction } from '@/common/enums/domain.enums';
+import { LifecycleStepStatus, TaskOverallStatus, TaskType, ActivityAction } from '@/common/enums/domain.enums';
 import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
@@ -212,31 +211,15 @@ export class TaskLifecycleService {
   ): Promise<void> {
     const step = lifecycleRow.workflowStep;
     switch (step.behaviorKind) {
-      case WorkflowStepBehavior.Review:
-        await manager.save(ReviewRound, manager.create(ReviewRound, {
-          taskLifecycleStepId: lifecycleRow.id,
-          roundNumber: 1,
-          status: ReviewRoundStatus.Pending,
-          startedAt: new Date(),
-        }));
-        await this.activityService.log({
-          entityType: 'task',
-          entityId: task.id,
-          action: ActivityAction.ReviewRequested,
-          actorId,
-          metadata: { stepUuid: step.uuid, stepName: step.name },
-        });
-        break;
-
-      case WorkflowStepBehavior.PendingGate: {
+      case WorkflowStepBehavior.Gate: {
         const MAX_GATE_ITERATIONS = 50;
         let currentRow = lifecycleRow;
         let currentStep = step;
         let iterations = 0;
 
-        while (currentStep.behaviorKind === WorkflowStepBehavior.PendingGate) {
+        while (currentStep.behaviorKind === WorkflowStepBehavior.Gate) {
           if (iterations++ >= MAX_GATE_ITERATIONS) {
-            this.logger.warn(`PendingGate loop exceeded ${MAX_GATE_ITERATIONS} iterations for task ${task.id}`);
+            this.logger.warn(`Gate loop exceeded ${MAX_GATE_ITERATIONS} iterations for task ${task.id}`);
             break;
           }
 
@@ -254,14 +237,14 @@ export class TaskLifecycleService {
           const chosen = forward ?? outgoing[0];
           if (!forward && outgoing.length > 1) {
             this.logger.warn(
-              `PendingGate step "${currentStep.name}" has multiple outgoing edges with no Forward kind; picking first by id`,
+              `Gate step "${currentStep.name}" has multiple outgoing edges with no Forward kind; picking first by id`,
             );
           }
 
           const nextStep = await manager.findOne(WorkflowStep, { where: { id: chosen.toStepId } });
           if (!nextStep) break;
 
-          if (nextStep.behaviorKind !== WorkflowStepBehavior.PendingGate) {
+          if (nextStep.behaviorKind !== WorkflowStepBehavior.Gate) {
             await this.transitionTo(manager, task, nextStep.uuid, actorId);
             break;
           }
@@ -292,7 +275,6 @@ export class TaskLifecycleService {
         });
         break;
 
-      case WorkflowStepBehavior.BounceCheckpoint:
       case WorkflowStepBehavior.Plain:
         break;
     }
@@ -653,53 +635,6 @@ export class TaskLifecycleService {
     return task;
   }
 
-  async setReviewRoundCount(
-    manager: EntityManager,
-    task: Task,
-    targetCount: number,
-    actorId?: number | null,
-  ): Promise<{ previousCount: number; newCount: number }> {
-    const activeRow = await manager.findOne(TaskLifecycleStep, {
-      where: { taskId: task.id, status: LifecycleStepStatus.Active },
-      relations: { workflowStep: true },
-    });
-
-    if (!activeRow || activeRow.workflowStep.behaviorKind !== WorkflowStepBehavior.Review) {
-      ExceptionUtility.badRequest('Task is not currently in a Review step');
-    }
-
-    const existingRounds = await manager.find(ReviewRound, {
-      where: { taskLifecycleStepId: activeRow!.id },
-      order: { roundNumber: 'DESC' },
-    });
-
-    const previousCount = existingRounds.length;
-
-    if (targetCount > previousCount) {
-      const newRounds = [];
-      for (let i = previousCount + 1; i <= targetCount; i++) {
-        newRounds.push(manager.create(ReviewRound, {
-          taskLifecycleStepId: activeRow!.id,
-          roundNumber: i,
-          status: ReviewRoundStatus.Pending,
-          startedAt: new Date(),
-        }));
-      }
-      await manager.save(ReviewRound, newRounds);
-    }
-
-    await this.activityService.log({
-      entityType: 'task',
-      entityId: task.id,
-      action: ActivityAction.Updated,
-      actorId: actorId ?? null,
-      oldValue: String(previousCount),
-      newValue: String(targetCount),
-    });
-
-    return { previousCount, newCount: targetCount };
-  }
-
   async setCurrentDevAttempt(
     manager: EntityManager,
     task: Task,
@@ -722,6 +657,12 @@ export class TaskLifecycleService {
     return { previousAttempt, newAttempt: targetAttempt };
   }
 
+  /**
+   * Find the active step that has an outgoing Bounce edge (the canonical
+   * "send back to dev" anchor — typically the Demo step in the seeded
+   * workflow) and bounce from there. Replaces the legacy lookup by
+   * BounceCheckpoint behavior kind: bounce is now purely an edge concept.
+   */
   async bounceFromDemo(
     manager: EntityManager,
     task: Task,
@@ -734,11 +675,20 @@ export class TaskLifecycleService {
       order: { position: 'ASC' },
     });
 
-    const bounceRow = lifecycleRows.find(
-      r => r.workflowStep.behaviorKind === WorkflowStepBehavior.BounceCheckpoint,
-    );
-    if (!bounceRow) ExceptionUtility.badRequest('No BounceCheckpoint step found in this task lifecycle');
+    const stepIds = lifecycleRows.map((r) => r.workflowStepId);
+    if (stepIds.length === 0) ExceptionUtility.badRequest('Task has no lifecycle steps');
 
-    return this.bounceFrom(manager, task, bounceRow.workflowStep.uuid, feedback, actorId ?? null);
+    const bounceEdges = await manager.find(WorkflowTransition, {
+      where: { fromStepId: In(stepIds), kind: WorkflowTransitionKind.Bounce },
+    });
+    if (bounceEdges.length === 0) {
+      ExceptionUtility.badRequest('No bounce edge found in this task lifecycle');
+    }
+
+    const sourceStepIds = new Set(bounceEdges.map((e) => e.fromStepId));
+    const bounceRow = lifecycleRows.find((r) => sourceStepIds.has(r.workflowStepId));
+    if (!bounceRow) ExceptionUtility.badRequest('Bounce source step not found in lifecycle');
+
+    return this.bounceFrom(manager, task, bounceRow!.workflowStep.uuid, feedback, actorId ?? null);
   }
 }

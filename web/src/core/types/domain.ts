@@ -284,21 +284,6 @@ export function formatRecurrence(rec: TaskRecurrence | null): string {
   return `Every ${interval} ${unit}`;
 }
 
-export type ReviewRoundStatus = 'PENDING' | 'IN_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED';
-
-export interface ReviewRound {
-  id: number;
-  uuid: string;
-  taskLifecycleStepId: number;
-  lifecycleStep?: TaskLifecycleStep | null;
-  roundNumber: number;
-  status: ReviewRoundStatus;
-  reviewerId?: number | null;
-  reviewer?: User | null;
-  feedback?: string | null;
-  startedAt?: string | null;
-  completedAt?: string | null;
-}
 
 export interface TaskPullRequest {
   id: number;

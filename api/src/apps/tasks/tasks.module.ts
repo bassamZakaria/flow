@@ -10,7 +10,6 @@ import { TaskRelationship } from '@/data-service/entities/task/task-relationship
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
-import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
@@ -37,7 +36,6 @@ import { NotificationsModule } from '../notifications/notifications.module';
       TaskWatcher,
       TaskLifecycleStep,
       TaskStatusLog,
-      ReviewRound,
       PhaseAttempt,
       WorkflowAssignment,
       WorkflowStep,

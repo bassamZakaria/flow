@@ -47,7 +47,6 @@ describe('Task attachments', () => {
         watchersEnabled: true,
         checklistsEnabled: true,
         attachmentsEnabled: false,
-        reviewRoundsEnabled: true,
         ganttEnabled: true,
         schedulerEnabled: true,
         workloadEnabled: true,

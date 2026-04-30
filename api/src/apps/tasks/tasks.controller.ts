@@ -202,11 +202,6 @@ export class TasksController {
     return this.tasksService.deployTask(uuid, body);
   }
 
-  @Post('tasks/:uuid/lifecycle/review-round-count')
-  setReviewRoundCount(@Param('uuid') uuid: string, @Body() body: { count: number }) {
-    return this.tasksService.setReviewRoundCount(uuid, body.count);
-  }
-
   @Post('tasks/:uuid/lifecycle/dev-attempt')
   setCurrentDevAttempt(@Param('uuid') uuid: string, @Body() body: { attempt: number }) {
     return this.tasksService.setCurrentDevAttempt(uuid, body.attempt);
@@ -215,11 +210,6 @@ export class TasksController {
   @Get('tasks/:uuid/lifecycle/log')
   getLifecycleLog(@Param('uuid') uuid: string) {
     return this.tasksService.getLifecycleLog(uuid);
-  }
-
-  @Get('tasks/:uuid/review-rounds')
-  listReviewRounds(@Param('uuid') uuid: string) {
-    return this.tasksService.listReviewRounds(uuid);
   }
 
   @Patch('lifecycle-steps/:uuid')

@@ -39,7 +39,6 @@ import {
 } from './dtos/request-dtos/task.dto';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
-import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
@@ -869,21 +868,6 @@ export class TasksService {
     });
   }
 
-  async setReviewRoundCount(taskUuid: string, count: number) {
-    const task = await this.findByUuid(taskUuid);
-    return this.dataSource.transaction(async (manager) => {
-      const result = await this.lifecycle.setReviewRoundCount(manager, task, count);
-      await this.activityService.log({
-        entityType: 'task',
-        entityId: task.id,
-        action: ActivityAction.LifecycleReset,
-        projectId: task.projectId,
-        metadata: { scope: 'review_round', ...result },
-      });
-      return this.lifecycle.getGroupedLifecycle(manager, task);
-    });
-  }
-
   async setCurrentDevAttempt(taskUuid: string, attempt: number) {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.transaction(async (manager) => {
@@ -896,18 +880,6 @@ export class TasksService {
         metadata: { scope: 'phase_attempt', ...result },
       });
       return this.lifecycle.getGroupedLifecycle(manager, task);
-    });
-  }
-
-  async listReviewRounds(taskUuid: string): Promise<ReviewRound[]> {
-    const task = await this.findByUuid(taskUuid);
-    const stepRepo = this.dataSource.getRepository(TaskLifecycleStep);
-    const stepIds = (await stepRepo.find({ where: { taskId: task.id }, select: ['id'] })).map((s) => s.id);
-    if (stepIds.length === 0) return [];
-    return this.dataSource.getRepository(ReviewRound).find({
-      where: { taskLifecycleStepId: In(stepIds) },
-      relations: { reviewer: true, lifecycleStep: true },
-      order: { startedAt: 'DESC', roundNumber: 'DESC' },
     });
   }
 

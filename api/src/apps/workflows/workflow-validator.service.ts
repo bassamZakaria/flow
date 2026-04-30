@@ -130,12 +130,12 @@ export class WorkflowValidatorService {
       const from = stepByUuid.get(t.fromUuid);
       const to = stepByUuid.get(t.toUuid);
       if (
-        from?.behaviorKind === WorkflowStepBehavior.PendingGate &&
-        to?.behaviorKind === WorkflowStepBehavior.PendingGate
+        from?.behaviorKind === WorkflowStepBehavior.Gate &&
+        to?.behaviorKind === WorkflowStepBehavior.Gate
       ) {
         warnings.push({
-          code: 'consecutive_pending_gates',
-          message: `Step "${from.name}" (PendingGate) connects directly to step "${to.name}" (PendingGate) via Forward transition; the engine handles this iteratively but the workflow shape is suspicious`,
+          code: 'consecutive_gates',
+          message: `Step "${from.name}" (Gate) connects directly to step "${to.name}" (Gate) via Forward transition; the engine handles this iteratively but the workflow shape is suspicious`,
           stepUuid: from.uuid,
         });
       }

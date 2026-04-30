@@ -394,7 +394,7 @@ describe('Tasks — Lifecycle', () => {
       type: TaskType.Task,
     });
     // The first active step is "Research". Transition to "Pending Design" (next step),
-    // which auto-skips (PendingGate) and lands on "Design".
+    // which auto-skips (Gate) and lands on "Design".
     const workflow = await ds.getRepository(Workflow).findOneOrFail({ where: { workspaceId: ws.id, isSystem: true } });
     const pendingDesignStep = await ds.getRepository(WorkflowStep).findOneOrFail({
       where: { workflowVersionId: workflow.currentVersionId!, name: 'Pending Design' },
@@ -403,7 +403,7 @@ describe('Tasks — Lifecycle', () => {
     const result = await tasks.getLifecycleSteps(task.uuid) as { phases: Array<{ steps: Array<{ status: string; workflowStep: { name: string } }> }> };
     const allSteps = result.phases.flatMap(p => p.steps);
     const active = allSteps.find((s) => s.status === 'ACTIVE');
-    // PendingGate auto-skips, so should land on 'Design'
+    // Gate auto-skips, so should land on 'Design'
     expect(active?.workflowStep.name).toBe('Design');
   });
 

@@ -10,7 +10,6 @@ export const FLAG_CATALOGUE: readonly FlagMeta[] = [
   { key: 'watchersEnabled',     envVar: 'FEATURE_WATCHERS_ENABLED',      defaultValue: true, description: 'Show the Watchers section on task detail' },
   { key: 'checklistsEnabled',   envVar: 'FEATURE_CHECKLISTS_ENABLED',    defaultValue: true, description: 'Show the Checklists section on task detail' },
   { key: 'attachmentsEnabled',  envVar: 'FEATURE_ATTACHMENTS_ENABLED',   defaultValue: true, description: 'Show the Attachments section on task detail (UI not yet built)' },
-  { key: 'reviewRoundsEnabled', envVar: 'FEATURE_REVIEW_ROUNDS_ENABLED', defaultValue: true, description: 'Show review-round controls on lifecycle review steps (UI not yet built)' },
   { key: 'ganttEnabled',        envVar: 'FEATURE_GANTT_ENABLED',         defaultValue: true, description: 'Expose the Gantt route, sidebar link, and quick-nav button' },
   { key: 'schedulerEnabled',    envVar: 'FEATURE_SCHEDULER_ENABLED',     defaultValue: true, description: 'Show the "Run scheduler" button on the Gantt page (backend currently stubbed)' },
   { key: 'workloadEnabled',     envVar: 'FEATURE_WORKLOAD_ENABLED',      defaultValue: true, description: 'Expose the Workload route and sidebar link' },

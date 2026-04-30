@@ -5,12 +5,8 @@ export function stepDisplayLabel(step: WorkflowStep | null | undefined): string 
   return step?.name ?? '—';
 }
 
-export function isPendingStep(step: WorkflowStep | null | undefined): boolean {
-  return step?.behaviorKind === WorkflowStepBehavior.PendingGate;
-}
-
-export function isReviewStep(step: WorkflowStep | null | undefined): boolean {
-  return step?.behaviorKind === WorkflowStepBehavior.Review;
+export function isGateStep(step: WorkflowStep | null | undefined): boolean {
+  return step?.behaviorKind === WorkflowStepBehavior.Gate;
 }
 
 export function isTerminalStep(step: WorkflowStep | null | undefined): boolean {
