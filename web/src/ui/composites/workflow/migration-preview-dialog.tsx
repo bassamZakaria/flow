@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Spinner } from '@/ui/primitives/spinner';
+import { MapRemovedSteps, defaultMapping } from './map-removed-steps';
 
 interface Props {
   taskUuid: string;
@@ -18,13 +20,33 @@ export function MigrationPreviewDialog({ taskUuid, targetVersionUuid, open, onCl
     queryFn: () => workflowsApi.previewMigration(taskUuid, targetVersionUuid),
     enabled: open,
   });
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [initialised, setInitialised] = useState(false);
+
+  const removedWithUsage = preview.data?.removedWithUsage ?? [];
+  const targetSteps = preview.data?.targetSteps ?? [];
+
+  useEffect(() => {
+    if (preview.data && !initialised) {
+      setMapping(defaultMapping(removedWithUsage, targetSteps));
+      setInitialised(true);
+    }
+  }, [preview.data, initialised, removedWithUsage, targetSteps]);
+
   const apply = useMutation({
-    mutationFn: () => workflowsApi.migrateTask(taskUuid, targetVersionUuid),
+    mutationFn: () =>
+      workflowsApi.migrateTask(
+        taskUuid,
+        targetVersionUuid,
+        removedWithUsage.length > 0 ? mapping : undefined,
+      ),
     onSuccess: () => {
       void qc.invalidateQueries({ refetchType: 'all' });
       onClose();
     },
   });
+
+  const allMapped = removedWithUsage.every((r) => mapping[r.step.uuid]);
 
   return (
     <Dialog
@@ -36,10 +58,7 @@ export function MigrationPreviewDialog({ taskUuid, targetVersionUuid, open, onCl
         preview.data ? (
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button
-              onClick={() => apply.mutate()}
-              disabled={!preview.data.currentMappable || apply.isPending}
-            >
+            <Button onClick={() => apply.mutate()} disabled={!allMapped || apply.isPending}>
               {apply.isPending ? <Spinner size="sm" /> : 'Apply migration'}
             </Button>
           </div>
@@ -59,11 +78,12 @@ export function MigrationPreviewDialog({ taskUuid, targetVersionUuid, open, onCl
         )}
         {preview.data && (
           <>
-            {!preview.data.currentMappable && (
-              <p className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
-                Current step is not present in the target version; auto-migration cannot proceed.
-              </p>
-            )}
+            <MapRemovedSteps
+              removedWithUsage={removedWithUsage}
+              targetSteps={targetSteps}
+              value={mapping}
+              onChange={setMapping}
+            />
             <MigrationSection title="Kept" items={preview.data.kept.map((k) => k.to.name)} tone="text-slate-600 dark:text-slate-400" />
             <MigrationSection title="Renamed" items={preview.data.renamed.map((r) => `${r.from.name} → ${r.to.name}`)} tone="text-amber-600 dark:text-amber-400" />
             <MigrationSection title="Removed" items={preview.data.removed.map((r) => r.name)} tone="text-red-600 dark:text-red-400" />

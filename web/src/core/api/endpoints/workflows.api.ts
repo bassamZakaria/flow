@@ -49,18 +49,34 @@ export const workflowsApi = {
   previewMigration: (taskUuid: string, targetVersionUuid: string) =>
     apiClient.get<MigrationPreview>(`/tasks/${taskUuid}/migration-preview`, { targetVersionUuid }),
 
-  migrateTask: (taskUuid: string, targetVersionUuid: string) =>
-    apiClient.post(`/tasks/${taskUuid}/migrate-workflow-version`, { targetVersionUuid }),
+  migrateTask: (
+    taskUuid: string,
+    targetVersionUuid: string,
+    stepMapping?: Record<string, string>,
+  ) =>
+    apiClient.post(`/tasks/${taskUuid}/migrate-workflow-version`, {
+      targetVersionUuid,
+      ...(stepMapping ? { stepMapping } : {}),
+    }),
 
   getProjectAssignment: (projectUuid: string) =>
     apiClient.get<{ workflow: Workflow; workflowVersion: WorkflowVersion }>(`/projects/${projectUuid}/workflow-assignment`),
 
   previewProjectMigration: (projectUuid: string, targetVersionUuid: string) =>
-    apiClient.get<{ tasks: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }> }>(
+    apiClient.get<Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }>>(
       `/projects/${projectUuid}/migration-preview`,
       { targetVersionUuid },
     ),
 
-  migrateProjectTasks: (projectUuid: string, targetVersionUuid: string, taskUuids: string[]) =>
-    apiClient.post(`/projects/${projectUuid}/migrate-tasks`, { targetVersionUuid, taskUuids }),
+  migrateProjectTasks: (
+    projectUuid: string,
+    targetVersionUuid: string,
+    taskUuids: string[],
+    stepMapping?: Record<string, string>,
+  ) =>
+    apiClient.post(`/projects/${projectUuid}/migrate-tasks`, {
+      targetVersionUuid,
+      taskUuids,
+      ...(stepMapping ? { stepMapping } : {}),
+    }),
 };
