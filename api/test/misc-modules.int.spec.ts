@@ -79,7 +79,6 @@ describe('FeatureFlags', () => {
       'watchersEnabled',
       'checklistsEnabled',
       'attachmentsEnabled',
-      'reviewRoundsEnabled',
       'ganttEnabled',
       'schedulerEnabled',
       'workloadEnabled',

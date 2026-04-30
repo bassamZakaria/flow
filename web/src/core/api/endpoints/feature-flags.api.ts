@@ -5,7 +5,6 @@ export interface FeatureFlags {
   watchersEnabled: boolean;
   checklistsEnabled: boolean;
   attachmentsEnabled: boolean;
-  reviewRoundsEnabled: boolean;
   ganttEnabled: boolean;
   schedulerEnabled: boolean;
   workloadEnabled: boolean;

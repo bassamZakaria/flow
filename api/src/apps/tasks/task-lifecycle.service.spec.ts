@@ -1,8 +1,8 @@
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { ActivityService } from '../activity/activity.service';
-import { LifecycleStepStatus, ReviewRoundStatus, TaskOverallStatus, TaskType } from '@/common/enums/domain.enums';
-import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
+import { LifecycleStepStatus, TaskOverallStatus, TaskType } from '@/common/enums/domain.enums';
+import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
 import { EntityManager } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
@@ -10,7 +10,6 @@ import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-as
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
 import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
-import { ReviewRound } from '@/data-service/entities/task/review-round.entity';
 import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
 
 function makeStep(overrides: Partial<WorkflowStep> = {}): WorkflowStep {
@@ -232,30 +231,6 @@ describe('TaskLifecycleService', () => {
       expect(savedTarget).toBeDefined();
     });
 
-    it('entering a Review step creates a ReviewRound', async () => {
-      const manager = makeMockManager();
-      const task = makeTask();
-      const step1 = makeStep({ id: 1, uuid: 'step-1-uuid', behaviorKind: WorkflowStepBehavior.Plain });
-      const step2 = makeStep({ id: 2, uuid: 'step-2-uuid', behaviorKind: WorkflowStepBehavior.Review });
-
-      const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: step1, status: LifecycleStepStatus.Active });
-      const targetRow = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: step2, status: LifecycleStepStatus.Todo, position: 1 });
-
-      (manager.find as jest.Mock)
-        .mockResolvedValueOnce([activeRow, targetRow])
-        .mockResolvedValueOnce([]);
-
-      (manager.findOne as jest.Mock).mockResolvedValueOnce({ fromStepId: 1, toStepId: 2 });
-
-      await service.transitionTo(manager, task, 'step-2-uuid');
-
-      const savedCalls = (manager.save as jest.Mock).mock.calls;
-      const reviewRoundSave = savedCalls.find(
-        (c: unknown[]) => (c[1] as ReviewRound)?.status === ReviewRoundStatus.Pending,
-      );
-      expect(reviewRoundSave).toBeDefined();
-    });
-
     it('entering a Terminal step sets task.overallStatus = Done', async () => {
       const manager = makeMockManager();
       const task = makeTask();
@@ -280,11 +255,11 @@ describe('TaskLifecycleService', () => {
       expect(taskSaveWithDone).toBeDefined();
     });
 
-    it('entering a PendingGate auto-skips and transitions to the next step', async () => {
+    it('entering a Gate auto-skips and transitions to the next step', async () => {
       const manager = makeMockManager();
       const task = makeTask();
       const step1 = makeStep({ id: 1, uuid: 'step-1-uuid', behaviorKind: WorkflowStepBehavior.Plain });
-      const step2 = makeStep({ id: 2, uuid: 'step-2-uuid', behaviorKind: WorkflowStepBehavior.PendingGate });
+      const step2 = makeStep({ id: 2, uuid: 'step-2-uuid', behaviorKind: WorkflowStepBehavior.Gate });
       const step3 = makeStep({ id: 3, uuid: 'step-3-uuid', behaviorKind: WorkflowStepBehavior.Plain });
 
       const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: step1, status: LifecycleStepStatus.Active });
@@ -344,7 +319,7 @@ describe('TaskLifecycleService', () => {
       const bounceStep = makeStep({
         id: 3,
         uuid: 'bounce-uuid',
-        behaviorKind: WorkflowStepBehavior.BounceCheckpoint,
+        behaviorKind: WorkflowStepBehavior.Plain,
         config: { bounceTargetStepUuid: 'target-uuid' },
       });
       const targetStep = makeStep({ id: 1, uuid: 'target-uuid', behaviorKind: WorkflowStepBehavior.Plain });

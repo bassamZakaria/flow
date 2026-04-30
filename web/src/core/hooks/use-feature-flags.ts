@@ -9,7 +9,6 @@ const DEFAULTS: FeatureFlags = {
   watchersEnabled: true,
   checklistsEnabled: true,
   attachmentsEnabled: true,
-  reviewRoundsEnabled: true,
   ganttEnabled: true,
   schedulerEnabled: true,
   workloadEnabled: true,

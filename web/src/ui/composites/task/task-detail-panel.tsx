@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Eye, GitPullRequest, Layers } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskOverallStatus, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
-import { WorkflowStepBehavior } from '@/core/types/workflow';
+import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/core/types/workflow';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { useQuery } from '@tanstack/react-query';
 import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
@@ -45,7 +45,6 @@ import {
   priorityIconColor,
 } from '../shared/form-fields';
 import { ChecklistSection } from './checklist-section';
-import { ReviewRoundsSection } from './review-rounds-section';
 import { RelationshipsSection } from './relationships-section';
 import { DependenciesSection } from './dependencies-section';
 import { CommentsSection } from './comments-section';
@@ -275,12 +274,12 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             const phaseInfo = phaseByUuid[phase.phaseUuid];
             const phaseName = phase.phaseName ?? phaseInfo?.name ?? phase.phaseUuid;
             const phaseStepDefs = phase.steps.map((s) => stepByUuid[s.workflowStepUuid]).filter(Boolean);
-            const hasBounceStep = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.BounceCheckpoint);
+            const phaseStepUuids = new Set(phaseStepDefs.map((s) => s.uuid));
+            const hasBounceStep = (workflowTree?.transitions ?? []).some(
+              (t) => t.kind === WorkflowTransitionKind.Bounce && phaseStepUuids.has(t.fromStepUuid),
+            );
             const hasTerminalStep = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.Terminal);
-            const reviewStepUuids = phaseStepDefs
-              .filter((s) => s.behaviorKind === WorkflowStepBehavior.Review)
-              .map((s) => s.uuid);
-            const isDevPhase = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.BounceCheckpoint || s.behaviorKind === WorkflowStepBehavior.Plain);
+            const isDevPhase = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.Plain);
             return (
             <PhaseSection
               key={phase.phaseUuid}
@@ -303,7 +302,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                     step={step}
                     taskUuid={task.uuid}
                     stepName={stepDef?.name ?? step.workflowStepUuid}
-                    isPendingStep={stepDef?.behaviorKind === WorkflowStepBehavior.PendingGate}
+                    isPendingStep={stepDef?.behaviorKind === WorkflowStepBehavior.Gate}
                     isTerminalStep={stepDef?.behaviorKind === WorkflowStepBehavior.Terminal}
                     blockedByStepNames={blockedByNames}
                     deployedVersion={task.deployedVersion ?? null}
@@ -315,25 +314,21 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 hasBounceStep ? () => setShowBounceDialog(true) : undefined
               }
               footer={
-                hasTerminalStep
-                  ? phase.steps.some(
-                      (s) => stepByUuid[s.workflowStepUuid]?.behaviorKind === WorkflowStepBehavior.Terminal && s.status === LifecycleStepStatus.Active,
-                    )
-                    ? (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => setShowDeployDialog(true)}
-                        className="whitespace-nowrap shrink-0"
-                        data-cy="mark-deployed-button"
-                      >
-                        Mark Deployed
-                      </Button>
-                    )
-                    : undefined
-                  : flags.reviewRoundsEnabled && reviewStepUuids.length > 0 ? (
-                    <ReviewRoundsSection taskUuid={task.uuid} reviewStepUuids={reviewStepUuids} />
-                  ) : undefined
+                hasTerminalStep && phase.steps.some(
+                  (s) => stepByUuid[s.workflowStepUuid]?.behaviorKind === WorkflowStepBehavior.Terminal && s.status === LifecycleStepStatus.Active,
+                )
+                  ? (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => setShowDeployDialog(true)}
+                      className="whitespace-nowrap shrink-0"
+                      data-cy="mark-deployed-button"
+                    >
+                      Mark Deployed
+                    </Button>
+                  )
+                  : undefined
               }
             />
             );

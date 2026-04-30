@@ -24,9 +24,6 @@ export const lifecycleApi = {
   markDeployed: (taskUuid: string, body: { version: string; deployedAt: string }) =>
     apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/deploy`, body),
 
-  setReviewRoundCount: (taskUuid: string, count: number) =>
-    apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/review-round-count`, { count }),
-
   setCurrentDevAttempt: (taskUuid: string, attempt: number) =>
     apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/dev-attempt`, { attempt }),
 };

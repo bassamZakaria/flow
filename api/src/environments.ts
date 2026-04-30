@@ -121,9 +121,6 @@ export class Environment {
   FEATURE_ATTACHMENTS_ENABLED: boolean = true;
 
   @IsBoolean()
-  FEATURE_REVIEW_ROUNDS_ENABLED: boolean = true;
-
-  @IsBoolean()
   FEATURE_GANTT_ENABLED: boolean = true;
 
   @IsBoolean()
@@ -244,8 +241,6 @@ export function getEnv(): Environment {
       process.env.FEATURE_CHECKLISTS_ENABLED !== undefined ? toBool(process.env.FEATURE_CHECKLISTS_ENABLED) : undefined,
     FEATURE_ATTACHMENTS_ENABLED:
       process.env.FEATURE_ATTACHMENTS_ENABLED !== undefined ? toBool(process.env.FEATURE_ATTACHMENTS_ENABLED) : undefined,
-    FEATURE_REVIEW_ROUNDS_ENABLED:
-      process.env.FEATURE_REVIEW_ROUNDS_ENABLED !== undefined ? toBool(process.env.FEATURE_REVIEW_ROUNDS_ENABLED) : undefined,
     FEATURE_GANTT_ENABLED:
       process.env.FEATURE_GANTT_ENABLED !== undefined ? toBool(process.env.FEATURE_GANTT_ENABLED) : undefined,
     FEATURE_SCHEDULER_ENABLED:

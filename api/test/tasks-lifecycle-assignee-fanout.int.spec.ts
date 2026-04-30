@@ -67,7 +67,7 @@ describe('Task-level assignees are derived from lifecycle steps', () => {
       where: { taskId: task.id },
       relations: { workflowStep: true },
     });
-    const nonPending = steps.filter((s) => s.workflowStep.behaviorKind !== WorkflowStepBehavior.PendingGate);
+    const nonPending = steps.filter((s) => s.workflowStep.behaviorKind !== WorkflowStepBehavior.Gate);
     expect(nonPending.length).toBeGreaterThan(0);
     for (const s of nonPending) {
       expect(s.assigneeId).toBe(alice.id);

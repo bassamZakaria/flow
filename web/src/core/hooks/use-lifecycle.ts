@@ -89,13 +89,6 @@ function useLifecycleOverride<TVars extends { taskUuid: string }>(
   });
 }
 
-export function useSetReviewRoundCount() {
-  return useLifecycleOverride<{ taskUuid: string; count: number }>(
-    ({ taskUuid, count }) => lifecycleApi.setReviewRoundCount(taskUuid, count),
-    'Review rounds updated',
-  );
-}
-
 export function useSetCurrentDevAttempt() {
   return useLifecycleOverride<{ taskUuid: string; attempt: number }>(
     ({ taskUuid, attempt }) => lifecycleApi.setCurrentDevAttempt(taskUuid, attempt),

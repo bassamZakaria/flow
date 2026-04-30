@@ -11,7 +11,6 @@ function stubFlagsOff(overrides: Record<string, boolean>) {
     watchersEnabled: true,
     checklistsEnabled: true,
     attachmentsEnabled: true,
-    reviewRoundsEnabled: true,
     ganttEnabled: true,
     schedulerEnabled: true,
     workloadEnabled: true,

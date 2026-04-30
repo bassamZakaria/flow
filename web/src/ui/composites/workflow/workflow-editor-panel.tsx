@@ -38,7 +38,8 @@ const PHASE_SWATCHES = [
 
 const BEHAVIOR_OPTIONS: Array<{ value: WorkflowStepBehavior; label: string; iconName: IconProps['name']; tone: string }> = [
   { value: WorkflowStepBehavior.Plain, label: 'Step', iconName: 'Circle', tone: 'text-slate-600 dark:text-slate-300' },
-  { value: WorkflowStepBehavior.PendingGate, label: 'Gate', iconName: 'Clock', tone: 'text-slate-500 dark:text-slate-400' },
+  { value: WorkflowStepBehavior.Gate, label: 'Gate', iconName: 'Clock', tone: 'text-slate-500 dark:text-slate-400' },
+  { value: WorkflowStepBehavior.Terminal, label: 'Final', iconName: 'CheckCircle2', tone: 'text-emerald-600 dark:text-emerald-300' },
 ];
 
 const KIND_OPTIONS: Array<{ value: WorkflowTransitionKind; label: string }> = [
