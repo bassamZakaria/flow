@@ -112,10 +112,43 @@ describe('TaskLifecycleService', () => {
       expect(savedRows.every((r: { attemptNumber: number }) => r.attemptNumber === 1)).toBe(true);
     });
 
-    it('throws when project has no workflow assignment', async () => {
+    it('falls back to the workspace system workflow when no assignment exists', async () => {
       const manager = makeMockManager();
       const task = makeTask();
-      (manager.findOne as jest.Mock).mockResolvedValueOnce(null);
+
+      const project = { id: 5, workspaceId: 7 };
+      const systemWorkflow = { id: 99, currentVersionId: 10 };
+      const createdAssignment = { workflowVersionId: 10 } as WorkflowAssignment;
+      const step1 = makeStep({ id: 1, uuid: 'uuid-1', position: 0 });
+
+      (manager.findOne as jest.Mock)
+        .mockResolvedValueOnce(null)            // initial WorkflowAssignment lookup
+        .mockResolvedValueOnce(project)         // Project lookup in fallback
+        .mockResolvedValueOnce(systemWorkflow); // Workflow lookup in fallback
+      (manager.find as jest.Mock)
+        .mockResolvedValueOnce([step1])
+        .mockResolvedValueOnce([]);
+      (manager.save as jest.Mock)
+        .mockResolvedValueOnce(createdAssignment) // saved fallback assignment
+        .mockResolvedValueOnce([{ workflowStepId: 1, status: LifecycleStepStatus.Todo, position: 0 }])
+        .mockResolvedValueOnce({ workflowStepId: 1, status: LifecycleStepStatus.Active, position: 0 })
+        .mockResolvedValueOnce(task);
+
+      await service.initializeLifecycle(manager, task);
+
+      expect(manager.save).toHaveBeenCalledWith(
+        WorkflowAssignment,
+        expect.objectContaining({ projectId: 5, workflowId: 99, workflowVersionId: 10 }),
+      );
+    });
+
+    it('throws when project has no workflow assignment and no system workflow exists', async () => {
+      const manager = makeMockManager();
+      const task = makeTask();
+      (manager.findOne as jest.Mock)
+        .mockResolvedValueOnce(null)                   // initial assignment lookup
+        .mockResolvedValueOnce({ id: 5, workspaceId: 7 }) // project lookup
+        .mockResolvedValueOnce(null);                  // system workflow lookup
 
       await expect(service.initializeLifecycle(manager, task)).rejects.toThrow();
     });

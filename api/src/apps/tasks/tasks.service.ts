@@ -513,8 +513,13 @@ export class TasksService {
     );
     const derivedAssignees =
       task.type === TaskType.Epic ? await this.computeEpicAssignees(task.id) : [];
+    const workflowRefs = await this.lifecycle.resolveTaskWorkflowUuids(
+      this.dataSource.manager,
+      task,
+    );
     return {
       ...task,
+      ...workflowRefs,
       comments,
       attachments,
       dependencies: {

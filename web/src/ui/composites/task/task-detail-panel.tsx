@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Eye, GitPullRequest, Layers } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
-import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
+import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskOverallStatus, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
 import { WorkflowStepBehavior } from '@/core/types/workflow';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { useQuery } from '@tanstack/react-query';
@@ -38,6 +38,7 @@ import {
   DateField,
   FieldLabel,
   FieldRow,
+  OverallStatusChip,
   PriorityChip,
   dueDateIconColor,
   dueDateTextColor,
@@ -52,9 +53,13 @@ import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
 import { RichTextEditor } from '../shared/rich-text-editor';
 import { PhaseSection } from './phase-section';
+import { LifecycleFlowChart } from './lifecycle-flow-chart';
 import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
 import { MarkDeployedDialog } from './mark-deployed-dialog';
 import { DetailSection } from './detail-section';
+
+type LifecycleView = 'list' | 'canvas';
+const LIFECYCLE_VIEW_KEY = 'flow.task-lifecycle-view';
 
 interface Props {
   task: Task | null;
@@ -118,6 +123,15 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
     if (typeof window === 'undefined') return;
     window.localStorage.setItem('flow.taskDetailLayout', layout);
   }, [layout]);
+  const [lifecycleView, setLifecycleView] = useState<LifecycleView>(() => {
+    if (typeof window === 'undefined') return 'canvas';
+    const stored = window.localStorage.getItem(LIFECYCLE_VIEW_KEY);
+    return stored === 'list' ? 'list' : 'canvas';
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(LIFECYCLE_VIEW_KEY, lifecycleView);
+  }, [lifecycleView]);
 
   const originalDescription = task?.description ?? '';
   const hasUnsavedDescription = editingDesc && descDraft !== originalDescription;
@@ -193,21 +207,73 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
     0,
   );
 
+  // Map blocked step UUID → list of blocker step UUIDs (workflow-level
+  // dependencies). Used by LifecycleStepRow to disable/explain the "Go here"
+  // button up-front rather than failing on click.
+  const blockersByStep: Record<string, string[]> = {};
+  for (const dep of workflowTree?.dependencies ?? []) {
+    if (!blockersByStep[dep.blockedStepUuid]) blockersByStep[dep.blockedStepUuid] = [];
+    blockersByStep[dep.blockedStepUuid].push(dep.blockerStepUuid);
+  }
+  // Set of step UUIDs whose lifecycle status is currently Done. Combined with
+  // blockersByStep, this tells us which steps are blocked *right now*.
+  const doneStepUuids = new Set(
+    allSteps.filter((s) => s.status === LifecycleStepStatus.Done).map((s) => s.workflowStepUuid),
+  );
   const lifecycleBlock =
     !isEpic && lifecycle ? (
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
             Lifecycle
           </span>
-          <span className="text-xs text-slate-400">
-            {doneSteps}/{totalSteps} steps
-          </span>
+          <div className="flex items-center gap-2">
+            <div
+              className="inline-flex overflow-hidden rounded-md border border-slate-200 dark:border-slate-700"
+              role="tablist"
+              aria-label="Lifecycle view"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={lifecycleView === 'canvas'}
+                data-cy="lifecycle-view-canvas"
+                onClick={() => setLifecycleView('canvas')}
+                className={`px-2 py-1 text-[11px] font-medium transition-colors ${
+                  lifecycleView === 'canvas'
+                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
+                    : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
+                }`}
+              >
+                Canvas
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={lifecycleView === 'list'}
+                data-cy="lifecycle-view-list"
+                onClick={() => setLifecycleView('list')}
+                className={`border-l border-slate-200 px-2 py-1 text-[11px] font-medium transition-colors dark:border-slate-700 ${
+                  lifecycleView === 'list'
+                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
+                    : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
+                }`}
+              >
+                List
+              </button>
+            </div>
+            <span className="text-xs text-slate-400">
+              {doneSteps}/{totalSteps} steps
+            </span>
+          </div>
         </div>
+        {lifecycleView === 'canvas' ? (
+          <LifecycleFlowChart lifecycle={lifecycle} workflowTree={workflowTree} />
+        ) : (
         <div className="space-y-2">
           {lifecycle.phases.map((phase) => {
             const phaseInfo = phaseByUuid[phase.phaseUuid];
-            const phaseName = phaseInfo?.name ?? phase.phaseUuid;
+            const phaseName = phase.phaseName ?? phaseInfo?.name ?? phase.phaseUuid;
             const phaseStepDefs = phase.steps.map((s) => stepByUuid[s.workflowStepUuid]).filter(Boolean);
             const hasBounceStep = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.BounceCheckpoint);
             const hasTerminalStep = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.Terminal);
@@ -227,6 +293,11 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               isDevPhase={isDevPhase}
               renderStep={(step) => {
                 const stepDef = stepByUuid[step.workflowStepUuid];
+                const blockerUuids = blockersByStep[step.workflowStepUuid] ?? [];
+                const unfinishedBlockers = blockerUuids.filter((u) => !doneStepUuids.has(u));
+                const blockedByNames = unfinishedBlockers
+                  .map((u) => stepByUuid[u]?.name)
+                  .filter((n): n is string => !!n);
                 return (
                   <LifecycleStepRow
                     step={step}
@@ -234,6 +305,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                     stepName={stepDef?.name ?? step.workflowStepUuid}
                     isPendingStep={stepDef?.behaviorKind === WorkflowStepBehavior.PendingGate}
                     isTerminalStep={stepDef?.behaviorKind === WorkflowStepBehavior.Terminal}
+                    blockedByStepNames={blockedByNames}
                     deployedVersion={task.deployedVersion ?? null}
                     deployedAt={task.deployedAt ?? null}
                   />
@@ -267,6 +339,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             );
           })}
         </div>
+        )}
       </div>
     ) : null;
 
@@ -310,6 +383,16 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             value={task.priority}
             dataCy="task-priority"
             onChange={(next) => updateTask.mutate({ uuid: task.uuid, patch: { priority: next } })}
+          />
+          <OverallStatusChip
+            value={task.overallStatus as TaskOverallStatus}
+            dataCy="task-overall-status"
+            onChange={(next) =>
+              updateTask.mutate({
+                uuid: task.uuid,
+                patch: { overallStatus: next } as UpdateTaskBody,
+              })
+            }
           />
           {(() => {
             const href = externalTaskUrl(task);
@@ -621,12 +704,16 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   );
 }
 
-function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalStep, deployedVersion, deployedAt }: {
+function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalStep, blockedByStepNames, deployedVersion, deployedAt }: {
   step: TaskLifecycleStep;
   taskUuid: string;
   stepName: string;
   isPendingStep: boolean;
   isTerminalStep: boolean;
+  /** Names of unfinished prerequisite steps. When non-empty the "Go here"
+   * button is disabled and a hint is shown so the user understands the
+   * transition would be rejected by the backend. */
+  blockedByStepNames?: string[];
   deployedVersion?: string | null;
   deployedAt?: string | null;
 }) {
@@ -638,6 +725,10 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
   const isActive = step.status === LifecycleStepStatus.Active;
   const isDone = step.status === LifecycleStepStatus.Done;
   const isSkipped = step.status === LifecycleStepStatus.Skipped;
+  const isBlocked = (blockedByStepNames?.length ?? 0) > 0;
+  const blockerLabel = blockedByStepNames && blockedByStepNames.length > 0
+    ? `Blocked by: ${blockedByStepNames.join(', ')}`
+    : undefined;
 
   function saveEstimate() {
     const trimmed = estimateDraft.trim();
@@ -672,6 +763,16 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
         <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
           {stepName}
         </span>
+        {isBlocked && !isActive && !isDone && (
+          <div
+            data-cy="lifecycle-step-blocked"
+            title={blockerLabel}
+            className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400"
+          >
+            <Icon name="Lock" size={10} />
+            {blockerLabel}
+          </div>
+        )}
         {isTerminalStep && isDone && deployedVersion && (
           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {deployedVersion}
@@ -728,8 +829,9 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
       {!isActive && !isTerminalStep && (
         <button
           onClick={() => transition.mutate({ taskUuid, toStep: step.workflowStepUuid })}
-          disabled={transition.isPending}
-          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/30"
+          disabled={transition.isPending || isBlocked}
+          title={isBlocked ? blockerLabel : undefined}
+          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent dark:text-brand-400 dark:hover:bg-brand-900/30 dark:disabled:text-slate-500"
         >
           {isDone || isSkipped ? 'Reopen' : 'Go here'}
         </button>
