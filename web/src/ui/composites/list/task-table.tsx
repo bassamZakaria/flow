@@ -20,7 +20,7 @@ import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/composites/shared/toast';
 import { Spinner } from '@/ui/primitives';
-import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
+import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
 import { ConcludeDemoDialog } from '@/ui/composites/demo/conclude-demo-dialog';
@@ -58,6 +58,8 @@ const DEFAULT_WIDTHS: Record<string, number> = {
   priority: 112,
   assignee: 112,
   estimate: 96,
+  tracked: 96,
+  myTime: 112,
   due: 112,
 };
 
@@ -247,7 +249,7 @@ function buildGroups(tasks: Task[], field: string): [string, Task[]][] {
   return Array.from(groups.entries());
 }
 
-const ALL_COLUMNS = new Set(['type', 'status', 'lifecycle', 'priority', 'assignee', 'estimate', 'due']);
+const ALL_COLUMNS = new Set(['type', 'status', 'lifecycle', 'priority', 'assignee', 'estimate', 'tracked', 'myTime', 'due']);
 
 const RENDER_BATCH = 50;
 
@@ -510,7 +512,7 @@ export function TaskTable({
   const groupLabel = groupBy ? getGroupLabel(groupBy) : '';
 
   // Visible column count for colSpan calculations
-  const visibleColCount = 5 /* drag + checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('lifecycle') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('due') ? 1 : 0);
+  const visibleColCount = 5 /* drag + checkbox + expand + key + title */ + (col('type') ? 1 : 0) + (col('status') ? 1 : 0) + (col('lifecycle') ? 1 : 0) + (col('priority') ? 1 : 0) + (col('assignee') ? 1 : 0) + (col('estimate') ? 1 : 0) + (col('tracked') ? 1 : 0) + (col('myTime') ? 1 : 0) + (col('due') ? 1 : 0);
 
   function handleTableKeyDown(e: React.KeyboardEvent) {
     if (tasks.length === 0) return;
@@ -747,6 +749,8 @@ export function TaskTable({
           {col('priority') && <col style={{ width: widths.priority }} />}
           {col('assignee') && <col style={{ width: widths.assignee }} />}
           {col('estimate') && <col style={{ width: widths.estimate }} />}
+          {col('tracked') && <col style={{ width: widths.tracked }} />}
+          {col('myTime') && <col style={{ width: widths.myTime }} />}
           {col('due') && <col style={{ width: widths.due }} />}
         </colgroup>
         <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_theme(colors.slate.200)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
@@ -770,6 +774,8 @@ export function TaskTable({
             {col('priority') && <th className={`relative px-3 ${cellPy}`}>Priority<ResizeHandle col="priority" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'priority'} /></th>}
             {col('assignee') && <th className={`relative px-3 ${cellPy}`}>Assignee<ResizeHandle col="assignee" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'assignee'} /></th>}
             {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Est.<ResizeHandle col="estimate" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'estimate'} /></th>}
+            {col('tracked') && <th className={`relative px-3 ${cellPy}`}>Tracked<ResizeHandle col="tracked" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'tracked'} /></th>}
+            {col('myTime') && <th className={`relative px-3 ${cellPy}`}>My time<ResizeHandle col="myTime" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'myTime'} /></th>}
             {col('due') && <th className={`relative px-3 ${cellPy}`}>Due<ResizeHandle col="due" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'due'} /></th>}
           </tr>
         </thead>
@@ -1258,12 +1264,7 @@ function TaskRow({
           </div>
         </td>
         <td className={`px-3 ${cp} font-mono text-xs text-slate-600 dark:text-slate-400`}>
-          <div className="flex items-center gap-1.5">
-            <span onClick={(e) => e.stopPropagation()}>
-              <InlineTimerButton taskUuid={task.uuid} size="xs" />
-            </span>
-            {formatTaskNumber(projectKey, task.taskNumber)}
-          </div>
+          {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
           <div className="flex items-stretch">
@@ -1445,6 +1446,14 @@ function TaskRow({
 
         {vc('estimate') && <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>{formatDuration(task.estimatedTotalMinutes)}</td>}
 
+        {vc('tracked') && (
+          <td className={`px-3 ${cp} text-xs text-slate-600 dark:text-slate-400`}>
+            {(task.actualTotalMinutes ?? 0) > 0 ? formatDuration(task.actualTotalMinutes ?? 0) : <span className="text-slate-400">—</span>}
+          </td>
+        )}
+
+        {vc('myTime') && <MyTimeCell task={task} cp={cp} />}
+
         {/* Due date — inline editable */}
         {vc('due') && (
         <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
@@ -1477,6 +1486,99 @@ function TaskRow({
       ))}
 
     </>
+  );
+}
+
+function formatRunningElapsed(startIso: string): string {
+  const secs = Math.max(0, Math.floor((Date.now() - new Date(startIso).getTime()) / 1000));
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+function MyTimeCell({ task, cp }: { task: Task; cp: string }) {
+  const { user } = useAuth();
+  const userUuid = user?.uuid;
+  const { data: running } = useRunningTimer(userUuid);
+  const start = useStartTimer();
+  const stop = useStopTimer();
+
+  const runningOnThis = !!running && running.task?.uuid === task.uuid;
+  const runningOnOther = !!running && !runningOnThis;
+  const noUser = !userUuid;
+
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!runningOnThis) return;
+    const id = window.setInterval(() => setTick((v) => v + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [runningOnThis]);
+
+  function handleClick(e: React.MouseEvent) {
+    e.stopPropagation();
+    if (!userUuid) return;
+    if (runningOnThis && running) {
+      stop.mutate(running.uuid);
+    } else if (!runningOnOther) {
+      start.mutate({ taskUuid: task.uuid, userUuid });
+    }
+  }
+
+  const label = noUser
+    ? 'Sign in to track time'
+    : runningOnThis
+      ? 'Stop timer'
+      : runningOnOther
+        ? 'Stop the running timer first'
+        : 'Start timer';
+
+  if (runningOnThis && running) {
+    return (
+      <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleClick}
+            disabled={stop.isPending}
+            title={label}
+            aria-label={label}
+            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-red-500 text-white hover:bg-red-600"
+          >
+            <Icon name="Square" size={10} />
+          </button>
+          <span className="font-mono tabular-nums text-xs text-blue-600 dark:text-blue-400">
+            {formatRunningElapsed(running.startTime)}
+          </span>
+        </div>
+      </td>
+    );
+  }
+
+  const total = task.userActualMinutes ?? 0;
+  return (
+    <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={handleClick}
+          disabled={noUser || runningOnOther || start.isPending}
+          title={label}
+          aria-label={label}
+          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded ${
+            noUser || runningOnOther
+              ? 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200'
+          }`}
+        >
+          <Icon name="Play" size={11} />
+        </button>
+        <span className="text-xs text-slate-600 dark:text-slate-400">
+          {total > 0 ? formatDuration(total) : <span className="text-slate-400">—</span>}
+        </span>
+      </div>
+    </td>
   );
 }
 

@@ -36,6 +36,7 @@ import {
 } from './dtos/request-dtos/task.dto';
 import { getEnv } from '@/environments';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
 import { diskStorage } from 'multer';
 import * as path from 'path';
@@ -113,16 +114,21 @@ export class TasksController {
   }
 
   @Get('projects/:projectUuid/tasks')
-  listForProject(@Param('projectUuid') projectUuid: string, @Query() dto: ListTasksDto) {
-    return this.tasksService.listForProject(projectUuid, dto);
+  listForProject(
+    @Param('projectUuid') projectUuid: string,
+    @Query() dto: ListTasksDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.tasksService.listForProject(projectUuid, dto, user?.sub);
   }
 
   @Get('workspaces/:workspaceUuid/tasks')
   listForWorkspace(
     @Param('workspaceUuid') workspaceUuid: string,
     @Query() dto: ListTasksDto,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.tasksService.listForWorkspace(workspaceUuid, dto);
+    return this.tasksService.listForWorkspace(workspaceUuid, dto, user?.sub);
   }
 
   @Get('tasks/:uuid')

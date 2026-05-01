@@ -254,13 +254,24 @@ export function ListPage() {
     { key: 'priority', label: 'Priority' },
     { key: 'assignee', label: 'Assignee' },
     { key: 'estimate', label: 'Estimate' },
+    { key: 'tracked', label: 'Tracked' },
+    { key: 'myTime', label: 'My time' },
     { key: 'due', label: 'Due Date' },
   ] as const;
 
   const [visibleColumns, setVisibleColumns] = useState<Set<string>>(() => {
     try {
       const stored = localStorage.getItem('fp-column-visibility');
-      if (stored) return new Set(JSON.parse(stored));
+      if (stored) {
+        const parsed = new Set<string>(JSON.parse(stored));
+        // Migrate older stored sets that don't know about the timer columns —
+        // default them ON so existing users see the feature without resetting.
+        if (!parsed.has('tracked') && !parsed.has('myTime')) {
+          parsed.add('tracked');
+          parsed.add('myTime');
+        }
+        return parsed;
+      }
     } catch { /* ignore */ }
     // Type icon already shown next to title — hide the standalone Type column by default.
     return new Set(TOGGLEABLE_COLUMNS.map((c) => c.key).filter((k) => k !== 'type'));
