@@ -20,11 +20,24 @@ import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { ProjectMigrationBanner } from '@/ui/composites/workflow/project-migration-banner';
+import { ProjectWorkflowSettingsDialog } from '@/ui/composites/workflow/project-workflow-settings-dialog';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
 
 export function BoardPage() {
   const { projectUuid, viewUuid } = useParams();
   const navigate = useNavigate();
   const { data: project } = useProject(projectUuid);
+  const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
+  const { workspace } = useCurrentWorkspace();
+  const { user } = useAuth();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const currentMember = wsMembers?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canEditProjectSettings = can(PermissionKey.SettingsEdit);
   const { data: boards } = useBoardsForProject(projectUuid);
   const defaultBoard = boards?.find((b) => b.isDefault) ?? boards?.[0];
   const { data: board } = useBoard(defaultBoard?.uuid);
@@ -145,9 +158,22 @@ export function BoardPage() {
           </div>
         }
         primaryAction={
-          <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
-            <Icon name="Plus" size="sm" /> New task
-          </Button>
+          <div className="flex items-center gap-2">
+            {canEditProjectSettings && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setWorkflowSettingsOpen(true)}
+                aria-label="Project workflow"
+                title="Project workflow"
+              >
+                <Icon name="GitBranch" size="sm" /> <span className="hidden sm:inline">Workflow</span>
+              </Button>
+            )}
+            <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
+              <Icon name="Plus" size="sm" /> New task
+            </Button>
+          </div>
         }
       />
 
@@ -184,6 +210,11 @@ export function BoardPage() {
         projectUuid={project.uuid}
         open={showCreate}
         onOpenChange={setShowCreate}
+      />
+      <ProjectWorkflowSettingsDialog
+        open={workflowSettingsOpen}
+        onClose={() => setWorkflowSettingsOpen(false)}
+        projectUuid={project.uuid}
       />
     </div>
   );

@@ -53,7 +53,7 @@ export class WorkflowsService {
 
   async patch(
     workspaceId: number, uuid: string,
-    patch: { name?: string; description?: string | null; color?: string; status?: WorkflowStatus; enforceConnections?: boolean },
+    patch: { name?: string; description?: string | null; color?: string; status?: WorkflowStatus; enforceConnections?: boolean; autoMigrateOnPublish?: boolean },
   ): Promise<Workflow> {
     const wf = await this.getByUuid(workspaceId, uuid);
     if (patch.name !== undefined) wf.name = patch.name;
@@ -61,6 +61,7 @@ export class WorkflowsService {
     if (patch.color !== undefined) wf.color = patch.color;
     if (patch.status !== undefined) wf.status = patch.status;
     if (patch.enforceConnections !== undefined) wf.enforceConnections = patch.enforceConnections;
+    if (patch.autoMigrateOnPublish !== undefined) wf.autoMigrateOnPublish = patch.autoMigrateOnPublish;
     return this.workflows.save(wf);
   }
 

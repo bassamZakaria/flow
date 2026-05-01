@@ -24,6 +24,7 @@ export interface Workflow {
   status: WorkflowStatus;
   isSystem: boolean;
   enforceConnections: boolean;
+  autoMigrateOnPublish: boolean;
   currentVersion?: WorkflowVersion | null;
 }
 

@@ -40,6 +40,7 @@ export interface GroupedLifecycle {
   currentPhaseUuid: string | null;
   currentStepUuid: string | null;
   currentDevAttempt: number;
+  cycleCount: number;
   phases: GroupedPhase[];
 }
 
@@ -204,12 +205,25 @@ export class TaskLifecycleService {
       await manager.save(TaskLifecycleStep, current);
     }
 
+    // Detect backward (loop-back) move using lifecycleRows position order — if the
+    // target row is earlier than the current row, reset the target row so it
+    // looks fresh on this re-entry.
+    const isLoopBack =
+      !!current && target!.position <= current.position;
+
     target!.status = LifecycleStepStatus.Active;
     target!.enteredAt = now;
+    if (isLoopBack) {
+      target!.completedAt = null;
+      target!.attemptNumber = (target!.attemptNumber ?? 1) + 1;
+    }
     await manager.save(TaskLifecycleStep, target!);
 
     task.currentStepId = target!.workflowStepId;
     task.currentPhaseId = target!.workflowStep.workflowPhaseId;
+    if (isLoopBack) {
+      task.cycleCount = (task.cycleCount ?? 0) + 1;
+    }
     await manager.save(Task, task);
 
     await manager.save(TaskStatusLog, manager.create(TaskStatusLog, {
@@ -259,6 +273,19 @@ export class TaskLifecycleService {
             this.logger.warn(`Gate loop exceeded ${MAX_GATE_ITERATIONS} iterations for task ${task.id}`);
             break;
           }
+
+          // Auto-progress only through gates that are pure pass-throughs:
+          // no explicit outgoing AND no explicit incoming connections. Any
+          // wired-up gate is a decision point — pause and let the user pick.
+          const [outgoing, incoming] = await Promise.all([
+            manager.find(WorkflowConnection, {
+              where: { workflowVersionId: currentStep.workflowVersionId, fromStepId: currentStep.id },
+            }),
+            manager.find(WorkflowConnection, {
+              where: { workflowVersionId: currentStep.workflowVersionId, toStepId: currentStep.id },
+            }),
+          ]);
+          if (outgoing.length > 0 || incoming.length > 0) break;
 
           currentRow.status = LifecycleStepStatus.Done;
           currentRow.completedAt = new Date();
@@ -369,8 +396,8 @@ export class TaskLifecycleService {
     const decorate = (s: TaskLifecycleStep): LifecycleStepResponse =>
       Object.assign(s, { workflowStepUuid: s.workflowStep?.uuid ?? '' });
 
-    const currentSteps = allSteps.filter(s => s.attemptNumber === currentAttempt).map(decorate);
-    const previousSteps = allSteps.filter(s => s.attemptNumber < currentAttempt).map(decorate);
+    const currentSteps = allSteps.map(decorate);
+    const previousSteps: LifecycleStepResponse[] = [];
 
     const phaseMap = new Map<number, GroupedPhase>();
 
@@ -432,6 +459,7 @@ export class TaskLifecycleService {
       currentPhaseUuid: currentPhaseEntry?.phaseUuid ?? null,
       currentStepUuid: activeStep?.workflowStep?.uuid ?? null,
       currentDevAttempt: currentAttempt,
+      cycleCount: task.cycleCount ?? 0,
       phases: Array.from(phaseMap.values()),
     };
   }

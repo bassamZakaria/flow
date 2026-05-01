@@ -60,11 +60,12 @@ interface Props {
   readOnly?: boolean;
   onChange: (next: WorkflowVersionTree) => void;
   onEnforceConnections: (enabled: boolean) => void;
+  onAutoMigrateOnPublish: (enabled: boolean) => void;
   selectedStepUuid: string | null;
   onSelectStep: (uuid: string | null) => void;
 }
 
-export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onChange, onEnforceConnections, selectedStepUuid, onSelectStep }: Props) {
+export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onChange, onEnforceConnections, onAutoMigrateOnPublish, selectedStepUuid, onSelectStep }: Props) {
   const orderedPhases = useMemo(
     () => [...tree.phases].sort((a, b) => a.position - b.position),
     [tree.phases],
@@ -92,6 +93,19 @@ export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onCh
             />
             <Text variant="label" tone="default">Enforce connections</Text>
             <Tooltip label="When on, tasks can only move along recorded connections. Admins can override per move." side="right">
+              <span className="inline-flex cursor-help text-slate-400 dark:text-slate-500">
+                <Icon name="Info" size="xs" />
+              </span>
+            </Tooltip>
+          </Inline>
+          <Inline gap="sm" align="center" className="mt-2">
+            <Switch
+              checked={workflow.autoMigrateOnPublish}
+              onChange={onAutoMigrateOnPublish}
+              aria-label="Auto-migrate tasks on publish"
+            />
+            <Text variant="label" tone="default">Auto-migrate tasks on publish</Text>
+            <Tooltip label="When on, publishing a new version automatically migrates existing tasks whose current step still exists. Tasks that need a manual mapping stay on the migration banner." side="right">
               <span className="inline-flex cursor-help text-slate-400 dark:text-slate-500">
                 <Icon name="Info" size="xs" />
               </span>

@@ -277,6 +277,15 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             <span className="text-xs text-slate-400">
               {doneSteps}/{totalSteps} steps
             </span>
+            {(lifecycle.cycleCount ?? 0) > 0 && (
+              <span
+                className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                title="Number of times this task looped back via a workflow connection"
+              >
+                <Icon name="RotateCcw" size="xs" />
+                {lifecycle.cycleCount} cycle{lifecycle.cycleCount === 1 ? '' : 's'}
+              </span>
+            )}
           </div>
         </div>
         {lifecycleView === 'canvas' ? (
@@ -812,6 +821,14 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
         <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
           {stepName}
         </span>
+        {(step.attemptNumber ?? 1) > 1 && (
+          <span
+            className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+            title={`Reopened ${(step.attemptNumber ?? 1) - 1} time(s)`}
+          >
+            ×{step.attemptNumber}
+          </span>
+        )}
         {isTerminalStep && isDone && deployedVersion && (
           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {deployedVersion}

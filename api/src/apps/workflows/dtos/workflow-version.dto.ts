@@ -41,4 +41,5 @@ export class BulkUpsertVersionDto {
 
 export class AssignWorkflowDto {
   @UUIDField() workflowUuid!: string;
+  @UUIDField({ optional: true }) workflowVersionUuid?: string;
 }

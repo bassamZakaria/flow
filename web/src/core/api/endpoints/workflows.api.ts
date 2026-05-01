@@ -60,6 +60,9 @@ export const workflowsApi = {
   setEnforceConnections: (workflowUuid: string, enforce: boolean) =>
     apiClient.patch<Workflow>(`/workflows/${workflowUuid}`, { enforceConnections: enforce }),
 
+  setAutoMigrateOnPublish: (workflowUuid: string, enabled: boolean) =>
+    apiClient.patch<Workflow>(`/workflows/${workflowUuid}`, { autoMigrateOnPublish: enabled }),
+
   publish: (versionUuid: string) =>
     apiClient.post<WorkflowVersion>(`/workflow-versions/${versionUuid}/publish`),
 
@@ -69,8 +72,11 @@ export const workflowsApi = {
   validate: (versionUuid: string) =>
     apiClient.get<ValidationReport>(`/workflow-versions/${versionUuid}/validate`),
 
-  assignToProject: (projectUuid: string, workflowUuid: string) =>
-    apiClient.post(`/projects/${projectUuid}/workflow-assignment`, { workflowUuid }),
+  assignToProject: (projectUuid: string, workflowUuid: string, workflowVersionUuid?: string) =>
+    apiClient.post(`/projects/${projectUuid}/workflow-assignment`, {
+      workflowUuid,
+      ...(workflowVersionUuid ? { workflowVersionUuid } : {}),
+    }),
 
   previewMigration: (taskUuid: string, targetVersionUuid: string) =>
     apiClient.get<MigrationPreview>(`/tasks/${taskUuid}/migration-preview`, { targetVersionUuid }),

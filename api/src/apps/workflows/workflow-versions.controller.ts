@@ -83,7 +83,7 @@ export class WorkflowVersionsController {
     @Param('uuid') projectUuid: string,
     @Body() dto: AssignWorkflowDto,
   ) {
-    return this.assignmentsService.assign(projectUuid, dto.workflowUuid, null);
+    return this.assignmentsService.assign(projectUuid, dto.workflowUuid, null, dto.workflowVersionUuid);
   }
 
   @Delete('projects/:uuid/workflow-assignment')

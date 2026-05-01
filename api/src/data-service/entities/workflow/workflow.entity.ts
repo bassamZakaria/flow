@@ -35,6 +35,9 @@ export class Workflow extends BaseDeletableEntity {
   @Column({ name: 'enforce_connections', type: 'boolean', default: false })
   enforceConnections!: boolean;
 
+  @Column({ name: 'auto_migrate_on_publish', type: 'boolean', default: false })
+  autoMigrateOnPublish!: boolean;
+
   @Index()
   @Column({ name: 'current_version_id', type: 'int', nullable: true })
   currentVersionId?: number | null;

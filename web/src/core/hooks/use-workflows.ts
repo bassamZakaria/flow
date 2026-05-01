@@ -57,6 +57,8 @@ export function usePublishWorkflowVersion() {
       qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
       qc.invalidateQueries({ queryKey: ['workflow-version'], refetchType: 'all' });
       qc.invalidateQueries({ queryKey: ['workflow-versions'], refetchType: 'all' });
+      qc.invalidateQueries({ queryKey: ['project-workflow-assignment'], refetchType: 'all' });
+      qc.invalidateQueries({ queryKey: ['project-migration-preview'], refetchType: 'all' });
     },
   });
 }
@@ -66,6 +68,15 @@ export function useSetEnforceConnections() {
   return useMutation({
     mutationFn: ({ workflowUuid, enabled }: { workflowUuid: string; enabled: boolean }) =>
       workflowsApi.setEnforceConnections(workflowUuid, enabled),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' }),
+  });
+}
+
+export function useSetAutoMigrateOnPublish() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ workflowUuid, enabled }: { workflowUuid: string; enabled: boolean }) =>
+      workflowsApi.setAutoMigrateOnPublish(workflowUuid, enabled),
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' }),
   });
 }

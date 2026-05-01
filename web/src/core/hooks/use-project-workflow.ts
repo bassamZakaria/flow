@@ -26,6 +26,24 @@ export function useProjectMigrationPreview(
   });
 }
 
+export function useAssignProjectWorkflow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      projectUuid,
+      workflowUuid,
+      workflowVersionUuid,
+    }: {
+      projectUuid: string;
+      workflowUuid: string;
+      workflowVersionUuid?: string;
+    }) => workflowsApi.assignToProject(projectUuid, workflowUuid, workflowVersionUuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ refetchType: 'all' });
+    },
+  });
+}
+
 export function useMigrateProjectTasks() {
   const qc = useQueryClient();
   return useMutation({

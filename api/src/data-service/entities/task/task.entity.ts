@@ -46,6 +46,9 @@ export class Task extends BaseDeletableEntity {
   @Column({ type: 'int', default: 1 })
   currentDevAttempt!: number;
 
+  @Column({ name: 'cycle_count', type: 'int', default: 0 })
+  cycleCount!: number;
+
   @Index()
   @Column({ name: 'workflow_version_id', type: 'int', nullable: true })
   workflowVersionId?: number | null;

@@ -189,6 +189,7 @@ export interface GroupedLifecycle {
   currentStepUuid: string | null;
   currentPhaseUuid: string | null;
   currentDevAttempt: number;
+  cycleCount: number;
   phases: GroupedPhase[];
 }
 

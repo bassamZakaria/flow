@@ -7,6 +7,7 @@ import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.enti
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { LifecycleStepStatus, TaskOverallStatus } from '@/common/enums/domain.enums';
 
@@ -33,6 +34,7 @@ export class WorkflowMigrationService {
     @InjectRepository(WorkflowStep) private readonly steps: Repository<WorkflowStep>,
     @InjectRepository(WorkflowVersion) private readonly versions: Repository<WorkflowVersion>,
     @InjectRepository(Project) private readonly projects: Repository<Project>,
+    @InjectRepository(WorkflowAssignment) private readonly assignments: Repository<WorkflowAssignment>,
   ) {}
 
   async previewTask(workspaceId: number, taskUuid: string, targetVersionUuid: string): Promise<MigrationPreview> {
@@ -186,6 +188,9 @@ export class WorkflowMigrationService {
     const project = await this.projects.findOne({ where: { uuid: projectUuid } });
     if (!project || project.workspaceId !== workspaceId) ExceptionUtility.notFound('Project not found');
 
+    const targetVersion = await this.versions.findOne({ where: { uuid: targetVersionUuid } });
+    if (!targetVersion) ExceptionUtility.notFound('Target workflow version not found');
+
     const inFlightTasks = await this.tasks.find({
       where: {
         projectId: project!.id,
@@ -193,10 +198,13 @@ export class WorkflowMigrationService {
         overallStatus: Not(TaskOverallStatus.Done),
       },
     });
+    const tasksNeedingMigration = inFlightTasks.filter(
+      (t) => t.workflowVersionId !== targetVersion!.id,
+    );
 
     const results: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }> = [];
     const aggregateUsage = new Map<string, { step: WorkflowStep; taskCount: number }>();
-    for (const task of inFlightTasks) {
+    for (const task of tasksNeedingMigration) {
       const preview = await this.previewTask(workspaceId, task.uuid, targetVersionUuid);
       results.push({ taskUuid: task.uuid, taskTitle: task.title, preview });
       for (const usage of preview.removedWithUsage) {
@@ -239,5 +247,26 @@ export class WorkflowMigrationService {
         await this.migrateTask(workspaceId, task.uuid, targetVersionUuid, stepMapping);
       }
     });
+
+    const targetVersion = await this.versions.findOne({ where: { uuid: targetVersionUuid } });
+    const assignment = await this.assignments.findOne({ where: { projectId: project!.id } });
+    if (
+      targetVersion
+      && assignment
+      && assignment.workflowId === targetVersion.workflowId
+      && assignment.workflowVersionId !== targetVersion.id
+    ) {
+      const remainingOnOldVersion = await this.tasks
+        .createQueryBuilder('t')
+        .where('t.projectId = :pid', { pid: project!.id })
+        .andWhere('t.workflowVersionId IS NOT NULL')
+        .andWhere('t.workflowVersionId != :v', { v: targetVersion.id })
+        .andWhere('t.overallStatus != :done', { done: TaskOverallStatus.Done })
+        .getCount();
+      if (remainingOnOldVersion === 0) {
+        assignment.workflowVersionId = targetVersion.id;
+        await this.assignments.save(assignment);
+      }
+    }
   }
 }

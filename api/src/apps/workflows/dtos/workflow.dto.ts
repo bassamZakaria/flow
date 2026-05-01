@@ -14,4 +14,5 @@ export class PatchWorkflowDto {
   @StringField({ maxLength: 16, optional: true }) color?: string;
   @EnumField(() => WorkflowStatus, { optional: true }) status?: WorkflowStatus;
   @BooleanField({ optional: true }) enforceConnections?: boolean;
+  @BooleanField({ optional: true }) autoMigrateOnPublish?: boolean;
 }

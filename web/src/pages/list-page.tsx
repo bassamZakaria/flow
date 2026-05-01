@@ -30,6 +30,7 @@ import { tasksApi, ListTasksParams } from '@/core/api/endpoints/tasks.api';
 import { sortTasksBy } from '@/core/utils/task-sort';
 import { useToast } from '@/ui/composites/shared/toast';
 import { ProjectMigrationBanner } from '@/ui/composites/workflow/project-migration-banner';
+import { ProjectWorkflowSettingsDialog } from '@/ui/composites/workflow/project-workflow-settings-dialog';
 
 function tasksToCsv(tasks: Task[], projectKey: string): string {
   const headers = ['Key', 'Title', 'Type', 'Status', 'Priority', 'Assignee', 'Estimate (hrs)', 'Due Date', 'Start Date', 'Description'];
@@ -185,6 +186,7 @@ export function ListPage() {
   const [selected, setSelected] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [manageAccessOpen, setManageAccessOpen] = useState(false);
+  const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const { workspace } = useCurrentWorkspace();
@@ -408,6 +410,17 @@ export function ListPage() {
             >
               <Icon name="Settings" size="sm" /> <span className="hidden sm:inline">Access</span>
             </Button>
+            {canEditProjectSettings && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setWorkflowSettingsOpen(true)}
+                aria-label="Project workflow"
+                title="Project workflow"
+              >
+                <Icon name="GitBranch" size="sm" /> <span className="hidden sm:inline">Workflow</span>
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -502,6 +515,11 @@ export function ListPage() {
         resourceUuid={project.uuid}
         resourceName={project.name}
         canEdit={canEditProjectSettings}
+      />
+      <ProjectWorkflowSettingsDialog
+        open={workflowSettingsOpen}
+        onClose={() => setWorkflowSettingsOpen(false)}
+        projectUuid={project.uuid}
       />
     </div>
   );

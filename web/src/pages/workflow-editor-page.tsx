@@ -8,6 +8,7 @@ import {
   usePatchWorkflow,
   useDeleteWorkflow,
   useSetEnforceConnections,
+  useSetAutoMigrateOnPublish,
 } from '@/core/hooks/use-workflows';
 import { useWorkflowEditor } from '@/core/hooks/use-workflow-editor';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
@@ -26,6 +27,7 @@ export function WorkflowEditorPage() {
   const patchWorkflow = usePatchWorkflow();
   const deleteWorkflow = useDeleteWorkflow();
   const setEnforceConnections = useSetEnforceConnections();
+  const setAutoMigrateOnPublish = useSetAutoMigrateOnPublish();
 
   const versionsQuery = useQuery({
     queryKey: ['workflow-versions', workflowUuid],
@@ -132,6 +134,7 @@ export function WorkflowEditorPage() {
           readOnly={isReadOnly}
           onChange={isReadOnly ? () => {} : editor.update}
           onEnforceConnections={(enabled) => setEnforceConnections.mutate({ workflowUuid: workflow.uuid, enabled })}
+          onAutoMigrateOnPublish={(enabled) => setAutoMigrateOnPublish.mutate({ workflowUuid: workflow.uuid, enabled })}
           selectedStepUuid={selectedStepUuid}
           onSelectStep={setSelectedStepUuid}
         />

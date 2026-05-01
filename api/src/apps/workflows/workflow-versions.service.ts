@@ -10,6 +10,12 @@ import { WorkflowConnection } from '@/data-service/entities/workflow/workflow-co
 import { WorkflowVersionStatus, WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { WorkflowValidatorService, ValidationVersion } from './workflow-validator.service';
+import { WorkflowMigrationService } from './workflow-migration.service';
+import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
+import { Task } from '@/data-service/entities/task/task.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { LifecycleStepStatus, TaskOverallStatus } from '@/common/enums/domain.enums';
+import { Not, IsNull } from 'typeorm';
 
 export interface WorkflowStepResponse extends WorkflowStep {
   phaseUuid: string;
@@ -71,7 +77,11 @@ export class WorkflowVersionsService {
     @InjectRepository(WorkflowPhase) private readonly phases: Repository<WorkflowPhase>,
     @InjectRepository(WorkflowStep) private readonly steps: Repository<WorkflowStep>,
     @InjectRepository(WorkflowConnection) private readonly connections: Repository<WorkflowConnection>,
+    @InjectRepository(WorkflowAssignment) private readonly assignments: Repository<WorkflowAssignment>,
+    @InjectRepository(Task) private readonly tasks: Repository<Task>,
+    @InjectRepository(TaskLifecycleStep) private readonly lifecycleSteps: Repository<TaskLifecycleStep>,
     private readonly validator: WorkflowValidatorService,
+    private readonly migration: WorkflowMigrationService,
   ) {}
 
   async listVersions(workspaceId: number, workflowUuid: string): Promise<WorkflowVersion[]> {
@@ -244,7 +254,7 @@ export class WorkflowVersionsService {
       ExceptionUtility.badRequest(`Validation failed: ${validation.errors[0].message}`);
     }
 
-    return this.dataSource.transaction(async (tx) => {
+    const published = await this.dataSource.transaction(async (tx) => {
       const version = await tx.findOne(WorkflowVersion, { where: { id: tree.version.id } });
       if (!version || version.status !== WorkflowVersionStatus.Draft) {
         ExceptionUtility.badRequest('Only Draft versions can be published');
@@ -264,6 +274,75 @@ export class WorkflowVersionsService {
       await tx.update(Workflow, { id: version!.workflowId }, { currentVersionId: version!.id });
       return version!;
     });
+
+    const wf = await this.workflows.findOne({ where: { id: published.workflowId } });
+    if (wf?.autoMigrateOnPublish) {
+      await this.autoMigrateAssignedProjects(workspaceId, wf.id, published.uuid, published.id);
+    }
+
+    return published;
+  }
+
+  private async autoMigrateAssignedProjects(
+    workspaceId: number,
+    workflowId: number,
+    targetVersionUuid: string,
+    targetVersionId: number,
+  ): Promise<void> {
+    const targetSteps = await this.steps.find({ where: { workflowVersionId: targetVersionId } });
+    const targetStepUuids = new Set(targetSteps.map(s => s.uuid));
+
+    const assignments = await this.assignments.find({
+      where: { workflowId },
+      relations: { project: true },
+    });
+
+    for (const assignment of assignments) {
+      if (assignment.workflowVersionId === targetVersionId) continue;
+
+      const projectTasks = await this.tasks.find({
+        where: {
+          projectId: assignment.projectId,
+          workflowVersionId: Not(IsNull()),
+          overallStatus: Not(TaskOverallStatus.Done),
+        },
+      });
+
+      const safeTaskUuids: string[] = [];
+      for (const task of projectTasks) {
+        if (task.workflowVersionId === targetVersionId) continue;
+        const active = await this.lifecycleSteps.findOne({
+          where: { taskId: task.id, status: LifecycleStepStatus.Active },
+          relations: { workflowStep: true },
+        });
+        const activeUuid = active?.workflowStep?.uuid ?? null;
+        if (!activeUuid || targetStepUuids.has(activeUuid)) {
+          safeTaskUuids.push(task.uuid);
+        }
+      }
+
+      if (safeTaskUuids.length > 0) {
+        try {
+          await this.migration.migrateProjectTasks(
+            workspaceId,
+            assignment.project!.uuid,
+            targetVersionUuid,
+            safeTaskUuids,
+          );
+        } catch (err) {
+          this.logger.warn(
+            `Auto-migrate failed for project ${assignment.project!.uuid}: ${(err as Error).message}`,
+          );
+          continue;
+        }
+      }
+
+      const allMigrated = safeTaskUuids.length === projectTasks.filter(t => t.workflowVersionId !== targetVersionId).length;
+      if (allMigrated) {
+        assignment.workflowVersionId = targetVersionId;
+        await this.assignments.save(assignment);
+      }
+    }
   }
 
   async archive(workspaceId: number, versionUuid: string): Promise<WorkflowVersion> {
