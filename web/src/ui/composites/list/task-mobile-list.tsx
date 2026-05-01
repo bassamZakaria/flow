@@ -1,7 +1,6 @@
 import type { Task } from '@/core/types/domain';
 import { Icon } from '@/ui/atoms';
 import { Badge, Avatar } from '@/ui/primitives';
-import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
 import { formatDate, formatTaskNumber, displayStatus } from '@/core/utils/formatters';
 
 
@@ -100,9 +99,6 @@ export function TaskMobileList({ tasks, projectKey, onRowClick }: Props) {
                     <Icon name="Calendar" size={11} /> {formatDate(task.dueDate)}
                   </span>
                 )}
-                <span className="ml-auto" onClick={(e) => e.stopPropagation()}>
-                  <InlineTimerButton taskUuid={task.uuid} size="xs" />
-                </span>
               </div>
             </button>
           </li>

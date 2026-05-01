@@ -21,7 +21,6 @@ import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/composites/shared/toast';
 import { Spinner } from '@/ui/primitives';
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
-import { readFocusPref, usePomodoro } from '@/core/hooks/use-pomodoro';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
 import { ConcludeDemoDialog } from '@/ui/composites/demo/conclude-demo-dialog';
@@ -1505,7 +1504,6 @@ function MyTimeCell({ task, cp }: { task: Task; cp: string }) {
   const { data: running } = useRunningTimer(userUuid);
   const start = useStartTimer();
   const stop = useStopTimer();
-  const pomodoro = usePomodoro();
 
   const runningOnThis = !!running && running.task?.uuid === task.uuid;
   const runningOnOther = !!running && !runningOnThis;
@@ -1523,17 +1521,8 @@ function MyTimeCell({ task, cp }: { task: Task; cp: string }) {
     if (!userUuid) return;
     if (runningOnThis && running) {
       stop.mutate(running.uuid);
-      pomodoro.stop();
     } else if (!runningOnOther) {
-      const pref = readFocusPref();
-      start.mutate(
-        { taskUuid: task.uuid, userUuid },
-        {
-          onSuccess: () => {
-            if (pref.enabled) pomodoro.start(pref.durationMinutes, { taskUuid: task.uuid });
-          },
-        },
-      );
+      start.mutate({ taskUuid: task.uuid, userUuid });
     }
   }
 

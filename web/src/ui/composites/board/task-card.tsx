@@ -5,7 +5,6 @@ import { Badge, Avatar } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
 import { TaskTypeIcon } from '../shared/task-type-icon';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
-import { InlineTimerButton } from '@/ui/composites/shared/inline-timer-button';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
@@ -232,7 +231,6 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
                 )}
               </div>
             )}
-            <InlineTimerButton taskUuid={task.uuid} size="xs" />
           </div>
         </div>
       </div>
