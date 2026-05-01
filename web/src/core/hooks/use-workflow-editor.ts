@@ -28,8 +28,7 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
       workflowsApi.bulkUpsert(versionUuid!, {
         phases: next.phases,
         steps: next.steps,
-        transitions: next.transitions,
-        dependencies: next.dependencies,
+        connections: next.connections,
       }),
     onSuccess: (saved) => {
       qc.setQueryData(queryKey, saved);
