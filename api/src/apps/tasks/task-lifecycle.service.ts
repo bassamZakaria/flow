@@ -264,21 +264,25 @@ export class TaskLifecycleService {
           currentRow.completedAt = new Date();
           await manager.save(TaskLifecycleStep, currentRow);
 
-          const outgoing = await manager.find(WorkflowConnection, {
-            where: { fromStepId: currentStep.id },
-            order: { id: 'ASC' },
+          // Pick implicit-next by global order (phase.position, step.position).
+          const phases = await manager.find(WorkflowPhase, {
+            where: { workflowVersionId: currentStep.workflowVersionId },
+            order: { position: 'ASC' },
           });
-          if (outgoing.length === 0) break;
-
-          const chosen = outgoing[0];
-          if (outgoing.length > 1) {
-            this.logger.warn(
-              `Gate step "${currentStep.name}" has multiple outgoing connections; picking first by id`,
-            );
-          }
-
-          const nextStep = await manager.findOne(WorkflowStep, { where: { id: chosen.toStepId } });
-          if (!nextStep) break;
+          const allSteps = await manager.find(WorkflowStep, {
+            where: { workflowVersionId: currentStep.workflowVersionId },
+            order: { position: 'ASC' },
+          });
+          const phaseOrderById = new Map(phases.map((p, idx) => [p.id, idx]));
+          const ordered = [...allSteps].sort((a, b) => {
+            const pa = phaseOrderById.get(a.workflowPhaseId) ?? 0;
+            const pb = phaseOrderById.get(b.workflowPhaseId) ?? 0;
+            if (pa !== pb) return pa - pb;
+            return a.position - b.position;
+          });
+          const idx = ordered.findIndex(s => s.id === currentStep.id);
+          if (idx < 0 || idx >= ordered.length - 1) break;
+          const nextStep = ordered[idx + 1];
 
           if (nextStep.behaviorKind !== WorkflowStepBehavior.Gate) {
             await this.transitionTo(manager, task, nextStep.uuid, actorId);
