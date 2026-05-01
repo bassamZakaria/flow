@@ -1,16 +1,14 @@
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { ActivityService } from '../activity/activity.service';
-import { LifecycleStepStatus, TaskOverallStatus, TaskType } from '@/common/enums/domain.enums';
-import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
+import { ActivityAction, LifecycleStepStatus, TaskOverallStatus, TaskType } from '@/common/enums/domain.enums';
+import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { EntityManager } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
-import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
-import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
-import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
+import { WorkflowConnection } from '@/data-service/entities/workflow/workflow-connection.entity';
 
 function makeStep(overrides: Partial<WorkflowStep> = {}): WorkflowStep {
   return {
@@ -47,6 +45,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     projectId: 5,
     currentDevAttempt: 1,
     overallStatus: TaskOverallStatus.Todo,
+    workflowVersionId: 10,
     ...overrides,
   } as Task;
 }
@@ -60,6 +59,16 @@ function makeMockManager(): jest.Mocked<EntityManager> {
     update: jest.fn(),
     createQueryBuilder: jest.fn(),
   } as unknown as jest.Mocked<EntityManager>;
+}
+
+/** Stub the WorkflowVersion + Workflow lookups that transitionTo always performs. */
+function stubWorkflowLookups(
+  manager: jest.Mocked<EntityManager>,
+  enforceConnections = false,
+): void {
+  (manager.findOne as jest.Mock)
+    .mockResolvedValueOnce({ id: 10, workflowId: 99 })       // WorkflowVersion
+    .mockResolvedValueOnce({ id: 99, enforceConnections });  // Workflow
 }
 
 describe('TaskLifecycleService', () => {
@@ -164,44 +173,6 @@ describe('TaskLifecycleService', () => {
       await expect(service.transitionTo(manager, task, 'nonexistent-uuid')).rejects.toThrow();
     });
 
-    it('rejects when no WorkflowTransition exists from current to target', async () => {
-      const manager = makeMockManager();
-      const task = makeTask();
-      const step1 = makeStep({ id: 1, uuid: 'step-1-uuid' });
-      const step2 = makeStep({ id: 2, uuid: 'step-2-uuid' });
-
-      const activeRow = makeLifecycleRow({ workflowStepId: 1, workflowStep: step1, status: LifecycleStepStatus.Active });
-      const targetRow = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: step2, status: LifecycleStepStatus.Todo, position: 1 });
-
-      (manager.find as jest.Mock)
-        .mockResolvedValueOnce([activeRow, targetRow])
-        .mockResolvedValueOnce([]);
-
-      (manager.findOne as jest.Mock).mockResolvedValueOnce(null);
-
-      await expect(service.transitionTo(manager, task, 'step-2-uuid')).rejects.toThrow(/No transition/);
-    });
-
-    it('rejects when a dependency blocker is not Done', async () => {
-      const manager = makeMockManager();
-      const task = makeTask();
-      const step1 = makeStep({ id: 1, uuid: 'step-1-uuid' });
-      const step2 = makeStep({ id: 2, uuid: 'step-2-uuid' });
-      const step3 = makeStep({ id: 3, uuid: 'step-3-uuid' });
-
-      const blockerRow = makeLifecycleRow({ workflowStepId: 3, workflowStep: step3, status: LifecycleStepStatus.Todo, position: 2 });
-      const activeRow = makeLifecycleRow({ workflowStepId: 1, workflowStep: step1, status: LifecycleStepStatus.Active });
-      const targetRow = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: step2, status: LifecycleStepStatus.Todo, position: 1 });
-
-      (manager.find as jest.Mock)
-        .mockResolvedValueOnce([activeRow, targetRow, blockerRow])
-        .mockResolvedValueOnce([{ blockerStepId: 3, blockedStepId: 2 }]);
-
-      (manager.findOne as jest.Mock).mockResolvedValueOnce({ fromStepId: 1, toStepId: 2 });
-
-      await expect(service.transitionTo(manager, task, 'step-2-uuid')).rejects.toThrow(/blocked/i);
-    });
-
     it('Plain → Plain succeeds and marks current Done + target Active', async () => {
       const manager = makeMockManager();
       const task = makeTask();
@@ -211,11 +182,8 @@ describe('TaskLifecycleService', () => {
       const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: step1, status: LifecycleStepStatus.Active });
       const targetRow = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: step2, status: LifecycleStepStatus.Todo, position: 1 });
 
-      (manager.find as jest.Mock)
-        .mockResolvedValueOnce([activeRow, targetRow])
-        .mockResolvedValueOnce([]);
-
-      (manager.findOne as jest.Mock).mockResolvedValueOnce({ fromStepId: 1, toStepId: 2 });
+      (manager.find as jest.Mock).mockResolvedValueOnce([activeRow, targetRow]);
+      stubWorkflowLookups(manager, false);
 
       await service.transitionTo(manager, task, 'step-2-uuid');
 
@@ -240,11 +208,8 @@ describe('TaskLifecycleService', () => {
       const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: step1, status: LifecycleStepStatus.Active });
       const targetRow = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: step2, status: LifecycleStepStatus.Todo, position: 1 });
 
-      (manager.find as jest.Mock)
-        .mockResolvedValueOnce([activeRow, targetRow])
-        .mockResolvedValueOnce([]);
-
-      (manager.findOne as jest.Mock).mockResolvedValueOnce({ fromStepId: 1, toStepId: 2 });
+      (manager.find as jest.Mock).mockResolvedValueOnce([activeRow, targetRow]);
+      stubWorkflowLookups(manager, false);
 
       await service.transitionTo(manager, task, 'step-2-uuid');
 
@@ -268,17 +233,25 @@ describe('TaskLifecycleService', () => {
 
       const allRows = [activeRow, gateRow, nextRow];
 
+      // Call sequence for find (enforceConnections=false skips computeReachableStepIds):
+      //  1. lifecycle rows for first transitionTo(step-2-uuid)
+      //  2. phases for gate dispatch ordering
+      //  3. steps for gate dispatch ordering
+      //  4. lifecycle rows for recursive transitionTo(step-3-uuid) inside gate dispatch
       (manager.find as jest.Mock)
-        .mockResolvedValueOnce(allRows)
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ fromStepId: 2, toStepId: 3, kind: 'FORWARD' }])
-        .mockResolvedValueOnce(allRows)
-        .mockResolvedValueOnce([]);
+        .mockResolvedValueOnce(allRows)                    // [1] lifecycle rows
+        .mockResolvedValueOnce([{ id: 100, position: 0 }]) // [2] phases in gate loop
+        .mockResolvedValueOnce([step1, step2, step3])      // [3] steps in gate loop
+        .mockResolvedValueOnce(allRows);                   // [4] lifecycle rows for recursive call
 
+      // findOne sequence:
+      //  1+2. version + workflow for first transitionTo
+      //  3+4. version + workflow for recursive transitionTo
       (manager.findOne as jest.Mock)
-        .mockResolvedValueOnce({ fromStepId: 1, toStepId: 2 })
-        .mockResolvedValueOnce(step3)
-        .mockResolvedValueOnce({ fromStepId: 1, toStepId: 3 });
+        .mockResolvedValueOnce({ id: 10, workflowId: 99 })
+        .mockResolvedValueOnce({ id: 99, enforceConnections: false })
+        .mockResolvedValueOnce({ id: 10, workflowId: 99 })
+        .mockResolvedValueOnce({ id: 99, enforceConnections: false });
 
       await service.transitionTo(manager, task, 'step-2-uuid');
 
@@ -290,68 +263,95 @@ describe('TaskLifecycleService', () => {
     });
   });
 
-  describe('bounceFrom', () => {
-    it('throws if source step is not found', async () => {
+  describe('transitionTo with enforceConnections', () => {
+    it('allows free movement when enforceConnections is false', async () => {
       const manager = makeMockManager();
       const task = makeTask();
-      (manager.find as jest.Mock).mockResolvedValueOnce([
-        makeLifecycleRow({ workflowStep: makeStep({ uuid: 'other' }) }),
-      ]);
-      await expect(service.bounceFrom(manager, task, 'missing-uuid', null, null)).rejects.toThrow(/not found/);
+      const step1 = makeStep({ id: 1, uuid: 'step-1-uuid', behaviorKind: WorkflowStepBehavior.Plain });
+      const step3 = makeStep({ id: 3, uuid: 'step-3-uuid', behaviorKind: WorkflowStepBehavior.Terminal });
+
+      const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: step1, status: LifecycleStepStatus.Active });
+      const targetRow = makeLifecycleRow({ id: 3, workflowStepId: 3, workflowStep: step3, status: LifecycleStepStatus.Todo, position: 2 });
+
+      (manager.find as jest.Mock).mockResolvedValueOnce([activeRow, targetRow]);
+      stubWorkflowLookups(manager, false);
+
+      await expect(service.transitionTo(manager, task, 'step-3-uuid')).resolves.toBeDefined();
     });
 
-    it('throws if the step has no Bounce edge and no legacy bounceTargetStepUuid', async () => {
+    it('allows movement along an explicit connection when enforced', async () => {
       const manager = makeMockManager();
       const task = makeTask();
-      const step = makeStep({ uuid: 'bounce-uuid', behaviorKind: WorkflowStepBehavior.Plain, config: {} });
-      (manager.find as jest.Mock).mockResolvedValueOnce([
-        makeLifecycleRow({ workflowStep: step }),
-      ]);
-      // No bounce edge from this step
-      (manager.findOne as jest.Mock).mockResolvedValueOnce(null);
-      await expect(service.bounceFrom(manager, task, 'bounce-uuid', null, null)).rejects.toThrow(/No bounce edge/);
-    });
+      const stepA = makeStep({ id: 1, uuid: 'step-a-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 0 });
+      const stepB = makeStep({ id: 2, uuid: 'step-b-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 1 });
+      const stepC = makeStep({ id: 3, uuid: 'step-c-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 2 });
 
-    it('increments currentDevAttempt and resets downstream rows to Todo', async () => {
-      const manager = makeMockManager();
-      const task = makeTask({ currentDevAttempt: 1 });
-
-      const bounceStep = makeStep({
-        id: 3,
-        uuid: 'bounce-uuid',
-        behaviorKind: WorkflowStepBehavior.Plain,
-        config: { bounceTargetStepUuid: 'target-uuid' },
-      });
-      const targetStep = makeStep({ id: 1, uuid: 'target-uuid', behaviorKind: WorkflowStepBehavior.Plain });
-      const plainStep = makeStep({ id: 2, uuid: 'plain-uuid', behaviorKind: WorkflowStepBehavior.Plain });
-
-      const bounceRow = makeLifecycleRow({ id: 3, workflowStepId: 3, workflowStep: bounceStep, position: 2, status: LifecycleStepStatus.Active });
-      const targetRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: targetStep, position: 0, status: LifecycleStepStatus.Done });
-      const plainRow = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: plainStep, position: 1, status: LifecycleStepStatus.Done });
-
-      const allRows = [targetRow, plainRow, bounceRow];
+      const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: stepA, status: LifecycleStepStatus.Active, position: 0 });
+      const rowB = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: stepB, status: LifecycleStepStatus.Todo, position: 1 });
+      const rowC = makeLifecycleRow({ id: 3, workflowStepId: 3, workflowStep: stepC, status: LifecycleStepStatus.Todo, position: 2 });
 
       (manager.find as jest.Mock)
-        .mockResolvedValueOnce(allRows)
-        .mockResolvedValueOnce(allRows)
-        .mockResolvedValueOnce([]);
+        .mockResolvedValueOnce([activeRow, rowB, rowC])   // lifecycle rows
+        .mockResolvedValueOnce([{ id: 100, position: 0 }]) // phases in computeReachableStepIds
+        .mockResolvedValueOnce([stepA, stepB, stepC])      // steps in computeReachableStepIds
+        .mockResolvedValueOnce([{ workflowVersionId: 10, fromStepId: 1, toStepId: 3 } as WorkflowConnection]); // explicit connection A→C
 
-      (manager.findOne as jest.Mock).mockResolvedValueOnce({ fromStepId: 1, toStepId: 1 });
+      stubWorkflowLookups(manager, true);
 
-      await service.bounceFrom(manager, task, 'bounce-uuid', 'bad output', null);
+      await expect(service.transitionTo(manager, task, 'step-c-uuid')).resolves.toBeDefined();
+    });
 
-      const taskSaveCalls = (manager.save as jest.Mock).mock.calls.filter(
-        (c: unknown[]) => (c[1] as Task)?.currentDevAttempt !== undefined,
+    it('rejects movement to an unreachable step when enforced and no override', async () => {
+      const manager = makeMockManager();
+      const task = makeTask();
+      const stepA = makeStep({ id: 1, uuid: 'step-a-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 0 });
+      const stepB = makeStep({ id: 2, uuid: 'step-b-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 1 });
+      const stepC = makeStep({ id: 3, uuid: 'step-c-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 2 });
+
+      const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: stepA, status: LifecycleStepStatus.Active, position: 0 });
+      const rowB = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: stepB, status: LifecycleStepStatus.Todo, position: 1 });
+      const rowC = makeLifecycleRow({ id: 3, workflowStepId: 3, workflowStep: stepC, status: LifecycleStepStatus.Todo, position: 2 });
+
+      (manager.find as jest.Mock)
+        .mockResolvedValueOnce([activeRow, rowB, rowC])   // lifecycle rows
+        .mockResolvedValueOnce([{ id: 100, position: 0 }]) // phases in computeReachableStepIds
+        .mockResolvedValueOnce([stepA, stepB, stepC])      // steps in computeReachableStepIds
+        .mockResolvedValueOnce([]);                        // no explicit connections
+
+      stubWorkflowLookups(manager, true);
+
+      await expect(service.transitionTo(manager, task, 'step-c-uuid')).rejects.toThrow(/not reachable/i);
+    });
+
+    it('allows movement to an unreachable step when override=true', async () => {
+      const manager = makeMockManager();
+      const task = makeTask();
+      const stepA = makeStep({ id: 1, uuid: 'step-a-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 0 });
+      const stepB = makeStep({ id: 2, uuid: 'step-b-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 1 });
+      const stepC = makeStep({ id: 3, uuid: 'step-c-uuid', behaviorKind: WorkflowStepBehavior.Plain, position: 2 });
+
+      const activeRow = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: stepA, status: LifecycleStepStatus.Active, position: 0 });
+      const rowB = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: stepB, status: LifecycleStepStatus.Todo, position: 1 });
+      const rowC = makeLifecycleRow({ id: 3, workflowStepId: 3, workflowStep: stepC, status: LifecycleStepStatus.Todo, position: 2 });
+
+      (manager.find as jest.Mock)
+        .mockResolvedValueOnce([activeRow, rowB, rowC])   // lifecycle rows
+        .mockResolvedValueOnce([{ id: 100, position: 0 }]) // phases in computeReachableStepIds
+        .mockResolvedValueOnce([stepA, stepB, stepC])      // steps in computeReachableStepIds
+        .mockResolvedValueOnce([]);                        // no explicit connections
+
+      stubWorkflowLookups(manager, true);
+
+      await expect(
+        service.transitionTo(manager, task, 'step-c-uuid', null, { override: true }),
+      ).resolves.toBeDefined();
+
+      expect(activityService.log).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: ActivityAction.LifecycleTransitionOverride,
+          metadata: expect.objectContaining({ override: true }),
+        }),
       );
-      expect(taskSaveCalls.length).toBeGreaterThan(0);
-      expect((taskSaveCalls[0][1] as Task).currentDevAttempt).toBe(2);
-
-      const phaseAttemptSave = (manager.save as jest.Mock).mock.calls.find(
-        (c: unknown[]) => (c[1] as PhaseAttempt)?.bouncedFromStepId !== undefined,
-      );
-      expect(phaseAttemptSave).toBeDefined();
-      expect((phaseAttemptSave![1] as PhaseAttempt).bouncedFromStepId).toBe(3);
-      expect((phaseAttemptSave![1] as PhaseAttempt).bouncedReason).toBe('bad output');
     });
   });
 });
