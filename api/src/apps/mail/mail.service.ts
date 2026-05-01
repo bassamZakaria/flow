@@ -1,5 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import * as nodemailer from 'nodemailer';
+import { google, gmail_v1 } from 'googleapis';
+import { JWT } from 'google-auth-library';
+import MailComposer from 'nodemailer/lib/mail-composer';
 import { getEnv, isProd, isTest } from '@/environments';
 
 export interface SendArgs {
@@ -9,49 +11,53 @@ export interface SendArgs {
   text: string;
 }
 
-/**
- * Gmail-only mailer. Production must set GMAIL_APP_PASSWORD or boot fails.
- * In dev/test the transporter is left null and `send()` becomes a no-op so
- * a fresh checkout works without a Gmail app password.
- */
+const GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
+
+/** Sends mail via Gmail API using a Workspace service account with domain-wide delegation. */
 @Injectable()
 export class MailService implements OnModuleInit {
   private readonly logger = new Logger(MailService.name);
-  private transporter: nodemailer.Transporter | null = null;
+  private gmail: gmail_v1.Gmail | null = null;
 
   onModuleInit(): void {
     if (isTest()) return;
     const env = getEnv();
-    if (!env.GMAIL_APP_PASSWORD) {
+
+    if (!env.GOOGLE_SERVICE_ACCOUNT_JSON || !env.MAIL_FROM) {
       if (isProd()) {
         throw new Error(
-          'GMAIL_APP_PASSWORD is required in production. Generate one at https://myaccount.google.com/apppasswords (2FA must be enabled on the Google account).',
+          'Mail is not configured. Set GOOGLE_SERVICE_ACCOUNT_JSON and MAIL_FROM in production.',
         );
       }
-      this.logger.warn('GMAIL_APP_PASSWORD not set — outgoing mail will be skipped (dev mode).');
+      this.logger.warn('Mail not configured — outgoing mail will be skipped (dev mode).');
       return;
     }
-    this.transporter = nodemailer.createTransport({
-      service: 'gmail',
-      auth: { user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD },
+
+    const { client_email, private_key } = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
+    const auth = new JWT({
+      email: client_email,
+      key: private_key,
+      scopes: [GMAIL_SEND_SCOPE],
+      subject: env.MAIL_FROM,
     });
+    this.gmail = google.gmail({ version: 'v1', auth });
+    this.logger.log(`Mail: Gmail API (impersonating ${env.MAIL_FROM})`);
   }
 
   async send(args: SendArgs): Promise<void> {
     if (isTest()) return;
-    if (!this.transporter) {
-      this.logger.warn(`Mail skipped (no transporter): to=${args.to} subject="${args.subject}"`);
+    if (!this.gmail) {
+      this.logger.warn(`Mail skipped: to=${args.to} subject="${args.subject}"`);
       return;
     }
-    const env = getEnv();
-    const from = env.MAIL_FROM || `Flow <${env.GMAIL_USER}>`;
-    await this.transporter.sendMail({
-      from,
-      to: args.to,
-      subject: args.subject,
-      text: args.text,
-      html: args.html,
-    });
+    const from = getEnv().MAIL_FROM;
+    const built = await new MailComposer({ from, ...args }).compile().build();
+    const raw = built
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    await this.gmail.users.messages.send({ userId: 'me', requestBody: { raw } });
     this.logger.log(`Sent mail to=${args.to} subject="${args.subject}"`);
   }
 }

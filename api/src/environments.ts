@@ -191,14 +191,13 @@ export class Environment {
   @MinLength(16, { message: 'GITHUB_WEBHOOK_SECRET must be set in production' })
   GITHUB_WEBHOOK_SECRET: string = '';
 
-  // --- Mail (Gmail SMTP via app password) ---
+  // --- Mail ---
+  // Gmail API via Google Workspace service account with domain-wide delegation.
+  // GOOGLE_SERVICE_ACCOUNT_JSON: raw JSON of the service account key.
+  // MAIL_FROM: workspace user the service account impersonates (e.g. noreply@yourdomain).
   @IsString()
   @IsOptional()
-  GMAIL_USER: string = '';
-
-  @IsString()
-  @IsOptional()
-  GMAIL_APP_PASSWORD: string = '';
+  GOOGLE_SERVICE_ACCOUNT_JSON: string = '';
 
   @IsString()
   @IsOptional()
@@ -263,8 +262,7 @@ export function getEnv(): Environment {
     AUTH_JWT_SECRET: process.env.AUTH_JWT_SECRET,
     OAUTH_STATE_SECRET: process.env.OAUTH_STATE_SECRET,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
-    GMAIL_USER: process.env.GMAIL_USER,
-    GMAIL_APP_PASSWORD: process.env.GMAIL_APP_PASSWORD,
+    GOOGLE_SERVICE_ACCOUNT_JSON: process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
     MAIL_FROM: process.env.MAIL_FROM,
   };
 
