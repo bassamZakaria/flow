@@ -15,13 +15,6 @@ export enum WorkflowStepBehavior {
   Terminal = 'TERMINAL',
 }
 
-export enum WorkflowTransitionKind {
-  Forward = 'FORWARD',
-  Backward = 'BACKWARD',
-  Bounce = 'BOUNCE',
-  Conditional = 'CONDITIONAL',
-}
-
 export interface Workflow {
   uuid: string;
   name: string;

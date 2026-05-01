@@ -14,10 +14,3 @@ export enum WorkflowStepBehavior {
   Gate = 'GATE',
   Terminal = 'TERMINAL',
 }
-
-export enum WorkflowTransitionKind {
-  Forward = 'FORWARD',
-  Backward = 'BACKWARD',
-  Bounce = 'BOUNCE',
-  Conditional = 'CONDITIONAL',
-}
