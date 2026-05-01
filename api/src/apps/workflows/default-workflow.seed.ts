@@ -3,11 +3,11 @@ import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
 import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
-import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
+import { WorkflowConnection } from '@/data-service/entities/workflow/workflow-connection.entity';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import {
-  WorkflowStatus, WorkflowVersionStatus, WorkflowStepBehavior, WorkflowTransitionKind,
+  WorkflowStatus, WorkflowVersionStatus, WorkflowStepBehavior,
 } from '@/common/enums/workflow.enums';
 
 const PHASES = [
@@ -80,31 +80,30 @@ export async function seedDefaultWorkflow(
     stepIdByName.set(s.name, saved.id);
   }
 
-  // Forward transitions between consecutive steps
+  // Forward connections between consecutive steps
   const stepIds = STEPS.map(s => stepIdByName.get(s.name)!);
   for (let i = 0; i < stepIds.length - 1; i++) {
-    await manager.save(WorkflowTransition, manager.create(WorkflowTransition, {
+    await manager.save(WorkflowConnection, manager.create(WorkflowConnection, {
       workflowVersionId: version.id,
       fromStepId: stepIds[i], toStepId: stepIds[i + 1],
-      kind: WorkflowTransitionKind.Forward,
     }));
   }
   // Backward loops for re-review
-  for (const [from, to] of [
-    ['Fix Design Comments', 'Design Review'],
-    ['Fix Review Comments', 'PR Review'],
+  for (const [from, to, label] of [
+    ['Fix Design Comments', 'Design Review', 'Send back for review'],
+    ['Fix Review Comments', 'PR Review',     'Send back for PR review'],
   ] as const) {
-    await manager.save(WorkflowTransition, manager.create(WorkflowTransition, {
+    await manager.save(WorkflowConnection, manager.create(WorkflowConnection, {
       workflowVersionId: version.id,
       fromStepId: stepIdByName.get(from)!, toStepId: stepIdByName.get(to)!,
-      kind: WorkflowTransitionKind.Backward,
+      label,
     }));
   }
-  // Bounce: Demo → Development
-  await manager.save(WorkflowTransition, manager.create(WorkflowTransition, {
+  // Backward connection: Demo → Development (rejected demo)
+  await manager.save(WorkflowConnection, manager.create(WorkflowConnection, {
     workflowVersionId: version.id,
     fromStepId: stepIdByName.get('Demo')!, toStepId: stepIdByName.get('Development')!,
-    kind: WorkflowTransitionKind.Bounce,
+    label: 'Reject to dev',
   }));
 
   workflow.currentVersionId = version.id;
