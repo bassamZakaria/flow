@@ -21,4 +21,5 @@ export { Pagination } from './pagination';
 export { SideSheet } from './side-sheet';
 export { Skeleton, SkeletonTable, SkeletonCard, SkeletonDashboard } from './skeleton';
 export { Spinner, PageSpinner } from './spinner';
+export { Switch } from './switch';
 export { Tooltip } from './tooltip';

@@ -22,18 +22,25 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   WorkflowStepBehavior,
-  WorkflowTransitionKind,
+  type Workflow,
   type WorkflowVersionTree,
   type WorkflowPhase,
   type WorkflowStep,
-  type WorkflowTransition,
+  type WorkflowConnection,
   type ValidationReport,
 } from '@/core/types/workflow';
 import { Button } from '@/ui/primitives/button';
 import { Input, Select } from '@/ui/primitives/input';
+import { Switch } from '@/ui/primitives/switch';
+import { Tooltip } from '@/ui/primitives/tooltip';
+import { Chip } from '@/ui/primitives/chip';
 import { Icon, type IconProps } from '@/ui/atoms/icon';
+import { Text } from '@/ui/atoms/text';
+import { Stack } from '@/ui/atoms/stack';
+import { Inline } from '@/ui/atoms/stack';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { reorderStep } from '@/core/utils/workflow-reorder';
+import { computeOrderedSteps } from '@/core/utils/workflow-order';
 
 const PHASE_SWATCHES = [
   '#A855F7', '#3B82F6', '#06B6D4', '#10B981',
@@ -46,22 +53,18 @@ const BEHAVIOR_OPTIONS: Array<{ value: WorkflowStepBehavior; label: string; icon
   { value: WorkflowStepBehavior.Terminal, label: 'Final', iconName: 'CheckCircle2', tone: 'text-emerald-600 dark:text-emerald-300' },
 ];
 
-const KIND_OPTIONS: Array<{ value: WorkflowTransitionKind; label: string }> = [
-  { value: WorkflowTransitionKind.Forward, label: 'Forward' },
-  { value: WorkflowTransitionKind.Backward, label: 'Backward' },
-  { value: WorkflowTransitionKind.Bounce, label: 'Bounce' },
-];
-
 interface Props {
+  workflow: Workflow;
   tree: WorkflowVersionTree;
   validation?: ValidationReport;
   readOnly?: boolean;
   onChange: (next: WorkflowVersionTree) => void;
+  onEnforceConnections: (enabled: boolean) => void;
   selectedStepUuid: string | null;
   onSelectStep: (uuid: string | null) => void;
 }
 
-export function WorkflowEditorPanel({ tree, validation, readOnly, onChange, selectedStepUuid, onSelectStep }: Props) {
+export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onChange, onEnforceConnections, selectedStepUuid, onSelectStep }: Props) {
   const orderedPhases = useMemo(
     () => [...tree.phases].sort((a, b) => a.position - b.position),
     [tree.phases],
@@ -79,6 +82,22 @@ export function WorkflowEditorPanel({ tree, validation, readOnly, onChange, sele
   return (
     <aside className="flex h-full w-[480px] shrink-0 flex-col border-r border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
       <div className="flex-1 space-y-6 overflow-auto p-5">
+        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-900">
+          <Inline gap="sm" align="center">
+            <Switch
+              checked={workflow.enforceConnections}
+              onChange={onEnforceConnections}
+              disabled={readOnly}
+              aria-label="Enforce connections"
+            />
+            <Text variant="label" tone="default">Enforce connections</Text>
+            <Tooltip label="When on, tasks can only move along recorded connections. Admins can override per move." side="right">
+              <span className="inline-flex cursor-help text-slate-400 dark:text-slate-500">
+                <Icon name="Info" size="xs" />
+              </span>
+            </Tooltip>
+          </Inline>
+        </div>
         <PhasesSection tree={tree} orderedPhases={orderedPhases} onChange={onChange} readOnly={readOnly} />
         <StepsSection
           tree={tree}
@@ -166,8 +185,7 @@ function PhasesSection({
         ...tree,
         phases: tree.phases.filter(x => x.uuid !== p.uuid),
         steps: tree.steps.filter(s => !removedStepUuids.has(s.uuid)),
-        transitions: tree.transitions.filter(t => !removedStepUuids.has(t.fromStepUuid) && !removedStepUuids.has(t.toStepUuid)),
-        dependencies: tree.dependencies.filter(d => !removedStepUuids.has(d.blockerStepUuid) && !removedStepUuids.has(d.blockedStepUuid)),
+        connections: tree.connections.filter(c => !removedStepUuids.has(c.fromStepUuid) && !removedStepUuids.has(c.toStepUuid)),
       });
     } else {
       onChange({ ...tree, phases: tree.phases.filter(x => x.uuid !== p.uuid) });
@@ -363,7 +381,6 @@ function StepsSection({
     let targetPhaseUuid: string;
     let targetIndexInPhase: number;
     if (overStep) {
-      // Dropped on another step row.
       targetPhaseUuid = overStep.phaseUuid;
       const phaseStepsExclMoved = (stepsByPhase.get(targetPhaseUuid) ?? []).filter(
         (s) => s.uuid !== movedUuid,
@@ -371,7 +388,6 @@ function StepsSection({
       targetIndexInPhase = phaseStepsExclMoved.findIndex((s) => s.uuid === overStep.uuid);
       if (targetIndexInPhase < 0) targetIndexInPhase = phaseStepsExclMoved.length;
     } else if (overId.startsWith('phase-drop:')) {
-      // Dropped on an empty phase container.
       targetPhaseUuid = overId.slice('phase-drop:'.length);
       const list = stepsByPhase.get(targetPhaseUuid) ?? [];
       targetIndexInPhase = list.filter((s) => s.uuid !== movedUuid).length;
@@ -380,13 +396,13 @@ function StepsSection({
     }
 
     const result = reorderStep(
-      { phases: tree.phases, steps: tree.steps, transitions: tree.transitions },
+      { phases: tree.phases, steps: tree.steps, connections: tree.connections },
       movedUuid,
       targetPhaseUuid,
       targetIndexInPhase,
     );
-    if (result.steps === tree.steps && result.transitions === tree.transitions) return;
-    onChange({ ...tree, steps: result.steps, transitions: result.transitions });
+    if (result.steps === tree.steps && result.connections === tree.connections) return;
+    onChange({ ...tree, steps: result.steps, connections: result.connections });
   }
 
   return (
@@ -549,7 +565,7 @@ function StepCard({
   async function deleteStep() {
     const ok = await confirm({
       title: `Delete step "${step.name}"?`,
-      message: 'This also removes any transitions and dependencies that reference it.',
+      message: 'This also removes any connections that reference it.',
       confirmLabel: 'Delete',
       danger: true,
     });
@@ -557,15 +573,12 @@ function StepCard({
     onChange({
       ...tree,
       steps: tree.steps.filter(s => s.uuid !== step.uuid),
-      transitions: tree.transitions.filter(t => t.fromStepUuid !== step.uuid && t.toStepUuid !== step.uuid),
-      dependencies: tree.dependencies.filter(d => d.blockerStepUuid !== step.uuid && d.blockedStepUuid !== step.uuid),
+      connections: tree.connections.filter(c => c.fromStepUuid !== step.uuid && c.toStepUuid !== step.uuid),
     });
     onDeselect();
   }
 
   const beh = BEHAVIOR_OPTIONS.find(b => b.value === step.behaviorKind);
-  const otherSteps = tree.steps.filter(s => s.uuid !== step.uuid);
-  const outgoing = tree.transitions.filter(t => t.fromStepUuid === step.uuid);
 
   return (
     <div className={clsx(
@@ -662,12 +675,7 @@ function StepCard({
           </Field>
 
           <ConnectionsField
-            tree={tree} step={step} otherSteps={otherSteps} outgoing={outgoing}
-            readOnly={readOnly} onChange={onChange}
-          />
-
-          <DependenciesField
-            tree={tree} step={step} otherSteps={otherSteps}
+            tree={tree} step={step}
             readOnly={readOnly} onChange={onChange}
           />
 
@@ -682,7 +690,7 @@ function StepCard({
             </div>
           )}
 
-          {!phase && null /* phase always exists; placeholder to avoid unused-var lint */}
+          {!phase && null}
         </div>
       )}
     </div>
@@ -690,59 +698,49 @@ function StepCard({
 }
 
 function ConnectionsField({
-  tree, step, otherSteps, outgoing, readOnly, onChange,
+  step,
+  tree,
+  readOnly,
+  onChange,
 }: {
-  tree: WorkflowVersionTree;
   step: WorkflowStep;
-  otherSteps: WorkflowStep[];
-  outgoing: WorkflowTransition[];
+  tree: WorkflowVersionTree;
   readOnly?: boolean;
   onChange: (next: WorkflowVersionTree) => void;
 }) {
-  function patchTransition(uuid: string, patch: Partial<WorkflowTransition>) {
-    onChange({
-      ...tree,
-      transitions: tree.transitions.map(t => t.uuid === uuid ? { ...t, ...patch } : t),
-    });
-  }
-  function removeTransition(uuid: string) {
-    onChange({ ...tree, transitions: tree.transitions.filter(t => t.uuid !== uuid) });
-  }
-  function addTransition() {
-    if (otherSteps.length === 0) return;
-    const newT: WorkflowTransition = {
-      uuid: crypto.randomUUID(),
-      fromStepUuid: step.uuid,
-      toStepUuid: otherSteps[0].uuid,
-      kind: WorkflowTransitionKind.Forward,
-      label: null,
-    };
-    onChange({ ...tree, transitions: [...tree.transitions, newT] });
-  }
+  const outgoing = tree.connections.filter(c => c.fromStepUuid === step.uuid);
+  const otherSteps = tree.steps.filter(s => s.uuid !== step.uuid);
+  const ordered = computeOrderedSteps(tree);
+  const implicitIdx = ordered.findIndex(s => s.uuid === step.uuid);
+  const implicitNext =
+    implicitIdx >= 0 && implicitIdx < ordered.length - 1 ? ordered[implicitIdx + 1] : null;
 
-  // Group otherSteps by phase for the target dropdown
   const orderedPhases = [...tree.phases].sort((a, b) => a.position - b.position);
 
   return (
     <Field label="Outgoing connections" hint="Where the task can go from this step.">
-      {outgoing.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-200 px-3 py-2 text-center text-[11px] italic text-slate-400 dark:border-slate-700">
-          No connections yet.
-        </p>
-      ) : (
-        <ul className="space-y-1.5">
-          {outgoing.map(t => {
-            const target = otherSteps.find(s => s.uuid === t.toStepUuid);
-            const targetPhase = target ? tree.phases.find(p => p.uuid === target.phaseUuid) : null;
-            return (
-              <li key={t.uuid} className="space-y-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-2 dark:border-slate-700 dark:bg-slate-800/50">
-                <div className="flex items-center gap-1.5">
+      <div className="space-y-2">
+        <Text variant="caption" tone="muted">
+          By default this step flows to the next one in order. Add connections to jump forward, jump back, or branch.
+        </Text>
+        {implicitNext ? (
+          <Chip tone="neutral" className="pointer-events-none">Next: {implicitNext.name}</Chip>
+        ) : (
+          <Chip tone="neutral" className="pointer-events-none">Terminal step</Chip>
+        )}
+        {outgoing.length > 0 && (
+          <ul className="space-y-1.5">
+            {outgoing.map(c => {
+              const target = otherSteps.find(s => s.uuid === c.toStepUuid);
+              const targetPhase = target ? tree.phases.find(p => p.uuid === target.phaseUuid) : null;
+              return (
+                <li key={c.uuid} className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 dark:border-slate-700 dark:bg-slate-800/50">
                   {targetPhase && (
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: targetPhase.color }} aria-hidden />
                   )}
                   <Select
-                    value={t.toStepUuid}
-                    onChange={(e) => patchTransition(t.uuid, { toStepUuid: e.target.value })}
+                    value={c.toStepUuid}
+                    onChange={e => updateConnection(c.uuid, { toStepUuid: e.target.value })}
                     disabled={readOnly}
                     aria-label="Target step"
                     className="min-w-0 flex-1 text-xs"
@@ -757,117 +755,58 @@ function ConnectionsField({
                       );
                     })}
                   </Select>
+                  <Input
+                    placeholder="Label (optional)"
+                    value={c.label ?? ''}
+                    onChange={e => updateConnection(c.uuid, { label: e.target.value || null })}
+                    disabled={readOnly}
+                    aria-label="Connection label"
+                    className="min-w-0 flex-1 text-xs"
+                  />
                   {!readOnly && (
-                    <IconButton onClick={() => removeTransition(t.uuid)} title="Remove" className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30">
+                    <IconButton onClick={() => removeConnection(c.uuid)} title="Remove connection" className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/30">
                       <Icon name="Trash2" size="xs" />
                     </IconButton>
                   )}
-                </div>
-                <div className="flex items-center gap-1">
-                  {KIND_OPTIONS.map(opt => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => patchTransition(t.uuid, { kind: opt.value })}
-                      disabled={readOnly}
-                      className={clsx(
-                        'flex-1 rounded px-1 py-0.5 text-[10px] font-semibold transition-colors',
-                        t.kind === opt.value
-                          ? 'bg-brand-600 text-white dark:bg-brand-500'
-                          : 'bg-white text-slate-600 hover:bg-slate-100 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700',
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                <Input
-                  value={t.label ?? ''}
-                  onChange={(e) => patchTransition(t.uuid, { label: e.target.value || null })}
-                  placeholder="Label (optional)"
-                  disabled={readOnly}
-                  aria-label="Connection label"
-                  className="text-xs"
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!readOnly && otherSteps.length > 0 && (
-        <Button variant="secondary" size="sm" onClick={addTransition} className="mt-1.5 w-full justify-center">
-          <Icon name="Plus" size="xs" /> Add connection
-        </Button>
-      )}
-    </Field>
-  );
-}
-
-function DependenciesField({
-  tree, step, otherSteps, readOnly, onChange,
-}: {
-  tree: WorkflowVersionTree;
-  step: WorkflowStep;
-  otherSteps: WorkflowStep[];
-  readOnly?: boolean;
-  onChange: (next: WorkflowVersionTree) => void;
-}) {
-  const dependencies = tree.dependencies.filter(d => d.blockedStepUuid === step.uuid);
-  const [query, setQuery] = useState('');
-  const filtered = otherSteps.filter(s => !query ? true : s.name.toLowerCase().includes(query.toLowerCase()));
-
-  return (
-    <Field label="Dependencies" hint="These steps must finish before this one can become Active.">
-      {otherSteps.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-200 px-3 py-2 text-center text-[11px] italic text-slate-400 dark:border-slate-700">
-          No other steps to depend on.
-        </p>
-      ) : (
-        <>
-          {otherSteps.length > 6 && (
-            <div className="relative mb-1.5">
-              <Icon name="Search" size="xs" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={query} onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search steps…" aria-label="Search dependency candidates"
-                className="pl-7 text-xs" disabled={readOnly}
-              />
-            </div>
-          )}
-          <ul className="max-h-[180px] space-y-0.5 overflow-auto rounded-md border border-slate-200 p-1 dark:border-slate-700">
-            {filtered.length === 0 ? (
-              <li className="px-2 py-1.5 text-[11px] italic text-slate-500 dark:text-slate-400">No matching steps.</li>
-            ) : filtered.map(s => {
-              const checked = dependencies.some(d => d.blockerStepUuid === s.uuid);
-              const sPhase = tree.phases.find(p => p.uuid === s.phaseUuid);
-              return (
-                <li key={s.uuid}>
-                  <label className={clsx(
-                    'flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs transition-colors',
-                    checked ? 'bg-brand-50 dark:bg-brand-900/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800',
-                    readOnly && 'cursor-not-allowed opacity-60',
-                  )}>
-                    <input
-                      type="checkbox" checked={checked} disabled={readOnly}
-                      onChange={(e) => {
-                        const next = e.target.checked
-                          ? [...tree.dependencies, { uuid: crypto.randomUUID(), blockerStepUuid: s.uuid, blockedStepUuid: step.uuid }]
-                          : tree.dependencies.filter(d => !(d.blockerStepUuid === s.uuid && d.blockedStepUuid === step.uuid));
-                        onChange({ ...tree, dependencies: next });
-                      }}
-                      className="h-3.5 w-3.5"
-                    />
-                    {sPhase && <span className="h-1.5 w-1.5 rounded-full" style={{ background: sPhase.color }} aria-hidden />}
-                    <span className="truncate">{s.name}</span>
-                  </label>
                 </li>
               );
             })}
           </ul>
-        </>
-      )}
+        )}
+        {!readOnly && otherSteps.length > 0 && (
+          <Button variant="secondary" size="sm" onClick={addConnection} className="w-full justify-center">
+            <Icon name="Plus" size="xs" /> Add connection
+          </Button>
+        )}
+      </div>
     </Field>
   );
+
+  function addConnection() {
+    const target = otherSteps[0];
+    if (!target) return;
+    onChange({
+      ...tree,
+      connections: [
+        ...tree.connections,
+        { uuid: crypto.randomUUID(), fromStepUuid: step.uuid, toStepUuid: target.uuid, label: null },
+      ],
+    });
+  }
+
+  function updateConnection(uuid: string, patch: Partial<WorkflowConnection>) {
+    onChange({
+      ...tree,
+      connections: tree.connections.map(c => (c.uuid === uuid ? { ...c, ...patch } : c)),
+    });
+  }
+
+  function removeConnection(uuid: string) {
+    onChange({
+      ...tree,
+      connections: tree.connections.filter(c => c.uuid !== uuid),
+    });
+  }
 }
 
 // ---------- shared bits ----------

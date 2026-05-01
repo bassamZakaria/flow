@@ -7,6 +7,7 @@ import {
   useCreateWorkflowVersion,
   usePatchWorkflow,
   useDeleteWorkflow,
+  useSetEnforceConnections,
 } from '@/core/hooks/use-workflows';
 import { useWorkflowEditor } from '@/core/hooks/use-workflow-editor';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
@@ -24,6 +25,7 @@ export function WorkflowEditorPage() {
   const { data: workflow } = useWorkflow(workflowUuid);
   const patchWorkflow = usePatchWorkflow();
   const deleteWorkflow = useDeleteWorkflow();
+  const setEnforceConnections = useSetEnforceConnections();
 
   const versionsQuery = useQuery({
     queryKey: ['workflow-versions', workflowUuid],
@@ -124,10 +126,12 @@ export function WorkflowEditorPage() {
 
       <div className="flex flex-1 overflow-hidden">
         <WorkflowEditorPanel
+          workflow={workflow}
           tree={tree}
           validation={editor.validation}
           readOnly={isReadOnly}
           onChange={isReadOnly ? () => {} : editor.update}
+          onEnforceConnections={(enabled) => setEnforceConnections.mutate({ workflowUuid: workflow.uuid, enabled })}
           selectedStepUuid={selectedStepUuid}
           onSelectStep={setSelectedStepUuid}
         />

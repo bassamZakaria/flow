@@ -61,6 +61,15 @@ export function usePublishWorkflowVersion() {
   });
 }
 
+export function useSetEnforceConnections() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ workflowUuid, enabled }: { workflowUuid: string; enabled: boolean }) =>
+      workflowsApi.setEnforceConnections(workflowUuid, enabled),
+    onSuccess: () => qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' }),
+  });
+}
+
 export function useCreateWorkflowVersion(workflowUuid: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
