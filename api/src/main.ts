@@ -59,13 +59,13 @@ async function bootstrap() {
     SwaggerModule.setup('api/docs', app, document);
   }
 
-  // Optional auto-seed on dev startup
-  if (env.SEED_ON_STARTUP && env.NODE_ENV !== 'production') {
+  // Optional auto-seed on startup (gated by SEED_ON_STARTUP)
+  if (env.SEED_ON_STARTUP) {
     try {
       const { SeederService } = await import('./database/seeder/seeder.service');
       const seeder = app.get(SeederService);
       const { created } = await seeder.run();
-      if (created) logger.log('Dev seed applied');
+      if (created) logger.log('Seed applied');
     } catch (err) {
       logger.warn(`Seed skipped: ${(err as Error).message}`);
     }
