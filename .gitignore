@@ -28,6 +28,7 @@ uploads/
 # IDE
 .vscode/
 .idea/
+.history/
 *.swp
 *.swo
 .DS_Store
