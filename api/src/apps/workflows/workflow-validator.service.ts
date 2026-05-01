@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
+import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 
 export interface ValidationStep {
   uuid: string;
@@ -11,15 +11,12 @@ export interface ValidationStep {
 
 export interface ValidationPhase { uuid: string; name: string; }
 
-export interface ValidationTransition { fromUuid: string; toUuid: string; kind?: WorkflowTransitionKind; }
-
-export interface ValidationDependency { blockerUuid: string; blockedUuid: string; }
+export interface ValidationConnection { fromUuid: string; toUuid: string; }
 
 export interface ValidationVersion {
   phases: ValidationPhase[];
   steps: ValidationStep[];
-  transitions: ValidationTransition[];
-  dependencies: ValidationDependency[];
+  connections: ValidationConnection[];
 }
 
 export interface ValidationIssue {
@@ -38,11 +35,12 @@ export interface ValidationReport {
 export class WorkflowValidatorService {
   validate(version: ValidationVersion): ValidationReport {
     const errors: ValidationIssue[] = [];
-    const { phases, steps, transitions, dependencies } = version;
+    const warnings: ValidationIssue[] = [];
+    const { phases, steps, connections } = version;
 
     if (steps.length === 0) {
       errors.push({ code: 'no_steps', message: 'Workflow must have at least one step' });
-      return { errors, warnings: [] };
+      return { errors, warnings };
     }
 
     const terminals = steps.filter(s => s.behaviorKind === WorkflowStepBehavior.Terminal);
@@ -53,91 +51,31 @@ export class WorkflowValidatorService {
       errors.push({ code: 'multiple_terminals', message: 'Workflow must have exactly one Terminal step' });
     }
 
-    const outAdj = new Map<string, string[]>();
-    const inDeg = new Map<string, number>();
-    for (const s of steps) { outAdj.set(s.uuid, []); inDeg.set(s.uuid, 0); }
-    for (const t of transitions) {
-      outAdj.get(t.fromUuid)?.push(t.toUuid);
-      inDeg.set(t.toUuid, (inDeg.get(t.toUuid) ?? 0) + 1);
-    }
-
-    for (const s of steps) {
-      const out = outAdj.get(s.uuid) ?? [];
-      if ((inDeg.get(s.uuid) ?? 0) === 0 && out.length === 0 && steps.length > 1) {
-        errors.push({ code: 'orphan_step', message: `Step "${s.name}" is unreachable`, stepUuid: s.uuid });
+    for (const c of connections) {
+      if (c.fromUuid === c.toUuid) {
+        errors.push({
+          code: 'self_connection',
+          message: 'A step cannot connect to itself',
+          stepUuid: c.fromUuid,
+        });
       }
     }
 
-    if (terminals.length === 1) {
-      const terminalUuid = terminals[0].uuid;
-      for (const s of steps) {
-        if (s.uuid === terminalUuid) continue;
-        const seen = new Set<string>([s.uuid]);
-        const stack = [s.uuid];
-        let reached = false;
-        while (stack.length) {
-          const cur = stack.pop()!;
-          if (cur === terminalUuid) { reached = true; break; }
-          for (const next of outAdj.get(cur) ?? []) {
-            if (!seen.has(next)) { seen.add(next); stack.push(next); }
-          }
-        }
-        if (!reached) {
-          errors.push({ code: 'dead_end', message: `Step "${s.name}" cannot reach terminal`, stepUuid: s.uuid });
-        }
+    const stepUuids = new Set(steps.map(s => s.uuid));
+    for (const c of connections) {
+      if (!stepUuids.has(c.fromUuid) || !stepUuids.has(c.toUuid)) {
+        errors.push({
+          code: 'connection_dangling_step',
+          message: 'Connection references a step that does not exist in this version',
+        });
       }
     }
-
-    const depAdj = new Map<string, string[]>();
-    const depIn = new Map<string, number>();
-    for (const s of steps) { depAdj.set(s.uuid, []); depIn.set(s.uuid, 0); }
-    for (const d of dependencies) {
-      depAdj.get(d.blockerUuid)?.push(d.blockedUuid);
-      depIn.set(d.blockedUuid, (depIn.get(d.blockedUuid) ?? 0) + 1);
-    }
-    const queue = steps.filter(s => (depIn.get(s.uuid) ?? 0) === 0).map(s => s.uuid);
-    let processed = 0;
-    while (queue.length) {
-      const cur = queue.shift()!;
-      processed++;
-      for (const next of depAdj.get(cur) ?? []) {
-        depIn.set(next, (depIn.get(next) ?? 0) - 1);
-        if ((depIn.get(next) ?? 0) === 0) queue.push(next);
-      }
-    }
-    if (processed < steps.length) {
-      errors.push({ code: 'dependency_cycle', message: 'Dependency graph has a cycle' });
-    }
-
-    // Bounce semantics are now edge-driven (any outgoing transition with
-    // kind=Bounce). The legacy "BounceCheckpoint without target" check has
-    // been removed — a step can have any number of Bounce edges fanning out
-    // to different targets.
 
     const phaseHasStep = new Map(phases.map(p => [p.uuid, false]));
     for (const s of steps) phaseHasStep.set(s.phaseUuid, true);
     for (const p of phases) {
       if (!phaseHasStep.get(p.uuid)) {
         errors.push({ code: 'empty_phase', message: `Phase "${p.name}" has no steps`, phaseUuid: p.uuid });
-      }
-    }
-
-    const warnings: ValidationIssue[] = [];
-
-    const stepByUuid = new Map(steps.map(s => [s.uuid, s]));
-    for (const t of transitions) {
-      if (t.kind !== undefined && t.kind !== WorkflowTransitionKind.Forward) continue;
-      const from = stepByUuid.get(t.fromUuid);
-      const to = stepByUuid.get(t.toUuid);
-      if (
-        from?.behaviorKind === WorkflowStepBehavior.Gate &&
-        to?.behaviorKind === WorkflowStepBehavior.Gate
-      ) {
-        warnings.push({
-          code: 'consecutive_gates',
-          message: `Step "${from.name}" (Gate) connects directly to step "${to.name}" (Gate) via Forward transition; the engine handles this iteratively but the workflow shape is suspicious`,
-          stepUuid: from.uuid,
-        });
       }
     }
 
