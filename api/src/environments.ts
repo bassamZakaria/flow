@@ -109,9 +109,6 @@ export class Environment {
 
   // --- Feature flags ---
   @IsBoolean()
-  FEATURE_AUTH_ENABLED: boolean = true;
-
-  @IsBoolean()
   FEATURE_WATCHERS_ENABLED: boolean = true;
 
   @IsBoolean()
@@ -170,9 +167,8 @@ export class Environment {
   AUTH_ALLOWED_DOMAIN: string = '';
 
   // --- JWT signing secret ---
-  // Required when FEATURE_AUTH_ENABLED=true, must be ≥32 chars in production.
-  // No fallback default — predictable secrets allow trivial token forgery.
-  @ValidateIf((o: Environment) => o.FEATURE_AUTH_ENABLED)
+  // Required, must be ≥32 chars. No fallback default — predictable secrets
+  // allow trivial token forgery.
   @IsString()
   @MinLength(32, { message: 'AUTH_JWT_SECRET must be at least 32 characters' })
   AUTH_JWT_SECRET: string = '';
@@ -233,8 +229,6 @@ export function getEnv(): Environment {
     MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB ? Number(process.env.MAX_UPLOAD_MB) : undefined,
     SWAGGER_ENABLED:
       process.env.SWAGGER_ENABLED !== undefined ? toBool(process.env.SWAGGER_ENABLED) : undefined,
-    FEATURE_AUTH_ENABLED:
-      process.env.FEATURE_AUTH_ENABLED !== undefined ? toBool(process.env.FEATURE_AUTH_ENABLED) : undefined,
     FEATURE_WATCHERS_ENABLED:
       process.env.FEATURE_WATCHERS_ENABLED !== undefined ? toBool(process.env.FEATURE_WATCHERS_ENABLED) : undefined,
     FEATURE_CHECKLISTS_ENABLED:
@@ -294,7 +288,7 @@ export function isTest(): boolean {
 
 /**
  * Test-only: drop the cached environment so a subsequent `getEnv()` re-reads
- * `process.env`. Used to flip FEATURE_AUTH_ENABLED between test-app variants.
+ * `process.env`. Used by the test harness to ensure variants pick up env tweaks.
  */
 export function __resetEnvCacheForTests(): void {
   cachedEnv = null;

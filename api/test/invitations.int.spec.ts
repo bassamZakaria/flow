@@ -7,9 +7,9 @@ import request from 'supertest';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
-import { AuthService } from '@/apps/auth/auth.service';
 import { InvitationsService } from '@/apps/invitations/invitations.service';
 import { MailService } from '@/apps/mail/mail.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
@@ -22,7 +22,6 @@ describe('Invitations flow', () => {
   let app: INestApplication;
   let users: UsersService;
   let workspaces: WorkspacesService;
-  let auth: AuthService;
   let invitations: InvitationsService;
   let mail: MailService;
   let mailSpy: jest.SpyInstance;
@@ -34,10 +33,9 @@ describe('Invitations flow', () => {
   let workspaceUuid: string;
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: true });
+    app = await createTestApp();
     users = app.get(UsersService);
     workspaces = app.get(WorkspacesService);
-    auth = app.get(AuthService);
     invitations = app.get(InvitationsService);
     mail = app.get(MailService);
     invitationsRepo = app.get<Repository<WorkspaceInvitation>>(getRepositoryToken(WorkspaceInvitation));
@@ -47,7 +45,7 @@ describe('Invitations flow', () => {
     const admin = await users.create({ email: 'inv-admin@test', firstName: 'Inv', lastName: 'Admin' });
     const ws = await workspaces.create({ ownerUuid: admin.uuid, name: 'Inv WS' } as Parameters<WorkspacesService['create']>[0]);
     workspaceUuid = ws.uuid;
-    adminToken = (await auth.loginByEmail('inv-admin@test')).token;
+    adminToken = (await mintTestToken(app, 'inv-admin@test')).token;
   });
 
   beforeEach(() => {
@@ -113,7 +111,8 @@ describe('Invitations flow', () => {
     const r = await invitations.create(workspaceUuid, 0, [email]);
     expect(r[0].status).toBe('created');
     const user = await users.create({ email, firstName: 'Acc', lastName: 'Ept' });
-    const token = (await auth.loginByEmail(email)).token;
+    await invitations.autoAcceptPendingForUser(user);
+    const token = (await mintTestToken(app, email)).token;
     // Roll back the auto-accept side effect so we can exercise the explicit
     // POST /invitations/accept path below.
     const ws = await workspacesRepo.findOne({ where: { uuid: workspaceUuid } });
@@ -155,7 +154,7 @@ describe('Invitations flow', () => {
     const other = await users.create({ email: 'other@external.test', firstName: 'O', lastName: 'T' });
     // `other` must be a member to be allowed to log in under the new rule.
     await workspaces.addMember(workspaceUuid, { userUuid: other.uuid, role: WorkspaceRole.Member });
-    const otherToken = (await auth.loginByEmail('other@external.test')).token;
+    const otherToken = (await mintTestToken(app, 'other@external.test')).token;
 
     const res = await request(app.getHttpServer())
       .post('/invitations/accept')
@@ -176,7 +175,8 @@ describe('Invitations flow', () => {
     // and creates a membership — that's fine; we still want to exercise the
     // accept-by-token expired path with a fresh invitation.
     const user = await users.create({ email, firstName: 'Ex', lastName: 'P' });
-    const token = (await auth.loginByEmail(email)).token;
+    await invitations.autoAcceptPendingForUser(user);
+    const token = (await mintTestToken(app, email)).token;
 
     // Roll back the auto-accept side effect, then force-expire the row.
     const ws = await workspacesRepo.findOne({ where: { uuid: workspaceUuid } });
@@ -227,13 +227,13 @@ describe('Invitations flow', () => {
     expect(mailSpy).not.toHaveBeenCalled();
   });
 
-  it('auto-accept on login: pending invitation becomes Accepted after loginByEmail', async () => {
+  it('autoAcceptPendingForUser: pending invitation becomes Accepted', async () => {
     const email = 'autoaccept@external.test';
     const r = await invitations.create(workspaceUuid, 0, [email]);
     expect(r[0].status).toBe('created');
 
     const user = await users.create({ email, firstName: 'Auto', lastName: 'Acc' });
-    await auth.loginByEmail(email);
+    await invitations.autoAcceptPendingForUser(user);
 
     const ws = await workspacesRepo.findOne({ where: { uuid: workspaceUuid } });
     const membership = await membersRepo.findOne({ where: { workspaceId: ws!.id, userId: user.id } });
@@ -241,20 +241,5 @@ describe('Invitations flow', () => {
 
     const reloaded = await invitationsRepo.findOne({ where: { uuid: r[0].invitation!.uuid } });
     expect(reloaded?.status).toBe(InvitationStatus.Accepted);
-  });
-
-  it('login is rejected for an email with no membership and no pending invitation', async () => {
-    await expect(auth.loginByEmail('outsider@external.test')).rejects.toThrow(
-      /not a member/i,
-    );
-  });
-
-  it('login is allowed for a brand-new email that has a pending invitation', async () => {
-    const email = 'invitee-first-login@external.test';
-    const r = await invitations.create(workspaceUuid, 0, [email]);
-    expect(r[0].status).toBe('created');
-
-    const result = await auth.loginByEmail(email);
-    expect(result.token).toBeTruthy();
   });
 });

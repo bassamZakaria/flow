@@ -16,8 +16,6 @@ interface AuthResponse {
 export const authApi = {
   loginWithGoogle: (idToken: string) =>
     apiClient.post<AuthResponse>('/auth/google', { idToken }),
-  loginWithEmail: (email: string) =>
-    apiClient.post<AuthResponse>('/auth/login', { email }),
   me: () => apiClient.get<{ user: AuthUser }>('/auth/me'),
   logout: () => apiClient.post<{ ok: boolean }>('/auth/logout', {}),
 };

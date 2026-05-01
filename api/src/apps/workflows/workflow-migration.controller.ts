@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { IsObject, IsOptional } from 'class-validator';
 import { WorkflowMigrationService } from './workflow-migration.service';
-import { resolveWorkspaceIdOrDevFallback } from './dev-workspace-fallback';
+import { resolveWorkspaceIdOrFail } from './dev-workspace-fallback';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
 import { UUIDField } from '@/common/decorators/field.decorators';
@@ -40,7 +40,7 @@ export class WorkflowMigrationController {
     @Query() query: MigrationPreviewQuery,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.migrationService.previewTask(workspaceId, taskUuid, query.targetVersionUuid);
   }
 
@@ -51,7 +51,7 @@ export class WorkflowMigrationController {
     @Body() dto: MigrateTaskDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.migrationService.migrateTask(
       workspaceId, taskUuid, dto.targetVersionUuid, dto.stepMapping,
     );
@@ -64,7 +64,7 @@ export class WorkflowMigrationController {
     @Query() query: MigrationPreviewQuery,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.migrationService.previewProject(workspaceId, projectUuid, query.targetVersionUuid);
   }
 
@@ -75,7 +75,7 @@ export class WorkflowMigrationController {
     @Body() dto: MigrateProjectTasksDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.migrationService.migrateProjectTasks(
       workspaceId, projectUuid, dto.targetVersionUuid, dto.taskUuids, dto.stepMapping,
     );

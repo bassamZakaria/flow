@@ -10,7 +10,6 @@ interface AuthState {
   user: AuthUser | null;
   loading: boolean;
   login: (idToken: string) => Promise<void>;
-  loginWithEmail: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -19,7 +18,6 @@ const AuthContext = createContext<AuthState>({
   user: null,
   loading: true,
   login: async () => {},
-  loginWithEmail: async () => {},
   logout: async () => {},
 });
 
@@ -60,14 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.user);
   }, []);
 
-  const loginWithEmail = useCallback(async (email: string) => {
-    const res = await authApi.loginWithEmail(email);
-    localStorage.setItem(TOKEN_KEY, res.token);
-    localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-    setToken(res.token);
-    setUser(res.user);
-  }, []);
-
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -81,8 +71,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ token, user, loading, login, loginWithEmail, logout }),
-    [token, user, loading, login, loginWithEmail, logout],
+    () => ({ token, user, loading, login, logout }),
+    [token, user, loading, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

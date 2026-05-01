@@ -4,18 +4,13 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard, Public } from './jwt-auth.guard';
 import { SkipWorkspaceScope } from './workspace-scope.guard';
-import { EmailField, StringField } from '@/common/decorators/field.decorators';
+import { StringField } from '@/common/decorators/field.decorators';
 import { Request } from 'express';
 import { JwtPayload } from './jwt.util';
 import { UsersService } from '../users/users.service';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
-
-class LoginDto {
-  @EmailField()
-  email!: string;
-}
 
 class GoogleLoginDto {
   @StringField()
@@ -30,13 +25,6 @@ export class AuthController {
     private readonly usersService: UsersService,
     private readonly auditService: AuditService,
   ) {}
-
-  @Public()
-  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
-  @Post('login')
-  login(@Body() dto: LoginDto) {
-    return this.authService.loginByEmail(dto.email);
-  }
 
   @Public()
   @Throttle({ auth: { limit: 10, ttl: 60_000 } })

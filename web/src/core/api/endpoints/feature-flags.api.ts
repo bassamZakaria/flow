@@ -1,7 +1,6 @@
 import { apiClient } from '../client';
 
 export interface FeatureFlags {
-  authEnabled: boolean;
   watchersEnabled: boolean;
   checklistsEnabled: boolean;
   attachmentsEnabled: boolean;

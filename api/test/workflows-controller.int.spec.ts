@@ -1,10 +1,8 @@
 /**
- * Regression tests for workflow controllers in dev-mode (FEATURE_AUTH_ENABLED=false).
+ * Regression tests for workflow controllers.
  *
  * Covers fixes:
- *  - Dev-mode workspaceId resolution: controllers now resolve to first
- *    workspace when no auth user is present, instead of falling back to
- *    workspaceId=0 (which caused every workflow query to return empty).
+ *  - Workspace resolution from the authenticated caller's workspace membership.
  *  - Draft idempotency: POST /workflows/:uuid/versions returns the existing
  *    draft instead of creating a new empty one each time.
  *  - Auto-clone-from-published: when no draft exists, the new draft is
@@ -14,17 +12,21 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 
-describe('Workflow controllers — dev-mode (PR fix)', () => {
+describe('Workflow controllers', () => {
   let app: INestApplication;
   let workspaceUuid: string;
   let workflowUuid: string;
   let publishedVersionUuid: string;
+  let ownerToken: string;
+
+  const auth = () => `Bearer ${ownerToken}`;
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: false });
+    app = await createTestApp();
 
     const users = app.get(UsersService);
     const workspaces = app.get(WorkspacesService);
@@ -41,10 +43,13 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
     } as Parameters<WorkspacesService['create']>[0]);
     workspaceUuid = ws.uuid;
 
+    ownerToken = (await mintTestToken(app, 'owner@workflow-fix.test')).token;
+
     // workspaces.create seeds the default workflow (Default (Web App)) with
     // a published v1 (4 phases / 17 steps / 19 edges). Find it.
     const list = await request(app.getHttpServer())
       .get(`/workspaces/${workspaceUuid}/workflows`)
+      .set('Authorization', auth())
       .expect(200);
     const wf = list.body.data[0];
     workflowUuid = wf.uuid;
@@ -55,24 +60,23 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
     await app.close();
   });
 
-  describe('dev-mode workspaceId resolution', () => {
-    it('GET /workspaces/:workspaceUuid/workflows returns workflows for that workspace (regression)', async () => {
+  describe('workspace resolution', () => {
+    it('GET /workspaces/:workspaceUuid/workflows returns workflows for that workspace', async () => {
       const res = await request(app.getHttpServer())
         .get(`/workspaces/${workspaceUuid}/workflows`)
+        .set('Authorization', auth())
         .expect(200);
 
-      // Before the fix, controllers used user?.workspaceId ?? 0 which
-      // resolved to workspaceId=0 → empty list. After the fix, the dev
-      // fallback resolves to the first workspace.
       expect(res.body.success).toBe(true);
       expect(Array.isArray(res.body.data)).toBe(true);
       expect(res.body.data.length).toBeGreaterThan(0);
       expect(res.body.data[0].name).toBe('Default (Web App)');
     });
 
-    it('GET /workflow-versions/:uuid returns the full version tree (regression)', async () => {
+    it('GET /workflow-versions/:uuid returns the full version tree', async () => {
       const res = await request(app.getHttpServer())
         .get(`/workflow-versions/${publishedVersionUuid}`)
+        .set('Authorization', auth())
         .expect(200);
 
       expect(res.body.success).toBe(true);
@@ -86,6 +90,7 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
     it('first call clones the published version into a populated draft', async () => {
       const res = await request(app.getHttpServer())
         .post(`/workflows/${workflowUuid}/versions`)
+        .set('Authorization', auth())
         .expect(201);
 
       expect(res.body.success).toBe(true);
@@ -95,6 +100,7 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
 
       const tree = await request(app.getHttpServer())
         .get(`/workflow-versions/${draft.uuid}`)
+        .set('Authorization', auth())
         .expect(200);
       // Draft should be populated from the published version (not empty).
       expect(tree.body.data.phases.length).toBe(4);
@@ -105,12 +111,15 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
     it('repeated calls return the same draft instead of stacking new ones', async () => {
       const first = await request(app.getHttpServer())
         .post(`/workflows/${workflowUuid}/versions`)
+        .set('Authorization', auth())
         .expect(201);
       const second = await request(app.getHttpServer())
         .post(`/workflows/${workflowUuid}/versions`)
+        .set('Authorization', auth())
         .expect(201);
       const third = await request(app.getHttpServer())
         .post(`/workflows/${workflowUuid}/versions`)
+        .set('Authorization', auth())
         .expect(201);
 
       expect(second.body.data.uuid).toBe(first.body.data.uuid);
@@ -118,6 +127,7 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
 
       const versions = await request(app.getHttpServer())
         .get(`/workflows/${workflowUuid}/versions`)
+        .set('Authorization', auth())
         .expect(200);
       // Exactly two versions: the published v1 and the single draft v2.
       expect(versions.body.data.length).toBe(2);
@@ -130,12 +140,19 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
       // UUIDs for the clone.
       const draftRes = await request(app.getHttpServer())
         .post(`/workflows/${workflowUuid}/versions`)
+        .set('Authorization', auth())
         .expect(201);
       const draft = draftRes.body.data;
 
       const [draftTree, publishedTree] = await Promise.all([
-        request(app.getHttpServer()).get(`/workflow-versions/${draft.uuid}`).expect(200),
-        request(app.getHttpServer()).get(`/workflow-versions/${publishedVersionUuid}`).expect(200),
+        request(app.getHttpServer())
+          .get(`/workflow-versions/${draft.uuid}`)
+          .set('Authorization', auth())
+          .expect(200),
+        request(app.getHttpServer())
+          .get(`/workflow-versions/${publishedVersionUuid}`)
+          .set('Authorization', auth())
+          .expect(200),
       ]);
 
       const draftPhaseUuids = new Set(draftTree.body.data.phases.map((p: { uuid: string }) => p.uuid));

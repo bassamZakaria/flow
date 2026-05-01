@@ -15,7 +15,6 @@ import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
 import { auditContext } from '@/apps/audit/audit-context';
-import { getEnv } from '@/environments';
 import { JwtPayload } from './jwt.util';
 import { REQUIRE_PERMISSION_KEY } from './require-permission.decorator';
 
@@ -71,8 +70,9 @@ type RouteKind =
 /**
  * Resolves the target workspace from the route's path params by walking the entity
  * graph, then enforces that `req.user` has a `workspace_member` row with role ≥
- * the handler's minimum role. Dev-mode (FEATURE_AUTH_ENABLED=false or req.user
- * undefined) bypasses the check so the existing local workflow keeps working.
+ * the handler's minimum role. Routes marked `@Public()` reach this guard without
+ * `req.user`; we let those through and rely on the controller to do the right
+ * thing (e.g. `/health`, `/feature-flags`).
  */
 @Injectable()
 export class WorkspaceScopeGuard implements CanActivate {
@@ -84,8 +84,6 @@ export class WorkspaceScopeGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    if (!getEnv().FEATURE_AUTH_ENABLED) return true;
-
     const skip = this.reflector.getAllAndOverride<boolean>(SKIP_WORKSPACE_SCOPE_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -93,8 +91,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     if (skip) return true;
 
     const req = context.switchToHttp().getRequest<Request & { user?: JwtPayload }>();
-    // If no user attached, JwtAuthGuard is either off or the route is @Public.
-    // Either way there's no identity to enforce on — let the request through.
+    // No user means the route is `@Public()`. There's no identity to enforce on.
     if (!req.user) return true;
 
     const workspaceId = await this.resolveWorkspaceId(req);

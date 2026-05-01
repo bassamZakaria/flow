@@ -10,6 +10,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
@@ -37,13 +38,16 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
   let workspaceUuid: string;
   let spaceUuid: string;
   let workflowUuid: string;
+  let ownerToken: string;
 
   let counter = 0;
   const ue = (p: string) => `${p}-${++counter}@migration-mapping.test`;
+  const auth = () => `Bearer ${ownerToken}`;
 
   async function currentWorkflow() {
     const list = await request(app.getHttpServer())
       .get(`/workspaces/${workspaceUuid}/workflows`)
+      .set('Authorization', auth())
       .expect(200);
     return list.body.data[0];
   }
@@ -176,7 +180,7 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
   }
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: false });
+    app = await createTestApp();
     ds = app.get(DataSource);
     users = app.get(UsersService);
     workspaces = app.get(WorkspacesService);
@@ -185,8 +189,9 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
     tasks = app.get(TasksService);
     versions = app.get(WorkflowVersionsService);
 
+    const ownerEmail = ue('owner');
     const owner = await users.create({
-      email: ue('owner'), firstName: 'Owner', lastName: 'One',
+      email: ownerEmail, firstName: 'Owner', lastName: 'One',
     });
     const ws = await workspaces.create({
       name: 'Migration Mapping Workspace',
@@ -201,6 +206,8 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
 
     const wf = await ds.getRepository(Workflow).findOneByOrFail({ workspaceId, isSystem: true });
     workflowUuid = wf.uuid;
+
+    ownerToken = (await mintTestToken(app, ownerEmail)).token;
   });
 
   afterAll(async () => {
@@ -227,6 +234,7 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
 
     const previewRes = await request(app.getHttpServer())
       .get(`/projects/${project.uuid}/migration-preview`)
+      .set('Authorization', auth())
       .query({ targetVersionUuid })
       .expect(200);
 
@@ -252,6 +260,7 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
 
     await request(app.getHttpServer())
       .post(`/projects/${project.uuid}/migrate-tasks`)
+      .set('Authorization', auth())
       .send({
         targetVersionUuid,
         taskUuids: [task.uuid],
@@ -291,6 +300,7 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
 
     const res = await request(app.getHttpServer())
       .post(`/projects/${project.uuid}/migrate-tasks`)
+      .set('Authorization', auth())
       .send({
         targetVersionUuid,
         taskUuids: [task.uuid],

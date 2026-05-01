@@ -10,9 +10,9 @@ import request from 'supertest';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
-import { AuthService } from '@/apps/auth/auth.service';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { InvitationsService } from '@/apps/invitations/invitations.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
@@ -28,7 +28,6 @@ describe('Audit log', () => {
   let app: INestApplication;
   let users: UsersService;
   let workspaces: WorkspacesService;
-  let auth: AuthService;
   let permissions: PermissionsService;
   let invitations: InvitationsService;
   let projects: ProjectsService;
@@ -44,10 +43,9 @@ describe('Audit log', () => {
   let projectUuid: string;
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: true });
+    app = await createTestApp();
     users = app.get(UsersService);
     workspaces = app.get(WorkspacesService);
-    auth = app.get(AuthService);
     permissions = app.get(PermissionsService);
     invitations = app.get(InvitationsService);
     projects = app.get(ProjectsService);
@@ -84,8 +82,8 @@ describe('Audit log', () => {
     } as Parameters<ProjectsService['create']>[0]);
     projectUuid = project.uuid;
 
-    adminToken = (await auth.loginByEmail('audit-admin@test')).token;
-    viewerToken = (await auth.loginByEmail('audit-viewer@test')).token;
+    adminToken = (await mintTestToken(app, 'audit-admin@test')).token;
+    viewerToken = (await mintTestToken(app, 'audit-viewer@test')).token;
   });
 
   afterAll(async () => {
@@ -93,23 +91,6 @@ describe('Audit log', () => {
   });
 
   // ---------------------------------------------------------------------------
-
-  it('login emits auth.login with actor = user.uuid', async () => {
-    const before = await auditRepo.count();
-    const result = await auth.loginByEmail('audit-admin@test');
-    expect(result.token).toBeTruthy();
-
-    const rows = await auditRepo.find({
-      where: { action: AuditAction.AuthLogin, actorUserUuid: adminUuid },
-      order: { id: 'DESC' },
-      take: 5,
-    });
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows[0].actorUserUuid).toBe(adminUuid);
-    // ipAddress may be null in non-HTTP tests — that's expected.
-
-    expect(await auditRepo.count()).toBeGreaterThanOrEqual(before + 1);
-  });
 
   it('admin toggles permission via service → permission.updated row', async () => {
     await permissions.updateMatrix(workspaceUuid, [
@@ -149,10 +130,10 @@ describe('Audit log', () => {
     const email = 'accept-me@external.test';
     const r = await invitations.create(workspaceUuid, 0, [email]);
     expect(r[0].status).toBe('created');
-    await users.create({ email, firstName: 'Acc', lastName: 'Ept' });
+    const user = await users.create({ email, firstName: 'Acc', lastName: 'Ept' });
 
-    // Auto-accept on login is the simplest path.
-    await auth.loginByEmail(email);
+    // Same bridge the production login flow uses.
+    await invitations.autoAcceptPendingForUser(user);
 
     const inviteUuid = r[0].invitation!.uuid;
     const acceptedRows = await auditRepo.find({

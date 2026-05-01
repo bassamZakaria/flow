@@ -7,7 +7,6 @@ import { Button } from '@/ui/primitives';
 import { ErrorBoundary } from '@/ui/composites/shared/error-boundary';
 import { FeatureRoute } from '@/ui/layouts/feature-route';
 import { useAuth } from '@/core/hooks/use-auth';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 
 const DashboardPage = lazy(() => import('@/pages/dashboard-page').then(m => ({ default: m.DashboardPage })));
 const InboxPage = lazy(() => import('@/pages/inbox-page').then(m => ({ default: m.InboxPage })));
@@ -56,10 +55,9 @@ function NotFoundPage() {
 }
 
 export function App() {
-  const flags = useFeatureFlags();
   const { user, loading } = useAuth();
 
-  if (flags.authEnabled && loading) {
+  if (loading) {
     return (
       <div className="flex h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="text-sm text-slate-500">Loading...</div>
@@ -67,7 +65,7 @@ export function App() {
     );
   }
 
-  if (flags.authEnabled && !user) {
+  if (!user) {
     return (
       <Routes>
         <Route path="/invite/:token" element={<AcceptInvitationPage />} />

@@ -7,7 +7,6 @@ import { MobileBottomNav } from './mobile-bottom-nav';
 import { useTheme } from '@/core/hooks/use-theme';
 import { useHotkey } from '@/core/hooks/use-hotkeys';
 import { useAuth } from '@/core/hooks/use-auth';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { ShortcutsDialog } from '@/ui/composites/shared/shortcuts-dialog';
 import { CommandPalette } from '@/ui/composites/shared/command-palette';
 import { NotificationInbox } from '@/ui/composites/shared/notification-inbox';
@@ -21,7 +20,6 @@ export function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
-  const flags = useFeatureFlags();
   const [meMode, setMeMode] = useMeMode();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
@@ -287,7 +285,7 @@ export function AppShell() {
                 aria-haspopup="menu"
                 aria-expanded={showUserMenu}
               >
-                {flags.authEnabled && user ? (
+                {user ? (
                   <Avatar
                     name={`${user.firstName} ${user.lastName}`}
                     src={user.avatarUrl}
@@ -306,7 +304,7 @@ export function AppShell() {
                   aria-label="User menu"
                   className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-50"
                 >
-                  {flags.authEnabled && user && (
+                  {user && (
                     <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700">
                       <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
                         {user.firstName} {user.lastName}
@@ -359,7 +357,7 @@ export function AppShell() {
                     </span>
                     <kbd className="rounded border border-slate-300 bg-white px-1 text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">?</kbd>
                   </button>
-                  {flags.authEnabled && user && (
+                  {user && (
                     <button
                       role="menuitem"
                       onClick={() => {

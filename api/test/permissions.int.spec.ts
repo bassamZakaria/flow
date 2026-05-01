@@ -1,12 +1,12 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
-import { AuthService } from '@/apps/auth/auth.service';
 import { PermissionKey, ALL_PERMISSION_KEYS } from '@/common/enums/permission.enums';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 
@@ -16,7 +16,7 @@ describe('Permissions matrix', () => {
   let permissions: PermissionsService;
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: true });
+    app = await createTestApp();
     const users = app.get(UsersService);
     const workspaces = app.get(WorkspacesService);
     permissions = app.get(PermissionsService);
@@ -88,12 +88,11 @@ describe('HTTP enforcement', () => {
   let projectUuid: string;
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: true });
+    app = await createTestApp();
     const users = app.get(UsersService);
     const workspaces = app.get(WorkspacesService);
     const projects = app.get(ProjectsService);
     const spaces = app.get(SpacesService);
-    const auth = app.get(AuthService);
     permissions = app.get(PermissionsService);
 
     const adminUser = await users.create({
@@ -132,8 +131,8 @@ describe('HTTP enforcement', () => {
     } as Parameters<ProjectsService['create']>[0]);
     projectUuid = project.uuid;
 
-    adminToken = (await auth.loginByEmail('pm-http-admin@test')).token;
-    memberToken = (await auth.loginByEmail('pm-http-member@test')).token;
+    adminToken = (await mintTestToken(app, 'pm-http-admin@test')).token;
+    memberToken = (await mintTestToken(app, 'pm-http-member@test')).token;
   });
 
   afterAll(async () => {

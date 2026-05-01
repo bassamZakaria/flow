@@ -1,5 +1,5 @@
 import { Test } from '@nestjs/testing';
-import { INestApplication, Provider, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClsModule } from 'nestjs-cls';
@@ -43,27 +43,15 @@ import { AuditInterceptor } from '@/apps/audit/audit-interceptor';
 import { ScheduleModule } from '@nestjs/schedule';
 import { WorkflowsModule } from '@/apps/workflows/workflows.module';
 
-export interface CreateTestAppOptions {
-  /** When true, registers JwtAuthGuard + WorkspaceScopeGuard and sets FEATURE_AUTH_ENABLED=true. */
-  authEnabled?: boolean;
-}
-
-export async function createTestApp(options: CreateTestAppOptions = {}): Promise<INestApplication> {
-  if (options.authEnabled) {
-    process.env.FEATURE_AUTH_ENABLED = 'true';
-  } else {
-    process.env.FEATURE_AUTH_ENABLED = 'false';
-  }
-  // Always provide a strong test JWT secret — env validator requires ≥32 chars
-  // when FEATURE_AUTH_ENABLED=true, and the auth/invitations services still
-  // call jwt.util when called directly even in dev-mode tests.
+export async function createTestApp(): Promise<INestApplication> {
+  // Always provide a strong test JWT secret — env validator requires ≥32 chars.
   if (!process.env.AUTH_JWT_SECRET) {
     process.env.AUTH_JWT_SECRET = 'test-jwt-secret-please-do-not-use-in-prod-32+chars';
   }
   if (!process.env.OAUTH_STATE_SECRET) {
     process.env.OAUTH_STATE_SECRET = 'test-oauth-state-secret-please-do-not-use-32+chars';
   }
-  const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'acme.test', 'test'];
+  const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'acme.test', 'test', 'workflow-fix.test', 'migration-mapping.test'];
   const existingDomains = (process.env.AUTH_ALLOWED_DOMAIN ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   for (const d of TEST_DOMAINS) {
     if (!existingDomains.includes(d)) {
@@ -72,13 +60,6 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   }
   process.env.AUTH_ALLOWED_DOMAIN = existingDomains.join(',');
   __resetEnvCacheForTests();
-
-  const guardProviders: Provider[] = options.authEnabled
-    ? [
-        { provide: APP_GUARD, useClass: JwtAuthGuard },
-        { provide: APP_GUARD, useClass: WorkspaceScopeGuard },
-      ]
-    : [];
 
   const moduleRef = await Test.createTestingModule({
     imports: [
@@ -141,7 +122,8 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       { provide: APP_FILTER, useClass: GlobalExceptionFilter },
       { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
-      ...guardProviders,
+      { provide: APP_GUARD, useClass: JwtAuthGuard },
+      { provide: APP_GUARD, useClass: WorkspaceScopeGuard },
     ],
   }).compile();
 

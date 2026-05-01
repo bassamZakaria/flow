@@ -19,7 +19,6 @@ vi.mock('@/core/api/endpoints/auth.api', () => ({
   authApi: {
     me: vi.fn(),
     loginWithGoogle: vi.fn(),
-    loginWithEmail: vi.fn(),
     logout: vi.fn(async () => ({ ok: true })),
   },
 }));
