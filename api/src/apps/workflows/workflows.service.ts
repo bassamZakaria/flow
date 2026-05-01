@@ -53,13 +53,14 @@ export class WorkflowsService {
 
   async patch(
     workspaceId: number, uuid: string,
-    patch: { name?: string; description?: string | null; color?: string; status?: WorkflowStatus },
+    patch: { name?: string; description?: string | null; color?: string; status?: WorkflowStatus; enforceConnections?: boolean },
   ): Promise<Workflow> {
     const wf = await this.getByUuid(workspaceId, uuid);
     if (patch.name !== undefined) wf.name = patch.name;
     if (patch.description !== undefined) wf.description = patch.description;
     if (patch.color !== undefined) wf.color = patch.color;
     if (patch.status !== undefined) wf.status = patch.status;
+    if (patch.enforceConnections !== undefined) wf.enforceConnections = patch.enforceConnections;
     return this.workflows.save(wf);
   }
 

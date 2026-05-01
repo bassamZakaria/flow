@@ -6,7 +6,7 @@ import {
   StringField,
   UUIDField,
 } from '@/common/decorators/field.decorators';
-import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
+import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 
 export class PhaseInputDto {
   @UUIDField({ optional: true }) uuid?: string;
@@ -26,25 +26,17 @@ export class StepInputDto {
   @NumberField({ optional: true }) canvasY?: number;
 }
 
-export class TransitionInputDto {
+export class ConnectionInputDto {
   @UUIDField({ optional: true }) uuid?: string;
   @UUIDField() fromStepUuid!: string;
   @UUIDField() toStepUuid!: string;
-  @EnumField(() => WorkflowTransitionKind) kind!: WorkflowTransitionKind;
   @StringField({ maxLength: 80, optional: true, allowEmpty: true }) label?: string;
-}
-
-export class DependencyInputDto {
-  @UUIDField({ optional: true }) uuid?: string;
-  @UUIDField() blockerStepUuid!: string;
-  @UUIDField() blockedStepUuid!: string;
 }
 
 export class BulkUpsertVersionDto {
   @NestedField({ isArray: true, type: () => PhaseInputDto }) phases!: PhaseInputDto[];
   @NestedField({ isArray: true, type: () => StepInputDto }) steps!: StepInputDto[];
-  @NestedField({ isArray: true, type: () => TransitionInputDto }) transitions!: TransitionInputDto[];
-  @NestedField({ isArray: true, type: () => DependencyInputDto }) dependencies!: DependencyInputDto[];
+  @NestedField({ isArray: true, type: () => ConnectionInputDto }) connections!: ConnectionInputDto[];
 }
 
 export class AssignWorkflowDto {
