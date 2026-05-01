@@ -69,6 +69,39 @@ export class TaskLifecycleService {
     }));
   }
 
+  private async computeReachableStepIds(
+    manager: EntityManager,
+    versionId: number,
+    currentStepId: number,
+  ): Promise<Set<number>> {
+    const reachable = new Set<number>();
+
+    // Implicit next by global order.
+    const [phases, steps] = await Promise.all([
+      manager.find(WorkflowPhase, { where: { workflowVersionId: versionId }, order: { position: 'ASC' } }),
+      manager.find(WorkflowStep, { where: { workflowVersionId: versionId }, order: { position: 'ASC' } }),
+    ]);
+    const phaseOrderById = new Map(phases.map((p, idx) => [p.id, idx]));
+    const ordered = [...steps].sort((a, b) => {
+      const pa = phaseOrderById.get(a.workflowPhaseId) ?? 0;
+      const pb = phaseOrderById.get(b.workflowPhaseId) ?? 0;
+      if (pa !== pb) return pa - pb;
+      return a.position - b.position;
+    });
+    const idx = ordered.findIndex(s => s.id === currentStepId);
+    if (idx >= 0 && idx < ordered.length - 1) {
+      reachable.add(ordered[idx + 1].id);
+    }
+
+    // Explicit outgoing connections.
+    const outgoing = await manager.find(WorkflowConnection, {
+      where: { workflowVersionId: versionId, fromStepId: currentStepId },
+    });
+    for (const c of outgoing) reachable.add(c.toStepId);
+
+    return reachable;
+  }
+
   async initializeLifecycle(manager: EntityManager, task: Task): Promise<TaskLifecycleStep[]> {
     if (task.type === TaskType.Epic) return [];
 
@@ -126,6 +159,7 @@ export class TaskLifecycleService {
     task: Task,
     toStepUuid: string,
     actorId?: number | null,
+    opts: { override?: boolean } = {},
   ): Promise<Task> {
     const lifecycleRows = await manager.find(TaskLifecycleStep, {
       where: { taskId: task.id },
@@ -136,11 +170,27 @@ export class TaskLifecycleService {
     if (!target) ExceptionUtility.badRequest('Target step not found in this task');
 
     const current = lifecycleRows.find(r => r.status === LifecycleStepStatus.Active);
-    if (current) {
-      const connection = await manager.findOne(WorkflowConnection, {
-        where: { fromStepId: current.workflowStepId, toStepId: target!.workflowStepId },
-      });
-      if (!connection) ExceptionUtility.badRequest('No connection from current step to target');
+
+    // Look up the workflow's enforceConnections flag.
+    const version = await manager.findOne(WorkflowVersion, { where: { id: task.workflowVersionId! } });
+    if (!version) ExceptionUtility.badRequest('Task has no workflow version');
+    const workflow = await manager.findOne(Workflow, { where: { id: version!.workflowId } });
+    if (!workflow) ExceptionUtility.badRequest('Workflow not found');
+
+    // Enforcement gate.
+    if (workflow.enforceConnections && current) {
+      const reachable = await this.computeReachableStepIds(
+        manager,
+        task.workflowVersionId!,
+        current.workflowStepId,
+      );
+      if (!reachable.has(target!.workflowStepId)) {
+        if (!opts.override) {
+          ExceptionUtility.forbidden(
+            `Step "${target!.workflowStep.name}" is not reachable from the current step. Add a connection or use admin override.`,
+          );
+        }
+      }
     }
 
     const now = new Date();
@@ -173,18 +223,18 @@ export class TaskLifecycleService {
     await this.activityService.log({
       entityType: 'task',
       entityId: task.id,
-      action: ActivityAction.LifecycleTransition,
+      action: opts.override ? ActivityAction.LifecycleTransitionOverride : ActivityAction.LifecycleTransition,
       actorId: actorId ?? null,
       metadata: {
         fromStepUuid: current?.workflowStep.uuid ?? null,
         toStepUuid: target!.workflowStep.uuid,
         fromStepName: current?.workflowStep.name ?? null,
         toStepName: target!.workflowStep.name,
+        override: opts.override === true,
       },
     });
 
     await this.dispatchBehavior(manager, task, target!, actorId ?? null);
-
     await this.sync.syncTaskFromSteps(manager, task.id);
 
     return task;

@@ -113,6 +113,7 @@ export enum ActivityAction {
   Assigned = 'ASSIGNED',
   StatusChanged = 'STATUS_CHANGED',
   LifecycleTransition = 'LIFECYCLE_TRANSITION',
+  LifecycleTransitionOverride = 'LIFECYCLE_TRANSITION_OVERRIDE',
   TimerStarted = 'TIMER_STARTED',
   TimerStopped = 'TIMER_STOPPED',
   Moved = 'MOVED',
