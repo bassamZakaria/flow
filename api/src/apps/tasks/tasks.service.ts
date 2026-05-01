@@ -868,17 +868,34 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async getLifecycleSteps(taskUuid: string) {
     const task = await this.findByUuid(taskUuid);
-    return this.dataSource.transaction((manager) =>
-      this.lifecycle.getGroupedLifecycle(manager, task),
-    );
+    return this.dataSource.transaction(async (manager) => {
+      await this.ensureLifecycleInitialized(manager, task);
+      return this.lifecycle.getGroupedLifecycle(manager, task);
+    });
   }
 
   async transitionLifecycle(taskUuid: string, toStep: string, opts: { override?: boolean } = {}) {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.transaction(async (manager) => {
+      await this.ensureLifecycleInitialized(manager, task);
       const updated = await this.lifecycle.transitionTo(manager, task, toStep, undefined, opts);
       return this.lifecycle.getGroupedLifecycle(manager, updated);
     });
+  }
+
+  /**
+   * Lazy-initialize lifecycle for legacy tasks that were imported (or otherwise
+   * created) without a workflowVersionId. Falls back to the project's assigned
+   * workflow, or the workspace's system workflow.
+   */
+  private async ensureLifecycleInitialized(
+    manager: import('typeorm').EntityManager,
+    task: Task,
+  ): Promise<void> {
+    if (task.workflowVersionId) return;
+    const existingRows = await manager.count(TaskLifecycleStep, { where: { taskId: task.id } });
+    if (existingRows > 0) return;
+    await this.lifecycle.initializeLifecycle(manager, task);
   }
 
   async deployTask(taskUuid: string, input: { version: string; deployedAt: Date | string }) {
