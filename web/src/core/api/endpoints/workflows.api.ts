@@ -34,6 +34,9 @@ export const workflowsApi = {
   bulkUpsert: (versionUuid: string, tree: Omit<WorkflowVersionTree, 'version'>) =>
     apiClient.patch<WorkflowVersionTree>(`/workflow-versions/${versionUuid}`, tree),
 
+  setEnforceConnections: (workflowUuid: string, enforce: boolean) =>
+    apiClient.patch<Workflow>(`/workflows/${workflowUuid}`, { enforceConnections: enforce }),
+
   publish: (versionUuid: string) =>
     apiClient.post<WorkflowVersion>(`/workflow-versions/${versionUuid}/publish`),
 
