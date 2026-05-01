@@ -9,6 +9,7 @@ import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entit
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
+import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { ProjectsService } from '../projects/projects.service';
@@ -37,6 +38,7 @@ describe('TasksService', () => {
         { provide: getRepositoryToken(ChecklistItem), useValue: mockRepo() },
         { provide: getRepositoryToken(TaskRelationship), useValue: mockRepo() },
         { provide: getRepositoryToken(TaskWatcher), useValue: mockRepo() },
+        { provide: getRepositoryToken(TimeEntry), useValue: mockRepo() },
         { provide: getDataSourceToken(), useValue: { transaction: jest.fn(), manager: {}, getRepository: jest.fn() } },
         { provide: ProjectsService, useValue: mockService() },
         { provide: UsersService, useValue: mockService() },

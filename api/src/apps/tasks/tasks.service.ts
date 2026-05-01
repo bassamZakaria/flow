@@ -43,6 +43,7 @@ import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entit
 import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
+import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
@@ -61,6 +62,7 @@ export class TasksService {
     @InjectRepository(ChecklistItem) private readonly checklistItemRepo: Repository<ChecklistItem>,
     @InjectRepository(TaskRelationship) private readonly relationshipRepo: Repository<TaskRelationship>,
     @InjectRepository(TaskWatcher) private readonly watcherRepo: Repository<TaskWatcher>,
+    @InjectRepository(TimeEntry) private readonly timeEntryRepo: Repository<TimeEntry>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly projectsService: ProjectsService,
     private readonly usersService: UsersService,
@@ -209,18 +211,20 @@ export class TasksService {
   async listForProject(
     projectUuid: string,
     dto: ListTasksDto,
+    currentUserUuid?: string,
   ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
     const project = await this.projectsService.findByUuid(projectUuid);
     const qb = this.taskRepo
       .createQueryBuilder('t')
       .leftJoinAndSelect('t.boardColumn', 'col')
       .where('t.project_id = :pid', { pid: project.id });
-    return this.runListQuery(qb, dto);
+    return this.runListQuery(qb, dto, currentUserUuid);
   }
 
   async listForWorkspace(
     workspaceUuid: string,
     dto: ListTasksDto,
+    currentUserUuid?: string,
   ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
     const qb = this.taskRepo
       .createQueryBuilder('t')
@@ -233,12 +237,13 @@ export class TasksService {
     if (dto.projectUuid) {
       qb.andWhere('p.uuid = :puuid', { puuid: dto.projectUuid });
     }
-    return this.runListQuery(qb, dto);
+    return this.runListQuery(qb, dto, currentUserUuid);
   }
 
   private async runListQuery(
     qb: ReturnType<Repository<Task>['createQueryBuilder']>,
     dto: ListTasksDto,
+    currentUserUuid?: string,
   ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
     if (dto.boardUuid) {
       qb.andWhere(
@@ -327,10 +332,42 @@ export class TasksService {
         ids,
       );
 
+      // Total tracked minutes across all users, per task.
+      const actualRows: Array<{ taskId: number; total: string }> = await this.timeEntryRepo
+        .createQueryBuilder('e')
+        .select('e.task_id', 'taskId')
+        .addSelect('COALESCE(SUM(e.duration_minutes), 0)', 'total')
+        .where('e.task_id IN (:...ids)', { ids })
+        .groupBy('e.task_id')
+        .getRawMany();
+      const actualMap = new Map(actualRows.map((r) => [Number(r.taskId), Number(r.total)]));
+
+      // Current user's tracked minutes, per task.
+      let userActualMap = new Map<number, number>();
+      if (currentUserUuid) {
+        const currentUser = await this.dataSource.getRepository(User).findOne({
+          where: { uuid: currentUserUuid },
+          select: ['id'],
+        });
+        if (currentUser) {
+          const userRows: Array<{ taskId: number; total: string }> = await this.timeEntryRepo
+            .createQueryBuilder('e')
+            .select('e.task_id', 'taskId')
+            .addSelect('COALESCE(SUM(e.duration_minutes), 0)', 'total')
+            .where('e.task_id IN (:...ids)', { ids })
+            .andWhere('e.user_id = :uid', { uid: currentUser.id })
+            .groupBy('e.task_id')
+            .getRawMany();
+          userActualMap = new Map(userRows.map((r) => [Number(r.taskId), Number(r.total)]));
+        }
+      }
+
       for (const item of items) {
         (item as unknown as Record<string, unknown>)['subtaskCount'] = countMap.get(item.id) ?? 0;
         (item as unknown as Record<string, unknown>)['assignees'] = assigneeMap.get(item.id) ?? [];
         (item as unknown as Record<string, unknown>)['currentLifecycleStep'] = stepMap.get(item.id) ?? null;
+        (item as unknown as Record<string, unknown>)['actualTotalMinutes'] = actualMap.get(item.id) ?? 0;
+        (item as unknown as Record<string, unknown>)['userActualMinutes'] = userActualMap.get(item.id) ?? 0;
       }
     }
 
