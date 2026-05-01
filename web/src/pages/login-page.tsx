@@ -37,12 +37,11 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
-  const { login, loginWithEmail } = useAuth();
+  const { login } = useAuth();
   const flags = useFeatureFlags();
   const btnRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [emailValue, setEmailValue] = useState('');
   const initialized = useRef(false);
   const [searchParams] = useSearchParams();
   const returnTo = searchParams.get('returnTo') ?? defaultReturnTo ?? null;
@@ -77,26 +76,6 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
       }
     },
     [login, goReturnTo],
-  );
-
-  const handleEmailSubmit = useCallback(
-    async (ev: React.FormEvent<HTMLFormElement>) => {
-      ev.preventDefault();
-      const trimmed = emailValue.trim();
-      if (!trimmed) return;
-      setError(null);
-      setLoading(true);
-      try {
-        await loginWithEmail(trimmed);
-        goReturnTo();
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Sign-in failed';
-        setError(msg);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [emailValue, loginWithEmail, goReturnTo],
   );
 
   useEffect(() => {
@@ -143,38 +122,12 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
         </div>
 
         <div className="flex flex-col items-center gap-4">
-          {flags.googleClientId && <div ref={btnRef} className="flex justify-center" />}
-          {!flags.googleClientId && (
-            <form
-              onSubmit={handleEmailSubmit}
-              className="flex w-full flex-col gap-3"
-              data-cy="login-email-form"
-            >
-              <label
-                htmlFor="login-email"
-                className="text-xs font-medium text-slate-600 dark:text-slate-300"
-              >
-                Work email
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                required
-                autoFocus
-                autoComplete="email"
-                value={emailValue}
-                onChange={(e) => setEmailValue(e.target.value)}
-                placeholder="you@acme.test"
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-              <button
-                type="submit"
-                disabled={loading || !emailValue.trim()}
-                className="w-full whitespace-nowrap rounded-md bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {loading ? 'Signing in…' : 'Continue with email'}
-              </button>
-            </form>
+          {flags.googleClientId ? (
+            <div ref={btnRef} className="flex justify-center" />
+          ) : (
+            <div className="w-full rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+              Sign-in is not configured. Ask an admin to set <code>GOOGLE_CLIENT_ID</code>.
+            </div>
           )}
           {loading && flags.googleClientId && (
             <p className="text-sm text-slate-500 dark:text-slate-400">Signing in...</p>

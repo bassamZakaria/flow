@@ -47,9 +47,8 @@ export function useWorkspacePermissions(
   const { data, isLoading } = usePermissionsMatrix(workspaceUuid, currentUserRole);
   const matrix = data?.matrix ?? [];
   const can = (key: PermissionKey): boolean => {
-    // Dev mode / no membership row: backend WorkspaceScopeGuard short-circuits when
-    // FEATURE_AUTH_ENABLED=false. Mirror that on the frontend so admin-only pages
-    // remain reachable instead of self-403'ing.
+    // No membership row: server hasn't resolved a role yet. Be permissive on
+    // the client and rely on the backend as source of truth on every mutation.
     if (currentUserRole == null) return true;
     if (currentUserRole === WorkspaceRole.Owner) return true;
     // Non-admins cannot read the matrix (admin-only endpoint). For Members and

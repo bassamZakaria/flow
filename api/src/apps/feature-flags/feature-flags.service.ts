@@ -16,7 +16,6 @@ export class FeatureFlagsService {
   }
 
   getGoogleClientId(): string | undefined {
-    const env = getEnv();
-    return env.FEATURE_AUTH_ENABLED ? env.GOOGLE_CLIENT_ID || undefined : undefined;
+    return getEnv().GOOGLE_CLIENT_ID || undefined;
   }
 }

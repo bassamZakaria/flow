@@ -5,7 +5,7 @@ import { DataSource } from 'typeorm';
 import { WorkflowsService } from './workflows.service';
 import { WorkflowVersionsService } from './workflow-versions.service';
 import { CreateWorkflowDto, PatchWorkflowDto } from './dtos/workflow.dto';
-import { resolveWorkspaceIdOrDevFallback } from './dev-workspace-fallback';
+import { resolveWorkspaceIdOrFail } from './dev-workspace-fallback';
 import { WorkflowStatus } from '@/common/enums/workflow.enums';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
@@ -33,7 +33,7 @@ export class WorkflowsController {
     @Query() query: ListWorkflowsQuery,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.workflowsService.list(workspaceId, {
       status: query.status,
       includeSystem: query.includeSystem,
@@ -47,7 +47,7 @@ export class WorkflowsController {
     @Body() dto: CreateWorkflowDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     const workflow = await this.workflowsService.create(workspaceId, {
       name: dto.name,
       description: dto.description,
@@ -65,7 +65,7 @@ export class WorkflowsController {
     @Param('uuid') uuid: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.workflowsService.getByUuid(workspaceId, uuid);
   }
 
@@ -76,7 +76,7 @@ export class WorkflowsController {
     @Body() dto: PatchWorkflowDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.workflowsService.patch(workspaceId, uuid, dto);
   }
 
@@ -87,7 +87,7 @@ export class WorkflowsController {
     @Param('uuid') uuid: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    const workspaceId = await resolveWorkspaceIdOrDevFallback(this.ds, user);
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     await this.workflowsService.softDelete(workspaceId, uuid);
     return null;
   }

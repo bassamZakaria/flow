@@ -7,11 +7,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
-import { AuthService } from '@/apps/auth/auth.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 describe('Domain allowlists', () => {
@@ -26,12 +26,11 @@ describe('Domain allowlists', () => {
   let projectUuid: string;
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: true });
+    app = await createTestApp();
     const users = app.get(UsersService);
     const workspaces = app.get(WorkspacesService);
     const spaces = app.get(SpacesService);
     const projects = app.get(ProjectsService);
-    const auth = app.get(AuthService);
 
     const owner = await users.create({ email: 'aw-owner@acme.test', firstName: 'Own', lastName: 'Er' });
     const admin = await users.create({ email: 'aw-admin@acme.test', firstName: 'Adm', lastName: 'In' });
@@ -71,10 +70,10 @@ describe('Domain allowlists', () => {
     } as Parameters<ProjectsService['create']>[0]);
     projectUuid = project.uuid;
 
-    ownerToken = (await auth.loginByEmail('aw-owner@acme.test')).token;
-    adminToken = (await auth.loginByEmail('aw-admin@acme.test')).token;
-    memberAcmeToken = (await auth.loginByEmail('aw-member@acme.test')).token;
-    memberAcmeToken = (await auth.loginByEmail('aw-outsider@acme.com')).token;
+    ownerToken = (await mintTestToken(app, 'aw-owner@acme.test')).token;
+    adminToken = (await mintTestToken(app, 'aw-admin@acme.test')).token;
+    memberAcmeToken = (await mintTestToken(app, 'aw-member@acme.test')).token;
+    memberAcmeToken = (await mintTestToken(app, 'aw-outsider@acme.com')).token;
   });
 
   afterAll(async () => {

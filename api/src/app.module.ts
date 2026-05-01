@@ -1,4 +1,4 @@
-import { Module, ValidationPipe, Provider } from '@nestjs/common';
+import { Module, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -43,7 +43,6 @@ import { WorkflowsModule } from '@/apps/workflows/workflows.module';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { SeederModule } from '@/database/seeder/seeder.module';
-import { getEnv } from '@/environments';
 
 @Module({
   imports: [
@@ -105,12 +104,8 @@ import { getEnv } from '@/environments';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     // Guard ordering matters: JwtAuthGuard attaches req.user first, then
     // WorkspaceScopeGuard consumes it to enforce workspace membership.
-    ...(getEnv().FEATURE_AUTH_ENABLED
-      ? [
-          { provide: APP_GUARD, useClass: JwtAuthGuard } as Provider,
-          { provide: APP_GUARD, useClass: WorkspaceScopeGuard } as Provider,
-        ]
-      : []),
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: WorkspaceScopeGuard },
   ],
 })
 export class AppModule {}

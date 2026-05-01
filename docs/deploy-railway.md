@@ -49,7 +49,7 @@ Required to flip live:
 | api | `DATABASE_SYNC=false` | Production must use migrations, not `synchronize` |
 | api | `AUTH_JWT_SECRET` | `openssl rand -base64 48` |
 | api | `CORS_ORIGIN` | Your deployed web URL (set after first web deploy) |
-| api | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | If `FEATURE_AUTH_ENABLED=true` |
+| api | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Required for Google sign-in |
 | web | `VITE_API_URL` | Your deployed api URL + `/api/v1` |
 
 ## Deploy

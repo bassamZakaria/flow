@@ -297,11 +297,7 @@ export class InvitationsService {
   }
 
   private secret(): string {
-    const s = getEnv().AUTH_JWT_SECRET;
-    if (!s) {
-      throw new Error('AUTH_JWT_SECRET is not configured');
-    }
-    return s;
+    return getEnv().AUTH_JWT_SECRET;
   }
 
   private async sendMail(

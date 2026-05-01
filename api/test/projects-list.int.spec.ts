@@ -23,7 +23,7 @@ describe('ProjectsService.findAllForWorkspace — pg placeholder regression (D-0
   let workspaceUuid: string;
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: false });
+    app = await createTestApp();
     users = app.get(UsersService);
     workspaces = app.get(WorkspacesService);
     spaces = app.get(SpacesService);
@@ -152,7 +152,7 @@ describe('ProjectsService.findAllForWorkspace — pg placeholder regression (D-0
     expect(res.items.length).toBeGreaterThan(0);
   });
 
-  it('No caller (dev mode / FEATURE_AUTH_ENABLED=false) — short-circuits, no 500', async () => {
+  it('No caller arg — short-circuits the allowlist filter, no 500', async () => {
     const res = await projects.findAllForWorkspace(workspaceUuid, {
       skip: 0,
       take: 50,

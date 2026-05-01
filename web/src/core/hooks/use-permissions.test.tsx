@@ -59,7 +59,7 @@ describe('usePermissionsMatrix — admin-only fetch (D-004)', () => {
     expect(permissionsApi.get).not.toHaveBeenCalled();
   });
 
-  it('fires the request when role is undefined (dev-mode / FEATURE_AUTH_ENABLED=false)', async () => {
+  it('fires the request when role is undefined (role not yet resolved)', async () => {
     (permissionsApi.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce(sampleMatrix);
     renderHook(() => usePermissionsMatrix('ws-uuid', undefined), { wrapper: makeWrapper() });
     await waitFor(() => expect(permissionsApi.get).toHaveBeenCalledTimes(1));

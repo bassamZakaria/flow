@@ -41,84 +41,6 @@ export class AuthService {
     }
   }
 
-  /**
-   * Login by email. Allowed only if the email is already a workspace member,
-   * or has a pending non-expired invitation. New users cannot self-onboard —
-   * they must be invited.
-   */
-  async loginByEmail(email: string): Promise<AuthResult> {
-    const normalized = email.trim().toLowerCase();
-    this.assertDomainAllowed(normalized);
-
-    const list = await this.usersService.findAll({
-      q: normalized,
-      page: 1,
-      pageSize: 10,
-      skip: 0,
-      take: 10,
-    } as Parameters<UsersService['findAll']>[0]);
-    const existing = list.items.find((u) => u.email.toLowerCase() === normalized);
-
-    let user = existing;
-    if (!user) {
-      // No account yet — only allowed if a pending invitation exists for this email.
-      await this.assertInvitedOrFail(normalized);
-      const local = normalized.split('@')[0] ?? '';
-      const created = await this.usersService.create({
-        email: normalized,
-        firstName: local || normalized,
-        lastName: '',
-      });
-      user = created as unknown as typeof user;
-    } else {
-      await this.assertMemberOrInvited(user as unknown as User, normalized);
-    }
-
-    await this.applyLoginSideEffects(user! as unknown as User);
-    await this.audit.log({
-      action: AuditAction.AuthLogin,
-      actorUserUuid: user!.uuid,
-      workspaceUuid: null,
-      metadata: { email: user!.email },
-    });
-    return this.issueToken(user!);
-  }
-
-  private assertDomainAllowed(email: string): void {
-    const env = getEnv();
-    if (!env.AUTH_ALLOWED_DOMAIN) return;
-    const domain = email.split('@')[1]?.toLowerCase();
-    const allowed = env.AUTH_ALLOWED_DOMAIN.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
-    if (!domain || !allowed.includes(domain)) {
-      ExceptionUtility.forbidden(
-        `Email domain @${domain ?? ''} is not allowed. Only ${env.AUTH_ALLOWED_DOMAIN} can sign in.`,
-      );
-    }
-  }
-
-  /** Existing user must already be a member somewhere, or have a pending invite for this email. */
-  private async assertMemberOrInvited(user: User, normalizedEmail: string): Promise<void> {
-    const membership = await this.members.findOne({ where: { userId: user.id } });
-    if (membership) return;
-    await this.assertInvitedOrFail(normalizedEmail);
-  }
-
-  /** Throw 403 unless a pending non-expired invitation exists for this email. */
-  private async assertInvitedOrFail(normalizedEmail: string): Promise<void> {
-    const pending = await this.invites.findOne({
-      where: { email: normalizedEmail, status: InvitationStatus.Pending },
-    });
-    if (!pending || pending.expiresAt.getTime() < Date.now()) {
-      await this.audit.log({
-        action: AuditAction.AuthLoginFailed,
-        actorUserUuid: null,
-        workspaceUuid: null,
-        metadata: { email: normalizedEmail, reason: 'not-a-member' },
-      });
-      ExceptionUtility.forbidden(NOT_A_MEMBER_MESSAGE);
-    }
-  }
-
   /** Verify a Google ID token, enforce domain restriction, find-or-create user. */
   async loginWithGoogle(idToken: string): Promise<AuthResult> {
     const env = getEnv();
@@ -182,6 +104,41 @@ export class AuthService {
     return verifyJwt(token, this.secret());
   }
 
+  private assertDomainAllowed(email: string): void {
+    const env = getEnv();
+    if (!env.AUTH_ALLOWED_DOMAIN) return;
+    const domain = email.split('@')[1]?.toLowerCase();
+    const allowed = env.AUTH_ALLOWED_DOMAIN.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+    if (!domain || !allowed.includes(domain)) {
+      ExceptionUtility.forbidden(
+        `Email domain @${domain ?? ''} is not allowed. Only ${env.AUTH_ALLOWED_DOMAIN} can sign in.`,
+      );
+    }
+  }
+
+  /** Existing user must already be a member somewhere, or have a pending invite for this email. */
+  private async assertMemberOrInvited(user: User, normalizedEmail: string): Promise<void> {
+    const membership = await this.members.findOne({ where: { userId: user.id } });
+    if (membership) return;
+    await this.assertInvitedOrFail(normalizedEmail);
+  }
+
+  /** Throw 403 unless a pending non-expired invitation exists for this email. */
+  private async assertInvitedOrFail(normalizedEmail: string): Promise<void> {
+    const pending = await this.invites.findOne({
+      where: { email: normalizedEmail, status: InvitationStatus.Pending },
+    });
+    if (!pending || pending.expiresAt.getTime() < Date.now()) {
+      await this.audit.log({
+        action: AuditAction.AuthLoginFailed,
+        actorUserUuid: null,
+        workspaceUuid: null,
+        metadata: { email: normalizedEmail, reason: 'not-a-member' },
+      });
+      ExceptionUtility.forbidden(NOT_A_MEMBER_MESSAGE);
+    }
+  }
+
   private async applyLoginSideEffects(user: User): Promise<void> {
     // Auto-accept pending invitations for this email — this is the bridge
     // from "invited" to "member" on first login.
@@ -216,10 +173,7 @@ export class AuthService {
   }
 
   private issueToken(user: { uuid: string; email: string; firstName: string; lastName: string; avatarUrl?: string | null }): AuthResult {
-    const token = signJwt(
-      { sub: user.uuid, email: user.email },
-      this.secret(),
-    );
+    const token = signJwt({ sub: user.uuid, email: user.email }, this.secret());
     return {
       token,
       user: {
@@ -233,13 +187,6 @@ export class AuthService {
   }
 
   private secret(): string {
-    const s = getEnv().AUTH_JWT_SECRET;
-    if (!s) {
-      // Env validator only enforces this when FEATURE_AUTH_ENABLED=true. If we
-      // reach this code path with auth disabled and no secret set, fail closed
-      // rather than fall back to a predictable default.
-      throw new Error('AUTH_JWT_SECRET is not configured');
-    }
-    return s;
+    return getEnv().AUTH_JWT_SECRET;
   }
 }

@@ -1,15 +1,15 @@
 /**
  * PR1 — workspace isolation. Asserts a user who belongs to workspace A cannot
- * read or modify resources in workspace B when FEATURE_AUTH_ENABLED=true.
+ * read or modify resources in workspace B.
  */
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
-import { AuthService } from '@/apps/auth/auth.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 describe('Workspace isolation (PR1)', () => {
@@ -21,10 +21,9 @@ describe('Workspace isolation (PR1)', () => {
   let projectB: { uuid: string };
 
   beforeAll(async () => {
-    app = await createTestApp({ authEnabled: true });
+    app = await createTestApp();
 
     const users = app.get(UsersService);
-    const auth = app.get(AuthService);
     const workspaces = app.get(WorkspacesService);
     const projects = app.get(ProjectsService);
     const spaces = app.get(SpacesService);
@@ -65,8 +64,8 @@ describe('Workspace isolation (PR1)', () => {
       key: 'PRB',
     } as Parameters<ProjectsService['create']>[0]);
 
-    tokenA = (await auth.loginByEmail('alice@isolation.test')).token;
-    tokenB = (await auth.loginByEmail('bob@isolation.test')).token;
+    tokenA = (await mintTestToken(app, 'alice@isolation.test')).token;
+    tokenB = (await mintTestToken(app, 'bob@isolation.test')).token;
   });
 
   afterAll(async () => {
@@ -128,7 +127,6 @@ describe('Workspace isolation (PR1)', () => {
 
   it('Owner-only delete: a MEMBER cannot delete a workspace they did not create', async () => {
     const users = app.get(UsersService);
-    const auth = app.get(AuthService);
     const workspaces = app.get(WorkspacesService);
     const memberUser = await users.create({
       email: 'cathy@isolation.test',
@@ -139,7 +137,7 @@ describe('Workspace isolation (PR1)', () => {
       userUuid: memberUser.uuid,
       role: WorkspaceRole.Member,
     } as Parameters<WorkspacesService['addMember']>[1]);
-    const memberToken = (await auth.loginByEmail('cathy@isolation.test')).token;
+    const memberToken = (await mintTestToken(app, 'cathy@isolation.test')).token;
 
     const res = await request(app.getHttpServer())
       .delete(`/workspaces/${workspaceA.uuid}`)

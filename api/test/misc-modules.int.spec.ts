@@ -70,12 +70,11 @@ describe('Health', () => {
 });
 
 describe('FeatureFlags', () => {
-  it('GET /feature-flags returns all 13 catalogue keys', async () => {
+  it('GET /feature-flags returns all catalogue keys', async () => {
     const res = await request(app.getHttpServer()).get('/feature-flags');
     expect(res.status).toBe(200);
     const body = res.body.data ?? res.body;
     const expectedKeys = [
-      'authEnabled',
       'watchersEnabled',
       'checklistsEnabled',
       'attachmentsEnabled',
