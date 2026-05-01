@@ -78,7 +78,7 @@ export function SaveStatePill({ isSaving, dirty, lastSavedAt, saveError, onSaveN
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset',
         'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:ring-emerald-800',
       )}
-      title="Auto-save is on (⌘S to force save)"
+      title="All changes saved (⌘S to save)"
     >
       <Icon name="Check" size="xs" />
       <span className="font-medium">Saved</span>

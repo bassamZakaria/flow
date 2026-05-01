@@ -176,6 +176,17 @@ export function WorkflowEditorHeader({
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {isDraft && (
           <Button
+            variant="secondary"
+            onClick={onSaveNow}
+            disabled={!dirty || isSaving}
+            title="Save changes (⌘S)"
+            className="whitespace-nowrap"
+          >
+            <Icon name="Save" size="xs" /> {isSaving ? 'Saving…' : 'Save'}
+          </Button>
+        )}
+        {isDraft && (
+          <Button
             onClick={onPublish}
             disabled={dirty || isSaving}
             title={dirty ? 'Save before publishing' : 'Publish this version'}

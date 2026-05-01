@@ -38,9 +38,7 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
     },
   });
 
-  const timer = useRef<number | null>(null);
   const pendingDraftRef = useRef<WorkflowVersionTree | null>(null);
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
   useEffect(() => {
     if (!dirty) return;
     const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
@@ -52,14 +50,11 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
     setDraft(next);
     setDirty(true);
     pendingDraftRef.current = next;
-    if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => save.mutate(next), 1000);
   }
 
   const saveNow = useCallback(() => {
     const pending = pendingDraftRef.current;
     if (!pending || !dirty) return;
-    if (timer.current) window.clearTimeout(timer.current);
     save.mutate(pending);
   }, [dirty, save]);
 
