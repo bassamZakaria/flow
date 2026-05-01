@@ -174,9 +174,12 @@ export class Environment {
   AUTH_JWT_SECRET: string = '';
 
   // --- OAuth state-token signing secret ---
-  // Used to HMAC-sign the Google OAuth `state` parameter so the callback
-  // can't be forged with another user's UUID. Required when OAuth is wired.
-  @ValidateIf((o: Environment) => o.GOOGLE_CLIENT_ID.length > 0)
+  // Used by the Google Calendar integration to HMAC-sign the OAuth `state`
+  // parameter so the callback can't be forged with another user's UUID.
+  // Required only when the Calendar OAuth flow is actually wired (i.e. the
+  // redirect URI is set). Sign-in via Google Identity Services does not
+  // need this secret — Google verifies its own ID token there.
+  @ValidateIf((o: Environment) => o.GOOGLE_CALENDAR_REDIRECT_URI.length > 0)
   @IsString()
   @MinLength(32, { message: 'OAUTH_STATE_SECRET must be at least 32 characters' })
   OAUTH_STATE_SECRET: string = '';
