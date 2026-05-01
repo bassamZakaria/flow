@@ -53,26 +53,18 @@ export interface WorkflowStep {
   canvasY?: number | null;
 }
 
-export interface WorkflowTransition {
+export interface WorkflowConnection {
   uuid: string;
   fromStepUuid: string;
   toStepUuid: string;
-  kind: WorkflowTransitionKind;
   label?: string | null;
-}
-
-export interface WorkflowDependency {
-  uuid: string;
-  blockerStepUuid: string;
-  blockedStepUuid: string;
 }
 
 export interface WorkflowVersionTree {
   version: WorkflowVersion;
   phases: WorkflowPhase[];
   steps: WorkflowStep[];
-  transitions: WorkflowTransition[];
-  dependencies: WorkflowDependency[];
+  connections: WorkflowConnection[];
 }
 
 export interface ValidationIssue {
