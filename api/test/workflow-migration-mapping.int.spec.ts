@@ -104,54 +104,53 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
         config: s.config,
       }));
 
-    // Keep transitions that don't touch a removed step.
-    const surviving = tree.transitions.filter(
-      (t) => !removedUuids.has(t.fromStepUuid) && !removedUuids.has(t.toStepUuid),
+    // Keep connections that don't touch a removed step.
+    const surviving = tree.connections.filter(
+      (c: { fromStepUuid: string; toStepUuid: string }) =>
+        !removedUuids.has(c.fromStepUuid) && !removedUuids.has(c.toStepUuid),
     );
 
     // Bridge each removed step: for every (pred → removed) and (removed → succ),
-    // synthesize (pred → succ) of the same kind. Repeat until no removed-step
-    // transitions remain (handles consecutive removals).
-    const bridged = [...tree.transitions];
+    // synthesize (pred → succ). Repeat until no removed-step connections remain
+    // (handles consecutive removals).
+    const bridged = [...tree.connections] as Array<{ uuid: string; fromStepUuid: string; toStepUuid: string; label: string | null }>;
     let changed = true;
     while (changed) {
       changed = false;
       for (const removedUuid of removedUuids) {
-        const incoming = bridged.filter((t) => t.toStepUuid === removedUuid && !removedUuids.has(t.fromStepUuid));
-        const outgoing = bridged.filter((t) => t.fromStepUuid === removedUuid && !removedUuids.has(t.toStepUuid));
+        const incoming = bridged.filter((c) => c.toStepUuid === removedUuid && !removedUuids.has(c.fromStepUuid));
+        const outgoing = bridged.filter((c) => c.fromStepUuid === removedUuid && !removedUuids.has(c.toStepUuid));
         for (const inc of incoming) {
           for (const out of outgoing) {
             const exists = bridged.some(
-              (t) => t.fromStepUuid === inc.fromStepUuid && t.toStepUuid === out.toStepUuid,
+              (c) => c.fromStepUuid === inc.fromStepUuid && c.toStepUuid === out.toStepUuid,
             );
             if (!exists) {
               bridged.push({
                 uuid: '',
                 fromStepUuid: inc.fromStepUuid,
                 toStepUuid: out.toStepUuid,
-                kind: inc.kind,
                 label: null,
-              } as never);
+              });
               changed = true;
             }
           }
         }
         // Also synthesize chain hops through consecutive removed steps.
-        const incomingChain = bridged.filter((t) => t.toStepUuid === removedUuid && removedUuids.has(t.fromStepUuid));
-        const outgoingChain = bridged.filter((t) => t.fromStepUuid === removedUuid && removedUuids.has(t.toStepUuid));
+        const incomingChain = bridged.filter((c) => c.toStepUuid === removedUuid && removedUuids.has(c.fromStepUuid));
+        const outgoingChain = bridged.filter((c) => c.fromStepUuid === removedUuid && removedUuids.has(c.toStepUuid));
         for (const inc of incomingChain) {
           for (const out of outgoingChain) {
             const exists = bridged.some(
-              (t) => t.fromStepUuid === inc.fromStepUuid && t.toStepUuid === out.toStepUuid,
+              (c) => c.fromStepUuid === inc.fromStepUuid && c.toStepUuid === out.toStepUuid,
             );
             if (!exists) {
               bridged.push({
                 uuid: '',
                 fromStepUuid: inc.fromStepUuid,
                 toStepUuid: out.toStepUuid,
-                kind: inc.kind,
                 label: null,
-              } as never);
+              });
               changed = true;
             }
           }
@@ -159,27 +158,18 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
       }
     }
 
-    const transitionsOut = bridged
-      .filter((t) => !removedUuids.has(t.fromStepUuid) && !removedUuids.has(t.toStepUuid))
-      .map((t) => ({
-        // Only keep uuid if it was an existing transition kept verbatim.
-        uuid: surviving.find((s) => s.fromStepUuid === t.fromStepUuid && s.toStepUuid === t.toStepUuid)?.uuid,
-        fromStepUuid: t.fromStepUuid,
-        toStepUuid: t.toStepUuid,
-        kind: t.kind,
-        label: t.label,
-      }));
-
-    const dependencies = tree.dependencies
-      .filter((d) => !removedUuids.has(d.blockerStepUuid) && !removedUuids.has(d.blockedStepUuid))
-      .map((d) => ({
-        uuid: d.uuid,
-        blockerStepUuid: d.blockerStepUuid,
-        blockedStepUuid: d.blockedStepUuid,
+    const connectionsOut = bridged
+      .filter((c) => !removedUuids.has(c.fromStepUuid) && !removedUuids.has(c.toStepUuid))
+      .map((c) => ({
+        // Only keep uuid if it was an existing connection kept verbatim.
+        uuid: surviving.find((s: { fromStepUuid: string; toStepUuid: string; uuid: string }) => s.fromStepUuid === c.fromStepUuid && s.toStepUuid === c.toStepUuid)?.uuid,
+        fromStepUuid: c.fromStepUuid,
+        toStepUuid: c.toStepUuid,
+        label: c.label,
       }));
 
     await versions.bulkUpsert(workspaceId, draft.uuid, {
-      phases, steps, transitions: transitionsOut, dependencies,
+      phases, steps, connections: connectionsOut,
     });
     await versions.publish(workspaceId, draft.uuid, null);
     return draft.uuid;

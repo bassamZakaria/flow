@@ -5,11 +5,10 @@ import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-s
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
 import { LifecycleStepStatus, TaskOverallStatus, TaskType, ActivityAction } from '@/common/enums/domain.enums';
-import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
+import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
-import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
-import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
+import { WorkflowConnection } from '@/data-service/entities/workflow/workflow-connection.entity';
 import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.entity';
 import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
@@ -94,10 +93,10 @@ export class TaskLifecycleService {
     }));
     const saved = await manager.save(TaskLifecycleStep, lifecycleRows);
 
-    const transitions = await manager.find(WorkflowTransition, {
+    const connections = await manager.find(WorkflowConnection, {
       where: { workflowVersionId: assignment!.workflowVersionId },
     });
-    const targetIds = new Set(transitions.map(t => t.toStepId));
+    const targetIds = new Set(connections.map(c => c.toStepId));
     const startStep = steps.find(s => !targetIds.has(s.id)) ?? steps[0];
     const startRow = saved.find(r => r.workflowStepId === startStep.id)!;
     startRow.status = LifecycleStepStatus.Active;
@@ -128,32 +127,11 @@ export class TaskLifecycleService {
     if (!target) ExceptionUtility.badRequest('Target step not found in this task');
 
     const current = lifecycleRows.find(r => r.status === LifecycleStepStatus.Active);
-    let traversedTransition: WorkflowTransition | null = null;
     if (current) {
-      traversedTransition = await manager.findOne(WorkflowTransition, {
+      const connection = await manager.findOne(WorkflowConnection, {
         where: { fromStepId: current.workflowStepId, toStepId: target!.workflowStepId },
       });
-      if (!traversedTransition) ExceptionUtility.badRequest('No transition from current step to target');
-    }
-
-    // Edge-driven bounce: if the traversed transition is kind=Bounce, run the
-    // bounce sequence (new attempt + reset rows from target onward to Todo)
-    // instead of the regular Active flip. This lets a single step have many
-    // outgoing Bounce edges to different targets.
-    if (traversedTransition?.kind === WorkflowTransitionKind.Bounce) {
-      return this.executeBounce(manager, task, lifecycleRows, target!, current, null, actorId ?? null);
-    }
-
-    const blockers = await manager.find(WorkflowDependency, {
-      where: { blockedStepId: target!.workflowStepId },
-    });
-    for (const b of blockers) {
-      const blockerRow = lifecycleRows.find(r => r.workflowStepId === b.blockerStepId);
-      if (blockerRow && blockerRow.status !== LifecycleStepStatus.Done) {
-        ExceptionUtility.badRequest(
-          `Step "${target!.workflowStep.name}" is blocked by an unfinished prerequisite`,
-        );
-      }
+      if (!connection) ExceptionUtility.badRequest('No connection from current step to target');
     }
 
     const now = new Date();
@@ -227,17 +205,16 @@ export class TaskLifecycleService {
           currentRow.completedAt = new Date();
           await manager.save(TaskLifecycleStep, currentRow);
 
-          const outgoing = await manager.find(WorkflowTransition, {
+          const outgoing = await manager.find(WorkflowConnection, {
             where: { fromStepId: currentStep.id },
             order: { id: 'ASC' },
           });
           if (outgoing.length === 0) break;
 
-          const forward = outgoing.find(t => t.kind === WorkflowTransitionKind.Forward);
-          const chosen = forward ?? outgoing[0];
-          if (!forward && outgoing.length > 1) {
+          const chosen = outgoing[0];
+          if (outgoing.length > 1) {
             this.logger.warn(
-              `Gate step "${currentStep.name}" has multiple outgoing edges with no Forward kind; picking first by id`,
+              `Gate step "${currentStep.name}" has multiple outgoing connections; picking first by id`,
             );
           }
 
@@ -379,19 +356,20 @@ export class TaskLifecycleService {
     const fromRow = lifecycleRows.find(r => r.workflowStep.uuid === fromStepUuid);
     if (!fromRow) ExceptionUtility.badRequest('Bounce source step not found');
 
-    // Find the first Bounce edge out of this step.
-    const bounceEdge = await manager.findOne(WorkflowTransition, {
-      where: { fromStepId: fromRow!.workflowStepId, kind: WorkflowTransitionKind.Bounce },
+    // Find the first outgoing connection labeled as a backward/bounce edge.
+    const backwardEdge = await manager.findOne(WorkflowConnection, {
+      where: { fromStepId: fromRow!.workflowStepId },
+      order: { id: 'ASC' },
     });
-    if (!bounceEdge) {
+    if (!backwardEdge) {
       // Fallback: legacy BounceCheckpoint behavior with config.bounceTargetStepUuid
       const legacyTargetUuid = (fromRow!.workflowStep.config as { bounceTargetStepUuid?: string }).bounceTargetStepUuid;
-      if (!legacyTargetUuid) ExceptionUtility.badRequest('No bounce edge from this step');
+      if (!legacyTargetUuid) ExceptionUtility.badRequest('No connection from this step');
       const legacyTarget = lifecycleRows.find(r => r.workflowStep.uuid === legacyTargetUuid);
       if (!legacyTarget) ExceptionUtility.badRequest('Bounce target step not found');
       return this.executeBounce(manager, task, lifecycleRows, legacyTarget, fromRow, reason, actorId);
     }
-    const targetRow = lifecycleRows.find(r => r.workflowStepId === bounceEdge.toStepId);
+    const targetRow = lifecycleRows.find(r => r.workflowStepId === backwardEdge.toStepId);
     if (!targetRow) ExceptionUtility.badRequest('Bounce target step not found');
     return this.executeBounce(manager, task, lifecycleRows, targetRow, fromRow, reason, actorId);
   }
@@ -678,14 +656,14 @@ export class TaskLifecycleService {
     const stepIds = lifecycleRows.map((r) => r.workflowStepId);
     if (stepIds.length === 0) ExceptionUtility.badRequest('Task has no lifecycle steps');
 
-    const bounceEdges = await manager.find(WorkflowTransition, {
-      where: { fromStepId: In(stepIds), kind: WorkflowTransitionKind.Bounce },
+    const outgoingEdges = await manager.find(WorkflowConnection, {
+      where: { fromStepId: In(stepIds) },
     });
-    if (bounceEdges.length === 0) {
-      ExceptionUtility.badRequest('No bounce edge found in this task lifecycle');
+    if (outgoingEdges.length === 0) {
+      ExceptionUtility.badRequest('No connection found in this task lifecycle');
     }
 
-    const sourceStepIds = new Set(bounceEdges.map((e) => e.fromStepId));
+    const sourceStepIds = new Set(outgoingEdges.map((e) => e.fromStepId));
     const bounceRow = lifecycleRows.find((r) => sourceStepIds.has(r.workflowStepId));
     if (!bounceRow) ExceptionUtility.badRequest('Bounce source step not found in lifecycle');
 

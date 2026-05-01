@@ -78,7 +78,7 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.data.phases.length).toBe(4);
       expect(res.body.data.steps.length).toBe(17);
-      expect(res.body.data.transitions.length).toBeGreaterThan(0);
+      expect(res.body.data.connections.length).toBeGreaterThan(0);
     });
   });
 
@@ -99,7 +99,7 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
       // Draft should be populated from the published version (not empty).
       expect(tree.body.data.phases.length).toBe(4);
       expect(tree.body.data.steps.length).toBe(17);
-      expect(tree.body.data.transitions.length).toBeGreaterThan(0);
+      expect(tree.body.data.connections.length).toBeGreaterThan(0);
     });
 
     it('repeated calls return the same draft instead of stacking new ones', async () => {
@@ -144,6 +144,52 @@ describe('Workflow controllers — dev-mode (PR fix)', () => {
       for (const uuid of draftPhaseUuids) {
         expect(publishedPhaseUuids.has(uuid)).toBe(false);
       }
+    });
+  });
+
+  describe('enforceConnections + connections round-trip', () => {
+    it('PATCH /workflows/:uuid sets enforceConnections', async () => {
+      const res = await request(app.getHttpServer())
+        .patch(`/workflows/${workflowUuid}`)
+        .send({ enforceConnections: true })
+        .expect(200);
+
+      expect(res.body.data.enforceConnections).toBe(true);
+    });
+
+    it('PATCH /workflow-versions/:uuid round-trips connections without dependencies field', async () => {
+      const draftRes = await request(app.getHttpServer())
+        .post(`/workflows/${workflowUuid}/versions`)
+        .expect(201);
+      const draftUuid = draftRes.body.data.uuid;
+
+      const treeRes = await request(app.getHttpServer())
+        .get(`/workflow-versions/${draftUuid}`)
+        .expect(200);
+      const tree = treeRes.body.data;
+
+      const phases = tree.phases.map((p: { uuid: string; name: string; color: string; position: number }) => ({
+        uuid: p.uuid, name: p.name, color: p.color, position: p.position,
+      }));
+      const stepA = tree.steps[0] as { uuid: string; phaseUuid: string; name: string; behaviorKind: string; position: number; config: Record<string, unknown> };
+      const stepT = tree.steps[tree.steps.length - 1] as { uuid: string; phaseUuid: string; name: string; behaviorKind: string; position: number; config: Record<string, unknown> };
+      const steps = tree.steps.map((s: typeof stepA) => ({
+        uuid: s.uuid, phaseUuid: s.phaseUuid, name: s.name,
+        behaviorKind: s.behaviorKind, position: s.position, config: s.config,
+      }));
+
+      const res = await request(app.getHttpServer())
+        .patch(`/workflow-versions/${draftUuid}`)
+        .send({
+          phases,
+          steps,
+          connections: [{ fromStepUuid: stepA.uuid, toStepUuid: stepT.uuid, label: 'finish' }],
+        })
+        .expect(200);
+
+      expect(res.body.data.connections).toHaveLength(1);
+      expect(res.body.data.connections[0].label).toBe('finish');
+      expect((res.body.data as { dependencies?: unknown }).dependencies).toBeUndefined();
     });
   });
 });
