@@ -2,17 +2,16 @@ import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { IsObject, IsOptional } from 'class-validator';
 import { WorkflowMigrationService } from './workflow-migration.service';
 import { resolveWorkspaceIdOrFail } from './dev-workspace-fallback';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
-import { UUIDField } from '@/common/decorators/field.decorators';
+import { ObjectField, UUIDField } from '@/common/decorators/field.decorators';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 class MigrateTaskDto {
   @UUIDField() targetVersionUuid!: string;
-  @IsOptional() @IsObject() stepMapping?: Record<string, string>;
+  @ObjectField({ optional: true }) stepMapping?: Record<string, string>;
 }
 
 class MigrationPreviewQuery {
@@ -22,7 +21,7 @@ class MigrationPreviewQuery {
 export class MigrateProjectTasksDto {
   @UUIDField() targetVersionUuid!: string;
   @UUIDField({ each: true }) taskUuids!: string[];
-  @IsOptional() @IsObject() stepMapping?: Record<string, string>;
+  @ObjectField({ optional: true }) stepMapping?: Record<string, string>;
 }
 
 @ApiTags('workflow-migration')

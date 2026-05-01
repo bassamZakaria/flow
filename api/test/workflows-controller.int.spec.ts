@@ -168,6 +168,7 @@ describe('Workflow controllers', () => {
     it('PATCH /workflows/:uuid sets enforceConnections', async () => {
       const res = await request(app.getHttpServer())
         .patch(`/workflows/${workflowUuid}`)
+        .set('Authorization', auth())
         .send({ enforceConnections: true })
         .expect(200);
 
@@ -177,11 +178,13 @@ describe('Workflow controllers', () => {
     it('PATCH /workflow-versions/:uuid round-trips connections without dependencies field', async () => {
       const draftRes = await request(app.getHttpServer())
         .post(`/workflows/${workflowUuid}/versions`)
+        .set('Authorization', auth())
         .expect(201);
       const draftUuid = draftRes.body.data.uuid;
 
       const treeRes = await request(app.getHttpServer())
         .get(`/workflow-versions/${draftUuid}`)
+        .set('Authorization', auth())
         .expect(200);
       const tree = treeRes.body.data;
 
@@ -197,6 +200,7 @@ describe('Workflow controllers', () => {
 
       const res = await request(app.getHttpServer())
         .patch(`/workflow-versions/${draftUuid}`)
+        .set('Authorization', auth())
         .send({
           phases,
           steps,
