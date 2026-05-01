@@ -21,13 +21,13 @@ import '@xyflow/react/dist/style.css';
 import clsx from 'clsx';
 import {
   WorkflowStepBehavior,
-  WorkflowTransitionKind,
   type WorkflowVersionTree,
   type WorkflowStep,
   type WorkflowPhase,
   type ValidationReport,
 } from '@/core/types/workflow';
 import { Icon, type IconProps } from '@/ui/atoms/icon';
+import { computeOrderedSteps } from '@/core/utils/workflow-order';
 
 const NODE_WIDTH = 220;
 const NODE_HEIGHT = 92;
@@ -50,12 +50,8 @@ const BEHAVIOR_TONE: Record<WorkflowStepBehavior, string> = {
   [WorkflowStepBehavior.Terminal]: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
 };
 
-const EDGE_PALETTE = {
-  forward: '#94a3b8',
-  backward: '#60a5fa',
-  bounce: '#f59e0b',
-  conditional: '#a78bfa',
-} as const;
+const EDGE_COLOR_EXPLICIT = '#94a3b8';
+const EDGE_COLOR_IMPLICIT = '#cbd5e1';
 
 interface StepNodeData extends Record<string, unknown> {
   step: WorkflowStep;
@@ -238,9 +234,7 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
     g.setDefaultEdgeLabel(() => ({}));
     g.setGraph({ rankdir: 'TB', nodesep: 50, ranksep: 80, marginx: 32, marginy: 32 });
     tree.steps.forEach(s => g.setNode(s.uuid, { width: NODE_WIDTH, height: NODE_HEIGHT }));
-    tree.transitions
-      .filter(t => t.kind === WorkflowTransitionKind.Forward)
-      .forEach(t => g.setEdge(t.fromStepUuid, t.toStepUuid));
+    tree.connections.forEach(c => g.setEdge(c.fromStepUuid, c.toStepUuid));
     dagre.layout(g);
 
     const layouts = new Map<string, { x: number; y: number }>();
@@ -300,10 +294,10 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
     });
 
     return { stepLayouts: layouts, phaseRects: rects };
-  }, [tree.phases, tree.steps, tree.transitions]);
+  }, [tree.phases, tree.steps, tree.connections]);
 
   // Re-fit the view whenever the layout changes
-  const layoutKey = `${tree.phases.length}:${tree.steps.length}:${tree.transitions.length}`;
+  const layoutKey = `${tree.phases.length}:${tree.steps.length}:${tree.connections.length}`;
   const lastFitRef = useRef<string>('');
   useEffect(() => {
     if (lastFitRef.current === layoutKey) return;
@@ -351,32 +345,40 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
 
   const nodes = useMemo<Node[]>(() => [...phaseNodes, ...stepNodes], [phaseNodes, stepNodes]);
 
-  const edges = useMemo<Edge<ViewEdgeData>[]>(
-    () => tree.transitions.map(t => {
-      const isBounce = t.kind === WorkflowTransitionKind.Bounce;
-      const isBackward = t.kind === WorkflowTransitionKind.Backward;
-      const isConditional = t.kind === WorkflowTransitionKind.Conditional;
-      const color = isBounce ? EDGE_PALETTE.bounce
-        : isBackward ? EDGE_PALETTE.backward
-        : isConditional ? EDGE_PALETTE.conditional
-        : EDGE_PALETTE.forward;
-      return {
-        id: t.uuid,
-        source: t.fromStepUuid,
-        target: t.toStepUuid,
+  const edges = useMemo<Edge<ViewEdgeData>[]>(() => {
+    const explicitPairKey = (from: string, to: string) => `${from}->${to}`;
+    const explicitPairs = new Set(tree.connections.map(c => explicitPairKey(c.fromStepUuid, c.toStepUuid)));
+
+    const explicitEdges: Edge<ViewEdgeData>[] = tree.connections.map(c => ({
+      id: c.uuid,
+      source: c.fromStepUuid,
+      target: c.toStepUuid,
+      type: 'view',
+      markerEnd: { type: MarkerType.ArrowClosed, color: EDGE_COLOR_EXPLICIT, width: 18, height: 18 },
+      label: c.label ?? undefined,
+      selectable: false,
+      data: { color: EDGE_COLOR_EXPLICIT, isDashed: false },
+    }));
+
+    const ordered = computeOrderedSteps(tree);
+    const implicitEdges: Edge<ViewEdgeData>[] = [];
+    for (let i = 0; i < ordered.length - 1; i++) {
+      const from = ordered[i];
+      const to = ordered[i + 1];
+      if (explicitPairs.has(explicitPairKey(from.uuid, to.uuid))) continue;
+      implicitEdges.push({
+        id: `implicit-${from.uuid}-${to.uuid}`,
+        source: from.uuid,
+        target: to.uuid,
         type: 'view',
-        markerEnd: { type: MarkerType.ArrowClosed, color, width: 18, height: 18 },
-        label: t.label ?? undefined,
+        markerEnd: { type: MarkerType.ArrowClosed, color: EDGE_COLOR_IMPLICIT, width: 18, height: 18 },
         selectable: false,
-        data: {
-          color,
-          isDashed: isBounce || isBackward,
-          animated: isBounce,
-        },
-      };
-    }),
-    [tree.transitions],
-  );
+        data: { color: EDGE_COLOR_IMPLICIT, isDashed: true },
+      });
+    }
+
+    return [...implicitEdges, ...explicitEdges];
+  }, [tree]);
 
   if (tree.steps.length === 0 && tree.phases.length === 0) {
     return (
