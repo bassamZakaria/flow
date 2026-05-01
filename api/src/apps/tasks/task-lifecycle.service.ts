@@ -93,11 +93,20 @@ export class TaskLifecycleService {
     }));
     const saved = await manager.save(TaskLifecycleStep, lifecycleRows);
 
-    const connections = await manager.find(WorkflowConnection, {
+    // First step in global order = phase.position ASC, then step.position ASC.
+    // Load phases to honor phase ordering.
+    const phases = await manager.find(WorkflowPhase, {
       where: { workflowVersionId: assignment!.workflowVersionId },
+      order: { position: 'ASC' },
     });
-    const targetIds = new Set(connections.map(c => c.toStepId));
-    const startStep = steps.find(s => !targetIds.has(s.id)) ?? steps[0];
+    const phaseOrderById = new Map(phases.map((p, idx) => [p.id, idx]));
+    const orderedSteps = [...steps].sort((a, b) => {
+      const pa = phaseOrderById.get(a.workflowPhaseId) ?? 0;
+      const pb = phaseOrderById.get(b.workflowPhaseId) ?? 0;
+      if (pa !== pb) return pa - pb;
+      return a.position - b.position;
+    });
+    const startStep = orderedSteps[0];
     const startRow = saved.find(r => r.workflowStepId === startStep.id)!;
     startRow.status = LifecycleStepStatus.Active;
     startRow.enteredAt = new Date();
