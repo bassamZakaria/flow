@@ -23,6 +23,7 @@ export interface Workflow {
   iconName?: string | null;
   status: WorkflowStatus;
   isSystem: boolean;
+  enforceConnections: boolean;
   currentVersion?: WorkflowVersion | null;
 }
 
