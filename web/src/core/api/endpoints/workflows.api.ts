@@ -31,8 +31,31 @@ export const workflowsApi = {
   getTree: (versionUuid: string) =>
     apiClient.get<WorkflowVersionTree>(`/workflow-versions/${versionUuid}`),
 
-  bulkUpsert: (versionUuid: string, tree: Omit<WorkflowVersionTree, 'version'>) =>
-    apiClient.patch<WorkflowVersionTree>(`/workflow-versions/${versionUuid}`, tree),
+  bulkUpsert: (versionUuid: string, tree: Pick<WorkflowVersionTree, 'phases' | 'steps' | 'connections'>) =>
+    apiClient.patch<WorkflowVersionTree>(`/workflow-versions/${versionUuid}`, {
+      phases: tree.phases.map(p => ({
+        uuid: p.uuid,
+        name: p.name,
+        color: p.color,
+        position: p.position,
+      })),
+      steps: tree.steps.map(s => ({
+        uuid: s.uuid,
+        phaseUuid: s.phaseUuid,
+        name: s.name,
+        behaviorKind: s.behaviorKind,
+        position: s.position,
+        ...(s.config !== undefined ? { config: s.config } : {}),
+        ...(s.canvasX !== null && s.canvasX !== undefined ? { canvasX: s.canvasX } : {}),
+        ...(s.canvasY !== null && s.canvasY !== undefined ? { canvasY: s.canvasY } : {}),
+      })),
+      connections: tree.connections.map(c => ({
+        uuid: c.uuid,
+        fromStepUuid: c.fromStepUuid,
+        toStepUuid: c.toStepUuid,
+        ...(c.label !== null && c.label !== undefined ? { label: c.label } : {}),
+      })),
+    }),
 
   setEnforceConnections: (workflowUuid: string, enforce: boolean) =>
     apiClient.patch<Workflow>(`/workflows/${workflowUuid}`, { enforceConnections: enforce }),
