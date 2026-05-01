@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Eye, GitPullRequest, Layers } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
@@ -27,7 +27,13 @@ import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-t
 import { useAuth } from '@/core/hooks/use-auth';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
-import { SideSheet, Button, Select, Input } from '@/ui/primitives';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
+import { useProjectWorkflowAssignment } from '@/core/hooks/use-project-workflow';
+import { computeOrderedSteps } from '@/core/utils/workflow-order';
+import { SideSheet, Button, Select, Input, Menu, MenuItem } from '@/ui/primitives';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { Avatar } from '../../primitives/avatar';
 import { AssigneePicker } from './assignee-picker';
@@ -38,7 +44,6 @@ import {
   DateField,
   FieldLabel,
   FieldRow,
-  OverallStatusChip,
   PriorityChip,
   dueDateIconColor,
   dueDateTextColor,
@@ -103,6 +108,29 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const startTimer = useStartTimer();
   const stopTimer = useStopTimer();
   const isTimerForThisTask = runningTimer && task && runningTimer.taskId === task.id;
+
+  const { workspace } = useCurrentWorkspace();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const currentMember = wsMembers?.find((m) => m.user?.uuid === authUser?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canOverride = can(PermissionKey.WorkflowsManage);
+
+  const { data: projectAssignment } = useProjectWorkflowAssignment(projectUuid);
+  const enforced = projectAssignment?.workflow?.enforceConnections === true;
+
+  const currentStepUuid = lifecycle?.currentStepUuid ?? null;
+
+  const reachable = useMemo(() => {
+    if (!workflowTree || !currentStepUuid) return new Set<string>();
+    const ordered = computeOrderedSteps(workflowTree);
+    const idx = ordered.findIndex((s) => s.uuid === currentStepUuid);
+    const set = new Set<string>();
+    if (idx >= 0 && idx < ordered.length - 1) set.add(ordered[idx + 1].uuid);
+    for (const c of workflowTree.connections) {
+      if (c.fromStepUuid === currentStepUuid) set.add(c.toStepUuid);
+    }
+    return set;
+  }, [workflowTree, currentStepUuid]);
 
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
@@ -204,19 +232,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
     0,
   );
 
-  // Map blocked step UUID → list of blocker step UUIDs (workflow-level
-  // dependencies). Used by LifecycleStepRow to disable/explain the "Go here"
-  // button up-front rather than failing on click.
-  const blockersByStep: Record<string, string[]> = {};
-  for (const dep of workflowTree?.dependencies ?? []) {
-    if (!blockersByStep[dep.blockedStepUuid]) blockersByStep[dep.blockedStepUuid] = [];
-    blockersByStep[dep.blockedStepUuid].push(dep.blockerStepUuid);
-  }
-  // Set of step UUIDs whose lifecycle status is currently Done. Combined with
-  // blockersByStep, this tells us which steps are blocked *right now*.
-  const doneStepUuids = new Set(
-    allSteps.filter((s) => s.status === LifecycleStepStatus.Done).map((s) => s.workflowStepUuid),
-  );
   const lifecycleBlock =
     !isEpic && lifecycle ? (
       <div>
@@ -285,11 +300,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               isDevPhase={isDevPhase}
               renderStep={(step) => {
                 const stepDef = stepByUuid[step.workflowStepUuid];
-                const blockerUuids = blockersByStep[step.workflowStepUuid] ?? [];
-                const unfinishedBlockers = blockerUuids.filter((u) => !doneStepUuids.has(u));
-                const blockedByNames = unfinishedBlockers
-                  .map((u) => stepByUuid[u]?.name)
-                  .filter((n): n is string => !!n);
                 return (
                   <LifecycleStepRow
                     step={step}
@@ -297,9 +307,13 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                     stepName={stepDef?.name ?? step.workflowStepUuid}
                     isPendingStep={stepDef?.behaviorKind === WorkflowStepBehavior.Gate}
                     isTerminalStep={stepDef?.behaviorKind === WorkflowStepBehavior.Terminal}
-                    blockedByStepNames={blockedByNames}
                     deployedVersion={task.deployedVersion ?? null}
                     deployedAt={task.deployedAt ?? null}
+                    enforced={enforced}
+                    reachable={reachable}
+                    currentStepUuid={currentStepUuid}
+                    workflowTree={workflowTree}
+                    canOverride={canOverride}
                   />
                 );
               }}
@@ -369,16 +383,28 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             dataCy="task-priority"
             onChange={(next) => updateTask.mutate({ uuid: task.uuid, patch: { priority: next } })}
           />
-          <OverallStatusChip
-            value={task.overallStatus as TaskOverallStatus}
-            dataCy="task-overall-status"
-            onChange={(next) =>
-              updateTask.mutate({
-                uuid: task.uuid,
-                patch: { overallStatus: next } as UpdateTaskBody,
-              })
-            }
-          />
+          <label className="relative flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-slate-100 dark:hover:bg-slate-700/60">
+            <span className={`font-medium ${statusColor(task.overallStatus as string)}`}>
+              {humanizeStatus(task.overallStatus as string)}
+            </span>
+            <Select
+              data-cy="task-overall-status"
+              value={task.overallStatus as string}
+              onChange={(e) =>
+                updateTask.mutate({
+                  uuid: task.uuid,
+                  patch: { overallStatus: e.target.value } as UpdateTaskBody,
+                })
+              }
+              aria-label="Overall status"
+              className="absolute inset-0 cursor-pointer border-0 bg-transparent opacity-0"
+            >
+              <option value={TaskOverallStatus.Todo}>Todo</option>
+              <option value={TaskOverallStatus.Active}>Active</option>
+              <option value={TaskOverallStatus.Done}>Done</option>
+              <option value={TaskOverallStatus.Cancelled}>Cancelled</option>
+            </Select>
+          </label>
           {(() => {
             const href = externalTaskUrl(task);
             if (!href) return null;
@@ -682,18 +708,19 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   );
 }
 
-function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalStep, blockedByStepNames, deployedVersion, deployedAt }: {
+function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalStep, deployedVersion, deployedAt, enforced, reachable, currentStepUuid, workflowTree, canOverride }: {
   step: TaskLifecycleStep;
   taskUuid: string;
   stepName: string;
   isPendingStep: boolean;
   isTerminalStep: boolean;
-  /** Names of unfinished prerequisite steps. When non-empty the "Go here"
-   * button is disabled and a hint is shown so the user understands the
-   * transition would be rejected by the backend. */
-  blockedByStepNames?: string[];
   deployedVersion?: string | null;
   deployedAt?: string | null;
+  enforced: boolean;
+  reachable: Set<string>;
+  currentStepUuid: string | null;
+  workflowTree: import('@/core/types/workflow').WorkflowVersionTree | undefined;
+  canOverride: boolean;
 }) {
   const transition = useLifecycleTransition();
   const updateStep = useUpdateLifecycleStep();
@@ -703,10 +730,10 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
   const isActive = step.status === LifecycleStepStatus.Active;
   const isDone = step.status === LifecycleStepStatus.Done;
   const isSkipped = step.status === LifecycleStepStatus.Skipped;
-  const isBlocked = (blockedByStepNames?.length ?? 0) > 0;
-  const blockerLabel = blockedByStepNames && blockedByStepNames.length > 0
-    ? `Blocked by: ${blockedByStepNames.join(', ')}`
-    : undefined;
+
+  function onGoTo(toStepUuid: string, opts: { override?: boolean } = {}) {
+    transition.mutate({ taskUuid, toStep: toStepUuid, override: opts.override === true });
+  }
 
   function saveEstimate() {
     const trimmed = estimateDraft.trim();
@@ -720,6 +747,50 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
       updateStep.mutate({ stepUuid: step.uuid, estimatedMinutes: mins });
     }
     setEditingEstimate(false);
+  }
+
+  function renderGoHereButton() {
+    if (isActive || isTerminalStep) return null;
+    if (!enforced) {
+      return (
+        <button
+          onClick={() => onGoTo(step.workflowStepUuid)}
+          disabled={transition.isPending}
+          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent dark:text-brand-400 dark:hover:bg-brand-900/30 dark:disabled:text-slate-500"
+        >
+          {isDone || isSkipped ? 'Reopen' : 'Go here'}
+        </button>
+      );
+    }
+    if (reachable.has(step.workflowStepUuid)) {
+      const explicit = workflowTree?.connections.find(
+        (c) => c.fromStepUuid === currentStepUuid && c.toStepUuid === step.workflowStepUuid,
+      );
+      const label = explicit?.label ?? (isDone || isSkipped ? 'Reopen' : 'Go here');
+      return (
+        <button
+          onClick={() => onGoTo(step.workflowStepUuid)}
+          disabled={transition.isPending}
+          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent dark:text-brand-400 dark:hover:bg-brand-900/30 dark:disabled:text-slate-500"
+        >
+          {label}
+        </button>
+      );
+    }
+    if (canOverride) {
+      return (
+        <Menu trigger={
+          <button className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700">
+            More
+          </button>
+        }>
+          <MenuItem onClick={() => onGoTo(step.workflowStepUuid, { override: true })}>
+            Force move (admin)
+          </MenuItem>
+        </Menu>
+      );
+    }
+    return null;
   }
 
   return (
@@ -741,16 +812,6 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
         <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
           {stepName}
         </span>
-        {isBlocked && !isActive && !isDone && (
-          <div
-            data-cy="lifecycle-step-blocked"
-            title={blockerLabel}
-            className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400"
-          >
-            <Icon name="Lock" size={10} />
-            {blockerLabel}
-          </div>
-        )}
         {isTerminalStep && isDone && deployedVersion && (
           <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
             {deployedVersion}
@@ -804,16 +865,7 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
         />
       )}
 
-      {!isActive && !isTerminalStep && (
-        <button
-          onClick={() => transition.mutate({ taskUuid, toStep: step.workflowStepUuid })}
-          disabled={transition.isPending || isBlocked}
-          title={isBlocked ? blockerLabel : undefined}
-          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent dark:text-brand-400 dark:hover:bg-brand-900/30 dark:disabled:text-slate-500"
-        >
-          {isDone || isSkipped ? 'Reopen' : 'Go here'}
-        </button>
-      )}
+      {renderGoHereButton()}
 
       {isActive && !isTerminalStep && (
         <Badge tone="bg-brand-100 text-brand-700">Current</Badge>

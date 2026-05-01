@@ -21,7 +21,6 @@ import '@xyflow/react/dist/style.css';
 import clsx from 'clsx';
 import {
   WorkflowStepBehavior,
-  WorkflowTransitionKind,
   type WorkflowVersionTree,
   type WorkflowPhase,
 } from '@/core/types/workflow';
@@ -48,8 +47,6 @@ const STATUS_ICON: Record<LifecycleStepStatus, 'CheckCircle2' | 'Circle' | 'X'> 
 const EDGE_PALETTE = {
   forward: '#94a3b8',
   backward: '#60a5fa',
-  bounce: '#f59e0b',
-  conditional: '#a78bfa',
 } as const;
 
 interface StepNodeData extends Record<string, unknown> {
@@ -228,14 +225,13 @@ function Inner({ lifecycle, workflowTree, height = 480 }: Props) {
 
     for (const ls of lifecycleSteps) g.setNode(ls.step.uuid, { width: NODE_W, height: NODE_H });
 
-    // Build edges from workflow transitions, mapped onto lifecycle step uuids.
+    // Build edges from workflow connections, mapped onto lifecycle step uuids.
     if (workflowTree) {
       const stepUuidByWorkflowUuid = new Map<string, string>();
       for (const ls of lifecycleSteps) stepUuidByWorkflowUuid.set(ls.step.workflowStepUuid, ls.step.uuid);
-      for (const t of workflowTree.transitions) {
-        if (t.kind !== WorkflowTransitionKind.Forward) continue;
-        const from = stepUuidByWorkflowUuid.get(t.fromStepUuid);
-        const to = stepUuidByWorkflowUuid.get(t.toStepUuid);
+      for (const c of workflowTree.connections) {
+        const from = stepUuidByWorkflowUuid.get(c.fromStepUuid);
+        const to = stepUuidByWorkflowUuid.get(c.toStepUuid);
         if (from && to) g.setEdge(from, to);
       }
     } else {
@@ -319,7 +315,7 @@ function Inner({ lifecycle, workflowTree, height = 480 }: Props) {
     return { stepLayouts: layouts, phaseRects: rects };
   }, [lifecycleSteps, workflowTree, phaseByUuid]);
 
-  const layoutKey = `${lifecycleSteps.length}:${workflowTree?.transitions.length ?? 0}`;
+  const layoutKey = `${lifecycleSteps.length}:${workflowTree?.connections.length ?? 0}`;
   const lastFitRef = useRef<string>('');
   useEffect(() => {
     if (lastFitRef.current === layoutKey) return;
@@ -382,23 +378,27 @@ function Inner({ lifecycle, workflowTree, height = 480 }: Props) {
     if (!workflowTree) return [];
     const stepUuidByWorkflowUuid = new Map<string, string>();
     for (const ls of lifecycleSteps) stepUuidByWorkflowUuid.set(ls.step.workflowStepUuid, ls.step.uuid);
+    const orderedUuids = new Map(
+      workflowTree.steps
+        .slice()
+        .sort((a, b) => {
+          const pi = workflowTree.phases.findIndex((p) => p.uuid === a.phaseUuid);
+          const pj = workflowTree.phases.findIndex((p) => p.uuid === b.phaseUuid);
+          return pi !== pj ? pi - pj : a.position - b.position;
+        })
+        .map((s, idx) => [s.uuid, idx]),
+    );
     const out: Edge<ViewEdgeData>[] = [];
-    for (const t of workflowTree.transitions) {
-      const source = stepUuidByWorkflowUuid.get(t.fromStepUuid);
-      const target = stepUuidByWorkflowUuid.get(t.toStepUuid);
+    for (const c of workflowTree.connections) {
+      const source = stepUuidByWorkflowUuid.get(c.fromStepUuid);
+      const target = stepUuidByWorkflowUuid.get(c.toStepUuid);
       if (!source || !target) continue;
-      const isBounce = t.kind === WorkflowTransitionKind.Bounce;
-      const isBackward = t.kind === WorkflowTransitionKind.Backward;
-      const isConditional = t.kind === WorkflowTransitionKind.Conditional;
-      const color = isBounce
-        ? EDGE_PALETTE.bounce
-        : isBackward
-          ? EDGE_PALETTE.backward
-          : isConditional
-            ? EDGE_PALETTE.conditional
-            : EDGE_PALETTE.forward;
+      const fromIdx = orderedUuids.get(c.fromStepUuid) ?? 0;
+      const toIdx = orderedUuids.get(c.toStepUuid) ?? 0;
+      const isBackward = toIdx < fromIdx;
+      const color = isBackward ? EDGE_PALETTE.backward : EDGE_PALETTE.forward;
       out.push({
-        id: t.uuid,
+        id: c.uuid,
         source,
         target,
         type: 'view',
@@ -406,8 +406,7 @@ function Inner({ lifecycle, workflowTree, height = 480 }: Props) {
         selectable: false,
         data: {
           color,
-          isDashed: isBounce || isBackward,
-          animated: isBounce,
+          isDashed: isBackward,
         },
       });
     }

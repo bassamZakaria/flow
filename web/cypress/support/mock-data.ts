@@ -393,7 +393,6 @@ export function stubAllApis() {
   // Lifecycle
   cy.intercept('GET', '/api/v1/tasks/*/lifecycle', { body: GROUPED_LIFECYCLE }).as('lifecycle');
   cy.intercept('POST', '/api/v1/tasks/*/lifecycle/transition', { body: GROUPED_LIFECYCLE }).as('transitionLifecycle');
-  cy.intercept('POST', '/api/v1/tasks/*/lifecycle/bounce-from-demo', { body: GROUPED_LIFECYCLE }).as('bounceFromDemo');
   cy.intercept('PATCH', '/api/v1/lifecycle-steps/*', { body: LIFECYCLE_STEPS[1] }).as('updateStep');
 
   // Comments

@@ -1,8 +1,8 @@
 import { stubAllApis, GROUPED_LIFECYCLE } from '../support/mock-data';
 
 /**
- * Lifecycle Phases — full coverage of collapsible phase cards,
- * demo bounce flow, and previous-attempt history.
+ * Lifecycle Phases — full coverage of collapsible phase cards
+ * and previous-attempt history.
  */
 describe('Lifecycle Phases — Full Coverage', () => {
   beforeEach(() => {
@@ -50,50 +50,6 @@ describe('Lifecycle Phases — Full Coverage', () => {
 
     it('Demo phase shows PENDING badge', () => {
       cy.get('[data-cy="phase-section-DEMO"]').contains('PENDING').should('be.visible');
-    });
-  });
-
-  describe('Send back to Dev (demo bounce) flow', () => {
-    beforeEach(() => {
-      const withActiveDemo = JSON.parse(JSON.stringify(GROUPED_LIFECYCLE));
-      const demoPhase = withActiveDemo.phases.find((p: { phaseType: string }) => p.phaseType === 'DEMO');
-      demoPhase.status = 'ACTIVE';
-      demoPhase.steps[1].status = 'ACTIVE';
-      withActiveDemo.currentPhase = 'DEMO';
-      cy.intercept('GET', '/api/v1/tasks/*/lifecycle', { body: withActiveDemo }).as('lifecycleDemoActive');
-      cy.reload();
-      cy.get('[data-cy="task-card"]', { timeout: 10000 }).first().click();
-      cy.wait('@lifecycleDemoActive');
-    });
-
-    it('"Send back to Dev" button is visible on Demo phase', () => {
-      cy.get('[data-cy="bounce-from-demo-button"]').should('be.visible');
-    });
-
-    it('clicking opens the bounce dialog', () => {
-      cy.get('[data-cy="bounce-from-demo-button"]').click();
-      cy.get('[role="dialog"]').contains('Send back to Development').should('be.visible');
-      cy.get('[data-cy="bounce-feedback-input"]').should('be.visible');
-    });
-
-    it('submitting with feedback fires POST /tasks/*/lifecycle/bounce-from-demo', () => {
-      cy.get('[data-cy="bounce-from-demo-button"]').click();
-      cy.get('[data-cy="bounce-feedback-input"]').type('Logo is wrong size');
-      cy.get('[data-cy="bounce-submit-button"]').click();
-      cy.wait('@bounceFromDemo').its('request.body').should('deep.equal', { feedback: 'Logo is wrong size' });
-    });
-
-    it('submitting without feedback also fires the API', () => {
-      cy.get('[data-cy="bounce-from-demo-button"]').click();
-      cy.get('[data-cy="bounce-submit-button"]').click();
-      cy.wait('@bounceFromDemo');
-    });
-
-    it('Cancel closes the dialog without firing the API', () => {
-      cy.get('[data-cy="bounce-from-demo-button"]').click();
-      cy.get('[role="dialog"]').contains('Send back to Development').should('be.visible');
-      cy.get('[role="dialog"]').contains('button', 'Cancel').click();
-      cy.get('[role="dialog"]').contains('Send back to Development').should('not.exist');
     });
   });
 

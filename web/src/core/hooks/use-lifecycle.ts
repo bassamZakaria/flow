@@ -16,8 +16,8 @@ export function useLifecycleTransition() {
   const qc = useQueryClient();
   const { success, error } = useToast();
   return useMutation({
-    mutationFn: ({ taskUuid, toStep }: { taskUuid: string; toStep: string }) =>
-      lifecycleApi.transition(taskUuid, toStep),
+    mutationFn: ({ taskUuid, toStep, override }: { taskUuid: string; toStep: string; override?: boolean }) =>
+      lifecycleApi.transition(taskUuid, toStep, { override }),
     onSuccess: (_data, vars) => {
       void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
       void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
