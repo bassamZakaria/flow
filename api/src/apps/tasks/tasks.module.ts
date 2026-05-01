@@ -14,8 +14,7 @@ import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity'
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
-import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
-import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
+import { WorkflowConnection } from '@/data-service/entities/workflow/workflow-connection.entity';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
 import { TaskLifecycleService } from './task-lifecycle.service';
@@ -40,8 +39,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
       PhaseAttempt,
       WorkflowAssignment,
       WorkflowStep,
-      WorkflowTransition,
-      WorkflowDependency,
+      WorkflowConnection,
       TimeEntry,
     ]),
     ProjectsModule,

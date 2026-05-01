@@ -4,8 +4,7 @@ import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
 import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
-import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
-import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
+import { WorkflowConnection } from '@/data-service/entities/workflow/workflow-connection.entity';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
@@ -22,7 +21,7 @@ import { WorkflowMigrationService } from './workflow-migration.service';
 @Module({
   imports: [TypeOrmModule.forFeature([
     Workflow, WorkflowVersion, WorkflowPhase, WorkflowStep,
-    WorkflowTransition, WorkflowDependency, WorkflowAssignment,
+    WorkflowConnection, WorkflowAssignment,
     Project, Task, TaskLifecycleStep,
   ])],
   controllers: [WorkflowsController, WorkflowVersionsController, WorkflowMigrationController],
