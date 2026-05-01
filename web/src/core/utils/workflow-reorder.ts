@@ -1,27 +1,24 @@
 import type {
   WorkflowPhase,
   WorkflowStep,
-  WorkflowTransition,
+  WorkflowConnection,
 } from '@/core/types/workflow';
-import { WorkflowTransitionKind } from '@/core/types/workflow';
 
 export interface ReorderInput {
   phases: WorkflowPhase[];
   steps: WorkflowStep[];
-  transitions: WorkflowTransition[];
+  connections: WorkflowConnection[];
 }
 
 export interface ReorderResult {
   steps: WorkflowStep[];
-  transitions: WorkflowTransition[];
+  connections: WorkflowConnection[];
 }
 
 /**
  * Reorders a step within or across phases. Recomputes step `position` to match the
  * new linear order (phases in position order, steps within each phase in their
- * new local order). Auto-rewires the Forward transition chain so consecutive
- * steps in the linear order are connected. Backward and Bounce transitions are
- * preserved if both their endpoints still exist.
+ * new local order). Connections whose both endpoints still exist are preserved.
  *
  * - `movedStepUuid`: the step being dragged
  * - `targetPhaseUuid`: phase the step ends up in (may equal current phase)
@@ -37,7 +34,7 @@ export function reorderStep(
   targetIndexInPhase: number,
 ): ReorderResult {
   const moved = input.steps.find((s) => s.uuid === movedStepUuid);
-  if (!moved) return { steps: input.steps, transitions: input.transitions };
+  if (!moved) return { steps: input.steps, connections: input.connections };
 
   const orderedPhases = [...input.phases].sort((a, b) => a.position - b.position);
 
@@ -51,7 +48,7 @@ export function reorderStep(
   }
 
   const targetList = stepsByPhase.get(targetPhaseUuid);
-  if (!targetList) return { steps: input.steps, transitions: input.transitions };
+  if (!targetList) return { steps: input.steps, connections: input.connections };
   const insertAt = clamp(targetIndexInPhase, 0, targetList.length);
   const movedWithPhase: WorkflowStep = { ...moved, phaseUuid: targetPhaseUuid };
   targetList.splice(insertAt, 0, movedWithPhase);
@@ -65,34 +62,11 @@ export function reorderStep(
   const newSteps: WorkflowStep[] = linear.map((s, idx) => ({ ...s, position: idx }));
   const surviving = new Set(newSteps.map((s) => s.uuid));
 
-  const preserved = input.transitions.filter(
-    (t) =>
-      t.kind !== WorkflowTransitionKind.Forward &&
-      surviving.has(t.fromStepUuid) &&
-      surviving.has(t.toStepUuid),
+  const connections = input.connections.filter(
+    (c) => surviving.has(c.fromStepUuid) && surviving.has(c.toStepUuid),
   );
 
-  const forward: WorkflowTransition[] = [];
-  const oldForwardByPair = new Map<string, WorkflowTransition>();
-  for (const t of input.transitions) {
-    if (t.kind === WorkflowTransitionKind.Forward) {
-      oldForwardByPair.set(`${t.fromStepUuid}::${t.toStepUuid}`, t);
-    }
-  }
-  for (let i = 0; i < newSteps.length - 1; i++) {
-    const from = newSteps[i];
-    const to = newSteps[i + 1];
-    const existing = oldForwardByPair.get(`${from.uuid}::${to.uuid}`);
-    forward.push({
-      uuid: existing?.uuid ?? '',
-      fromStepUuid: from.uuid,
-      toStepUuid: to.uuid,
-      kind: WorkflowTransitionKind.Forward,
-      label: existing?.label ?? null,
-    });
-  }
-
-  return { steps: newSteps, transitions: [...forward, ...preserved] };
+  return { steps: newSteps, connections };
 }
 
 function clamp(n: number, lo: number, hi: number): number {
