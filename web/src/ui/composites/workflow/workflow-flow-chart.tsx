@@ -214,86 +214,77 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
   const { stepLayouts, phaseRects } = useMemo(() => {
     const orderedPhases = [...tree.phases].sort((a, b) => a.position - b.position);
 
-    if (tree.steps.length === 0) {
-      // Lay out phase placeholders in a row when there are no steps.
-      const placeholderW = 280;
-      const placeholderH = 140;
-      const rects = orderedPhases.map((phase, idx) => ({
-        uuid: phase.uuid,
-        phase,
-        stepCount: 0,
-        x: idx * (placeholderW + 60) + 40,
-        y: 40,
-        width: placeholderW,
-        height: placeholderH,
-      }));
-      return { stepLayouts: new Map<string, { x: number; y: number }>(), phaseRects: rects };
-    }
-
-    const g = new dagre.graphlib.Graph();
-    g.setDefaultEdgeLabel(() => ({}));
-    g.setGraph({ rankdir: 'TB', nodesep: 50, ranksep: 80, marginx: 32, marginy: 32 });
-    tree.steps.forEach(s => g.setNode(s.uuid, { width: NODE_WIDTH, height: NODE_HEIGHT }));
-    tree.connections.forEach(c => g.setEdge(c.fromStepUuid, c.toStepUuid));
-    dagre.layout(g);
-
-    const layouts = new Map<string, { x: number; y: number }>();
-    tree.steps.forEach(s => {
-      const n = g.node(s.uuid);
-      if (n) layouts.set(s.uuid, { x: n.x - NODE_WIDTH / 2, y: n.y - NODE_HEIGHT / 2 });
-    });
-
     const PADDING_X = 32;
     const PADDING_Y_BOTTOM = 24;
     const HEADER_HEIGHT = 40;
-    const PHASE_GAP = 12;
+    const HEADER_PAD = HEADER_HEIGHT + 8;
+    const PHASE_GAP = 24;
+    const EMPTY_PHASE_HEIGHT = 140;
+    const START_X = 40;
+    const START_Y = 40;
 
-    const extents = orderedPhases.flatMap(phase => {
-      const phaseSteps = tree.steps.filter(s => s.phaseUuid === phase.uuid);
-      if (phaseSteps.length === 0) return [];
-      const xs = phaseSteps.map(s => layouts.get(s.uuid)?.x ?? 0);
-      const ys = phaseSteps.map(s => layouts.get(s.uuid)?.y ?? 0);
-      return [{
+    // Per-phase dagre layout, normalized so each phase's interior starts at (0,0).
+    const perPhase = orderedPhases.map(phase => {
+      const steps = tree.steps.filter(s => s.phaseUuid === phase.uuid);
+      if (steps.length === 0) {
+        return { phase, steps, layouts: new Map<string, { x: number; y: number }>(), w: NODE_WIDTH, h: 0 };
+      }
+      const g = new dagre.graphlib.Graph();
+      g.setDefaultEdgeLabel(() => ({}));
+      g.setGraph({ rankdir: 'TB', nodesep: 50, ranksep: 80, marginx: 0, marginy: 0 });
+      const stepSet = new Set(steps.map(s => s.uuid));
+      steps.forEach(s => g.setNode(s.uuid, { width: NODE_WIDTH, height: NODE_HEIGHT }));
+      tree.connections
+        .filter(c => stepSet.has(c.fromStepUuid) && stepSet.has(c.toStepUuid))
+        .forEach(c => g.setEdge(c.fromStepUuid, c.toStepUuid));
+      dagre.layout(g);
+
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const raw = new Map<string, { x: number; y: number }>();
+      steps.forEach(s => {
+        const n = g.node(s.uuid);
+        if (!n) return;
+        const x = n.x - NODE_WIDTH / 2;
+        const y = n.y - NODE_HEIGHT / 2;
+        raw.set(s.uuid, { x, y });
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x + NODE_WIDTH);
+        maxY = Math.max(maxY, y + NODE_HEIGHT);
+      });
+      const layouts = new Map<string, { x: number; y: number }>();
+      raw.forEach((v, k) => layouts.set(k, { x: v.x - minX, y: v.y - minY }));
+      return { phase, steps, layouts, w: maxX - minX, h: maxY - minY };
+    });
+
+    const innerMaxW = Math.max(NODE_WIDTH, ...perPhase.map(p => p.w));
+
+    const stepLayouts = new Map<string, { x: number; y: number }>();
+    const rects: { uuid: string; phase: WorkflowPhase; stepCount: number; x: number; y: number; width: number; height: number }[] = [];
+    let cursorY = START_Y;
+
+    perPhase.forEach(({ phase, steps, layouts, w, h }) => {
+      const phaseWidth = innerMaxW + PADDING_X * 2;
+      const phaseHeight = steps.length === 0 ? EMPTY_PHASE_HEIGHT : h + HEADER_PAD + PADDING_Y_BOTTOM;
+      const offsetX = START_X + PADDING_X + (innerMaxW - w) / 2;
+      const offsetY = cursorY + HEADER_PAD;
+      steps.forEach(s => {
+        const l = layouts.get(s.uuid);
+        if (l) stepLayouts.set(s.uuid, { x: offsetX + l.x, y: offsetY + l.y });
+      });
+      rects.push({
+        uuid: phase.uuid,
         phase,
-        stepCount: phaseSteps.length,
-        stepMinX: Math.min(...xs),
-        stepMaxX: Math.max(...xs) + NODE_WIDTH,
-        stepMinY: Math.min(...ys),
-        stepMaxY: Math.max(...ys) + NODE_HEIGHT,
-      }];
+        stepCount: steps.length,
+        x: START_X,
+        y: cursorY,
+        width: phaseWidth,
+        height: phaseHeight,
+      });
+      cursorY += phaseHeight + PHASE_GAP;
     });
 
-    // Sort by visual left-edge so adjacency reasoning matches the rendered order.
-    extents.sort((a, b) => a.stepMinX - b.stepMinX);
-
-    // When two phases would overlap horizontally, settle on the midpoint between
-    // their nearest steps (with a small gap) instead of letting padding collide.
-    const rects = extents.map((p, i) => {
-      const prev = extents[i - 1];
-      const next = extents[i + 1];
-      const left = prev
-        ? Math.max(p.stepMinX - PADDING_X, (prev.stepMaxX + p.stepMinX) / 2 + PHASE_GAP / 2)
-        : p.stepMinX - PADDING_X;
-      const right = next
-        ? Math.min(p.stepMaxX + PADDING_X, (p.stepMaxX + next.stepMinX) / 2 - PHASE_GAP / 2)
-        : p.stepMaxX + PADDING_X;
-      // Clamp to a positive minimum: when neighbouring phases compute a
-      // half-overlapping boundary, `right - left` can go negative and SVG
-      // <rect> rejects negative width with a console error.
-      const width = Math.max(NODE_WIDTH, right - left);
-      const height = Math.max(NODE_HEIGHT, p.stepMaxY - p.stepMinY + HEADER_HEIGHT + 8 + PADDING_Y_BOTTOM);
-      return {
-        uuid: p.phase.uuid,
-        phase: p.phase,
-        stepCount: p.stepCount,
-        x: left,
-        y: p.stepMinY - HEADER_HEIGHT - 8,
-        width,
-        height,
-      };
-    });
-
-    return { stepLayouts: layouts, phaseRects: rects };
+    return { stepLayouts, phaseRects: rects };
   }, [tree.phases, tree.steps, tree.connections]);
 
   // Re-fit the view whenever the layout changes
