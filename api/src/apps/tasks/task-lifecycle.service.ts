@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { EntityManager } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
@@ -320,123 +320,6 @@ export class TaskLifecycleService {
     }
   }
 
-  /**
-   * Core bounce sequence — used by edge-driven bounces (transitionTo across a
-   * Bounce edge) and the legacy bounceFrom API. Atomic: increments attempt,
-   * snapshots a PhaseAttempt, creates fresh Todo rows for the new attempt
-   * spanning [target.position .. end], marks the target Active, logs
-   * LifecycleReset.
-   */
-  private async executeBounce(
-    manager: EntityManager,
-    task: Task,
-    lifecycleRows: TaskLifecycleStep[],
-    targetRow: TaskLifecycleStep,
-    fromRow: TaskLifecycleStep | null | undefined,
-    reason: string | null,
-    actorId: number | null,
-  ): Promise<Task> {
-    const now = new Date();
-
-    if (fromRow) {
-      fromRow.status = LifecycleStepStatus.Done;
-      fromRow.completedAt = now;
-      const duration = fromRow.enteredAt
-        ? Math.max(1, Math.round((now.getTime() - new Date(fromRow.enteredAt).getTime()) / 60000))
-        : 0;
-      fromRow.timeSpentMinutes = (fromRow.timeSpentMinutes ?? 0) + duration;
-      await manager.save(TaskLifecycleStep, fromRow);
-    }
-
-    task.currentDevAttempt = (task.currentDevAttempt ?? 1) + 1;
-    await manager.save(Task, task);
-
-    await manager.save(PhaseAttempt, manager.create(PhaseAttempt, {
-      taskId: task.id,
-      attemptNumber: task.currentDevAttempt,
-      bouncedFromStepId: fromRow?.workflowStepId ?? null,
-      bouncedReason: reason ?? null,
-      startedAt: now,
-    }));
-
-    const newAttemptRows = lifecycleRows
-      .filter(r => r.position >= targetRow.position)
-      .map(r => manager.create(TaskLifecycleStep, {
-        taskId: task.id,
-        workflowStepId: r.workflowStepId,
-        attemptNumber: task.currentDevAttempt,
-        status: r.workflowStepId === targetRow.workflowStepId ? LifecycleStepStatus.Active : LifecycleStepStatus.Todo,
-        position: r.position,
-        enteredAt: r.workflowStepId === targetRow.workflowStepId ? now : null,
-      }));
-    await manager.save(TaskLifecycleStep, newAttemptRows);
-
-    task.currentStepId = targetRow.workflowStepId;
-    task.currentPhaseId = targetRow.workflowStep.workflowPhaseId;
-    await manager.save(Task, task);
-
-    await manager.save(TaskStatusLog, manager.create(TaskStatusLog, {
-      taskId: task.id,
-      fromWorkflowStepId: fromRow?.workflowStepId ?? null,
-      toWorkflowStepId: targetRow.workflowStepId,
-      actorId: actorId ?? null,
-      changedAt: now,
-    }));
-
-    await this.activityService.log({
-      entityType: 'task',
-      entityId: task.id,
-      action: ActivityAction.LifecycleReset,
-      actorId,
-      metadata: {
-        fromStepUuid: fromRow?.workflowStep.uuid ?? null,
-        targetStepUuid: targetRow.workflowStep.uuid,
-        attemptNumber: task.currentDevAttempt,
-        reason: reason ?? null,
-      },
-    });
-
-    await this.sync.syncTaskFromSteps(manager, task.id);
-    return task;
-  }
-
-  /**
-   * Legacy entry point — find a Bounce edge from `fromStepUuid` and follow it.
-   * Newer callers should prefer marking the edge Bounce and calling transitionTo.
-   */
-  async bounceFrom(
-    manager: EntityManager,
-    task: Task,
-    fromStepUuid: string,
-    reason: string | null,
-    actorId: number | null,
-  ): Promise<Task> {
-    const lifecycleRows = await manager.find(TaskLifecycleStep, {
-      where: { taskId: task.id },
-      relations: { workflowStep: true },
-      order: { position: 'ASC' },
-    });
-    const fromRow = lifecycleRows.find(r => r.workflowStep.uuid === fromStepUuid);
-    if (!fromRow) ExceptionUtility.badRequest('Bounce source step not found');
-
-    // Find the first outgoing connection labeled as a backward/bounce edge.
-    const backwardEdge = await manager.findOne(WorkflowConnection, {
-      where: { fromStepId: fromRow!.workflowStepId },
-      order: { id: 'ASC' },
-    });
-    if (!backwardEdge) {
-      // Fallback: legacy BounceCheckpoint behavior with config.bounceTargetStepUuid
-      const legacyTargetUuid = (fromRow!.workflowStep.config as { bounceTargetStepUuid?: string }).bounceTargetStepUuid;
-      if (!legacyTargetUuid) ExceptionUtility.badRequest('No connection from this step');
-      const legacyTarget = lifecycleRows.find(r => r.workflowStep.uuid === legacyTargetUuid);
-      if (!legacyTarget) ExceptionUtility.badRequest('Bounce target step not found');
-      return this.executeBounce(manager, task, lifecycleRows, legacyTarget, fromRow, reason, actorId);
-    }
-    const targetRow = lifecycleRows.find(r => r.workflowStepId === backwardEdge.toStepId);
-    if (!targetRow) ExceptionUtility.badRequest('Bounce target step not found');
-    return this.executeBounce(manager, task, lifecycleRows, targetRow, fromRow, reason, actorId);
-  }
-
   async recomputeTaskEstimate(manager: EntityManager, taskId: number): Promise<void> {
     const rows = await manager.find(TaskLifecycleStep, { where: { taskId } });
     const total = rows.reduce((sum, r) => sum + (r.estimatedMinutes ?? 0), 0);
@@ -698,38 +581,4 @@ export class TaskLifecycleService {
     return { previousAttempt, newAttempt: targetAttempt };
   }
 
-  /**
-   * Find the active step that has an outgoing Bounce edge (the canonical
-   * "send back to dev" anchor — typically the Demo step in the seeded
-   * workflow) and bounce from there. Replaces the legacy lookup by
-   * BounceCheckpoint behavior kind: bounce is now purely an edge concept.
-   */
-  async bounceFromDemo(
-    manager: EntityManager,
-    task: Task,
-    feedback: string | null,
-    actorId?: number | null,
-  ): Promise<Task> {
-    const lifecycleRows = await manager.find(TaskLifecycleStep, {
-      where: { taskId: task.id },
-      relations: { workflowStep: true },
-      order: { position: 'ASC' },
-    });
-
-    const stepIds = lifecycleRows.map((r) => r.workflowStepId);
-    if (stepIds.length === 0) ExceptionUtility.badRequest('Task has no lifecycle steps');
-
-    const outgoingEdges = await manager.find(WorkflowConnection, {
-      where: { fromStepId: In(stepIds) },
-    });
-    if (outgoingEdges.length === 0) {
-      ExceptionUtility.badRequest('No connection found in this task lifecycle');
-    }
-
-    const sourceStepIds = new Set(outgoingEdges.map((e) => e.fromStepId));
-    const bounceRow = lifecycleRows.find((r) => sourceStepIds.has(r.workflowStepId));
-    if (!bounceRow) ExceptionUtility.badRequest('Bounce source step not found in lifecycle');
-
-    return this.bounceFrom(manager, task, bounceRow!.workflowStep.uuid, feedback, actorId ?? null);
-  }
 }

@@ -18,16 +18,13 @@ interface Props {
   phaseColor?: string;
   taskUuid: string;
   isCurrentPhase: boolean;
-  /** When true, shows the "Send back" bounce button in the phase footer area. */
-  isBouncePhase?: boolean;
   /** When true, shows attempt badge and allows editing the dev attempt number. */
   isDevPhase?: boolean;
   renderStep: (step: TaskLifecycleStep) => React.ReactNode;
-  onBounceClick?: () => void;
   footer?: React.ReactNode;
 }
 
-export function PhaseSection({ phase, phaseName, phaseColor = 'bg-slate-500', taskUuid, isCurrentPhase, isBouncePhase, isDevPhase, renderStep, onBounceClick, footer }: Props) {
+export function PhaseSection({ phase, phaseName, phaseColor = 'bg-slate-500', taskUuid, isCurrentPhase, isDevPhase, renderStep, footer }: Props) {
   const [expanded, setExpanded] = useState(isCurrentPhase);
   const [editingAttempt, setEditingAttempt] = useState(false);
   const [draft, setDraft] = useState('');
@@ -162,19 +159,6 @@ export function PhaseSection({ phase, phaseName, phaseColor = 'bg-slate-500', ta
               <li key={step.uuid}>{renderStep(step)}</li>
             ))}
           </ul>
-
-          {isBouncePhase && onBounceClick && (
-            <div className="border-t border-slate-100 px-3 py-2 dark:border-slate-700/50">
-              <Button
-                data-cy="bounce-from-demo-button"
-                size="sm"
-                variant="danger"
-                onClick={onBounceClick}
-              >
-                <Icon name="RotateCcw" size={12} /> Send back to Dev
-              </Button>
-            </div>
-          )}
 
           {footer && (
             <div className="border-t border-slate-100 px-3 py-2 dark:border-slate-700/50">

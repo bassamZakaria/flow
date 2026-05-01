@@ -18,7 +18,6 @@ import { TasksService } from './tasks.service';
 import { DeployTaskDto } from './dtos/request-dtos/deploy-task.dto';
 import {
   AddWatcherDto,
-  BounceFromDemoDto,
   BulkMoveTasksDto,
   BulkRemoveTasksDto,
   BulkUpdateTasksDto,
@@ -30,6 +29,7 @@ import {
   CreateTaskDto,
   ListTasksDto,
   MoveTaskDto,
+  TransitionTaskDto,
   UpdateChecklistItemDto,
   UpdateCommentDto,
   UpdateTaskDto,
@@ -194,13 +194,8 @@ export class TasksController {
 
   @Post('tasks/:uuid/lifecycle/transition')
   @RequirePermission(PermissionKey.TasksStatus)
-  transitionLifecycle(@Param('uuid') uuid: string, @Body() body: { toStep: string }) {
-    return this.tasksService.transitionLifecycle(uuid, body.toStep);
-  }
-
-  @Post('tasks/:uuid/lifecycle/bounce-from-demo')
-  bounceFromDemo(@Param('uuid') uuid: string, @Body() body: BounceFromDemoDto) {
-    return this.tasksService.bounceFromDemo(uuid, body.feedback ?? null);
+  transitionLifecycle(@Param('uuid') uuid: string, @Body() body: TransitionTaskDto) {
+    return this.tasksService.transitionLifecycle(uuid, body.toStep, { override: body.override === true });
   }
 
   @Post('tasks/:uuid/lifecycle/deploy')

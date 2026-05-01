@@ -263,7 +263,10 @@ export class AddWatcherDto {
   userUuid!: string;
 }
 
-export class BounceFromDemoDto {
-  @StringField({ optional: true, maxLength: 2000 })
-  feedback?: string;
+export class TransitionTaskDto {
+  @StringField()
+  toStep!: string;
+
+  @BooleanField({ optional: true })
+  override?: boolean;
 }

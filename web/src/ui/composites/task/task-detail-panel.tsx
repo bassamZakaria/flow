@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Eye, GitPullRequest, Layers } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskOverallStatus, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
-import { WorkflowStepBehavior, WorkflowTransitionKind } from '@/core/types/workflow';
+import { WorkflowStepBehavior } from '@/core/types/workflow';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { useQuery } from '@tanstack/react-query';
 import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
@@ -53,7 +53,6 @@ import { Markdown } from '../shared/markdown';
 import { RichTextEditor } from '../shared/rich-text-editor';
 import { PhaseSection } from './phase-section';
 import { LifecycleFlowChart } from './lifecycle-flow-chart';
-import { BounceFromDemoDialog } from './bounce-from-demo-dialog';
 import { MarkDeployedDialog } from './mark-deployed-dialog';
 import { DetailSection } from './detail-section';
 
@@ -110,7 +109,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const [editingDesc, setEditingDesc] = useState(false);
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity'>('comments');
-  const [showBounceDialog, setShowBounceDialog] = useState(false);
   const [showDeployDialog, setShowDeployDialog] = useState(false);
   const [layout, setLayout] = useState<'stacked' | 'split'>(() => {
     if (typeof window === 'undefined') return 'split';
@@ -274,10 +272,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             const phaseInfo = phaseByUuid[phase.phaseUuid];
             const phaseName = phase.phaseName ?? phaseInfo?.name ?? phase.phaseUuid;
             const phaseStepDefs = phase.steps.map((s) => stepByUuid[s.workflowStepUuid]).filter(Boolean);
-            const phaseStepUuids = new Set(phaseStepDefs.map((s) => s.uuid));
-            const hasBounceStep = (workflowTree?.transitions ?? []).some(
-              (t) => t.kind === WorkflowTransitionKind.Bounce && phaseStepUuids.has(t.fromStepUuid),
-            );
             const hasTerminalStep = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.Terminal);
             const isDevPhase = phaseStepDefs.some((s) => s.behaviorKind === WorkflowStepBehavior.Plain);
             return (
@@ -288,7 +282,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               phaseColor={phaseInfo?.color ? undefined : undefined}
               taskUuid={task.uuid}
               isCurrentPhase={phase.phaseUuid === lifecycle.currentPhaseUuid}
-              isBouncePhase={hasBounceStep}
               isDevPhase={isDevPhase}
               renderStep={(step) => {
                 const stepDef = stepByUuid[step.workflowStepUuid];
@@ -310,9 +303,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                   />
                 );
               }}
-              onBounceClick={
-                hasBounceStep ? () => setShowBounceDialog(true) : undefined
-              }
               footer={
                 hasTerminalStep && phase.steps.some(
                   (s) => stepByUuid[s.workflowStepUuid]?.behaviorKind === WorkflowStepBehavior.Terminal && s.status === LifecycleStepStatus.Active,
@@ -681,13 +671,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           </>
         )}
       </div>
-      {task && (
-        <BounceFromDemoDialog
-          taskUuid={task.uuid}
-          open={showBounceDialog}
-          onOpenChange={setShowBounceDialog}
-        />
-      )}
       {task && (
         <MarkDeployedDialog
           taskUuid={task.uuid}

@@ -6,14 +6,11 @@ export const lifecycleApi = {
   getSteps: (taskUuid: string) =>
     apiClient.get<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle`),
 
-  transition: (taskUuid: string, toStep: string) =>
-    apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/transition`, { toStep }),
-
-  bounceFromDemo: (taskUuid: string, feedback: string | null) =>
-    apiClient.post<GroupedLifecycle>(
-      `/tasks/${taskUuid}/lifecycle/bounce-from-demo`,
-      feedback ? { feedback } : {},
-    ),
+  transition: (taskUuid: string, toStep: string, opts: { override?: boolean } = {}) =>
+    apiClient.post<GroupedLifecycle>(`/tasks/${taskUuid}/lifecycle/transition`, {
+      toStep,
+      override: opts.override === true,
+    }),
 
   getLog: (taskUuid: string) =>
     apiClient.get<TaskStatusLog[]>(`/tasks/${taskUuid}/lifecycle/log`),

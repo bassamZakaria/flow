@@ -873,19 +873,10 @@ export class TasksService {
     );
   }
 
-  async transitionLifecycle(taskUuid: string, toStep: string) {
-    const task = await this.findByUuid(taskUuid);
-    // toStep is now a workflow_step UUID
-    return this.dataSource.transaction(async (manager) => {
-      const updated = await this.lifecycle.transitionTo(manager, task, toStep);
-      return this.lifecycle.getGroupedLifecycle(manager, updated);
-    });
-  }
-
-  async bounceFromDemo(taskUuid: string, feedback: string | null) {
+  async transitionLifecycle(taskUuid: string, toStep: string, opts: { override?: boolean } = {}) {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.transaction(async (manager) => {
-      const updated = await this.lifecycle.bounceFromDemo(manager, task, feedback);
+      const updated = await this.lifecycle.transitionTo(manager, task, toStep, undefined, opts);
       return this.lifecycle.getGroupedLifecycle(manager, updated);
     });
   }
