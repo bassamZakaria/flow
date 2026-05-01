@@ -6,29 +6,25 @@ import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
 import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
-import { WorkflowTransition } from '@/data-service/entities/workflow/workflow-transition.entity';
-import { WorkflowDependency } from '@/data-service/entities/workflow/workflow-dependency.entity';
-import { WorkflowVersionStatus, WorkflowStepBehavior, WorkflowTransitionKind } from '@/common/enums/workflow.enums';
+import { WorkflowConnection } from '@/data-service/entities/workflow/workflow-connection.entity';
+import { WorkflowVersionStatus, WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { WorkflowValidatorService, ValidationVersion } from './workflow-validator.service';
 
 export interface WorkflowStepResponse extends WorkflowStep {
   phaseUuid: string;
 }
-export interface WorkflowTransitionResponse extends WorkflowTransition {
+
+export interface WorkflowConnectionResponse extends WorkflowConnection {
   fromStepUuid: string;
   toStepUuid: string;
 }
-export interface WorkflowDependencyResponse extends WorkflowDependency {
-  blockerStepUuid: string;
-  blockedStepUuid: string;
-}
+
 export interface VersionTreeResponse {
   version: WorkflowVersion;
   phases: WorkflowPhase[];
   steps: WorkflowStepResponse[];
-  transitions: WorkflowTransitionResponse[];
-  dependencies: WorkflowDependencyResponse[];
+  connections: WorkflowConnectionResponse[];
 }
 
 export interface VersionTree extends VersionTreeResponse {}
@@ -51,25 +47,17 @@ export interface StepInput {
   canvasY?: number | null;
 }
 
-export interface TransitionInput {
+export interface ConnectionInput {
   uuid?: string;
   fromStepUuid: string;
   toStepUuid: string;
-  kind: WorkflowTransitionKind;
   label?: string | null;
-}
-
-export interface DependencyInput {
-  uuid?: string;
-  blockerStepUuid: string;
-  blockedStepUuid: string;
 }
 
 export interface BulkUpsertInput {
   phases: PhaseInput[];
   steps: StepInput[];
-  transitions: TransitionInput[];
-  dependencies: DependencyInput[];
+  connections: ConnectionInput[];
 }
 
 @Injectable()
@@ -82,8 +70,7 @@ export class WorkflowVersionsService {
     @InjectRepository(WorkflowVersion) private readonly versions: Repository<WorkflowVersion>,
     @InjectRepository(WorkflowPhase) private readonly phases: Repository<WorkflowPhase>,
     @InjectRepository(WorkflowStep) private readonly steps: Repository<WorkflowStep>,
-    @InjectRepository(WorkflowTransition) private readonly transitions: Repository<WorkflowTransition>,
-    @InjectRepository(WorkflowDependency) private readonly dependencies: Repository<WorkflowDependency>,
+    @InjectRepository(WorkflowConnection) private readonly connections: Repository<WorkflowConnection>,
     private readonly validator: WorkflowValidatorService,
   ) {}
 
@@ -101,11 +88,11 @@ export class WorkflowVersionsService {
     if (!version) ExceptionUtility.notFound('Workflow version not found');
     const wf = await this.workflows.findOne({ where: { id: version!.workflowId } });
     if (!wf || wf.workspaceId !== workspaceId) ExceptionUtility.notFound('Workflow version not found');
-    const [phases, steps, transitions, dependencies] = await Promise.all([
+
+    const [phases, steps, connections] = await Promise.all([
       this.phases.find({ where: { workflowVersionId: version!.id }, order: { position: 'ASC' } }),
       this.steps.find({ where: { workflowVersionId: version!.id }, order: { position: 'ASC' } }),
-      this.transitions.find({ where: { workflowVersionId: version!.id } }),
-      this.dependencies.find({ where: { workflowVersionId: version!.id } }),
+      this.connections.find({ where: { workflowVersionId: version!.id } }),
     ]);
     const phaseUuidById = new Map(phases.map(p => [p.id, p.uuid]));
     const stepUuidById = new Map(steps.map(s => [s.id, s.uuid]));
@@ -116,21 +103,14 @@ export class WorkflowVersionsService {
       return [Object.assign(Object.create(Object.getPrototypeOf(s)), s, { phaseUuid }) as WorkflowStepResponse];
     });
 
-    const transitionsOut: WorkflowTransitionResponse[] = transitions.flatMap(t => {
-      const fromStepUuid = stepUuidById.get(t.fromStepId);
-      const toStepUuid = stepUuidById.get(t.toStepId);
-      if (!fromStepUuid || !toStepUuid) { this.logger.warn(`Transition ${t.uuid} references unknown step id(s)`); return []; }
-      return [Object.assign(Object.create(Object.getPrototypeOf(t)), t, { fromStepUuid, toStepUuid }) as WorkflowTransitionResponse];
+    const connectionsOut: WorkflowConnectionResponse[] = connections.flatMap(c => {
+      const fromStepUuid = stepUuidById.get(c.fromStepId);
+      const toStepUuid = stepUuidById.get(c.toStepId);
+      if (!fromStepUuid || !toStepUuid) { this.logger.warn(`Connection ${c.uuid} references unknown step id(s)`); return []; }
+      return [Object.assign(Object.create(Object.getPrototypeOf(c)), c, { fromStepUuid, toStepUuid }) as WorkflowConnectionResponse];
     });
 
-    const dependenciesOut: WorkflowDependencyResponse[] = dependencies.flatMap(d => {
-      const blockerStepUuid = stepUuidById.get(d.blockerStepId);
-      const blockedStepUuid = stepUuidById.get(d.blockedStepId);
-      if (!blockerStepUuid || !blockedStepUuid) { this.logger.warn(`Dependency ${d.uuid} references unknown step id(s)`); return []; }
-      return [Object.assign(Object.create(Object.getPrototypeOf(d)), d, { blockerStepUuid, blockedStepUuid }) as WorkflowDependencyResponse];
-    });
-
-    return { version: version!, phases, steps: stepsOut, transitions: transitionsOut, dependencies: dependenciesOut };
+    return { version: version!, phases, steps: stepsOut, connections: connectionsOut };
   }
 
   async createDraft(workspaceId: number, workflowUuid: string, opts: { cloneFromVersionUuid?: string } = {}): Promise<WorkflowVersion> {
@@ -138,10 +118,6 @@ export class WorkflowVersionsService {
     if (!wf) ExceptionUtility.notFound('Workflow not found');
 
     return this.dataSource.transaction(async (tx) => {
-      // Idempotency: a workflow has at most one draft at a time. If one
-      // already exists, return it instead of creating yet another empty
-      // version. Repeated Edit clicks would otherwise pile up empty drafts.
-      // Cloning is only respected when no draft exists yet.
       const existingDraft = await tx.findOne(WorkflowVersion, {
         where: { workflowId: wf!.id, status: WorkflowVersionStatus.Draft },
         order: { versionNumber: 'DESC' },
@@ -159,9 +135,6 @@ export class WorkflowVersionsService {
         status: WorkflowVersionStatus.Draft,
       }));
 
-      // If no explicit clone source was given, fall back to the workflow's
-      // current published version so the Edit flow produces a populated
-      // draft (preserving phase/step/edge layout) rather than a blank one.
       let effectiveCloneUuid = opts.cloneFromVersionUuid;
       if (!effectiveCloneUuid && wf!.currentVersionId) {
         const current = await tx.findOne(WorkflowVersion, { where: { id: wf!.currentVersionId } });
@@ -173,11 +146,10 @@ export class WorkflowVersionsService {
         if (!source) ExceptionUtility.notFound('Source version not found');
         const sourceWf = await tx.findOne(Workflow, { where: { id: source!.workflowId } });
         if (!sourceWf || sourceWf.workspaceId !== workspaceId) ExceptionUtility.notFound('Source version not found');
-        const [srcPhases, srcSteps, srcTransitions, srcDependencies] = await Promise.all([
+        const [srcPhases, srcSteps, srcConnections] = await Promise.all([
           tx.find(WorkflowPhase, { where: { workflowVersionId: source!.id } }),
           tx.find(WorkflowStep, { where: { workflowVersionId: source!.id } }),
-          tx.find(WorkflowTransition, { where: { workflowVersionId: source!.id } }),
-          tx.find(WorkflowDependency, { where: { workflowVersionId: source!.id } }),
+          tx.find(WorkflowConnection, { where: { workflowVersionId: source!.id } }),
         ]);
         const phaseIdMap = new Map<number, number>();
         for (const p of srcPhases) {
@@ -196,19 +168,12 @@ export class WorkflowVersionsService {
           }));
           stepIdMap.set(s.id, ns.id);
         }
-        for (const t of srcTransitions) {
-          await tx.save(WorkflowTransition, tx.create(WorkflowTransition, {
+        for (const c of srcConnections) {
+          await tx.save(WorkflowConnection, tx.create(WorkflowConnection, {
             workflowVersionId: draft.id,
-            fromStepId: stepIdMap.get(t.fromStepId)!,
-            toStepId: stepIdMap.get(t.toStepId)!,
-            kind: t.kind, label: t.label, condition: t.condition,
-          }));
-        }
-        for (const d of srcDependencies) {
-          await tx.save(WorkflowDependency, tx.create(WorkflowDependency, {
-            workflowVersionId: draft.id,
-            blockerStepId: stepIdMap.get(d.blockerStepId)!,
-            blockedStepId: stepIdMap.get(d.blockedStepId)!,
+            fromStepId: stepIdMap.get(c.fromStepId)!,
+            toStepId: stepIdMap.get(c.toStepId)!,
+            label: c.label,
           }));
         }
       }
@@ -226,8 +191,7 @@ export class WorkflowVersionsService {
     }
 
     await this.dataSource.transaction(async (tx) => {
-      await tx.delete(WorkflowDependency, { workflowVersionId: version!.id });
-      await tx.delete(WorkflowTransition, { workflowVersionId: version!.id });
+      await tx.delete(WorkflowConnection, { workflowVersionId: version!.id });
       await tx.delete(WorkflowStep, { workflowVersionId: version!.id });
       await tx.delete(WorkflowPhase, { workflowVersionId: version!.id });
 
@@ -257,29 +221,15 @@ export class WorkflowVersionsService {
         stepUuidToId.set(saved.uuid, saved.id);
       }
 
-      for (const t of input.transitions) {
-        const fromId = stepUuidToId.get(t.fromStepUuid);
-        const toId = stepUuidToId.get(t.toStepUuid);
-        if (!fromId || !toId) {
-          ExceptionUtility.badRequest('Transition references unknown step uuid');
-        }
-        await tx.save(WorkflowTransition, tx.create(WorkflowTransition, {
+      for (const c of input.connections) {
+        const fromId = stepUuidToId.get(c.fromStepUuid);
+        const toId = stepUuidToId.get(c.toStepUuid);
+        if (!fromId || !toId) ExceptionUtility.badRequest('Connection references unknown step uuid');
+        await tx.save(WorkflowConnection, tx.create(WorkflowConnection, {
           workflowVersionId: version!.id,
           fromStepId: fromId!, toStepId: toId!,
-          kind: t.kind, label: t.label ?? null,
-          uuid: t.uuid ?? uuidv4(),
-        }));
-      }
-      for (const d of input.dependencies) {
-        const blockerId = stepUuidToId.get(d.blockerStepUuid);
-        const blockedId = stepUuidToId.get(d.blockedStepUuid);
-        if (!blockerId || !blockedId) {
-          ExceptionUtility.badRequest('Dependency references unknown step uuid');
-        }
-        await tx.save(WorkflowDependency, tx.create(WorkflowDependency, {
-          workflowVersionId: version!.id,
-          blockerStepId: blockerId!, blockedStepId: blockedId!,
-          uuid: d.uuid ?? uuidv4(),
+          label: c.label ?? null,
+          uuid: c.uuid ?? uuidv4(),
         }));
       }
     });
@@ -335,14 +285,9 @@ export class WorkflowVersionsService {
         phaseUuid: phaseIdToUuid.get(s.workflowPhaseId)!,
         config: s.config ?? {},
       })),
-      transitions: tree.transitions.map(t => ({
-        fromUuid: stepIdToUuid.get(t.fromStepId)!,
-        toUuid: stepIdToUuid.get(t.toStepId)!,
-        kind: t.kind,
-      })),
-      dependencies: tree.dependencies.map(d => ({
-        blockerUuid: stepIdToUuid.get(d.blockerStepId)!,
-        blockedUuid: stepIdToUuid.get(d.blockedStepId)!,
+      connections: tree.connections.map(c => ({
+        fromUuid: stepIdToUuid.get(c.fromStepId)!,
+        toUuid: stepIdToUuid.get(c.toStepId)!,
       })),
     };
   }
