@@ -385,7 +385,7 @@ export function AppShell() {
         </main>
       </div>
 
-      <MobileBottomNav />
+      <MobileBottomNav onSearch={() => setShowCommandPalette(true)} />
 
       <ShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} />
       <CommandPalette open={showCommandPalette} onOpenChange={setShowCommandPalette} />
