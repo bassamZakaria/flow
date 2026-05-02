@@ -16,13 +16,11 @@ import {
 } from '@/core/hooks/use-squads';
 import { Squad, SquadMember, SquadRole, User } from '@/core/types/domain';
 import { Card, Button, Input, Select, Dialog, Avatar, Badge, EmptyState, Skeleton } from '@/ui/primitives';
+import { paletteColors } from '@/ui/tokens';
 import { useToast } from '@/ui/composites/shared/toast';
 import { PageHeader } from '@/ui/layouts/page-header';
 
-const SQUAD_COLORS = [
-  '#6366F1', '#EC4899', '#F59E0B', '#10B981', '#3B82F6',
-  '#8B5CF6', '#EF4444', '#14B8A6', '#F97316', '#06B6D4',
-];
+const SQUAD_COLORS = paletteColors;
 
 function compareUsers(a: User, b: User) {
   const aFull = `${a.firstName} ${a.lastName}`.toLowerCase();
@@ -711,7 +709,7 @@ export function SquadsPage() {
   // Form state
   const [formName, setFormName] = useState('');
   const [formDescription, setFormDescription] = useState('');
-  const [formColor, setFormColor] = useState(SQUAD_COLORS[0]);
+  const [formColor, setFormColor] = useState<string>(SQUAD_COLORS[0]);
 
   const filteredSquads = useMemo(() => {
     if (!searchQuery.trim()) return squads;

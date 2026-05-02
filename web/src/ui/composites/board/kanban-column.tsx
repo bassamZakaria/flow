@@ -44,7 +44,12 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
       ref={setSortableRef}
       style={style}
       data-cy="kanban-column"
-      className="flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-lg bg-slate-100/70 ring-1 ring-slate-200 dark:bg-slate-800/40 dark:ring-slate-700"
+      data-drag-over={isOver || undefined}
+      className={`flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-lg bg-slate-100/70 ring-1 transition-shadow dark:bg-slate-800/40 ${
+        isOver
+          ? 'ring-2 ring-brand-400 ring-offset-2 ring-offset-slate-50 dark:ring-brand-300 dark:ring-offset-slate-950'
+          : 'ring-slate-200 dark:ring-slate-700'
+      }`}
     >
       {/* Colored accent bar */}
       <div
@@ -88,8 +93,8 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
       {/* Body */}
       <div
         ref={setDropRef}
-        className={`flex-1 overflow-y-auto px-2 pb-2 transition-colors ${
-          isOver ? 'bg-brand-500/5 dark:bg-brand-400/10' : ''
+        className={`flex-1 overflow-y-auto px-2 pb-2 pt-1 transition-colors ${
+          isOver ? 'bg-brand-500/10 dark:bg-brand-400/15' : ''
         }`}
       >
         <SortableContext items={tasks.map((t) => t.uuid)} strategy={verticalListSortingStrategy}>
@@ -105,8 +110,14 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
           </div>
         </SortableContext>
         {tasks.length === 0 && (
-          <div className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
-            No tasks
+          <div
+            className={`mx-1 mt-2 flex items-center justify-center rounded-md border border-dashed py-6 text-xs ${
+              isOver
+                ? 'border-brand-400 bg-brand-50 text-brand-700 dark:border-brand-300 dark:bg-brand-500/10 dark:text-brand-200'
+                : 'border-slate-300 text-slate-400 dark:border-slate-700 dark:text-slate-500'
+            }`}
+          >
+            {isOver ? 'Drop here' : 'No tasks'}
           </div>
         )}
       </div>

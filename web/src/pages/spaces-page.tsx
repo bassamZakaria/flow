@@ -16,6 +16,7 @@ import { usersApi } from '@/core/api/endpoints/users.api';
 import { HierarchySpace } from '@/core/api/endpoints/spaces.api';
 import { Project, Folder } from '@/core/types/domain';
 import { Card, Button, Dialog, Input, Select, EmptyState, PageSpinner } from '@/ui/primitives';
+import { paletteColors, defaultPaletteColor } from '@/ui/tokens';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 // ---------------------------------------------------------------------------
@@ -589,20 +590,17 @@ function CreateSpaceDialog({
   onOpenChange: (v: boolean) => void;
 }) {
   const [name, setName] = useState('');
-  const [color, setColor] = useState('#6366f1');
+  const [color, setColor] = useState<string>(defaultPaletteColor);
   const createSpace = useCreateSpace();
 
-  const presetColors = [
-    '#6366f1', '#8b5cf6', '#ec4899', '#ef4444', '#f97316',
-    '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#64748b',
-  ];
+  const presetColors = paletteColors;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
     await createSpace.mutateAsync({ workspaceUuid, name: name.trim(), color });
     setName('');
-    setColor('#6366f1');
+    setColor(defaultPaletteColor);
     onOpenChange(false);
   }
 

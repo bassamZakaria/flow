@@ -19,7 +19,7 @@ import { PermissionKey } from '@/core/types/permission';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/composites/shared/toast';
-import { Spinner } from '@/ui/primitives';
+import { Button, Menu, MenuItem, MenuSeparator, Spinner } from '@/ui/primitives';
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
@@ -288,12 +288,10 @@ export function TaskTable({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const lastClickedRef = useRef<string | null>(null);
 
-  // Bulk action dropdown state
-  const [bulkDropdown, setBulkDropdown] = useState<'status' | 'priority' | 'assignee' | 'type' | 'move' | null>(null);
   // Candidate tasks for the bulk-move parent picker; only fetched while the
-  // picker is open and a projectUuid is available.
+  // bulk-action bar is visible and a projectUuid is available.
   const { data: moveCandidatesData } = useTasksForProject(
-    bulkDropdown === 'move' ? projectUuid : undefined,
+    selected.size > 0 ? projectUuid : undefined,
     { pageSize: 100 },
   );
   const moveCandidates = (moveCandidatesData?.items ?? []).filter(
@@ -384,7 +382,6 @@ export function TaskTable({
 
   function clearSelection() {
     setSelected(new Set());
-    setBulkDropdown(null);
   }
 
   function handleBulkAction(patch: Record<string, unknown>) {
@@ -541,158 +538,118 @@ export function TaskTable({
     >
       {/* Bulk Action Toolbar */}
       {selected.size > 0 && (
-        <div className="sticky top-0 z-20 flex items-center gap-3 border-b border-brand-600 bg-brand-500 px-4 py-2 text-sm text-white">
-          <button
+        <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-brand-600 bg-brand-500 px-3 py-2 text-sm text-white sm:gap-3 sm:px-4">
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={clearSelection}
-            className="rounded p-1 hover:bg-brand-600"
             aria-label="Deselect all"
+            className="text-white hover:bg-brand-600 hover:text-white dark:text-white dark:hover:bg-brand-600 dark:hover:text-white"
           >
             <Icon name="X" size="md" />
-          </button>
+          </Button>
           <span className="font-medium">{selected.size} task{selected.size > 1 ? 's' : ''} selected</span>
-          <div className="ml-auto flex items-center gap-2">
-            {/* Status dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setBulkDropdown(bulkDropdown === 'status' ? null : 'status')}
-                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
-              >
-                Set Status
-              </button>
-              {bulkDropdown === 'status' && (
-                <div className="absolute right-0 top-full mt-1 min-w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                  {['TODO', 'ACTIVE', 'DONE', 'CANCELLED'].map((s) => (
-                    <button
-                      key={s}
-                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                      onClick={() => { handleBulkAction({ overallStatus: s }); setBulkDropdown(null); }}
-                    >
-                      {humanizeStatus(s)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {/* Priority dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setBulkDropdown(bulkDropdown === 'priority' ? null : 'priority')}
-                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
-              >
-                Set Priority
-              </button>
-              {bulkDropdown === 'priority' && (
-                <div className="absolute right-0 top-full mt-1 min-w-[140px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                  {['URGENT', 'HIGH', 'MEDIUM', 'LOW', 'NONE'].map((p) => (
-                    <button
-                      key={p}
-                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                      onClick={() => { handleBulkAction({ priority: p }); setBulkDropdown(null); }}
-                    >
-                      {humanizeStatus(p)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {/* Assignee bulk-edit removed — assignees are owned by lifecycle steps. */}
-            {/* Type */}
-            <div className="relative">
-              <button
-                data-cy="bulk-action-type"
-                onClick={() => setBulkDropdown(bulkDropdown === 'type' ? null : 'type')}
-                className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
-              >
-                Set Type
-              </button>
-              {bulkDropdown === 'type' && (
-                <div className="absolute right-0 top-full mt-1 min-w-[160px] rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                  {(['EPIC', 'TASK', 'BUG'] as const).map((t) => (
-                    <button
-                      key={t}
-                      className="block w-full px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                      onClick={() => { handleBulkAction({ type: t }); setBulkDropdown(null); }}
-                    >
-                      {t.charAt(0) + t.slice(1).toLowerCase()}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {/* Move / reparent */}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Menu
+              align="end"
+              trigger={
+                <Button variant="secondary" size="sm">Set status</Button>
+              }
+            >
+              {['TODO', 'ACTIVE', 'DONE', 'CANCELLED'].map((s) => (
+                <MenuItem key={s} onClick={() => handleBulkAction({ overallStatus: s })}>
+                  {humanizeStatus(s)}
+                </MenuItem>
+              ))}
+            </Menu>
+            <Menu
+              align="end"
+              trigger={
+                <Button variant="secondary" size="sm">Set priority</Button>
+              }
+            >
+              {['URGENT', 'HIGH', 'MEDIUM', 'LOW', 'NONE'].map((p) => (
+                <MenuItem key={p} onClick={() => handleBulkAction({ priority: p })}>
+                  {humanizeStatus(p)}
+                </MenuItem>
+              ))}
+            </Menu>
+            <Menu
+              align="end"
+              trigger={
+                <Button variant="secondary" size="sm" data-cy="bulk-action-type">Set type</Button>
+              }
+            >
+              {(['EPIC', 'TASK', 'BUG'] as const).map((t) => (
+                <MenuItem key={t} onClick={() => handleBulkAction({ type: t })}>
+                  {t.charAt(0) + t.slice(1).toLowerCase()}
+                </MenuItem>
+              ))}
+            </Menu>
             {projectUuid && (
-              <div className="relative">
-                <button
-                  data-cy="bulk-action-move"
-                  onClick={() => setBulkDropdown(bulkDropdown === 'move' ? null : 'move')}
-                  className="rounded bg-brand-600 px-3 py-1 text-xs font-medium hover:bg-brand-700"
+              <Menu
+                align="end"
+                className="max-h-72 w-72 overflow-y-auto"
+                trigger={
+                  <Button variant="secondary" size="sm" data-cy="bulk-action-move">Move</Button>
+                }
+              >
+                <MenuItem
+                  icon="ArrowUpFromLine"
+                  onClick={() => {
+                    const uuids = Array.from(selected);
+                    bulkMove.mutate({ uuids, parentTaskUuid: null });
+                  }}
                 >
-                  Move
-                </button>
-                {bulkDropdown === 'move' && (
-                  <div className="absolute right-0 top-full mt-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl dark:border-slate-700 dark:bg-slate-800">
-                    <button
-                      className="block w-full px-3 py-1.5 text-left text-xs font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                      onClick={() => {
-                        const uuids = Array.from(selected);
-                        bulkMove.mutate({ uuids, parentTaskUuid: null });
-                        setBulkDropdown(null);
-                      }}
-                    >
-                      ← Promote to top level
-                    </button>
-                    <div className="my-1 border-t border-slate-200 dark:border-slate-700" />
-                    {moveCandidates.length === 0 && (
-                      <p className="px-3 py-2 text-xs text-slate-400 dark:text-slate-500">No tasks to nest under.</p>
-                    )}
-                    {moveCandidates.slice(0, 50).map((t) => (
-                      <button
-                        key={t.uuid}
-                        className="block w-full truncate px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
-                        onClick={() => {
-                          const uuids = Array.from(selected);
-                          bulkMove.mutate({ uuids, parentTaskUuid: t.uuid });
-                          setBulkDropdown(null);
-                        }}
-                      >
-                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                          {formatTaskNumber(projectKey, t.taskNumber)}
-                        </span>{' '}
-                        {t.title}
-                      </button>
-                    ))}
-                  </div>
+                  Promote to top level
+                </MenuItem>
+                <MenuSeparator />
+                {moveCandidates.length === 0 && (
+                  <p className="px-2 py-1.5 text-xs text-slate-400 dark:text-slate-500">No tasks to nest under.</p>
                 )}
-              </div>
+                {moveCandidates.slice(0, 50).map((t) => (
+                  <MenuItem
+                    key={t.uuid}
+                    onClick={() => {
+                      const uuids = Array.from(selected);
+                      bulkMove.mutate({ uuids, parentTaskUuid: t.uuid });
+                    }}
+                  >
+                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                      {formatTaskNumber(projectKey, t.taskNumber)}
+                    </span>{' '}
+                    {t.title}
+                  </MenuItem>
+                ))}
+              </Menu>
             )}
-            {/* Conclude demo */}
             {projectUuid && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 data-cy="bulk-action-conclude-demo"
                 onClick={() => setConcludeDemoOpen(true)}
-                className="rounded bg-slate-700 px-3 py-1 text-xs font-medium hover:bg-slate-800"
               >
-                <Icon name="Calendar" size="sm" className="inline mr-1" />
+                <Icon name="Calendar" size="sm" />
                 Conclude demo
-              </button>
+              </Button>
             )}
-            {/* Cancel (soft cancel via overallStatus) */}
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => handleBulkAction({ overallStatus: 'CANCELLED' })}
-              className="rounded bg-slate-700 px-3 py-1 text-xs font-medium hover:bg-slate-800"
             >
               Cancel
-            </button>
-            {/* Delete */}
-            <button
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
               data-cy="bulk-action-delete"
               onClick={() => setConfirmBulkDelete(true)}
-              className="rounded bg-red-600 px-3 py-1 text-xs font-medium hover:bg-red-700"
             >
-              <Icon name="Trash2" size="sm" className="inline mr-1" />
+              <Icon name="Trash2" size="sm" />
               Delete
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -1209,7 +1166,7 @@ function TaskRow({
       )}
       <tr
         ref={setRowRef}
-        className={`group cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''} ${nestClasses(zone === 'nest')} ${isDragging ? 'opacity-40' : ''}`}
+        className={`group relative cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50 shadow-[inset_3px_0_0_0_theme(colors.brand.500)] dark:bg-brand-500/15' : ''} ${nestClasses(zone === 'nest')} ${isDragging ? 'opacity-40' : ''}`}
         onClick={() => onRowClick?.(task)}
         onContextMenu={(e) => onContextMenu(e, task)}
       >
