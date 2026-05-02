@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { google, gmail_v1 } from 'googleapis';
 import { JWT } from 'google-auth-library';
 import MailComposer from 'nodemailer/lib/mail-composer';
-import { getEnv, isProd, isTest } from '@/environments';
+import { getEnv, isTest } from '@/environments';
 
 export interface SendArgs {
   to: string;
@@ -24,12 +24,9 @@ export class MailService implements OnModuleInit {
     const env = getEnv();
 
     if (!env.GOOGLE_SERVICE_ACCOUNT_JSON || !env.MAIL_FROM) {
-      if (isProd()) {
-        throw new Error(
-          'Mail is not configured. Set GOOGLE_SERVICE_ACCOUNT_JSON and MAIL_FROM in production.',
-        );
-      }
-      this.logger.warn('Mail not configured — outgoing mail will be skipped (dev mode).');
+      this.logger.warn(
+        'Mail not configured — outgoing mail will be skipped. Set GOOGLE_SERVICE_ACCOUNT_JSON and MAIL_FROM to enable.',
+      );
       return;
     }
 
