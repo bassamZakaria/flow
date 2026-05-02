@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle2, Clock, Trophy } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { StandupMemberSummary, StandupThresholdBuckets } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
 
@@ -15,7 +15,7 @@ export function StandupThresholdSection({ buckets, topHours }: Props) {
       <Bucket
         title="Under threshold"
         subtitle={`less than ${thresholdLabel}`}
-        icon={AlertCircle}
+        icon="AlertCircle"
         tone="red"
         members={buckets.underThreshold}
         emptyLabel="Nobody below threshold — clean day."
@@ -23,7 +23,7 @@ export function StandupThresholdSection({ buckets, topHours }: Props) {
       <Bucket
         title="Zero logs"
         subtitle="no time entries"
-        icon={Clock}
+        icon="Clock"
         tone="yellow"
         members={buckets.zeroLogs}
         emptyLabel="Everyone logged time."
@@ -31,7 +31,7 @@ export function StandupThresholdSection({ buckets, topHours }: Props) {
       <Bucket
         title="Met / exceeded"
         subtitle={`${thresholdLabel}+`}
-        icon={CheckCircle2}
+        icon="CheckCircle2"
         tone="green"
         members={buckets.met}
         emptyLabel="Nobody hit the threshold yet."
@@ -39,7 +39,7 @@ export function StandupThresholdSection({ buckets, topHours }: Props) {
       <Bucket
         title="Top hours"
         subtitle="top 3 contributors"
-        icon={Trophy}
+        icon="Trophy"
         tone="blue"
         members={topHours}
         emptyLabel="No logs yet."
@@ -76,18 +76,18 @@ const toneClasses: Record<Tone, { border: string; icon: string; chip: string }> 
 interface BucketProps {
   title: string;
   subtitle: string;
-  icon: typeof AlertCircle;
+  icon: IconName;
   tone: Tone;
   members: StandupMemberSummary[];
   emptyLabel: string;
 }
 
-function Bucket({ title, subtitle, icon: Icon, tone, members, emptyLabel }: BucketProps) {
+function Bucket({ title, subtitle, icon, tone, members, emptyLabel }: BucketProps) {
   const c = toneClasses[tone];
   return (
     <div className={`rounded-md border bg-white dark:bg-gray-900 ${c.border}`}>
       <header className="flex items-center gap-2 border-b border-gray-100 px-3 py-2 dark:border-gray-800">
-        <Icon size={14} className={`shrink-0 ${c.icon}`} />
+        <Icon name={icon} size={14} className={`shrink-0 ${c.icon}`} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{title}</div>
           <div className="truncate text-[11px] text-gray-500">{subtitle}</div>

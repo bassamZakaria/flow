@@ -1,5 +1,4 @@
-import { AlertTriangle, CalendarClock, Clock, ClipboardList, Sparkles } from 'lucide-react';
-import { Icon } from '@/ui/atoms';
+import { Icon, type IconName } from '@/ui/atoms';
 import { Card, Avatar } from '@/ui/primitives';
 import { StandupMember } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
@@ -36,9 +35,9 @@ export function StandupMemberCard({ member: m, dayName, expanded = false }: Prop
       </header>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <SummaryColumn icon={Sparkles} title="Yesterday" empty="—" text={yesterday} expanded={expanded} />
-        <SummaryColumn icon={Sparkles} title="Today" empty="—" text={today} expanded={expanded} />
-        <SummaryColumn icon={AlertTriangle} title="Blockers" tone="danger" empty="None" text={blockers} expanded={expanded} />
+        <SummaryColumn icon="Sparkles" title="Yesterday" empty="—" text={yesterday} expanded={expanded} />
+        <SummaryColumn icon="Sparkles" title="Today" empty="—" text={today} expanded={expanded} />
+        <SummaryColumn icon="AlertTriangle" title="Blockers" tone="danger" empty="None" text={blockers} expanded={expanded} />
       </div>
 
       {!hasSummary && (
@@ -49,22 +48,22 @@ export function StandupMemberCard({ member: m, dayName, expanded = false }: Prop
 
       <footer className="flex flex-wrap items-center gap-1.5">
         <StatChip
-          icon={AlertTriangle}
+          icon="AlertTriangle"
           label={`${m.overdueTasks.length} overdue`}
           tone={m.overdueTasks.length > 0 ? 'danger' : 'muted'}
         />
         <StatChip
-          icon={CalendarClock}
+          icon="CalendarClock"
           label={`${m.todayTasks.length} due today`}
           tone={m.todayTasks.length > 0 ? 'warn' : 'muted'}
         />
         <StatChip
-          icon={ClipboardList}
+          icon="ClipboardList"
           label={`${m.missingDataTasks.length} missing data`}
           tone={m.missingDataTasks.length > 0 ? 'warn' : 'muted'}
         />
         <StatChip
-          icon={Clock}
+          icon="Clock"
           label={`${m.entries.length} time entries`}
           tone="muted"
         />
@@ -131,14 +130,14 @@ function TimeRing({ progress, minutes }: { progress: number; minutes: number }) 
 }
 
 function SummaryColumn({
-  icon: Icon,
+  icon,
   title,
   text,
   empty,
   tone = 'default',
   expanded,
 }: {
-  icon: typeof Sparkles;
+  icon: IconName;
   title: string;
   text: string;
   empty: string;
@@ -152,7 +151,7 @@ function SummaryColumn({
   return (
     <div className="min-w-0 rounded-md border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-700/60 dark:bg-slate-800/40">
       <div className={`mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide ${toneClass}`}>
-        <Icon size={11} /> {title}
+        <Icon name={icon} size={11} /> {title}
       </div>
       {text ? (
         <div className={`whitespace-pre-line text-xs text-slate-700 dark:text-slate-300 ${expanded ? '' : 'line-clamp-4'}`}>
@@ -165,7 +164,7 @@ function SummaryColumn({
   );
 }
 
-function StatChip({ icon: Icon, label, tone }: { icon: typeof Clock; label: string; tone: 'muted' | 'warn' | 'danger' }) {
+function StatChip({ icon, label, tone }: { icon: IconName; label: string; tone: 'muted' | 'warn' | 'danger' }) {
   const tones = {
     muted: 'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300',
     warn: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
@@ -173,7 +172,7 @@ function StatChip({ icon: Icon, label, tone }: { icon: typeof Clock; label: stri
   };
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}>
-      <Icon size={10} /> {label}
+      <Icon name={icon} size={10} /> {label}
     </span>
   );
 }

@@ -1,5 +1,4 @@
-import { BarChart3, Calendar, List, Trello } from 'lucide-react';
-import { Icon } from '@/ui/atoms';
+import { Icon, type IconName } from '@/ui/atoms';
 import { useEffect, useRef, useState } from 'react';
 import type { ViewType } from '@/core/types/view';
 import { VIEW_TYPE_LABELS } from '@/core/types/view';
@@ -10,11 +9,11 @@ interface Props {
   disabled?: boolean;
 }
 
-const TYPES: { type: ViewType; icon: typeof List; flag?: 'ganttEnabled' }[] = [
-  { type: 'board', icon: Trello },
-  { type: 'list', icon: List },
-  { type: 'gantt', icon: BarChart3, flag: 'ganttEnabled' },
-  { type: 'calendar', icon: Calendar },
+const TYPES: { type: ViewType; icon: IconName; flag?: 'ganttEnabled' }[] = [
+  { type: 'board', icon: 'Trello' },
+  { type: 'list', icon: 'List' },
+  { type: 'gantt', icon: 'BarChart3', flag: 'ganttEnabled' },
+  { type: 'calendar', icon: 'Calendar' },
 ];
 
 export function AddViewMenu({ onCreate, disabled }: Props) {
@@ -45,14 +44,14 @@ export function AddViewMenu({ onCreate, disabled }: Props) {
       </button>
       {open && (
         <div className="absolute left-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
-          {visible.map(({ type, icon: Icon }) => (
+          {visible.map(({ type, icon }) => (
             <button
               key={type}
               type="button"
               onClick={() => { setOpen(false); onCreate(type); }}
               className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700/60"
             >
-              <Icon size={13} />
+              <Icon name={icon} size={13} />
               <span>{VIEW_TYPE_LABELS[type]}</span>
             </button>
           ))}

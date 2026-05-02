@@ -1,6 +1,5 @@
 import clsx from 'clsx';
-import { AlertTriangle, CalendarClock, CheckCircle2, Clock, Users } from 'lucide-react';
-import { LucideIcon } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { StandupData, StandupHistoryBatchItem } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
 
@@ -15,14 +14,14 @@ export function StandupKpiStrip({ report, previous }: Props) {
       label: 'Reporting',
       value: `${report.totalMembers}`,
       sub: 'people',
-      icon: Users,
+      icon: 'Users',
       delta: previous ? report.totalMembers - previous.totalMembers : null,
       deltaGoodIsPositive: true,
     },
     {
       label: 'Logged',
       value: formatDuration(report.totalMinutes),
-      icon: Clock,
+      icon: 'Clock',
       delta: previous ? report.totalMinutes - previous.totalMinutesLogged : null,
       deltaRender: (d) => (d === 0 ? null : `${d > 0 ? '+' : ''}${formatDuration(Math.abs(d))}`),
       deltaGoodIsPositive: true,
@@ -31,14 +30,14 @@ export function StandupKpiStrip({ report, previous }: Props) {
       label: 'Completed',
       value: `${report.totalTasksCompleted}`,
       sub: 'tasks',
-      icon: CheckCircle2,
+      icon: 'CheckCircle2',
       delta: previous ? report.totalTasksCompleted - previous.totalTasksCompleted : null,
       deltaGoodIsPositive: true,
     },
     {
       label: 'Overdue',
       value: `${report.totalOverdue}`,
-      icon: AlertTriangle,
+      icon: 'AlertTriangle',
       tone: report.totalOverdue > 0 ? 'danger' : 'ok',
       delta: previous ? report.totalOverdue - previous.totalOverdue : null,
       deltaGoodIsPositive: false,
@@ -47,7 +46,7 @@ export function StandupKpiStrip({ report, previous }: Props) {
       label: 'At risk today',
       value: `${report.members.reduce((s, m) => s + m.todayTasks.length, 0)}`,
       sub: 'due today',
-      icon: CalendarClock,
+      icon: 'CalendarClock',
       tone: report.members.some((m) => m.todayTasks.length > 0) ? 'warn' : 'ok',
     },
   ];
@@ -67,14 +66,14 @@ interface TileProps {
   label: string;
   value: string;
   sub?: string;
-  icon: LucideIcon;
+  icon: IconName;
   tone?: Tone;
   delta?: number | null;
   deltaGoodIsPositive?: boolean;
   deltaRender?: (d: number) => string | null;
 }
 
-function KpiTile({ label, value, sub, icon: Icon, tone = 'default', delta, deltaGoodIsPositive = true, deltaRender }: TileProps) {
+function KpiTile({ label, value, sub, icon, tone = 'default', delta, deltaGoodIsPositive = true, deltaRender }: TileProps) {
   const toneClasses: Record<Tone, string> = {
     default: 'text-slate-500 dark:text-slate-400',
     warn: 'text-amber-600 dark:text-amber-400',
@@ -98,7 +97,7 @@ function KpiTile({ label, value, sub, icon: Icon, tone = 'default', delta, delta
   return (
     <div className="flex items-start gap-2 rounded-lg border border-slate-200 bg-white p-3 shadow-sm md:py-2.5 dark:border-slate-700 dark:bg-slate-800">
       <div className={clsx('mt-0.5 shrink-0', toneClasses[tone])}>
-        <Icon size={15} />
+        <Icon name={icon} size={15} />
       </div>
       <div className="min-w-0 flex-1">
         <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>

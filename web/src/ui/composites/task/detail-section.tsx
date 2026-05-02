@@ -1,9 +1,9 @@
 import { ReactNode } from 'react';
-import { LucideIcon } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { InlineEmpty } from '@/ui/primitives';
 
 interface Props {
-  icon: LucideIcon;
+  icon: IconName;
   title: string;
   count?: number | null;
   action?: ReactNode;
@@ -20,7 +20,7 @@ interface Props {
  * individual section components don't each roll their own.
  */
 export function DetailSection({
-  icon: Icon,
+  icon,
   title,
   count,
   action,
@@ -33,7 +33,7 @@ export function DetailSection({
     <section data-cy={dataCy}>
       <header className="mb-2 flex items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-          <Icon size={15} className="shrink-0 text-slate-400 dark:text-slate-500" />
+          <Icon name={icon} size={15} className="shrink-0 text-slate-400 dark:text-slate-500" />
           <span className="truncate">{title}</span>
           {count != null && count > 0 && (
             <span className="shrink-0 text-xs font-normal text-slate-500 dark:text-slate-400">
@@ -45,7 +45,7 @@ export function DetailSection({
       </header>
 
       {isEmpty ? (
-        <InlineEmpty icon={Icon}>{emptyLabel}</InlineEmpty>
+        <InlineEmpty icon={icon}>{emptyLabel}</InlineEmpty>
       ) : (
         children
       )}

@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { LineChart } from 'lucide-react';
 import { StandupData, StandupHistoryBatchItem } from '@/core/types/standup';
 import { formatDuration } from '@/core/utils/formatters';
 import { Card, Avatar, EmptyState } from '@/ui/primitives';
@@ -28,7 +27,7 @@ export function CompareView({ report, history }: Props) {
   if (series.length === 0) {
     return (
       <EmptyState
-        icon={LineChart}
+        icon="LineChart"
         title="Not enough history"
         description="Compare needs at least one saved report to show trends."
       />

@@ -32,6 +32,20 @@ export function ProfilePage() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [touched, setTouched] = useState<{ firstName?: boolean; lastName?: boolean; avatarUrl?: boolean }>({});
+
+  const firstNameError = touched.firstName && !firstName.trim() ? 'First name is required' : undefined;
+  const lastNameError = touched.lastName && !lastName.trim() ? 'Last name is required' : undefined;
+  const avatarUrlError = (() => {
+    if (!touched.avatarUrl || !avatarUrl) return undefined;
+    try {
+      const u = new URL(avatarUrl);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? undefined : 'Avatar URL must use http or https';
+    } catch {
+      return 'Avatar URL is not a valid URL';
+    }
+  })();
+  const formInvalid = !firstName.trim() || !lastName.trim() || !!avatarUrlError;
 
   // Preferences stored in localStorage only. The `user` entity does not currently expose
   // columns for theme/density/date-format/notifications, so these do not sync across
@@ -107,39 +121,67 @@ export function ProfilePage() {
           <div className="flex-1 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                <label htmlFor="profile-first-name" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
                   First Name
                 </label>
-                <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                <Input
+                  id="profile-first-name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, firstName: true }))}
+                  error={firstNameError}
+                  required
+                />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                <label htmlFor="profile-last-name" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
                   Last Name
                 </label>
-                <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                <Input
+                  id="profile-last-name"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, lastName: true }))}
+                  error={lastNameError}
+                  required
+                />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              <label htmlFor="profile-email" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
                 Email
               </label>
-              <Input value={email} disabled className="bg-slate-50 dark:bg-slate-800 opacity-60" />
+              <Input
+                id="profile-email"
+                value={email}
+                disabled
+                helperText="Email is managed by your auth provider and cannot be changed here."
+                className="bg-slate-50 dark:bg-slate-800 opacity-60"
+              />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+              <label htmlFor="profile-avatar-url" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
                 Avatar URL
               </label>
               <Input
+                id="profile-avatar-url"
                 value={avatarUrl}
                 onChange={(e) => setAvatarUrl(e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, avatarUrl: true }))}
                 placeholder="https://..."
+                error={avatarUrlError}
+                helperText={!avatarUrlError ? 'Optional. Paste an https:// link to an image.' : undefined}
               />
             </div>
             <div className="flex justify-end">
               <Button
                 size="sm"
-                onClick={() => updateUser.mutate()}
-                disabled={updateUser.isPending}
+                onClick={() => {
+                  setTouched({ firstName: true, lastName: true, avatarUrl: true });
+                  if (formInvalid) return;
+                  updateUser.mutate();
+                }}
+                disabled={updateUser.isPending || formInvalid}
               >
                 <Icon name="Save" size="sm" />
                 {updateUser.isPending ? 'Saving...' : 'Save Profile'}

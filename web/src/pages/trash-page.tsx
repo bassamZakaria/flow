@@ -3,7 +3,7 @@ import { Icon } from '@/ui/atoms';
 import { usePermanentlyDeleteTask, useRestoreTask, useTrash } from '@/core/hooks/use-tasks';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
-import { Button, Select, PageSpinner } from '@/ui/primitives';
+import { Button, EmptyState, Select, PageSpinner } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 import { formatTaskNumber } from '@/core/utils/formatters';
@@ -80,10 +80,11 @@ export function TrashPage() {
       ) : !effectiveProject ? (
         <p className="text-sm text-slate-400 dark:text-slate-500">Select a project to view deleted tasks.</p>
       ) : rows.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-20 text-slate-400 dark:text-slate-500">
-          <Icon name="Trash2" size={28} />
-          <p className="text-sm">No deleted tasks in this project.</p>
-        </div>
+        <EmptyState
+          icon="Trash2"
+          title="Trash is empty"
+          description="Deleted tasks from this project will show up here for 30 days before they're purged."
+        />
       ) : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {rows.map((t) => (

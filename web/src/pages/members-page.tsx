@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Mail, Users } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { EmptyState, Card, Button, Input, Select, Avatar, Badge, Skeleton } from '@/ui/primitives';
@@ -136,7 +135,7 @@ export function MembersPage() {
 
           {!isLoading && (members ?? []).length === 0 && (
             <EmptyState
-              icon={Users}
+              icon="Users"
               title="No members yet"
               description="Invite teammates to collaborate on this workspace."
               action={
@@ -223,7 +222,7 @@ export function MembersPage() {
             </div>
           ) : pendingList.length === 0 ? (
             <EmptyState
-              icon={Mail}
+              icon="Mail"
               title="No pending invitations"
               description="Invitations you send appear here until accepted."
               action={

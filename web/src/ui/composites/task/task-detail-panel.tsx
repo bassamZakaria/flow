@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Eye, GitPullRequest, Layers } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskOverallStatus, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
 import { WorkflowStepBehavior } from '@/core/types/workflow';
@@ -919,7 +918,7 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
 
   return (
     <DetailSection
-      icon={GitPullRequest}
+      icon="GitPullRequest"
       title="Pull Requests"
       count={prList.length}
       action={
@@ -1015,7 +1014,7 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
 
   return (
     <DetailSection
-      icon={Layers}
+      icon="Layers"
       title="Subtasks"
       count={totalCount}
       action={
@@ -1122,7 +1121,7 @@ function WatchersSection({ taskUuid, users, assignees }: { taskUuid: string; use
   );
 
   return (
-    <DetailSection icon={Eye} title="Watchers" count={watcherList.length}>
+    <DetailSection icon="Eye" title="Watchers" count={watcherList.length}>
       <div className="flex flex-wrap items-center gap-2">
         {watcherList.map((u) => (
           <span

@@ -1,5 +1,4 @@
-import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardList, Clock } from 'lucide-react';
-import { LucideIcon } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { StandupData, StandupMember } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { formatDuration } from '@/core/utils/formatters';
@@ -69,7 +68,7 @@ export function BlockersView({ report }: Props) {
   if (totals === 0) {
     return (
       <EmptyState
-        icon={CheckCircle2}
+        icon="CheckCircle2"
         title="All clear"
         description="No blockers, overdue tasks, or missing data detected."
       />
@@ -78,21 +77,21 @@ export function BlockersView({ report }: Props) {
 
   return (
     <div className="space-y-4">
-      <Group icon={AlertTriangle} title="Overdue" tone="danger" rows={overdue} />
-      <Group icon={CalendarClock} title="Due today" tone="warn" rows={dueToday} />
-      <Group icon={Clock} title="Under-logged" tone="warn" rows={underLogged} />
-      <Group icon={ClipboardList} title="Missing data" tone="muted" rows={missing} />
+      <Group icon="AlertTriangle" title="Overdue" tone="danger" rows={overdue} />
+      <Group icon="CalendarClock" title="Due today" tone="warn" rows={dueToday} />
+      <Group icon="Clock" title="Under-logged" tone="warn" rows={underLogged} />
+      <Group icon="ClipboardList" title="Missing data" tone="muted" rows={missing} />
     </div>
   );
 }
 
 function Group({
-  icon: Icon,
+  icon,
   title,
   tone,
   rows,
 }: {
-  icon: LucideIcon;
+  icon: IconName;
   title: string;
   tone: 'danger' | 'warn' | 'muted';
   rows: Row[];
@@ -114,7 +113,7 @@ function Group({
   return (
     <Card className="overflow-hidden">
       <div className={`flex items-center gap-2 border-b border-slate-200 px-4 py-2 dark:border-slate-700 ${headTone}`}>
-        <Icon size={14} />
+        <Icon name={icon} size={14} />
         <h3 className="text-sm font-semibold">{title}</h3>
         <span className="text-xs font-normal opacity-80">({rows.length})</span>
       </div>

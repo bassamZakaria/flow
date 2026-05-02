@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CopyCheck, Link2 } from 'lucide-react';
-import { Icon } from '@/ui/atoms';
+import { Icon, type IconName } from '@/ui/atoms';
 import { useRelationships, useAddRelationship, useRemoveRelationship, useTasksForProject } from '@/core/hooks/use-tasks';
 import { Badge } from '../../primitives/badge';
 import { Button, Select } from '@/ui/primitives';
@@ -45,7 +44,7 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
 
   return (
     <DetailSection
-      icon={Link2}
+      icon="Link2"
       title="Linked Tasks"
       count={relationships.length}
       action={
@@ -95,7 +94,7 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
       {groups.rel.length > 0 && (
         <RelationshipGroup
           title="Related"
-          icon={Link2}
+          icon="Link2"
           items={groups.rel}
           projectKey={projectKey}
           onRemove={(uuid) => removeRel.mutate(uuid)}
@@ -104,7 +103,7 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
       {groups.dup.length > 0 && (
         <RelationshipGroup
           title="Duplicates"
-          icon={CopyCheck}
+          icon="CopyCheck"
           items={groups.dup}
           projectKey={projectKey}
           onRemove={(uuid) => removeRel.mutate(uuid)}
@@ -116,13 +115,13 @@ export function RelationshipsSection({ taskUuid, projectUuid, projectKey }: Prop
 
 function RelationshipGroup({
   title,
-  icon: Icon,
+  icon,
   items,
   projectKey,
   onRemove,
 }: {
   title: string;
-  icon: typeof Link2;
+  icon: IconName;
   items: TaskRelationship[];
   projectKey: string;
   onRemove: (uuid: string) => void;
@@ -130,13 +129,13 @@ function RelationshipGroup({
   return (
     <div className="mt-1">
       <div className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-        <Icon size={11} /> {title}
+        <Icon name={icon} size={11} /> {title}
         <span className="font-normal text-slate-400 dark:text-slate-500">({items.length})</span>
       </div>
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {items.map((rel) => (
           <div key={rel.uuid} className="group flex items-center gap-3 py-2">
-            <Icon size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
+            <Icon name={icon} size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
             <div className="flex-1 min-w-0">
               <span className="mr-2 font-mono text-xs text-slate-500 dark:text-slate-400">
                 {formatTaskNumber(projectKey, rel.task.taskNumber)}

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Plane } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { Card, Button, Select, Textarea, Skeleton, EmptyState, Dialog } from '@/ui/primitives';
@@ -136,7 +135,7 @@ export function HrRequestsPage() {
 
       {!loading && (!data || data.items.length === 0) && (
         <EmptyState
-          icon={Plane}
+          icon="Plane"
           title={tab === 'approvals' ? 'No pending approvals' : 'No requests yet'}
           description={tab === 'mine' ? "You haven't submitted any time-off requests yet." : undefined}
           action={

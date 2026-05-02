@@ -1,5 +1,4 @@
 import { useRef, useState, DragEvent, ChangeEvent } from 'react';
-import { Paperclip } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { TaskAttachment } from '@/core/types/domain';
 import {
@@ -109,7 +108,7 @@ export function AttachmentsSection({ taskUuid }: Props) {
 
   return (
     <DetailSection
-      icon={Paperclip}
+      icon="Paperclip"
       title="Attachments"
       count={list.length}
       dataCy="attachments-section"
