@@ -66,6 +66,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    // Drop the service-worker API cache so authenticated responses don't
+    // remain on disk after sign-out (shared-device leak).
+    if (typeof caches !== 'undefined') {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.filter((k) => k.startsWith('api')).map((k) => caches.delete(k)));
+      } catch {
+        // ignore — cache API may be unavailable in private browsing
+      }
+    }
     setToken(null);
     setUser(null);
   }, []);

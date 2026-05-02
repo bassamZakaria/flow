@@ -1,5 +1,6 @@
 import { Body, Controller, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { SkipWorkspaceScope } from '@/apps/auth/workspace-scope.guard';
@@ -17,6 +18,7 @@ export class InvitationsPublicController {
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
+  @Throttle({ auth: { limit: 10, ttl: 60_000 } })
   @Post('accept')
   async accept(
     @Body() dto: AcceptInvitationDto,

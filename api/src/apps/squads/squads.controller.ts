@@ -4,6 +4,8 @@ import { SquadsService } from './squads.service';
 import { CreateSquadDto } from './dtos/create-squad.dto';
 import { UpdateSquadDto } from './dtos/update-squad.dto';
 import { AddSquadMemberDto, UpdateSquadMemberRoleDto } from './dtos/squad-member.dto';
+import { MinRole } from '@/apps/auth/workspace-scope.guard';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 @ApiTags('squads')
 @Controller('squads')
@@ -11,6 +13,7 @@ export class SquadsController {
   constructor(private readonly squadsService: SquadsService) {}
 
   @Post()
+  @MinRole(WorkspaceRole.Admin)
   create(@Body() dto: CreateSquadDto) {
     return this.squadsService.create(dto);
   }
@@ -36,12 +39,14 @@ export class SquadsController {
   }
 
   @Patch(':uuid')
+  @MinRole(WorkspaceRole.Admin)
   update(@Param('uuid') uuid: string, @Body() dto: UpdateSquadDto) {
     return this.squadsService.update(uuid, dto);
   }
 
   @Delete(':uuid')
   @HttpCode(204)
+  @MinRole(WorkspaceRole.Admin)
   async remove(@Param('uuid') uuid: string) {
     await this.squadsService.remove(uuid);
     return null;
@@ -55,11 +60,13 @@ export class SquadsController {
   }
 
   @Post(':uuid/members')
+  @MinRole(WorkspaceRole.Admin)
   addMember(@Param('uuid') uuid: string, @Body() dto: AddSquadMemberDto) {
     return this.squadsService.addMember(uuid, dto);
   }
 
   @Patch(':uuid/members/:userUuid')
+  @MinRole(WorkspaceRole.Admin)
   updateMemberRole(
     @Param('uuid') uuid: string,
     @Param('userUuid') userUuid: string,
@@ -70,6 +77,7 @@ export class SquadsController {
 
   @Delete(':uuid/members/:userUuid')
   @HttpCode(204)
+  @MinRole(WorkspaceRole.Admin)
   async removeMember(@Param('uuid') uuid: string, @Param('userUuid') userUuid: string) {
     await this.squadsService.removeMember(uuid, userUuid);
     return null;

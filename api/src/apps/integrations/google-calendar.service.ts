@@ -32,9 +32,10 @@ export class GoogleCalendarService {
 
   buildOAuthClient(): OAuth2Client {
     const env = getEnv();
-    const redirectUri =
-      env.GOOGLE_CALENDAR_REDIRECT_URI ||
-      `${env.APP_URL}/api/v1/auth/google/calendar/callback`;
+    const redirectUri = env.GOOGLE_CALENDAR_REDIRECT_URI;
+    if (!redirectUri) {
+      throw new Error('GOOGLE_CALENDAR_REDIRECT_URI must be configured');
+    }
     return new google.auth.OAuth2(
       env.GOOGLE_CLIENT_ID,
       env.GOOGLE_CLIENT_SECRET,
@@ -88,11 +89,10 @@ export class GoogleCalendarService {
 
   private stateSecret(): string {
     const env = getEnv();
-    const s = env.OAUTH_STATE_SECRET || env.AUTH_JWT_SECRET;
-    if (!s) {
-      throw new Error('OAUTH_STATE_SECRET (or AUTH_JWT_SECRET) is not configured');
+    if (!env.OAUTH_STATE_SECRET) {
+      throw new Error('OAUTH_STATE_SECRET is not configured');
     }
-    return s;
+    return env.OAUTH_STATE_SECRET;
   }
 
   async exchangeCode(code: string): Promise<{
@@ -109,10 +109,18 @@ export class GoogleCalendarService {
 
     let accountEmail: string | undefined;
     if (tokens.id_token) {
-      const payload = JSON.parse(
-        Buffer.from(tokens.id_token.split('.')[1], 'base64').toString('utf8'),
-      ) as { email?: string };
-      accountEmail = payload.email;
+      try {
+        const ticket = await client.verifyIdToken({
+          idToken: tokens.id_token,
+          audience: getEnv().GOOGLE_CLIENT_ID,
+        });
+        const payload = ticket.getPayload();
+        if (payload?.email_verified === true) {
+          accountEmail = payload.email;
+        }
+      } catch (err) {
+        this.logger.warn(`id_token verification failed: ${(err as Error).message}`);
+      }
     }
 
     return {

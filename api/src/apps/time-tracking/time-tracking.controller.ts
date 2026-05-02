@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { TimeTrackingService } from './time-tracking.service';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import {
   CreateManualEntryDto,
   EstimatesVsActualsDto,
@@ -33,14 +34,18 @@ export class TimeTrackingController {
   }
 
   @Patch(':uuid')
-  update(@Param('uuid') uuid: string, @Body() dto: UpdateTimeEntryDto) {
-    return this.timeTrackingService.update(uuid, dto);
+  update(
+    @Param('uuid') uuid: string,
+    @Body() dto: UpdateTimeEntryDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.timeTrackingService.update(uuid, dto, user?.sub);
   }
 
   @Delete(':uuid')
   @HttpCode(204)
-  async remove(@Param('uuid') uuid: string) {
-    await this.timeTrackingService.remove(uuid);
+  async remove(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    await this.timeTrackingService.remove(uuid, user?.sub);
     return null;
   }
 

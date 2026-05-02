@@ -3,7 +3,7 @@ import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { InvitationMode } from '../invitation-status.enum';
 
 export class CreateInvitationsDto {
-  @EmailField({ each: true, arrayMinSize: 1, arrayMaxSize: 100 })
+  @EmailField({ each: true, arrayMinSize: 1, arrayMaxSize: 50 })
   emails!: string[];
 
   @EnumField(() => WorkspaceRole, { optional: true })

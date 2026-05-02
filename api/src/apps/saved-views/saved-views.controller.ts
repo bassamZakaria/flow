@@ -47,8 +47,12 @@ export class SavedViewsController {
   }
 
   @Patch('views/:uuid')
-  update(@Param('uuid') uuid: string, @Body() dto: UpdateSavedViewDto) {
-    return this.savedViewsService.update(uuid, dto);
+  update(
+    @Param('uuid') uuid: string,
+    @Body() dto: UpdateSavedViewDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.savedViewsService.update(uuid, dto, user?.sub, user?.workspaceRole);
   }
 
   @Post('views/:uuid/duplicate')
@@ -65,8 +69,8 @@ export class SavedViewsController {
 
   @Delete('views/:uuid')
   @HttpCode(204)
-  async remove(@Param('uuid') uuid: string) {
-    await this.savedViewsService.remove(uuid);
+  async remove(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    await this.savedViewsService.remove(uuid, user?.sub, user?.workspaceRole);
     return null;
   }
 }

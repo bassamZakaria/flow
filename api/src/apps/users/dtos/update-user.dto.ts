@@ -1,4 +1,19 @@
-import { PartialType } from '@nestjs/swagger';
-import { CreateUserDto } from './create-user.dto';
+import { BooleanField, StringField, UrlField } from '@/common/decorators/field.decorators';
 
-export class UpdateUserDto extends PartialType(CreateUserDto) {}
+/**
+ * Self-update DTO. Email is intentionally NOT updatable — it flows from the
+ * Google identity. isActive is gated to system-admins at the controller layer.
+ */
+export class UpdateUserDto {
+  @StringField({ optional: true, maxLength: 100 })
+  firstName?: string;
+
+  @StringField({ optional: true, maxLength: 100 })
+  lastName?: string;
+
+  @UrlField({ optional: true, maxLength: 500 })
+  avatarUrl?: string;
+
+  @BooleanField({ optional: true })
+  isActive?: boolean;
+}

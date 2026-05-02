@@ -43,6 +43,7 @@ export class ClickUpMapperService {
   async apply(
     manager: EntityManager,
     payload: ClickUpImportPayload,
+    ctx?: { workspaceId: number; workspaceUuid: string },
   ): Promise<ImportResult> {
     const result: ImportResult = {
       counts: {
@@ -61,6 +62,12 @@ export class ClickUpMapperService {
     const workspaceMap = new Map<string, number>();
     const projectMap = new Map<string, number>();
     const taskMap = new Map<string, number>();
+
+    // Pin every external workspace id to the caller's workspace.
+    if (ctx?.workspaceId) {
+      for (const w of payload.workspaces ?? []) workspaceMap.set(w.id, ctx.workspaceId);
+      workspaceMap.set('__default__', ctx.workspaceId);
+    }
 
     for (const u of payload.users ?? []) {
       try {
@@ -228,9 +235,11 @@ export class ClickUpMapperService {
       return existing.id;
     }
 
-    const workspaceId = workspaceMap.get(p.workspaceId);
+    // Always pin to the caller's workspace; ignore the payload's workspaceId
+    // unless it was already mapped to the same target by the service layer.
+    const workspaceId = workspaceMap.get(p.workspaceId) ?? workspaceMap.get('__default__');
     if (!workspaceId) {
-      throw new Error(`Project "${p.name}" references unknown workspace ${p.workspaceId}`);
+      throw new Error(`Project "${p.name}" cannot be imported: no target workspace bound`);
     }
 
     const defaultSpace = await manager.findOne(Space, {

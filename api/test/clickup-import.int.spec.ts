@@ -66,7 +66,7 @@ describe('ClickUp Import (integration)', () => {
   });
 
   it('first import creates all rows', async () => {
-    const result = await imports.importClickUp(makeFile(fixture));
+    const result = await imports.importClickUp(makeFile(fixture), { workspaceId: 0, workspaceUuid: '00000000-0000-0000-0000-000000000000' });
     expect(result.errors).toEqual([]);
     expect(result.counts.users.created).toBe(2);
     expect(result.counts.workspaces.created).toBe(1);
@@ -81,7 +81,7 @@ describe('ClickUp Import (integration)', () => {
   });
 
   it('re-import of the same file is idempotent (0 creates, all updates)', async () => {
-    const result = await imports.importClickUp(makeFile(fixture));
+    const result = await imports.importClickUp(makeFile(fixture), { workspaceId: 0, workspaceUuid: '00000000-0000-0000-0000-000000000000' });
     expect(result.errors).toEqual([]);
     expect(result.counts.users.created).toBe(0);
     expect(result.counts.users.updated).toBe(2);
@@ -102,7 +102,7 @@ describe('ClickUp Import (integration)', () => {
     mutated.tasks[0].title = 'Imported task 1 (renamed)';
     mutated.tasks[0].priority = 'URGENT';
 
-    const result = await imports.importClickUp(makeFile(mutated));
+    const result = await imports.importClickUp(makeFile(mutated), { workspaceId: 0, workspaceUuid: '00000000-0000-0000-0000-000000000000' });
     expect(result.errors).toEqual([]);
     expect(result.counts.tasks.updated).toBe(2);
 

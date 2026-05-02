@@ -50,6 +50,14 @@ export class UsersService {
     return user!;
   }
 
+  /** Exact, case-insensitive email lookup. Returns null when no row matches. */
+  async findByEmail(email: string): Promise<User | null> {
+    return this.userRepo
+      .createQueryBuilder('u')
+      .where('LOWER(u.email) = :email', { email: email.toLowerCase() })
+      .getOne();
+  }
+
   async findByUuids(uuids: string[]): Promise<User[]> {
     if (uuids.length === 0) return [];
     return this.userRepo.createQueryBuilder('u').whereInIds([]).orWhere('u.uuid IN (:...uuids)', { uuids }).getMany();

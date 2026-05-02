@@ -23,7 +23,7 @@ import { marked } from 'marked';
 import TurndownService from 'turndown';
 import { useEffect, useMemo, useRef } from 'react';
 import { User } from '@/core/types/domain';
-import { escapeHtml, sanitizeHtml } from '@/core/utils/sanitize';
+import { escapeHtml, isSafeUrl, sanitizeHtml } from '@/core/utils/sanitize';
 import { useUsers } from '@/core/hooks/use-users';
 import { useUploadAttachment } from '@/core/hooks/use-attachments';
 import { SlashCommand } from './rich-editor/slash-command';
@@ -172,6 +172,8 @@ export function RichTextEditor({
       Link.configure({
         openOnClick: false,
         autolink: true,
+        protocols: ['http', 'https', 'mailto', 'tel'],
+        validate: (href) => isSafeUrl(href),
         HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' },
       }),
       TaskList,
@@ -473,6 +475,7 @@ async function promptLink(editor: Editor, prompt: PromptFn) {
     editor.chain().focus().unsetLink().run();
     return;
   }
+  if (!isSafeUrl(url)) return;
   editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
 }
 

@@ -131,6 +131,13 @@ export class HrService {
     return rec!;
   }
 
+  async assertOwnedBy(uuid: string, userUuid: string): Promise<void> {
+    const rec = await this.findByUuid(uuid);
+    if (rec.requester?.uuid !== userUuid) {
+      ExceptionUtility.forbidden('You may only modify your own vacation request');
+    }
+  }
+
   async list(dto: ListVacationRequestsDto): Promise<{
     items: VacationRequest[];
     meta: { page: number; pageSize: number; total: number };

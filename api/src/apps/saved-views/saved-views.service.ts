@@ -122,8 +122,20 @@ export class SavedViewsService {
     return view!;
   }
 
-  async update(uuid: string, dto: UpdateSavedViewDto): Promise<SavedView> {
+  async assertCanModify(uuid: string, callerUuid?: string, callerWorkspaceRole?: string): Promise<SavedView> {
     const view = await this.findByUuid(uuid);
+    if (view.visibility === 'shared') {
+      if (callerWorkspaceRole === 'OWNER' || callerWorkspaceRole === 'ADMIN') return view;
+    }
+    if (callerUuid && view.ownerId != null) {
+      const caller = await this.usersService.findByUuid(callerUuid);
+      if (caller.id === view.ownerId) return view;
+    }
+    ExceptionUtility.forbidden('You may only modify your own saved views');
+  }
+
+  async update(uuid: string, dto: UpdateSavedViewDto, callerUuid?: string, callerRole?: string): Promise<SavedView> {
+    const view = await this.assertCanModify(uuid, callerUuid, callerRole);
 
     if (dto.viewType && dto.viewType !== view.viewType) {
       const current: ViewConfigDto = JSON.parse(view.config);
@@ -184,8 +196,8 @@ export class SavedViewsService {
     );
   }
 
-  async remove(uuid: string): Promise<void> {
-    const view = await this.findByUuid(uuid);
+  async remove(uuid: string, callerUuid?: string, callerRole?: string): Promise<void> {
+    const view = await this.assertCanModify(uuid, callerUuid, callerRole);
     const { projectId, visibility, ownerId, isDefault } = view;
     await this.viewRepo.remove(view);
 

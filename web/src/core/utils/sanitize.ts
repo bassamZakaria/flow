@@ -42,6 +42,10 @@ export function sanitizeHtml(input: string): string {
   return DOMPurify.sanitize(input, {
     USE_PROFILES: { html: true },
     ADD_ATTR: ['data-type', 'data-id', 'data-label', 'data-checked', 'target'],
+    // Block inline style — prevents `position:fixed; inset:0` overlays and
+    // other CSS-only clickjacking/visual-spoof tricks.
+    FORBID_TAGS: ['style'],
+    FORBID_ATTR: ['style'],
   }) as unknown as string;
 }
 

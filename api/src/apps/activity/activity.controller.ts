@@ -1,8 +1,9 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ActivityService } from './activity.service';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { StringField, UUIDField, NumberField } from '@/common/decorators/field.decorators';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 class ListActivityDto extends PaginationDto {
   @StringField({ optional: true })
@@ -19,12 +20,16 @@ class ListActivityDto extends PaginationDto {
 }
 
 @ApiTags('activity')
-@Controller('activity')
+@Controller('workspaces/:workspaceUuid/activity')
 export class ActivityController {
   constructor(private readonly activityService: ActivityService) {}
 
   @Get()
-  list(@Query() dto: ListActivityDto) {
-    return this.activityService.list(dto);
+  list(
+    @Param('workspaceUuid') _workspaceUuid: string,
+    @Query() dto: ListActivityDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.activityService.list(Object.assign(dto, { workspaceId: user?.workspaceId }));
   }
 }

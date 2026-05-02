@@ -8,6 +8,9 @@ import {
   ListVacationRequestsDto,
   UpdateVacationRequestDto,
 } from './dtos/vacation.dto';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
+import { SystemAdmin } from '@/apps/auth/system-admin.guard';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 @ApiTags('hr')
 @Controller('hr/vacation-requests')
@@ -15,12 +18,18 @@ export class HrController {
   constructor(private readonly hrService: HrService) {}
 
   @Post()
-  create(@Body() dto: CreateVacationRequestDto) {
+  create(@Body() dto: CreateVacationRequestDto, @CurrentUser() me?: AuthenticatedUser) {
+    if (!me?.sub) ExceptionUtility.unauthorized('Authentication required');
+    if (dto.requesterUuid !== me!.sub) {
+      ExceptionUtility.forbidden('You may only create vacation requests for yourself');
+    }
     return this.hrService.create(dto);
   }
 
   @Get()
-  list(@Query() dto: ListVacationRequestsDto) {
+  list(@Query() dto: ListVacationRequestsDto, @CurrentUser() me?: AuthenticatedUser) {
+    if (!me?.sub) ExceptionUtility.unauthorized('Authentication required');
+    if (!dto.requesterUuid) (dto as ListVacationRequestsDto).requesterUuid = me!.sub;
     return this.hrService.list(dto);
   }
 
@@ -35,33 +44,45 @@ export class HrController {
   }
 
   @Get('upcoming')
-  upcoming(@Query('requesterUuid') requesterUuid: string) {
-    return this.hrService.upcomingForUser(requesterUuid);
+  upcoming(@Query('requesterUuid') requesterUuid: string, @CurrentUser() me?: AuthenticatedUser) {
+    if (!me?.sub) ExceptionUtility.unauthorized('Authentication required');
+    return this.hrService.upcomingForUser(requesterUuid || me!.sub);
   }
 
   @Get(':uuid')
-  detail(@Param('uuid') uuid: string) {
+  async detail(@Param('uuid') uuid: string, @CurrentUser() me?: AuthenticatedUser) {
+    if (!me?.sub) ExceptionUtility.unauthorized('Authentication required');
     return this.hrService.findByUuid(uuid);
   }
 
   @Patch(':uuid')
-  update(@Param('uuid') uuid: string, @Body() dto: UpdateVacationRequestDto) {
+  async update(
+    @Param('uuid') uuid: string,
+    @Body() dto: UpdateVacationRequestDto,
+    @CurrentUser() me?: AuthenticatedUser,
+  ) {
+    if (!me?.sub) ExceptionUtility.unauthorized('Authentication required');
+    await this.hrService.assertOwnedBy(uuid, me!.sub);
     return this.hrService.update(uuid, dto);
   }
 
   @Post(':uuid/approve')
+  @SystemAdmin()
   approve(@Param('uuid') uuid: string, @Body() dto: DecideVacationDto) {
     return this.hrService.approve(uuid, dto);
   }
 
   @Post(':uuid/reject')
+  @SystemAdmin()
   reject(@Param('uuid') uuid: string, @Body() dto: DecideVacationDto) {
     return this.hrService.reject(uuid, dto);
   }
 
   @Delete(':uuid')
   @HttpCode(200)
-  cancel(@Param('uuid') uuid: string) {
+  async cancel(@Param('uuid') uuid: string, @CurrentUser() me?: AuthenticatedUser) {
+    if (!me?.sub) ExceptionUtility.unauthorized('Authentication required');
+    await this.hrService.assertOwnedBy(uuid, me!.sub);
     return this.hrService.cancel(uuid);
   }
 }

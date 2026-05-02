@@ -166,8 +166,11 @@ export class Environment {
   @IsOptional()
   WEB_APP_URL: string = 'http://localhost:5173';
 
+  // When NODE_ENV=production AND Google login is configured, AUTH_ALLOWED_DOMAIN
+  // MUST be set — otherwise any Google-authenticated user worldwide can sign in.
+  @ValidateIf((o: Environment) => o.NODE_ENV === NodeEnv.Production && o.GOOGLE_CLIENT_ID.length > 0)
   @IsString()
-  @IsOptional()
+  @MinLength(1, { message: 'AUTH_ALLOWED_DOMAIN must be set in production when GOOGLE_CLIENT_ID is configured' })
   AUTH_ALLOWED_DOMAIN: string = '';
 
   // --- JWT signing secret ---
@@ -175,6 +178,9 @@ export class Environment {
   // allow trivial token forgery.
   @IsString()
   @MinLength(32, { message: 'AUTH_JWT_SECRET must be at least 32 characters' })
+  @Matches(/^(?!flow-dev-jwt-secret-change-me-in-prod$).+$/, {
+    message: 'AUTH_JWT_SECRET must not be the well-known placeholder; rotate it (openssl rand -base64 48).',
+  })
   AUTH_JWT_SECRET: string = '';
 
   // --- OAuth state-token signing secret ---
@@ -183,17 +189,21 @@ export class Environment {
   // Required only when the Calendar OAuth flow is actually wired (i.e. the
   // redirect URI is set). Sign-in via Google Identity Services does not
   // need this secret — Google verifies its own ID token there.
-  @ValidateIf((o: Environment) => o.GOOGLE_CALENDAR_REDIRECT_URI.length > 0)
+  @ValidateIf((o: Environment) => o.GOOGLE_CLIENT_ID.length > 0 || o.GOOGLE_CALENDAR_REDIRECT_URI.length > 0)
   @IsString()
   @MinLength(32, { message: 'OAUTH_STATE_SECRET must be at least 32 characters' })
   OAUTH_STATE_SECRET: string = '';
 
   // --- GitHub webhook ---
   // Mandatory in production: unsigned webhooks let anyone forge PR events.
-  @ValidateIf((o: Environment) => o.NODE_ENV === NodeEnv.Production)
+  @ValidateIf((o: Environment) => o.NODE_ENV === NodeEnv.Production || !o.WEBHOOKS_ALLOW_UNSIGNED)
   @IsString()
-  @MinLength(16, { message: 'GITHUB_WEBHOOK_SECRET must be set in production' })
+  @MinLength(16, { message: 'GITHUB_WEBHOOK_SECRET must be set (or WEBHOOKS_ALLOW_UNSIGNED=true for local dev only)' })
   GITHUB_WEBHOOK_SECRET: string = '';
+
+  /** Dev-only escape hatch: when true AND NODE_ENV !== production, accept unsigned webhooks. NEVER enable in any shared environment. */
+  @IsBoolean()
+  WEBHOOKS_ALLOW_UNSIGNED: boolean = false;
 
   // --- Mail ---
   // Gmail API via Google Workspace service account with domain-wide delegation.
@@ -268,6 +278,8 @@ export function getEnv(): Environment {
     AUTH_JWT_SECRET: process.env.AUTH_JWT_SECRET,
     OAUTH_STATE_SECRET: process.env.OAUTH_STATE_SECRET,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
+    WEBHOOKS_ALLOW_UNSIGNED:
+      process.env.WEBHOOKS_ALLOW_UNSIGNED !== undefined ? toBool(process.env.WEBHOOKS_ALLOW_UNSIGNED) : undefined,
     GOOGLE_SERVICE_ACCOUNT_JSON: process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
     MAIL_FROM: process.env.MAIL_FROM,
   };
@@ -279,6 +291,20 @@ export function getEnv(): Environment {
   const errors = validateSync(env, { skipMissingProperties: false });
   if (errors.length) {
     throw new Error(`Invalid environment: ${errors.map((e) => e.toString()).join('; ')}`);
+  }
+
+  // Cross-field invariants
+  if (env.OAUTH_STATE_SECRET && env.AUTH_JWT_SECRET && env.OAUTH_STATE_SECRET === env.AUTH_JWT_SECRET) {
+    throw new Error('OAUTH_STATE_SECRET must be distinct from AUTH_JWT_SECRET (cross-purpose secret reuse).');
+  }
+  if (env.NODE_ENV === NodeEnv.Production && env.SWAGGER_ENABLED) {
+    throw new Error('SWAGGER_ENABLED must be false in production (it disables CSP).');
+  }
+  if (env.NODE_ENV === NodeEnv.Production && env.WEBHOOKS_ALLOW_UNSIGNED) {
+    throw new Error('WEBHOOKS_ALLOW_UNSIGNED is forbidden in production.');
+  }
+  if (env.NODE_ENV === NodeEnv.Production && env.SEED_ON_STARTUP) {
+    throw new Error('SEED_ON_STARTUP must be false in production.');
   }
 
   cachedEnv = env;

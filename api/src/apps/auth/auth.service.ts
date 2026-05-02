@@ -74,8 +74,18 @@ export class AuthService {
       ExceptionUtility.forbidden('Invalid Google token');
     }
 
+    if (payload.email_verified !== true) {
+      await this.audit.log({
+        action: AuditAction.AuthLoginFailed,
+        actorUserUuid: null,
+        workspaceUuid: null,
+        metadata: { email: payload.email, reason: 'email-not-verified' },
+      });
+      ExceptionUtility.forbidden('Google reports this email is not verified');
+    }
+
     const email = payload.email.toLowerCase();
-    this.assertDomainAllowed(email);
+    this.assertDomainAllowed(email, payload.hd);
 
     const existing = await this.findUserByEmail(email);
     if (!existing) {
@@ -104,7 +114,7 @@ export class AuthService {
     return verifyJwt(token, this.secret());
   }
 
-  private assertDomainAllowed(email: string): void {
+  private assertDomainAllowed(email: string, hostedDomain?: string): void {
     const env = getEnv();
     if (!env.AUTH_ALLOWED_DOMAIN) return;
     const domain = email.split('@')[1]?.toLowerCase();
@@ -112,6 +122,13 @@ export class AuthService {
     if (!domain || !allowed.includes(domain)) {
       ExceptionUtility.forbidden(
         `Email domain @${domain ?? ''} is not allowed. Only ${env.AUTH_ALLOWED_DOMAIN} can sign in.`,
+      );
+    }
+    // Workspace-only enforcement: also require Google's `hd` claim. Personal
+    // Gmail accounts (no `hd`) are rejected even if the @domain part matches.
+    if (!hostedDomain || !allowed.includes(hostedDomain.toLowerCase())) {
+      ExceptionUtility.forbidden(
+        'Sign-in requires a Google Workspace account on an allowed domain.',
       );
     }
   }
@@ -146,14 +163,7 @@ export class AuthService {
   }
 
   private async findUserByEmail(email: string) {
-    const list = await this.usersService.findAll({
-      q: email,
-      page: 1,
-      pageSize: 10,
-      skip: 0,
-      take: 10,
-    } as Parameters<UsersService['findAll']>[0]);
-    return list.items.find((u) => u.email.toLowerCase() === email);
+    return this.usersService.findByEmail(email.toLowerCase());
   }
 
   private async createGoogleUser(payload: {

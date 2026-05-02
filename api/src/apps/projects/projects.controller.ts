@@ -7,6 +7,8 @@ import { UpdateProjectDto } from './dtos/update-project.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { StringField } from '@/common/decorators/field.decorators';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
+import { MinRole } from '@/apps/auth/workspace-scope.guard';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 class CreateListDto {
   @StringField({ maxLength: 120 })
@@ -39,6 +41,7 @@ export class ProjectsController {
   ) {}
 
   @Post('projects')
+  @MinRole(WorkspaceRole.Admin)
   create(@Body() dto: CreateProjectDto) {
     return this.projectsService.create(dto);
   }
@@ -62,12 +65,14 @@ export class ProjectsController {
   }
 
   @Patch('projects/:uuid')
+  @MinRole(WorkspaceRole.Admin)
   update(@Param('uuid') uuid: string, @Body() dto: UpdateProjectDto) {
     return this.projectsService.update(uuid, dto);
   }
 
   @Delete('projects/:uuid')
   @HttpCode(204)
+  @MinRole(WorkspaceRole.Admin)
   async remove(@Param('uuid') uuid: string) {
     await this.projectsService.remove(uuid);
     return null;
@@ -80,17 +85,20 @@ export class ProjectsController {
   }
 
   @Post('projects/:projectUuid/lists')
+  @MinRole(WorkspaceRole.Member)
   createList(@Param('projectUuid') projectUuid: string, @Body() dto: CreateListDto) {
     return this.listsService.create(projectUuid, dto);
   }
 
   @Patch('lists/:uuid')
+  @MinRole(WorkspaceRole.Member)
   updateList(@Param('uuid') uuid: string, @Body() dto: UpdateListDto) {
     return this.listsService.update(uuid, dto);
   }
 
   @Delete('lists/:uuid')
   @HttpCode(204)
+  @MinRole(WorkspaceRole.Admin)
   async removeList(@Param('uuid') uuid: string) {
     await this.listsService.remove(uuid);
     return null;

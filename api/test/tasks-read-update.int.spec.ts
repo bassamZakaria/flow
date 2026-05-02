@@ -161,10 +161,10 @@ describe('Tasks — Read', () => {
   });
 
   it('globalSearch finds by title substring', async () => {
-    const { project } = await seedProject('gs');
+    const { project, ws } = await seedProject('gs');
     await tasks.create({ projectUuid: project.uuid, title: 'Eagles nest flight' });
     await tasks.create({ projectUuid: project.uuid, title: 'Unrelated' });
-    const results = await tasks.globalSearch('Eagles');
+    const results = await tasks.globalSearch('Eagles', ws.id);
     expect(results.tasks.some((r) => r.title?.includes('Eagles'))).toBe(true);
   });
 
@@ -263,19 +263,19 @@ describe('Tasks — Bulk move + permanent delete', () => {
 
 describe('Tasks — Search + Trash/Restore', () => {
   it('globalSearch returns comment-body matches', async () => {
-    const { project } = await seedProject('srchc');
+    const { project, ws } = await seedProject('srchc');
     const task = await tasks.create({ projectUuid: project.uuid, title: 'hello' });
     await tasks.addComment(task.uuid, { content: 'unique-needle-string-abc' });
-    const res = await tasks.globalSearch('unique-needle');
+    const res = await tasks.globalSearch('unique-needle', ws.id);
     expect(res.comments.length).toBeGreaterThanOrEqual(1);
     expect(res.comments[0].taskUuid).toBe(task.uuid);
   });
 
   it('globalSearch resolves PRJ-N task keys', async () => {
-    const { project } = await seedProject('srchk');
+    const { project, ws } = await seedProject('srchk');
     const task = await tasks.create({ projectUuid: project.uuid, title: 'keyed' });
     const q = `${project.key}-${task.taskNumber}`;
-    const res = await tasks.globalSearch(q);
+    const res = await tasks.globalSearch(q, ws.id);
     const uuids = res.tasks.map((t) => t.uuid);
     expect(uuids).toContain(task.uuid);
   });

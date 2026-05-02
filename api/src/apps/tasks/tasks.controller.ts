@@ -61,7 +61,7 @@ const ALLOWED_UPLOAD_MIME = new Set<string>([
   'image/jpeg',
   'image/gif',
   'image/webp',
-  'image/svg+xml',
+  // image/svg+xml intentionally excluded — SVGs can carry inline <script>.
   'text/plain',
   'text/csv',
   'text/markdown',
@@ -71,7 +71,8 @@ const ALLOWED_UPLOAD_MIME = new Set<string>([
 
 const ALLOWED_UPLOAD_EXT = new Set<string>([
   '.pdf', '.zip', '.json', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
-  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg',
+  '.png', '.jpg', '.jpeg', '.gif', '.webp',
+  // .svg intentionally excluded — see ALLOWED_UPLOAD_MIME comment.
   '.txt', '.csv', '.md',
   '.mp4', '.webm',
 ]);
@@ -108,9 +109,10 @@ export class TasksController {
     return this.tasksService.create(dto);
   }
 
-  @Get('search')
-  globalSearch(@Query('q') q: string) {
-    return this.tasksService.globalSearch(q);
+  @Get('workspaces/:workspaceUuid/search')
+  globalSearch(@Query('q') q: string, @CurrentUser() user?: AuthenticatedUser) {
+    if (!user?.workspaceId) return { tasks: [], projects: [], comments: [] };
+    return this.tasksService.globalSearch(q, user.workspaceId);
   }
 
   @Get('projects/:projectUuid/tasks')
@@ -263,11 +265,13 @@ export class TasksController {
 
   // ---------- Attachments ----------
   @Get('tasks/:uuid/attachments')
+  @RequirePermission(PermissionKey.TasksEdit)
   listAttachments(@Param('uuid') uuid: string) {
     return this.tasksService.listAttachments(uuid);
   }
 
   @Post('tasks/:uuid/attachments')
+  @RequirePermission(PermissionKey.TasksEdit)
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -286,22 +290,26 @@ export class TasksController {
   addAttachment(
     @Param('uuid') uuid: string,
     @UploadedFile() file: Express.Multer.File,
-    @Body('uploaderUuid') uploaderUuid?: string,
+    @CurrentUser() user?: AuthenticatedUser,
   ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
+    }
+    if (!user?.sub) {
+      throw new BadRequestException('Authentication required');
     }
     return this.tasksService.addAttachment(uuid, {
       fileName: sanitizeUploadFilename(file.originalname),
       fileUrl: `/uploads/${file.filename}`,
       fileSize: file.size,
       mimeType: file.mimetype,
-      uploaderUuid,
+      uploaderUuid: user.sub,
     });
   }
 
   @Delete('attachments/:uuid')
   @HttpCode(204)
+  @RequirePermission(PermissionKey.TasksEdit)
   async removeAttachment(@Param('uuid') uuid: string) {
     await this.tasksService.removeAttachment(uuid);
     return null;

@@ -65,6 +65,7 @@ type RouteKind =
   | 'saved-view'
   | 'workflow'
   | 'workflow-version'
+  | 'pull-request'
   | null;
 
 /**
@@ -291,11 +292,22 @@ export class WorkspaceScopeGuard implements CanActivate {
       { kind: 'task', uuid: body.taskUuid },
     );
 
+    // Resolve every present input. They must all agree on the same workspace_id;
+    // otherwise the route is being asked to authorize against workspace A while
+    // operating on workspace B's data (confused-deputy).
+    const resolved: number[] = [];
     for (const a of attempts) {
       if (a.uuid) {
         const id = await this.lookup(a.kind!, a.uuid);
-        if (id !== null) return id;
+        if (id !== null) resolved.push(id);
       }
+    }
+    if (resolved.length > 0) {
+      const first = resolved[0];
+      if (resolved.some((id) => id !== first)) {
+        ExceptionUtility.forbidden('Conflicting workspace identifiers in request');
+      }
+      return first;
     }
 
     // Fallback: plain :uuid on controller routes like GET /workspaces/:uuid,
@@ -341,6 +353,7 @@ export class WorkspaceScopeGuard implements CanActivate {
         case 'saved-views': return 'saved-view';
         case 'workflows': return 'workflow';
         case 'workflow-versions': return 'workflow-version';
+        case 'pull-requests': return 'pull-request';
       }
     }
     return null;
@@ -439,6 +452,13 @@ export class WorkspaceScopeGuard implements CanActivate {
         WHERE e.uuid = $1 LIMIT 1
       `,
       'saved-view': 'SELECT workspace_id FROM saved_view WHERE uuid = $1 LIMIT 1',
+      'pull-request': `
+        SELECT p.workspace_id AS workspace_id
+        FROM task_pull_request pr
+          JOIN task t ON t.id = pr.task_id
+          JOIN project p ON p.id = t.project_id
+        WHERE pr.uuid = $1 LIMIT 1
+      `,
       workflow: 'SELECT workspace_id FROM workflow WHERE uuid = $1 LIMIT 1',
       'workflow-version': `
         SELECT w.workspace_id AS workspace_id

@@ -43,11 +43,14 @@ export class PullRequestsController {
   ) {
     const env = getEnv();
     const secret = env.GITHUB_WEBHOOK_SECRET;
-    // Mandatory verification in production. Dev/test can run without a secret.
-    if (env.NODE_ENV === NodeEnv.Production && !secret) {
-      throw new UnauthorizedException('Webhook secret not configured');
-    }
-    if (secret) {
+    // Always require the signature unless the explicit dev escape hatch is on
+    // AND we're not in production. Production env validation also rejects an
+    // empty GITHUB_WEBHOOK_SECRET, but the controller enforces it independently
+    // so a misconfigured staging box can't silently accept unsigned payloads.
+    const allowUnsigned = env.WEBHOOKS_ALLOW_UNSIGNED && env.NODE_ENV !== NodeEnv.Production;
+    if (!secret) {
+      if (!allowUnsigned) throw new UnauthorizedException('Webhook secret not configured');
+    } else {
       if (!signature || !req.rawBody) {
         throw new UnauthorizedException('Missing signature');
       }

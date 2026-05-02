@@ -374,13 +374,14 @@ export class TasksService {
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
-  async globalSearch(q: string): Promise<{
+  async globalSearch(q: string, workspaceId: number): Promise<{
     tasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; projectUuid: string; type: string; overallStatus: string; priority: string }>;
     projects: Array<{ uuid: string; name: string; key: string }>;
     comments: Array<{ uuid: string; excerpt: string; taskUuid: string; taskTitle: string; taskNumber: number; projectKey: string; projectUuid: string; createdAt: string }>;
   }> {
     const empty = { tasks: [], projects: [], comments: [] };
     if (!q || q.trim().length < 2) return empty;
+    if (!workspaceId) return empty;
     const trimmed = q.trim();
     const like = `%${trimmed}%`;
 
@@ -413,6 +414,7 @@ export class TasksService {
         }
       }))
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('t.updatedAt', 'DESC')
       .limit(15);
     const tasks = await tasksQb.getRawMany();
@@ -425,6 +427,7 @@ export class TasksService {
         b.where('p.name LIKE :q', { q: like })
           .orWhere('p.key LIKE :q', { q: like });
       }))
+      .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .limit(5)
       .getRawMany();
 
@@ -445,6 +448,7 @@ export class TasksService {
       .where('c.content LIKE :q', { q: like })
       .andWhere('c.deleted_at IS NULL')
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('c.created_at', 'DESC')
       .limit(10)
       .getRawMany();

@@ -1,10 +1,12 @@
 import 'reflect-metadata';
 import helmet from 'helmet';
+import { json, urlencoded } from 'express';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from '@nestjs/common';
 import { AppModule } from './app.module';
-import { getEnv } from './environments';
+import { getEnv, NodeEnv } from './environments';
 
 function parseAllowedOrigins(raw: string): string[] {
   return raw
@@ -26,17 +28,33 @@ async function bootstrap() {
   const env = getEnv();
   const logger = new Logger('Bootstrap');
 
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: env.NODE_ENV === 'production' ? ['log', 'warn', 'error'] : ['log', 'warn', 'error', 'debug', 'verbose'],
     rawBody: true,
   });
 
   app.setGlobalPrefix(env.API_PREFIX.replace(/^\//, ''));
 
+  // Trust the immediate proxy hop (e.g. Railway, Cloudflare). Without this,
+  // req.ip returns the proxy address and X-Forwarded-For becomes attacker-
+  // controllable for audit logging and rate limiting.
+  app.set('trust proxy', 1);
+
+  // Cap request bodies. Multer governs multipart; this guards JSON/urlencoded.
+  app.use(json({ limit: '1mb' }));
+  app.use(urlencoded({ limit: '1mb', extended: true }));
+
+  // CSP is disabled only outside production (Swagger UI needs inline scripts).
+  // Bootstrap (env validation) forbids SWAGGER_ENABLED in production.
+  const allowSwaggerCspBypass = env.NODE_ENV !== NodeEnv.Production && env.SWAGGER_ENABLED;
   app.use(
     helmet({
-      contentSecurityPolicy: env.SWAGGER_ENABLED ? false : undefined,
+      contentSecurityPolicy: allowSwaggerCspBypass ? false : undefined,
       crossOriginEmbedderPolicy: false,
+      strictTransportSecurity: env.NODE_ENV === NodeEnv.Production
+        ? { maxAge: 15552000, includeSubDomains: true, preload: false }
+        : false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     }),
   );
 

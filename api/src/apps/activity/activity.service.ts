@@ -43,17 +43,24 @@ export class ActivityService {
       entityId?: number;
       actorUuid?: string;
       projectUuid?: string;
+      workspaceId?: number;
     },
   ): Promise<{ items: ActivityLog[]; meta: { page: number; pageSize: number; total: number } }> {
     const qb = this.logRepo.createQueryBuilder('a').leftJoinAndSelect('a.actor', 'actor');
+
+    // Cross-tenant guard — every read must be anchored to a workspace.
+    if (!dto.workspaceId) {
+      return { items: [], meta: { page: dto.page, pageSize: dto.pageSize, total: 0 } };
+    }
+    qb.andWhere('a.workspace_id = :wid', { wid: dto.workspaceId });
 
     if (dto.entityType) qb.andWhere('a.entity_type = :type', { type: dto.entityType });
     if (dto.entityId) qb.andWhere('a.entity_id = :id', { id: dto.entityId });
     if (dto.actorUuid) qb.andWhere('actor.uuid = :auuid', { auuid: dto.actorUuid });
     if (dto.projectUuid) {
       qb.andWhere(
-        'a.project_id = (SELECT id FROM project WHERE uuid = :puuid)',
-        { puuid: dto.projectUuid },
+        'a.project_id = (SELECT id FROM project WHERE uuid = :puuid AND workspace_id = :wid)',
+        { puuid: dto.projectUuid, wid: dto.workspaceId },
       );
     }
 

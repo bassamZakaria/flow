@@ -43,6 +43,16 @@ export function verifyJwt(token: string, secret: string): JwtPayload {
   if (parts.length !== 3) throw new Error('Malformed JWT');
   const [header, body, signature] = parts;
 
+  // Pin algorithm — reject `alg=none`, RS256, etc.
+  let parsedHeader: { alg?: string; typ?: string };
+  try {
+    parsedHeader = JSON.parse(base64UrlDecode(header).toString('utf8'));
+  } catch {
+    throw new Error('Malformed JWT header');
+  }
+  if (parsedHeader.alg !== 'HS256') throw new Error('Unsupported JWT algorithm');
+  if (parsedHeader.typ && parsedHeader.typ !== 'JWT') throw new Error('Unsupported JWT type');
+
   const expected = base64UrlEncode(
     crypto.createHmac('sha256', secret).update(`${header}.${body}`).digest(),
   );
@@ -53,8 +63,31 @@ export function verifyJwt(token: string, secret: string): JwtPayload {
     throw new Error('Invalid signature');
   }
 
-  const payload = JSON.parse(base64UrlDecode(body).toString('utf8')) as JwtPayload;
-  if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) {
+  let payload: JwtPayload;
+  try {
+    payload = JSON.parse(base64UrlDecode(body).toString('utf8')) as JwtPayload;
+  } catch {
+    throw new Error('Malformed JWT body');
+  }
+
+  // Defence-in-depth payload shape check.
+  if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+    throw new Error('Invalid JWT subject');
+  }
+  if (typeof payload.email !== 'string' || payload.email.length === 0) {
+    throw new Error('Invalid JWT email');
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const skew = 60;
+  if (typeof payload.iat === 'number' && payload.iat - skew > nowSec) {
+    throw new Error('Token issued in the future');
+  }
+  const nbf = (payload as unknown as { nbf?: number }).nbf;
+  if (typeof nbf === 'number' && nbf - skew > nowSec) {
+    throw new Error('Token not yet valid');
+  }
+  if (typeof payload.exp !== 'number' || payload.exp < nowSec) {
     throw new Error('Token expired');
   }
   return payload;

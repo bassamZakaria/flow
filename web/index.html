@@ -12,6 +12,10 @@
     <link rel="apple-touch-icon" href="/icons/icon.svg" />
     <meta name="description" content="Flow — internal project management tool" />
     <meta name="robots" content="noindex,nofollow" />
+    <!-- Defense-in-depth CSP. Backend may also send a CSP header; the meta tag
+         is enforced on browsers that don't honor a server-side header. -->
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <title>Flow</title>
   </head>
   <body class="bg-slate-50 dark:bg-slate-950 dark:text-slate-100">

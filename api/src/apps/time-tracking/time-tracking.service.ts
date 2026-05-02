@@ -104,12 +104,13 @@ export class TimeTrackingService {
     return this.entryRepo.save(entry);
   }
 
-  async update(uuid: string, dto: UpdateTimeEntryDto): Promise<TimeEntry> {
-    // PR5: startTime/endTime/duration must be saved as one atomic unit so a failure
-    // mid-write can never leave the row with inconsistent start/end/duration.
+  async update(uuid: string, dto: UpdateTimeEntryDto, callerUserUuid?: string): Promise<TimeEntry> {
     return this.dataSource.transaction(async (manager) => {
-      const entry = await manager.findOne(TimeEntry, { where: { uuid } });
+      const entry = await manager.findOne(TimeEntry, { where: { uuid }, relations: { user: true } });
       if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
+      if (callerUserUuid && entry!.user?.uuid !== callerUserUuid) {
+        ExceptionUtility.forbidden('You may only modify your own time entries');
+      }
       if (dto.description !== undefined) entry!.description = dto.description;
       if (dto.startTime) entry!.startTime = new Date(dto.startTime);
       if (dto.endTime) entry!.endTime = new Date(dto.endTime);
@@ -123,9 +124,12 @@ export class TimeTrackingService {
     });
   }
 
-  async remove(uuid: string): Promise<void> {
-    const entry = await this.entryRepo.findOne({ where: { uuid } });
+  async remove(uuid: string, callerUserUuid?: string): Promise<void> {
+    const entry = await this.entryRepo.findOne({ where: { uuid }, relations: { user: true } });
     if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
+    if (callerUserUuid && entry!.user?.uuid !== callerUserUuid) {
+      ExceptionUtility.forbidden('You may only delete your own time entries');
+    }
     await this.entryRepo.remove(entry!);
   }
 

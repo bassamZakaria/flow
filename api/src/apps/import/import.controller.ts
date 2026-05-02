@@ -1,10 +1,13 @@
-import { BadRequestException, Controller, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Controller, Param, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import * as path from 'path';
 import { ImportService } from './import.service';
 import { getEnv } from '@/environments';
+import { MinRole } from '@/apps/auth/workspace-scope.guard';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 const env = getEnv();
 
@@ -31,11 +34,12 @@ function importFileFilter(
 }
 
 @ApiTags('import')
-@Controller('import')
+@Controller('workspaces/:workspaceUuid/import')
 export class ImportController {
   constructor(private readonly importService: ImportService) {}
 
   @Post('clickup')
+  @MinRole(WorkspaceRole.Owner)
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -44,10 +48,20 @@ export class ImportController {
       fileFilter: importFileFilter,
     }),
   )
-  upload(@UploadedFile() file: Express.Multer.File) {
+  upload(
+    @Param('workspaceUuid') workspaceUuid: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
     if (!file) {
       throw new BadRequestException('No file uploaded');
     }
-    return this.importService.importClickUp(file);
+    if (!user?.workspaceId) {
+      throw new BadRequestException('Workspace context missing');
+    }
+    return this.importService.importClickUp(file, {
+      workspaceId: user.workspaceId,
+      workspaceUuid,
+    });
   }
 }
