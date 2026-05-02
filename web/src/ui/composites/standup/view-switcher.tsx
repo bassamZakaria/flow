@@ -1,13 +1,13 @@
 import clsx from 'clsx';
-import { LucideIcon, Users, User, AlertTriangle, Activity, LineChart } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { StandupViewMode } from '@/core/types/standup';
 
-const VIEWS: Array<{ id: StandupViewMode; label: string; icon: LucideIcon }> = [
-  { id: 'team', label: 'Team', icon: Users },
-  { id: 'focus', label: 'Focus', icon: User },
-  { id: 'blockers', label: 'Blockers', icon: AlertTriangle },
-  { id: 'timeline', label: 'Timeline', icon: Activity },
-  { id: 'compare', label: 'Compare', icon: LineChart },
+const VIEWS: Array<{ id: StandupViewMode; label: string; icon: IconName }> = [
+  { id: 'team', label: 'Team', icon: 'Users' },
+  { id: 'focus', label: 'Focus', icon: 'User' },
+  { id: 'blockers', label: 'Blockers', icon: 'AlertTriangle' },
+  { id: 'timeline', label: 'Timeline', icon: 'Activity' },
+  { id: 'compare', label: 'Compare', icon: 'LineChart' },
 ];
 
 interface Props {
@@ -23,7 +23,6 @@ export function StandupViewSwitcher({ value, onChange }: Props) {
       className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-slate-200 bg-white p-0.5 shadow-sm dark:border-slate-700 dark:bg-slate-800"
     >
       {VIEWS.map((v) => {
-        const Icon = v.icon;
         const active = value === v.id;
         return (
           <button
@@ -40,7 +39,7 @@ export function StandupViewSwitcher({ value, onChange }: Props) {
                 : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700',
             )}
           >
-            <Icon size={13} className="shrink-0" />
+            <Icon name={v.icon} size={13} className="shrink-0" />
             <span>{v.label}</span>
           </button>
         );

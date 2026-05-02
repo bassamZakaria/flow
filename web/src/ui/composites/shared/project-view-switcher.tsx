@@ -1,17 +1,17 @@
 import { Link, useLocation } from 'react-router-dom';
-import { BarChart3, Calendar, LayoutGrid, List as ListIcon, Network } from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 
 interface Props {
   projectUuid: string;
 }
 
-const VIEWS = [
-  { key: 'board', label: 'Board', icon: LayoutGrid, path: 'board' },
-  { key: 'list', label: 'List', icon: ListIcon, path: 'list' },
-  { key: 'calendar', label: 'Calendar', icon: Calendar, path: 'calendar' },
-  { key: 'gantt', label: 'Gantt', icon: BarChart3, path: 'gantt' },
-  { key: 'mindmap', label: 'Mind Map', icon: Network, path: 'mindmap' },
-] as const;
+const VIEWS: Array<{ key: string; label: string; icon: IconName; path: string }> = [
+  { key: 'board', label: 'Board', icon: 'LayoutGrid', path: 'board' },
+  { key: 'list', label: 'List', icon: 'List', path: 'list' },
+  { key: 'calendar', label: 'Calendar', icon: 'Calendar', path: 'calendar' },
+  { key: 'gantt', label: 'Gantt', icon: 'BarChart3', path: 'gantt' },
+  { key: 'mindmap', label: 'Mind Map', icon: 'Network', path: 'mindmap' },
+];
 
 /**
  * Segmented toggle for switching between board / list / calendar / gantt
@@ -29,7 +29,7 @@ export function ProjectViewSwitcher({ projectUuid }: Props) {
       aria-label="Project view"
       data-cy="project-view-switcher"
     >
-      {VIEWS.map(({ key, label, icon: Icon, path }) => {
+      {VIEWS.map(({ key, label, icon, path }) => {
         const isActive = active === key;
         return (
           <Link
@@ -46,7 +46,7 @@ export function ProjectViewSwitcher({ projectUuid }: Props) {
                 : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200'
             }`}
           >
-            <Icon size={13} aria-hidden="true" />
+            <Icon name={icon} size={13} />
             <span className="hidden sm:inline">{label}</span>
           </Link>
         );

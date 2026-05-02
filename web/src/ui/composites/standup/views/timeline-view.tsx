@@ -2,7 +2,6 @@ import { StandupData } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { formatDuration } from '@/core/utils/formatters';
 import { Avatar, EmptyState, Card } from '@/ui/primitives';
-import { Activity } from 'lucide-react';
 
 interface Props {
   report: StandupData;
@@ -36,7 +35,7 @@ export function TimelineView({ report }: Props) {
   const members = sortMembersAlpha(report.members);
 
   if (members.length === 0) {
-    return <EmptyState icon={Activity} title="No activity to plot" />;
+    return <EmptyState icon="Activity" title="No activity to plot" />;
   }
 
   const hours = Array.from({ length: 11 }, (_, i) => 9 + i);

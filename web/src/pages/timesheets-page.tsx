@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Calendar, Clock, FileText } from 'lucide-react';
-import { Icon } from '@/ui/atoms';
+import { Icon, type IconName } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { apiClient } from '@/core/api/client';
 import {
@@ -191,11 +190,11 @@ export function TimesheetsPage() {
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
         {([
-          { key: 'timesheet' as const, icon: Calendar, label: 'Timesheet' },
-          { key: 'entries' as const, icon: Clock, label: 'Time Entries' },
-          { key: 'estimates' as const, icon: BarChart3, label: 'Estimates vs Actuals' },
-          { key: 'reports' as const, icon: FileText, label: 'Reports' },
-        ]).map(({ key, icon: TabIcon, label }) => (
+          { key: 'timesheet' as const, icon: 'Calendar' as IconName, label: 'Timesheet' },
+          { key: 'entries' as const, icon: 'Clock' as IconName, label: 'Time Entries' },
+          { key: 'estimates' as const, icon: 'BarChart3' as IconName, label: 'Estimates vs Actuals' },
+          { key: 'reports' as const, icon: 'FileText' as IconName, label: 'Reports' },
+        ]).map(({ key, icon, label }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
@@ -206,7 +205,7 @@ export function TimesheetsPage() {
                 : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300'
             }`}
           >
-            <TabIcon size={14} /> <span>{label}</span>
+            <Icon name={icon} size="sm" /> <span>{label}</span>
           </button>
         ))}
       </div>

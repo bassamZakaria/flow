@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { User as UserIcon } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { StandupData } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
@@ -33,7 +32,7 @@ export function FocusView({ report }: Props) {
   const selected = members.find((m) => m.user.uuid === selectedUuid) ?? null;
 
   if (members.length === 0) {
-    return <EmptyState icon={UserIcon} title="No members to focus on" />;
+    return <EmptyState icon="User" title="No members to focus on" />;
   }
 
   return (
@@ -78,7 +77,7 @@ export function FocusView({ report }: Props) {
         {selected ? (
           <StandupMemberCard member={selected} dayName={report.dayName} expanded />
         ) : (
-          <EmptyState icon={UserIcon} title="Pick someone" description="Select a person on the left to see their full standup." />
+          <EmptyState icon="User" title="Pick someone" description="Select a person on the left to see their full standup." />
         )}
       </div>
     </div>

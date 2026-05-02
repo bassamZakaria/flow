@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarClock, CalendarDays, Clock, Download, Globe, Inbox, Layers, LayoutDashboard, Plane, ScrollText, Search, Shield, Star, Trash2, Users, Users2, Workflow } from 'lucide-react';
-import { Icon } from '@/ui/atoms';
+import { Icon, type IconName } from '@/ui/atoms';
 import clsx from 'clsx';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
@@ -27,7 +26,7 @@ type BooleanFlagKey = Exclude<
 interface NavItem {
   to: string;
   label: string;
-  icon: typeof LayoutDashboard;
+  icon: IconName;
   flag?: BooleanFlagKey;
   requiresSettingsView?: boolean;
   requiresWorkflowsView?: boolean;
@@ -35,7 +34,7 @@ interface NavItem {
 
 interface NavGroup {
   label: string;
-  iconName: string;
+  iconName: IconName;
   items: NavItem[];
 }
 
@@ -44,53 +43,53 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Workspace',
     iconName: 'LayoutDashboard',
     items: [
-      { to: '/dashboard',  label: 'Dashboard',     icon: LayoutDashboard },
-      { to: '/standup',    label: 'Daily Standup', icon: CalendarClock, flag: 'standupEnabled' },
-      { to: '/timesheets', label: 'Timesheets',    icon: Clock, flag: 'timesheetsEnabled' },
-      { to: '/workflows',  label: 'Workflows',     icon: Workflow, requiresWorkflowsView: true },
-      { to: '/inbox',      label: 'Inbox',         icon: Inbox },
+      { to: '/dashboard',  label: 'Dashboard',     icon: 'LayoutDashboard' },
+      { to: '/standup',    label: 'Daily Standup', icon: 'CalendarClock', flag: 'standupEnabled' },
+      { to: '/timesheets', label: 'Timesheets',    icon: 'Clock', flag: 'timesheetsEnabled' },
+      { to: '/workflows',  label: 'Workflows',     icon: 'Workflow', requiresWorkflowsView: true },
+      { to: '/inbox',      label: 'Inbox',         icon: 'Inbox' },
     ],
   },
   {
     label: 'Browse',
     iconName: 'Search',
     items: [
-      { to: '/search',     label: 'Search',     icon: Search },
-      { to: '/everything', label: 'Everything', icon: Globe },
-      { to: '/spaces',     label: 'Spaces',     icon: Layers },
+      { to: '/search',     label: 'Search',     icon: 'Search' },
+      { to: '/everything', label: 'Everything', icon: 'Globe' },
+      { to: '/spaces',     label: 'Spaces',     icon: 'Layers' },
     ],
   },
   {
     label: 'Team',
     iconName: 'Users',
     items: [
-      { to: '/members',  label: 'Members',  icon: Users },
-      { to: '/squads',   label: 'Squads',   icon: Users2, flag: 'squadsEnabled' },
-      { to: '/workload', label: 'Workload', icon: Users, flag: 'workloadEnabled' },
+      { to: '/members',  label: 'Members',  icon: 'Users' },
+      { to: '/squads',   label: 'Squads',   icon: 'Users2', flag: 'squadsEnabled' },
+      { to: '/workload', label: 'Workload', icon: 'Users', flag: 'workloadEnabled' },
     ],
   },
   {
     label: 'HR',
     iconName: 'Plane',
     items: [
-      { to: '/hr/requests', label: 'My Time Off',   icon: Plane, flag: 'hrEnabled' },
-      { to: '/hr/calendar', label: 'Team Calendar', icon: CalendarDays, flag: 'hrEnabled' },
+      { to: '/hr/requests', label: 'My Time Off',   icon: 'Plane', flag: 'hrEnabled' },
+      { to: '/hr/calendar', label: 'Team Calendar', icon: 'CalendarDays', flag: 'hrEnabled' },
     ],
   },
   {
     label: 'Admin',
     iconName: 'Shield',
     items: [
-      { to: '/workspace/settings/permissions', label: 'Permissions', icon: Shield, requiresSettingsView: true },
-      { to: '/workspace/settings/audit-log',   label: 'Audit log',   icon: ScrollText, requiresSettingsView: true },
+      { to: '/workspace/settings/permissions', label: 'Permissions', icon: 'Shield', requiresSettingsView: true },
+      { to: '/workspace/settings/audit-log',   label: 'Audit log',   icon: 'ScrollText', requiresSettingsView: true },
     ],
   },
   {
     label: 'Utilities',
     iconName: 'Download',
     items: [
-      { to: '/import', label: 'Import ClickUp', icon: Download, flag: 'importEnabled' },
-      { to: '/trash',  label: 'Trash',          icon: Trash2 },
+      { to: '/import', label: 'Import ClickUp', icon: 'Download', flag: 'importEnabled' },
+      { to: '/trash',  label: 'Trash',          icon: 'Trash2' },
     ],
   },
 ];
@@ -180,7 +179,7 @@ export function Sidebar() {
                 {group.label}
               </h3>
               <ul className="space-y-0.5" role="list" aria-labelledby={headingId}>
-                {group.items.map(({ to, label, icon: NavIcon }) => {
+                {group.items.map(({ to, label, icon }) => {
                   const active = location.pathname.startsWith(to);
                   return (
                     <li key={to}>
@@ -190,7 +189,7 @@ export function Sidebar() {
                         aria-current={active ? 'page' : undefined}
                         className={clsx(NAV_LINK_BASE, active ? NAV_LINK_ACTIVE : NAV_LINK_IDLE)}
                       >
-                        <NavIcon size={15} aria-hidden="true" className="shrink-0" />
+                        <Icon name={icon} size={15} className="shrink-0" />
                         <span className="truncate">{label}</span>
                       </Link>
                     </li>

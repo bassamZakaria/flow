@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FolderOpen } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { useWorkspaces, useCreateWorkspace, useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { useAuth } from '@/core/hooks/use-auth';
@@ -77,7 +76,7 @@ export function SpacesPage() {
       {/* No workspace */}
       {!primaryWorkspace && (
         <EmptyState
-          icon={FolderOpen}
+          icon="FolderOpen"
           title="No workspace yet"
           description="Create your first workspace — this is where projects and teams live."
           action={
@@ -108,7 +107,7 @@ export function SpacesPage() {
       {/* Flat project list fallback when no hierarchy data */}
       {primaryWorkspace && !hasHierarchy && flatProjects.length === 0 && (
         <EmptyState
-          icon={FolderOpen}
+          icon="FolderOpen"
           title="No projects yet"
           description="Create your first space and project to start tracking tasks."
           action={

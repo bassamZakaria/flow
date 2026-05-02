@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { CheckCircle2, Flag, Layers, Tag } from 'lucide-react';
-import { Icon } from '@/ui/atoms';
+import { Icon, type IconName } from '@/ui/atoms';
 import { Input, Avatar } from '@/ui/primitives';
 import { useUsers } from '@/core/hooks/use-users';
 import { useAuth } from '@/core/hooks/use-auth';
@@ -42,14 +41,14 @@ const PHASE_OPTIONS = [
 
 type FieldMeta = {
   label: string;
-  icon: typeof Flag;
+  icon: IconName;
   options: { value: string; label: string }[];
 };
 const FIELD_OPTIONS: Record<FilterFieldKey, FieldMeta> = {
-  status: { label: 'Status', icon: CheckCircle2, options: STATUS_OPTIONS },
-  priority: { label: 'Priority', icon: Flag, options: PRIORITY_OPTIONS },
-  type: { label: 'Type', icon: Tag, options: TYPE_OPTIONS },
-  phase: { label: 'Phase', icon: Layers, options: PHASE_OPTIONS },
+  status: { label: 'Status', icon: 'CheckCircle2', options: STATUS_OPTIONS },
+  priority: { label: 'Priority', icon: 'Flag', options: PRIORITY_OPTIONS },
+  type: { label: 'Type', icon: 'Tag', options: TYPE_OPTIONS },
+  phase: { label: 'Phase', icon: 'Layers', options: PHASE_OPTIONS },
 };
 
 const SORT_FIELDS = [
@@ -492,23 +491,20 @@ function AddFilterControl({
                     All fields are already filtered.
                   </li>
                 )}
-                {availableFields.map((k) => {
-                  const Icon = FIELD_OPTIONS[k].icon;
-                  return (
-                    <li key={k}>
-                      <button
-                        type="button"
-                        onClick={() => setField(k)}
-                        className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
-                      >
-                        <Icon size={12} className="text-slate-400 dark:text-slate-500" />
-                        <span className="text-slate-900 dark:text-white">
-                          {FIELD_OPTIONS[k].label}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
+                {availableFields.map((k) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      onClick={() => setField(k)}
+                      className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                    >
+                      <Icon name={FIELD_OPTIONS[k].icon} size={12} className="text-slate-400 dark:text-slate-500" />
+                      <span className="text-slate-900 dark:text-white">
+                        {FIELD_OPTIONS[k].label}
+                      </span>
+                    </button>
+                  </li>
+                ))}
               </ul>
             </>
           ) : (

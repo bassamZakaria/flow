@@ -8,7 +8,7 @@ import {
   useUnreadCount,
 } from '@/core/hooks/use-notifications';
 import type { Notification, NotificationType } from '@/core/api/endpoints/notifications.api';
-import { Avatar, Button, PageSpinner } from '@/ui/primitives';
+import { Avatar, Button, EmptyState, PageSpinner } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 const TABS: Array<{ id: 'all' | 'mentions' | 'assigned' | 'watching' | 'reminders'; label: string; type?: NotificationType }> = [
@@ -168,10 +168,11 @@ export function InboxPage() {
       {isLoading ? (
         <PageSpinner label="Loading inbox…" />
       ) : rows.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-20 text-slate-400 dark:text-slate-500">
-          <Icon name="Bell" size={28} />
-          <p className="text-sm">You're all caught up.</p>
-        </div>
+        <EmptyState
+          icon="Bell"
+          title="You're all caught up"
+          description="No new notifications. Mentions, assignments, and replies will show up here."
+        />
       ) : (
         <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
           {rows.map((entry) => {

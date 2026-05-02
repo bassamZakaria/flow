@@ -1,4 +1,3 @@
-import { Calendar } from 'lucide-react';
 import { Skeleton, EmptyState } from '@/ui/primitives';
 import type { DemoSessionSummary } from '@/core/types/domain';
 
@@ -22,7 +21,7 @@ export function DemoSessionHistoryList({ isLoading, items, onSelect }: Props) {
   if (items.length === 0) {
     return (
       <EmptyState
-        icon={Calendar}
+        icon="Calendar"
         title="No demos yet"
         description="When you conclude a demo, it'll show up here."
       />

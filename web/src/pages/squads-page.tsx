@@ -1,5 +1,4 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { Users2 } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { SquadTreeView } from '@/ui/composites/squads/squad-tree-view';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
@@ -863,7 +862,7 @@ export function SquadsPage() {
       {/* Empty state */}
       {!isLoading && squads.length === 0 && (
         <EmptyState
-          icon={Users2}
+          icon="Users2"
           title="No squads yet"
           description="Create your first squad to organize your team. You can add members, set leads, and easily move people between squads."
           action={

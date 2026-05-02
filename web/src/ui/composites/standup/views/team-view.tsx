@@ -1,4 +1,3 @@
-import { Users } from 'lucide-react';
 import { StandupData } from '@/core/types/standup';
 import { sortMembersAlpha } from '@/core/utils/standup';
 import { EmptyState } from '@/ui/primitives';
@@ -14,7 +13,7 @@ export function TeamView({ report }: Props) {
   if (members.length === 0) {
     return (
       <EmptyState
-        icon={Users}
+        icon="Users"
         title="No team members"
         description="Add members to this workspace to see their standup."
       />

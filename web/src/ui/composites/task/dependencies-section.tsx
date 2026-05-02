@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { GitBranch } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { useDependencies, useAddDependency, useRemoveDependency, useTasksForProject } from '@/core/hooks/use-tasks';
 import { Task, TaskDependency } from '@/core/types/domain';
@@ -91,7 +90,7 @@ export function DependenciesSection({ taskUuid, projectUuid, projectKey }: Props
 
   return (
     <DetailSection
-      icon={GitBranch}
+      icon="GitBranch"
       title="Dependencies"
       count={totalCount}
       action={

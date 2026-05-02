@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { CheckSquare } from 'lucide-react';
 import { Icon } from '@/ui/atoms';
 import { TaskChecklist } from '@/core/types/domain';
 import {
@@ -34,7 +33,7 @@ export function ChecklistSection({ taskUuid }: Props) {
 
   return (
     <DetailSection
-      icon={CheckSquare}
+      icon="CheckSquare"
       title="Checklists"
       count={checklists.length}
       action={

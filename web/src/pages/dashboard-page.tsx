@@ -1,13 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import {
-  CheckCircle2,
-  Circle,
-  Flame,
-  LucideIcon,
-  PlayCircle,
-} from 'lucide-react';
+import { Icon, type IconName } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
@@ -155,10 +149,10 @@ function ProjectSummaryCard({ project, allTasks }: { project: Project; allTasks:
 
       {/* Mini stat row */}
       <div className="grid grid-cols-4 gap-2">
-        <MiniStat icon={Circle} label="Todo" value={metrics.todo} tone="text-slate-500" />
-        <MiniStat icon={PlayCircle} label="Active" value={metrics.active} tone="text-blue-500" />
-        <MiniStat icon={CheckCircle2} label="Done" value={metrics.done} tone="text-green-500" />
-        <MiniStat icon={Flame} label="Urgent" value={metrics.urgent} tone="text-red-500" />
+        <MiniStat icon="Circle" label="Todo" value={metrics.todo} tone="text-slate-500 dark:text-slate-400" />
+        <MiniStat icon="PlayCircle" label="Active" value={metrics.active} tone="text-blue-500 dark:text-blue-400" />
+        <MiniStat icon="CheckCircle2" label="Done" value={metrics.done} tone="text-green-500 dark:text-green-400" />
+        <MiniStat icon="Flame" label="Urgent" value={metrics.urgent} tone="text-red-500 dark:text-red-400" />
       </div>
 
       {/* Progress bar */}
@@ -192,10 +186,10 @@ function ProjectSummaryCard({ project, allTasks }: { project: Project; allTasks:
   );
 }
 
-function MiniStat({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: number; tone: string }) {
+function MiniStat({ icon, label, value, tone }: { icon: IconName; label: string; value: number; tone: string }) {
   return (
     <div className="text-center">
-      <Icon size={14} className={`mx-auto ${tone}`} />
+      <Icon name={icon} size="sm" className={`mx-auto ${tone}`} />
       <div className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-white">{value}</div>
       <div className="text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">{label}</div>
     </div>
