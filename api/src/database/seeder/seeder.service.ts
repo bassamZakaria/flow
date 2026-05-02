@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { seedDefaultWorkflow, seedAssignProjects } from '@/apps/workflows/default-workflow.seed';
+import { getEnv } from '@/environments';
 
 type Snapshot = {
   version: number;
@@ -44,18 +45,27 @@ export class SeederService {
 
     const snapshot = JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf8')) as Snapshot;
 
+    const forceReset = getEnv().SEED_FORCE_RESET;
+
     return this.dataSource.transaction(async (manager) => {
       const existing = await manager.count(Workspace);
-      if (existing > 0) {
+      if (existing > 0 && !forceReset) {
         this.logger.log('Database already populated — skipping seed');
         return { created: false };
+      }
+
+      const existingTables = await this.loadExistingTables(manager);
+
+      if (forceReset && existing > 0) {
+        this.logger.warn(
+          'SEED_FORCE_RESET=true — truncating snapshot tables before reseed (existing data will be wiped)',
+        );
+        await this.truncateSnapshotTables(manager, snapshot.order, existingTables);
       }
 
       this.logger.log(
         `Applying snapshot (generated ${snapshot.generatedAt}, ${snapshot.order.length} tables)…`,
       );
-
-      const existingTables = await this.loadExistingTables(manager);
 
       await this.withFkChecksDisabled(manager, async () => {
         for (const table of snapshot.order) {
@@ -104,6 +114,19 @@ export class SeederService {
       const values = columns.map((c) => row[c] ?? null);
       await manager.query(sql, values);
     }
+  }
+
+  private async truncateSnapshotTables(
+    manager: EntityManager,
+    tables: string[],
+    existingTables: Set<string>,
+  ): Promise<void> {
+    const targets = tables.filter((t) => existingTables.has(t));
+    targets.forEach(assertSafeIdentifier);
+    if (targets.length === 0) return;
+    const list = targets.map((t) => `"${t}"`).join(', ');
+    await manager.query(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+    this.logger.log(`  truncated ${targets.length} tables`);
   }
 
   private async withFkChecksDisabled(

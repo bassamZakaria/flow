@@ -90,6 +90,10 @@ export class Environment {
   @IsBoolean()
   SEED_ON_STARTUP: boolean = false;
 
+  /** When true (and SEED_ON_STARTUP=true), truncate all snapshot tables before reapplying. Use to force a re-seed of an already-populated database. Intended as a one-shot toggle: flip on, deploy, flip off. */
+  @IsBoolean()
+  SEED_FORCE_RESET: boolean = false;
+
   @IsString()
   @IsOptional()
   LOG_LEVEL: string = 'info';
@@ -225,6 +229,8 @@ export function getEnv(): Environment {
         : undefined,
     SEED_ON_STARTUP:
       process.env.SEED_ON_STARTUP !== undefined ? toBool(process.env.SEED_ON_STARTUP) : undefined,
+    SEED_FORCE_RESET:
+      process.env.SEED_FORCE_RESET !== undefined ? toBool(process.env.SEED_FORCE_RESET) : undefined,
     LOG_LEVEL: process.env.LOG_LEVEL,
     CORS_ORIGIN: process.env.CORS_ORIGIN,
     UPLOAD_DIR: process.env.UPLOAD_DIR,
