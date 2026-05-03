@@ -430,11 +430,26 @@ export class TaskLifecycleService {
       phase.totalTimeMinutes += s.timeSpentMinutes ?? 0;
     }
 
+    const activeStep = currentSteps.find(s => s.status === LifecycleStepStatus.Active);
+    const activePhasePosition = activeStep?.workflowStep?.workflowPhase?.position ?? null;
+
     for (const phase of phaseMap.values()) {
       const steps = phase.steps;
       const allDone = steps.every(s => s.status === LifecycleStepStatus.Done || s.status === LifecycleStepStatus.Skipped);
       const anyActive = steps.some(s => s.status === LifecycleStepStatus.Active);
-      phase.status = allDone ? 'COMPLETED' : anyActive ? 'ACTIVE' : 'PENDING';
+      const phasePosition = steps[0]?.workflowStep?.workflowPhase?.position ?? 0;
+
+      if (anyActive) {
+        phase.status = 'ACTIVE';
+      } else if (activePhasePosition != null && phasePosition > activePhasePosition) {
+        // After a loop-back, downstream phases keep the Done step statuses
+        // from the previous attempt, but they have not been re-completed in
+        // the current attempt — treat them as pending until the active step
+        // progresses back to them.
+        phase.status = 'PENDING';
+      } else {
+        phase.status = allDone ? 'COMPLETED' : 'PENDING';
+      }
     }
 
     const prevByPhase = new Map<number, Map<number, LifecycleStepResponse[]>>();
@@ -455,7 +470,6 @@ export class TaskLifecycleService {
         .map(([attemptNumber, steps]) => ({ attemptNumber, steps }));
     }
 
-    const activeStep = currentSteps.find(s => s.status === LifecycleStepStatus.Active);
     const currentPhaseEntry = activeStep
       ? phaseMap.get(activeStep.workflowStep?.workflowPhaseId)
       : null;

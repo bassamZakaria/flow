@@ -354,4 +354,90 @@ describe('TaskLifecycleService', () => {
       );
     });
   });
+
+  describe('getGroupedLifecycle', () => {
+    function makeQueryBuilder(rows: TaskLifecycleStep[]) {
+      return {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        getMany: jest.fn().mockResolvedValue(rows),
+      };
+    }
+
+    it('marks phases that lie after the active step as PENDING even when their steps are still Done from a previous attempt (loop-back)', async () => {
+      const manager = makeMockManager();
+
+      const phaseDev = { id: 100, uuid: 'phase-dev', name: 'Development', color: '#000', position: 0 };
+      const phaseDemo = { id: 200, uuid: 'phase-demo', name: 'Demo', color: '#000', position: 1 };
+
+      const stepDev = makeStep({ id: 1, uuid: 'step-dev', position: 0, workflowPhaseId: 100 });
+      const stepDemo = makeStep({ id: 2, uuid: 'step-demo', position: 1, workflowPhaseId: 200 });
+      (stepDev as unknown as { workflowPhase: unknown }).workflowPhase = phaseDev;
+      (stepDemo as unknown as { workflowPhase: unknown }).workflowPhase = phaseDemo;
+
+      // Loop-back state: dev is Active again; demo still holds Done from the previous attempt
+      const rowDev = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: stepDev, status: LifecycleStepStatus.Active, position: 0 });
+      const rowDemo = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: stepDemo, status: LifecycleStepStatus.Done, position: 1 });
+
+      (manager.createQueryBuilder as jest.Mock).mockReturnValue(makeQueryBuilder([rowDev, rowDemo]));
+      (manager.find as jest.Mock).mockResolvedValue([]); // PhaseAttempt query
+
+      const task = makeTask();
+      const result = await service.getGroupedLifecycle(manager, task);
+
+      const dev = result.phases.find(p => p.phaseUuid === 'phase-dev');
+      const demo = result.phases.find(p => p.phaseUuid === 'phase-demo');
+      expect(dev?.status).toBe('ACTIVE');
+      expect(demo?.status).toBe('PENDING');
+    });
+
+    it('still marks earlier phases as COMPLETED when all of their steps are Done/Skipped', async () => {
+      const manager = makeMockManager();
+
+      const phaseDesign = { id: 50, uuid: 'phase-design', name: 'Design', color: '#000', position: 0 };
+      const phaseDev = { id: 100, uuid: 'phase-dev', name: 'Development', color: '#000', position: 1 };
+
+      const stepDesign = makeStep({ id: 1, uuid: 'step-design', position: 0, workflowPhaseId: 50 });
+      const stepDev = makeStep({ id: 2, uuid: 'step-dev', position: 1, workflowPhaseId: 100 });
+      (stepDesign as unknown as { workflowPhase: unknown }).workflowPhase = phaseDesign;
+      (stepDev as unknown as { workflowPhase: unknown }).workflowPhase = phaseDev;
+
+      const rowDesign = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: stepDesign, status: LifecycleStepStatus.Done, position: 0 });
+      const rowDev = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: stepDev, status: LifecycleStepStatus.Active, position: 1 });
+
+      (manager.createQueryBuilder as jest.Mock).mockReturnValue(makeQueryBuilder([rowDesign, rowDev]));
+      (manager.find as jest.Mock).mockResolvedValue([]);
+
+      const task = makeTask();
+      const result = await service.getGroupedLifecycle(manager, task);
+
+      expect(result.phases.find(p => p.phaseUuid === 'phase-design')?.status).toBe('COMPLETED');
+      expect(result.phases.find(p => p.phaseUuid === 'phase-dev')?.status).toBe('ACTIVE');
+    });
+
+    it('marks all phases COMPLETED when no step is active and all steps are Done (terminal task)', async () => {
+      const manager = makeMockManager();
+
+      const phaseDev = { id: 100, uuid: 'phase-dev', name: 'Development', color: '#000', position: 0 };
+      const phaseDemo = { id: 200, uuid: 'phase-demo', name: 'Demo', color: '#000', position: 1 };
+
+      const stepDev = makeStep({ id: 1, uuid: 'step-dev', position: 0, workflowPhaseId: 100 });
+      const stepDemo = makeStep({ id: 2, uuid: 'step-demo', position: 1, workflowPhaseId: 200 });
+      (stepDev as unknown as { workflowPhase: unknown }).workflowPhase = phaseDev;
+      (stepDemo as unknown as { workflowPhase: unknown }).workflowPhase = phaseDemo;
+
+      const rowDev = makeLifecycleRow({ id: 1, workflowStepId: 1, workflowStep: stepDev, status: LifecycleStepStatus.Done, position: 0 });
+      const rowDemo = makeLifecycleRow({ id: 2, workflowStepId: 2, workflowStep: stepDemo, status: LifecycleStepStatus.Done, position: 1 });
+
+      (manager.createQueryBuilder as jest.Mock).mockReturnValue(makeQueryBuilder([rowDev, rowDemo]));
+      (manager.find as jest.Mock).mockResolvedValue([]);
+
+      const task = makeTask();
+      const result = await service.getGroupedLifecycle(manager, task);
+
+      expect(result.phases.find(p => p.phaseUuid === 'phase-dev')?.status).toBe('COMPLETED');
+      expect(result.phases.find(p => p.phaseUuid === 'phase-demo')?.status).toBe('COMPLETED');
+    });
+  });
 });
