@@ -16,6 +16,8 @@ const EverythingPage = lazy(() => import('@/pages/everything-page').then(m => ({
 const SpacesPage = lazy(() => import('@/pages/spaces-page').then(m => ({ default: m.SpacesPage })));
 const BoardPage = lazy(() => import('@/pages/board-page').then(m => ({ default: m.BoardPage })));
 const ListPage = lazy(() => import('@/pages/list-page').then(m => ({ default: m.ListPage })));
+const ListFeedPage = lazy(() => import('@/pages/list-feed-page').then(m => ({ default: m.ListFeedPage })));
+const EverythingFeedPage = lazy(() => import('@/pages/everything-feed-page').then(m => ({ default: m.EverythingFeedPage })));
 const GanttPage = lazy(() => import('@/pages/gantt-page').then(m => ({ default: m.GanttPage })));
 const CalendarPage = lazy(() => import('@/pages/calendar-page').then(m => ({ default: m.CalendarPage })));
 const MindMapPage = lazy(() => import('@/pages/mindmap-page').then(m => ({ default: m.MindMapPage })));
@@ -86,12 +88,16 @@ export function App() {
         <Route path="/trash" element={<ErrorBoundary><TrashPage /></ErrorBoundary>} />
         <Route path="/workspace/:workspaceUuid" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
         <Route path="/workspace/:workspaceUuid/v/:viewUuid" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
+        <Route path="/workspace/:workspaceUuid/feed" element={<ErrorBoundary><EverythingFeedPage /></ErrorBoundary>} />
+        <Route path="/workspace/:workspaceUuid/feed/v/:viewUuid" element={<ErrorBoundary><EverythingFeedPage /></ErrorBoundary>} />
         <Route path="/everything" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
         <Route path="/spaces" element={<ErrorBoundary><SpacesPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid/v/:viewUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/list/:projectUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />
         <Route path="/list/:projectUuid/v/:viewUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />
+        <Route path="/list/:projectUuid/feed" element={<ErrorBoundary><ListFeedPage /></ErrorBoundary>} />
+        <Route path="/list/:projectUuid/feed/v/:viewUuid" element={<ErrorBoundary><ListFeedPage /></ErrorBoundary>} />
         <Route path="/gantt/:projectUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/gantt/:projectUuid/v/:viewUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/calendar/:projectUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />

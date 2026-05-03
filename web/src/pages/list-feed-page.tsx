@@ -1,0 +1,388 @@
+import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Icon } from '@/ui/atoms';
+import { Button, PageSpinner, SkeletonTable } from '@/ui/primitives';
+import { PageHeader } from '@/ui/layouts/page-header';
+
+import { useProject } from '@/core/hooks/use-projects';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useDebounce } from '@/core/hooks/use-debounce';
+import {
+  useActiveView,
+  useCreateView,
+  useUpdateView,
+  useViewsForProject,
+} from '@/core/hooks/use-views';
+import { useMeFilter } from '@/core/hooks/use-me-filter';
+import { useRecents } from '@/core/hooks/use-recents';
+import { useTaskNavigation } from '@/core/hooks/use-task-navigation';
+
+import { PermissionKey } from '@/core/types/permission';
+import type { Task, TaskPriority } from '@/core/types/domain';
+import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
+import { sortTasksBy } from '@/core/utils/task-sort';
+
+import { TaskFeed } from '@/ui/composites/feed';
+import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
+import { FilterBar } from '@/ui/composites/shared/filter-bar';
+import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
+import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
+import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
+import { ManageAccessDialog } from '@/ui/settings/manage-access-dialog';
+import { ProjectMigrationBanner } from '@/ui/composites/workflow/project-migration-banner';
+import { ProjectWorkflowSettingsDialog } from '@/ui/composites/workflow/project-workflow-settings-dialog';
+
+const TaskDetailPanel = lazy(() =>
+  import('@/ui/composites/task/task-detail-panel').then((m) => ({ default: m.TaskDetailPanel })),
+);
+
+export function ListFeedPage() {
+  const { projectUuid, viewUuid } = useParams();
+  const navigate = useNavigate();
+  const { data: project } = useProject(projectUuid);
+
+  const { data: allViews } = useViewsForProject(projectUuid);
+  const { view: activeView, views } = useActiveView(projectUuid, viewUuid);
+  const createView = useCreateView();
+  const updateView = useUpdateView();
+
+  const [localConfig, setLocalConfig] = useState<ViewConfig>(EMPTY_VIEW_CONFIG);
+  useEffect(() => {
+    if (activeView) setLocalConfig(activeView.config);
+  }, [activeView?.uuid, activeView?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (activeView && !viewUuid && projectUuid) {
+      navigate(`/list/${projectUuid}/feed/v/${activeView.uuid}`, { replace: true });
+    }
+  }, [activeView?.uuid, viewUuid, projectUuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isDirty = useMemo(
+    () => !!activeView && JSON.stringify(localConfig) !== JSON.stringify(activeView.config),
+    [localConfig, activeView?.config],
+  );
+
+  const filters = localConfig.filters;
+  const debouncedSearch = useDebounce(filters.q ?? '', 300);
+  const groupBy = localConfig.groupBy || 'overallStatus';
+
+  const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(projectUuid, {
+    page: 1,
+    pageSize: 200,
+    q: debouncedSearch || undefined,
+    status: filters.status || undefined,
+    priority: filters.priority || undefined,
+    type: filters.type || undefined,
+    phase: filters.phase || undefined,
+    sort: localConfig.sort.field || undefined,
+    order: localConfig.sort.order || undefined,
+    topLevelOnly: debouncedSearch ? undefined : true,
+  });
+
+  const rawTasks = tasksData?.items ?? [];
+  const sortedTasks = useMemo(
+    () => sortTasksBy(rawTasks, localConfig.sort.field, localConfig.sort.order),
+    [rawTasks, localConfig.sort.field, localConfig.sort.order],
+  );
+  const tasks = useMeFilter(sortedTasks);
+
+  const updateTask = useUpdateTask();
+  const [pendingByUuid, setPendingByUuid] = useState<Record<string, 'priority' | 'dueDate' | null>>({});
+
+  const handleChangePriority = useCallback(
+    (uuid: string, next: TaskPriority) => {
+      setPendingByUuid((prev) => ({ ...prev, [uuid]: 'priority' }));
+      updateTask.mutate(
+        { uuid, patch: { priority: next } },
+        {
+          onSettled: () => {
+            setPendingByUuid((prev) => {
+              const out = { ...prev };
+              delete out[uuid];
+              return out;
+            });
+          },
+        },
+      );
+    },
+    [updateTask],
+  );
+
+  const handleChangeDueDate = useCallback(
+    (uuid: string, next: string | null) => {
+      setPendingByUuid((prev) => ({ ...prev, [uuid]: 'dueDate' }));
+      updateTask.mutate(
+        { uuid, patch: { dueDate: next } },
+        {
+          onSettled: () => {
+            setPendingByUuid((prev) => {
+              const out = { ...prev };
+              delete out[uuid];
+              return out;
+            });
+          },
+        },
+      );
+    },
+    [updateTask],
+  );
+
+  const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
+  const toggleSelect = useCallback((uuid: string) => {
+    setSelectedUuids((prev) => {
+      const next = new Set(prev);
+      if (next.has(uuid)) next.delete(uuid);
+      else next.add(uuid);
+      return next;
+    });
+  }, []);
+
+  const [selected, setSelected] = useState<Task | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [manageAccessOpen, setManageAccessOpen] = useState(false);
+  const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const { workspace } = useCurrentWorkspace();
+  const { user } = useAuth();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const currentMember = wsMembers?.find((m) => m.user?.uuid === user?.uuid);
+  const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
+  const canEditProjectSettings = can(PermissionKey.SettingsEdit);
+  const taskParam = searchParams.get('task');
+
+  useEffect(() => {
+    if (!taskParam) return;
+    if (selected?.uuid === taskParam) return;
+    const t = tasks.find((x) => x.uuid === taskParam);
+    if (t) setSelected(t);
+  }, [taskParam, tasks, selected?.uuid]);
+
+  function openTask(t: Task) {
+    setSelected(t);
+    if (searchParams.get('task') !== t.uuid) {
+      searchParams.set('task', t.uuid);
+      setSearchParams(searchParams, { replace: true });
+    }
+  }
+
+  function closeTask() {
+    setSelected(null);
+    if (searchParams.has('task')) {
+      searchParams.delete('task');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }
+
+  const setConfigAndClearSelection = useCallback((next: ViewConfig) => {
+    setLocalConfig(next);
+    setSelectedUuids(new Set());
+  }, []);
+
+  const hasActiveFilters = !!(
+    filters.q ||
+    filters.status ||
+    filters.priority ||
+    filters.type ||
+    filters.phase ||
+    filters.assignee ||
+    filters.meMode
+  );
+
+  const { addRecent } = useRecents();
+  const pagePath = `/list/${projectUuid}/feed`;
+
+  useEffect(() => {
+    if (project) addRecent(`${project.name} / Feed`, pagePath);
+  }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!project || !allViews) return <PageSpinner label="Loading list…" />;
+
+  return (
+    <div className="flex h-full flex-col space-y-4">
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Spaces', href: '/spaces' },
+          { label: project.key, href: `/list/${project.uuid}` },
+          { label: 'Feed' },
+        ]}
+        favorite={{ path: pagePath, label: `${project.name} / Feed` }}
+        viewSwitcher={
+          <div className="flex flex-wrap items-center gap-2">
+            {projectUuid && <ProjectViewSwitcher projectUuid={projectUuid} />}
+            {projectUuid && views && (
+              <ViewTabBar
+                projectUuid={projectUuid}
+                views={views}
+                activeUuid={activeView?.uuid}
+                isDirty={isDirty}
+              />
+            )}
+          </div>
+        }
+        tools={
+          <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(`/list/${project.uuid}`)}
+              aria-label="Back to classic list"
+              title="Back to classic list"
+            >
+              <Icon name="ArrowLeft" size="sm" />
+              <span className="hidden sm:inline">Back to classic</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setManageAccessOpen(true)}
+              aria-label="Manage access"
+              title="Manage access"
+            >
+              <Icon name="Settings" size="sm" />
+              <span className="hidden sm:inline">Access</span>
+            </Button>
+            {canEditProjectSettings && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setWorkflowSettingsOpen(true)}
+                aria-label="Project workflow"
+                title="Project workflow"
+              >
+                <Icon name="GitBranch" size="sm" />
+                <span className="hidden sm:inline">Workflow</span>
+              </Button>
+            )}
+          </>
+        }
+        primaryAction={
+          <Button
+            size="sm"
+            data-cy="new-task-button"
+            onClick={() => setShowCreate(true)}
+          >
+            <Icon name="Plus" size="sm" /> New task
+          </Button>
+        }
+      />
+
+      {projectUuid && <ProjectMigrationBanner projectUuid={projectUuid} />}
+      <FilterBar config={localConfig} onChange={setConfigAndClearSelection} />
+      {isDirty && (
+        <ViewChangesBanner
+          onSave={() =>
+            activeView && updateView.mutate({ uuid: activeView.uuid, config: localConfig })
+          }
+          onSaveAsNew={async () => {
+            if (!projectUuid) return;
+            const created = await createView.mutateAsync({
+              projectUuid,
+              name: `${activeView?.name ?? 'View'} copy`,
+              viewType: 'list',
+              config: localConfig,
+              visibility: 'private',
+            });
+            navigate(`/list/${projectUuid}/feed/v/${created.uuid}`);
+          }}
+          onReset={() => activeView && setLocalConfig(activeView.config)}
+          saving={updateView.isPending || createView.isPending}
+        />
+      )}
+
+      {tasksLoading ? (
+        <SkeletonTable rows={8} />
+      ) : (
+        <TaskFeed
+          tasks={tasks}
+          projectKeyFallback={project.key}
+          groupBy={groupBy}
+          storageNamespace={`list:${projectUuid}`}
+          selectedUuids={selectedUuids}
+          onToggleSelect={toggleSelect}
+          onOpenTask={openTask}
+          onChangePriority={handleChangePriority}
+          onChangeDueDate={handleChangeDueDate}
+          pendingByUuid={pendingByUuid}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={() =>
+            setConfigAndClearSelection({ ...localConfig, filters: {} })
+          }
+          onCreateTask={() => setShowCreate(true)}
+          onCreateInLane={() => setShowCreate(true)}
+        />
+      )}
+
+      <TaskDetailPanelWithNav
+        tasks={tasks}
+        selected={selected}
+        project={project}
+        onClose={closeTask}
+        onSelect={openTask}
+      />
+      <CreateTaskDialog
+        projectUuid={project.uuid}
+        open={showCreate}
+        onOpenChange={setShowCreate}
+      />
+      <ManageAccessDialog
+        open={manageAccessOpen}
+        onOpenChange={setManageAccessOpen}
+        resourceType="Project"
+        resourceUuid={project.uuid}
+        resourceName={project.name}
+        canEdit={canEditProjectSettings}
+      />
+      <ProjectWorkflowSettingsDialog
+        open={workflowSettingsOpen}
+        onClose={() => setWorkflowSettingsOpen(false)}
+        projectUuid={project.uuid}
+      />
+    </div>
+  );
+}
+
+interface TaskDetailPanelWithNavProps {
+  tasks: Task[];
+  selected: Task | null;
+  project: { key: string; uuid: string };
+  onClose: () => void;
+  onSelect: (task: Task) => void;
+}
+
+function TaskDetailPanelWithNav({
+  tasks,
+  selected,
+  project,
+  onClose,
+  onSelect,
+}: TaskDetailPanelWithNavProps) {
+  const { navigate, currentIndex, total } = useTaskNavigation(tasks, selected?.uuid);
+  const handleNavigate = (direction: 'prev' | 'next') => {
+    const targetUuid = navigate(direction);
+    if (!targetUuid) return;
+    const t = tasks.find((x) => x.uuid === targetUuid);
+    if (t) onSelect(t);
+  };
+  const navHint =
+    selected && currentIndex >= 0 ? `${currentIndex + 1} of ${total}` : undefined;
+  return (
+    <Suspense fallback={null}>
+      <TaskDetailPanel
+        task={selected}
+        projectKey={project.key}
+        projectUuid={project.uuid}
+        open={!!selected}
+        onOpenChange={(v) => {
+          if (!v) onClose();
+        }}
+        onNavigate={tasks.length > 1 ? handleNavigate : undefined}
+        navHint={navHint}
+      />
+    </Suspense>
+  );
+}

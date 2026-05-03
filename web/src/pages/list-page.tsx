@@ -348,6 +348,17 @@ export function ListPage() {
         }
         tools={
           <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(`/list/${project.uuid}/feed`)}
+              aria-label="Try the new feed layout"
+              title="Try the new feed layout"
+              data-cy="try-feed-layout"
+            >
+              <Icon name="Sparkles" size="sm" />
+              <span className="hidden sm:inline">Try new layout</span>
+            </Button>
             <div className="relative" ref={colDropdownRef}>
               <Button variant="ghost" size="sm" onClick={() => setColDropdownOpen((v) => !v)}>
                 <Icon name="Columns" size="sm" /> <span className="hidden sm:inline">Columns</span>

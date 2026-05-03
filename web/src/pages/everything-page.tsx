@@ -15,7 +15,7 @@ import { TaskMobileList } from '@/ui/composites/list/task-mobile-list';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 const TaskDetailPanel = lazy(() => import('@/ui/composites/task/task-detail-panel').then(m => ({ default: m.TaskDetailPanel })));
 import { PageHeader } from '@/ui/layouts/page-header';
-import { PageSpinner } from '@/ui/primitives';
+import { Button, PageSpinner } from '@/ui/primitives';
 import type { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type SavedView, type ViewConfig } from '@/core/types/view';
 import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
@@ -103,6 +103,21 @@ export function EverythingPage() {
     <div className="flex h-full flex-col space-y-4">
       <PageHeader
         breadcrumbs={[{ label: 'Everything' }]}
+        tools={
+          workspaceUuid ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(`/workspace/${workspaceUuid}/feed`)}
+              aria-label="Try the new feed layout"
+              title="Try the new feed layout"
+              data-cy="try-feed-layout"
+            >
+              <Icon name="Sparkles" size="sm" />
+              <span className="hidden sm:inline">Try new layout</span>
+            </Button>
+          ) : undefined
+        }
       />
 
       {!views ? (
