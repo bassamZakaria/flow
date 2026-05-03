@@ -156,13 +156,26 @@ export class TasksService {
       // Auto-create lifecycle steps (for TASK/BUG types)
       await this.lifecycle.initializeLifecycle(manager, saved);
 
-      // Fan-out the top-level assignee/estimate to all lifecycle steps.
+      // Fan-out the top-level assignee(s)/estimate to all lifecycle steps.
       // Per-step overrides are not yet part of the create-task DTO; add lifecycleSteps[] there when needed.
       if (taskType !== TaskType.Epic) {
+        // Resolve the multi-assignee list. `assigneeUuids` (multi) wins over the
+        // legacy single `assigneeUuid`; if neither is given, fall back to the
+        // single resolved `assignee` (set above for backwards compat).
+        let resolvedIds: string[] = [];
+        if (dto.assigneeUuids && dto.assigneeUuids.length) {
+          const users = await Promise.all(
+            dto.assigneeUuids.map((u) => this.usersService.findByUuid(u)),
+          );
+          resolvedIds = Array.from(new Set(users.map((u) => String(u.id))));
+        } else if (assignee) {
+          resolvedIds = [String(assignee.id)];
+        }
+
         const steps = await manager.find(TaskLifecycleStep, { where: { taskId: saved.id } });
         let changed = false;
         for (const step of steps) {
-          if (assignee) { step.assigneeId = assignee.id; changed = true; }
+          if (resolvedIds.length) { step.assigneeIds = resolvedIds; changed = true; }
           if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
             step.estimatedMinutes = dto.estimatedMinutes;
             changed = true;
@@ -949,20 +962,29 @@ export class TasksService {
     });
   }
 
-  async updateLifecycleStep(stepUuid: string, body: { assigneeUuid?: string; estimatedMinutes?: number }): Promise<TaskLifecycleStep> {
+  async updateLifecycleStep(
+    stepUuid: string,
+    body: { assigneeUuids?: string[]; estimatedMinutes?: number },
+  ): Promise<TaskLifecycleStep> {
     const result = await this.dataSource.transaction(async (manager) => {
       const step = await manager.findOne(TaskLifecycleStep, { where: { uuid: stepUuid } });
       if (!step) ExceptionUtility.notFound('TaskLifecycleStep', stepUuid);
 
-      const oldAssigneeId = step!.assigneeId ?? null;
+      const oldAssigneeIds = (step!.assigneeIds ?? []).slice();
       const oldEstimate = step!.estimatedMinutes ?? 0;
 
       const prevTask = await manager.findOneOrFail(Task, { where: { id: step!.taskId } });
       const prevTaskAssigneeId = prevTask.assigneeId ?? null;
 
-      if (body.assigneeUuid !== undefined) {
-        const user = await this.usersService.findByUuid(body.assigneeUuid);
-        step!.assigneeId = user.id;
+      if (body.assigneeUuids !== undefined) {
+        if (body.assigneeUuids.length === 0) {
+          step!.assigneeIds = null;
+        } else {
+          const users = await Promise.all(
+            body.assigneeUuids.map((u) => this.usersService.findByUuid(u)),
+          );
+          step!.assigneeIds = Array.from(new Set(users.map((u) => String(u.id))));
+        }
       }
       if (body.estimatedMinutes !== undefined) {
         step!.estimatedMinutes = body.estimatedMinutes;
@@ -985,24 +1007,42 @@ export class TasksService {
           metadata: { field: 'estimatedMinutes', workflowStepId: saved.workflowStepId, taskId: step!.taskId },
         });
       }
-      if (body.assigneeUuid !== undefined && saved.assigneeId !== oldAssigneeId) {
+      const newAssigneeIds = saved.assigneeIds ?? [];
+      const assigneeChanged =
+        body.assigneeUuids !== undefined &&
+        (oldAssigneeIds.length !== newAssigneeIds.length ||
+          oldAssigneeIds.some((v, i) => v !== newAssigneeIds[i]));
+      if (assigneeChanged) {
         await this.activityService.log({
           entityType: 'task_lifecycle_step',
           entityId: saved.id,
           action: ActivityAction.Assigned,
           projectId: taskRow?.projectId ?? null,
-          oldValue: { assigneeId: oldAssigneeId },
-          newValue: { assigneeId: saved.assigneeId },
-          metadata: { field: 'assigneeId', workflowStepId: saved.workflowStepId, taskId: step!.taskId },
+          oldValue: { assigneeIds: oldAssigneeIds },
+          newValue: { assigneeIds: newAssigneeIds },
+          metadata: { field: 'assigneeIds', workflowStepId: saved.workflowStepId, taskId: step!.taskId },
         });
       }
 
-      return { saved, freshTask, prevTaskAssigneeId };
+      const newlyAdded = newAssigneeIds
+        .map(Number)
+        .filter((id) => Number.isFinite(id) && !oldAssigneeIds.includes(String(id)));
+
+      return { saved, freshTask, prevTaskAssigneeId, newlyAdded };
     });
 
-    // Notify new task-level assignee (post-commit) when sync flipped it.
-    const { saved, freshTask, prevTaskAssigneeId } = result;
-    if (freshTask.assigneeId && freshTask.assigneeId !== prevTaskAssigneeId) {
+    // Notify newly added step assignees (post-commit) plus the task-level
+    // assignee if the sync flipped it.
+    const { saved, freshTask, prevTaskAssigneeId, newlyAdded } = result;
+    if (newlyAdded.length) {
+      await this.notifications.notifyMany(newlyAdded, 'ASSIGNED_TO_ME', {
+        entityType: 'task',
+        entityId: freshTask.id,
+        entityUuid: freshTask.uuid,
+        projectId: freshTask.projectId,
+        payload: { title: freshTask.title },
+      });
+    } else if (freshTask.assigneeId && freshTask.assigneeId !== prevTaskAssigneeId) {
       await this.notifications.notifyMany([freshTask.assigneeId], 'ASSIGNED_TO_ME', {
         entityType: 'task',
         entityId: freshTask.id,

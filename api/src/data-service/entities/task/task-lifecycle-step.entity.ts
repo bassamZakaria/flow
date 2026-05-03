@@ -2,7 +2,6 @@ import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseUuidEntity } from '../base-uuid.entity';
 import { LifecycleStepStatus } from '@/common/enums/domain.enums';
 import { Task } from './task.entity';
-import { User } from '../user/user.entity';
 import { WorkflowStep } from '../workflow/workflow-step.entity';
 
 @Entity('task_lifecycle_step')
@@ -32,12 +31,10 @@ export class TaskLifecycleStep extends BaseUuidEntity {
   @Column({ type: 'int', default: 0 })
   position!: number;
 
-  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'assignee_id' })
-  assignee?: User | null;
-
-  @Column({ name: 'assignee_id', type: 'int', nullable: true })
-  assigneeId?: number | null;
+  // Multi-assignee. Stored as comma-separated numeric user ids (TypeORM's
+  // 'simple-array' encoding), matching the shape of Task.allAssigneeIds.
+  @Column({ name: 'assignee_ids', type: 'simple-array', nullable: true })
+  assigneeIds?: string[] | null;
 
   @Column({ type: 'int', nullable: true })
   estimatedMinutes?: number | null;

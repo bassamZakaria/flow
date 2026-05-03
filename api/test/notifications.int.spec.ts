@@ -117,10 +117,11 @@ describe('Notifications', () => {
     const ds = app.get(DataSource);
     const { TaskLifecycleStep } = await import('@/data-service/entities/task/task-lifecycle-step.entity');
     const { LifecycleStepStatus } = await import('@/common/enums/domain.enums');
-    const aliceSteps = await ds.getRepository(TaskLifecycleStep).find({
-      where: { taskId: task.id, assigneeId: alice.id as any },
+    const allTaskSteps = await ds.getRepository(TaskLifecycleStep).find({
+      where: { taskId: task.id },
       order: { position: 'ASC' },
     });
+    const aliceSteps = allTaskSteps.filter((s) => (s.assigneeIds ?? []).includes(String(alice.id)));
     const activeStep =
       aliceSteps.find((s) => s.status === LifecycleStepStatus.Active) ??
       aliceSteps.find(
@@ -129,7 +130,7 @@ describe('Notifications', () => {
           s.status !== LifecycleStepStatus.Skipped,
       ) ??
       aliceSteps[0];
-    await tasks.updateLifecycleStep(activeStep!.uuid, { assigneeUuid: bob.uuid });
+    await tasks.updateLifecycleStep(activeStep!.uuid, { assigneeUuids: [bob.uuid] });
 
     const bobList = await notifications.listForUser(bob.uuid, { page: 1, pageSize: 50, skip: 0, take: 50 });
     expect(bobList.items.length).toBe(1);

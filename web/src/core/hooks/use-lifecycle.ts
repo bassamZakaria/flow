@@ -107,20 +107,23 @@ export function useUpdateLifecycleStep() {
   const qc = useQueryClient();
   const { success, error } = useToast();
   return useMutation({
-    mutationFn: ({ stepUuid, ...body }: { stepUuid: string; assigneeUuid?: string; estimatedMinutes?: number }) =>
+    mutationFn: ({ stepUuid, ...body }: { stepUuid: string; assigneeUuids?: string[]; estimatedMinutes?: number }) =>
       lifecycleApi.updateStep(stepUuid, body),
     // Optimistic: patch the step inside every cached ['lifecycle', taskUuid]
-    // so the panel reflects the new estimate/assignee before the server responds.
-    onMutate: async ({ stepUuid, estimatedMinutes, assigneeUuid }) => {
+    // so the panel reflects the new estimate/assignees before the server responds.
+    onMutate: async ({ stepUuid, estimatedMinutes, assigneeUuids }) => {
       await qc.cancelQueries({ queryKey: ['lifecycle'] });
-      // Resolve the assignee from the cached user list so we can patch the
-      // full User object (avatar, name) — the picker reads the same cache.
-      let nextAssignee: User | null | undefined;
-      if (assigneeUuid !== undefined) {
+      // Resolve assignees from the cached user list so we can patch the full
+      // User objects (avatar, name) — the picker reads the same cache.
+      let nextAssignees: User[] | undefined;
+      let nextAssigneeIds: string[] | null | undefined;
+      if (assigneeUuids !== undefined) {
         const usersCache = qc.getQueryData<Paginated<User>>(['users']);
-        nextAssignee = assigneeUuid
-          ? usersCache?.items.find((u) => u.uuid === assigneeUuid) ?? null
-          : null;
+        const resolved = assigneeUuids
+          .map((uuid) => usersCache?.items.find((u) => u.uuid === uuid))
+          .filter((u): u is User => !!u);
+        nextAssignees = resolved;
+        nextAssigneeIds = resolved.length ? resolved.map((u) => String(u.id)) : null;
       }
       const snapshots = qc.getQueriesData<GroupedLifecycle>({ queryKey: ['lifecycle'] });
       snapshots.forEach(([key, value]) => {
@@ -133,9 +136,9 @@ export function useUpdateLifecycleStep() {
               if (s.uuid !== stepUuid) return s;
               const next: TaskLifecycleStep = { ...s };
               if (estimatedMinutes !== undefined) next.estimatedMinutes = estimatedMinutes;
-              if (assigneeUuid !== undefined) {
-                next.assignee = nextAssignee ?? null;
-                next.assigneeId = nextAssignee?.id ?? null;
+              if (assigneeUuids !== undefined) {
+                next.assignees = nextAssignees ?? [];
+                next.assigneeIds = nextAssigneeIds ?? null;
               }
               return next;
             }),

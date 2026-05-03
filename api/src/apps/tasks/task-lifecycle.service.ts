@@ -13,6 +13,7 @@ import { WorkflowPhase } from '@/data-service/entities/workflow/workflow-phase.e
 import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { User } from '@/data-service/entities/user/user.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '@/apps/activity/activity.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
@@ -20,6 +21,7 @@ import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service'
 export type LifecycleStepResponse = TaskLifecycleStep & {
   workflowStepUuid: string;
   workflowStepName: string;
+  assignees: User[];
 };
 
 export interface PreviousAttempt {
@@ -431,10 +433,32 @@ export class TaskLifecycleService {
       order: { attemptNumber: 'ASC' },
     });
 
+    // Batch-load every distinct user referenced by any step's assignee list,
+    // then decorate each step with its resolved User[] so the frontend can
+    // render avatars without a roundtrip.
+    const distinctAssigneeIds = Array.from(
+      new Set(
+        allSteps
+          .flatMap((s) => s.assigneeIds ?? [])
+          .map((id) => Number(id))
+          .filter(Number.isFinite),
+      ),
+    );
+    const userById = new Map<number, User>();
+    if (distinctAssigneeIds.length) {
+      const users = await manager.find(User, { where: { id: In(distinctAssigneeIds) } });
+      for (const u of users) userById.set(u.id, u);
+    }
+    const resolveAssignees = (s: TaskLifecycleStep): User[] =>
+      (s.assigneeIds ?? [])
+        .map((id) => userById.get(Number(id)))
+        .filter((u): u is User => !!u);
+
     const decorate = (s: TaskLifecycleStep): LifecycleStepResponse =>
       Object.assign(s, {
         workflowStepUuid: s.workflowStep?.uuid ?? '',
         workflowStepName: s.workflowStep?.name ?? '',
+        assignees: resolveAssignees(s),
       });
 
     const currentSteps = allSteps.map(decorate);

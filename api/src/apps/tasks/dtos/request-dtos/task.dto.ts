@@ -29,8 +29,8 @@ export class CreateTaskLifecycleStepDto {
   @UUIDField()
   stepUuid!: string;
 
-  @UUIDField({ optional: true })
-  assigneeUuid?: string;
+  @UUIDField({ each: true, optional: true })
+  assigneeUuids?: string[];
 
   @NumberField({ optional: true, int: true, min: 0 })
   estimatedMinutes?: number;

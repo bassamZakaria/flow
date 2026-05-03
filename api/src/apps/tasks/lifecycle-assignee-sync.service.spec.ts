@@ -5,7 +5,17 @@ import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 
-function makeStep(overrides: Partial<TaskLifecycleStep> = {}): TaskLifecycleStep {
+function makeStep(
+  overrides: Partial<Omit<TaskLifecycleStep, 'assigneeIds'>> & { assigneeId?: number | null; assigneeIds?: string[] | null } = {},
+): TaskLifecycleStep {
+  // Convenience: tests can pass `assigneeId: N` and we wrap it as a single-element array.
+  const { assigneeId, assigneeIds, ...rest } = overrides;
+  const ids =
+    assigneeIds !== undefined
+      ? assigneeIds
+      : assigneeId != null
+      ? [String(assigneeId)]
+      : null;
   return {
     taskId: 1,
     workflowStepId: 1,
@@ -14,9 +24,9 @@ function makeStep(overrides: Partial<TaskLifecycleStep> = {}): TaskLifecycleStep
     position: 0,
     attemptNumber: 1,
     timeSpentMinutes: 0,
-    assigneeId: null,
+    assigneeIds: ids,
     estimatedMinutes: null,
-    ...overrides,
+    ...rest,
   } as TaskLifecycleStep;
 }
 

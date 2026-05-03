@@ -143,8 +143,10 @@ export interface TaskLifecycleStep {
   attemptNumber: number;
   status: LifecycleStepStatus;
   position: number;
-  assigneeId?: number | null;
-  assignee?: User | null;
+  /** Numeric user ids serialized as strings (mirrors Task.allAssigneeIds). */
+  assigneeIds?: string[] | null;
+  /** Resolved User objects for `assigneeIds`, attached server-side. */
+  assignees?: User[];
   estimatedMinutes?: number | null;
   timeSpentMinutes: number;
   enteredAt?: string | null;

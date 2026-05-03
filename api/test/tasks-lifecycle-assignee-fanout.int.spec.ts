@@ -70,7 +70,7 @@ describe('Task-level assignees are derived from lifecycle steps', () => {
     const nonPending = steps.filter((s) => s.workflowStep.behaviorKind !== WorkflowStepBehavior.Gate);
     expect(nonPending.length).toBeGreaterThan(0);
     for (const s of nonPending) {
-      expect(s.assigneeId).toBe(alice.id);
+      expect(s.assigneeIds ?? []).toContain(String(alice.id));
     }
   });
 
@@ -85,12 +85,37 @@ describe('Task-level assignees are derived from lifecycle steps', () => {
       assigneeUuid: alice.uuid,
     });
 
-    const aliceStep = await ds.getRepository(TaskLifecycleStep).findOneOrFail({
-      where: { taskId: task.id, assigneeId: alice.id },
-    });
-    await tasks.updateLifecycleStep(aliceStep.uuid, { assigneeUuid: bob.uuid });
+    const allSteps = await ds.getRepository(TaskLifecycleStep).find({ where: { taskId: task.id } });
+    const aliceStep = allSteps.find((s) => (s.assigneeIds ?? []).includes(String(alice.id)));
+    expect(aliceStep).toBeDefined();
+    await tasks.updateLifecycleStep(aliceStep!.uuid, { assigneeUuids: [bob.uuid] });
 
     const fresh = await ds.getRepository(Task).findOneOrFail({ where: { id: task.id } });
     expect(fresh.allAssigneeIds).toContain(String(bob.id));
+  });
+
+  it('updateLifecycleStep accepts multiple assignees', async () => {
+    const { project } = await seedProject('multi');
+    const alice = await users.create({ email: ue('a'), firstName: 'Alice', lastName: 'X' });
+    const bob = await users.create({ email: ue('b'), firstName: 'Bob', lastName: 'X' });
+    const carol = await users.create({ email: ue('c'), firstName: 'Carol', lastName: 'X' });
+
+    const task = await tasks.create({
+      projectUuid: project.uuid,
+      title: 't',
+      assigneeUuid: alice.uuid,
+    });
+
+    const allSteps = await ds.getRepository(TaskLifecycleStep).find({ where: { taskId: task.id } });
+    const target = allSteps.find((s) => (s.assigneeIds ?? []).length > 0);
+    expect(target).toBeDefined();
+
+    await tasks.updateLifecycleStep(target!.uuid, { assigneeUuids: [bob.uuid, carol.uuid] });
+
+    const updated = await ds.getRepository(TaskLifecycleStep).findOneOrFail({ where: { id: target!.id } });
+    expect(updated.assigneeIds).toEqual([String(bob.id), String(carol.id)]);
+
+    const fresh = await ds.getRepository(Task).findOneOrFail({ where: { id: task.id } });
+    expect(fresh.allAssigneeIds).toEqual(expect.arrayContaining([String(bob.id), String(carol.id)]));
   });
 });

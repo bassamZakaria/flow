@@ -15,7 +15,7 @@ export const lifecycleApi = {
   getLog: (taskUuid: string) =>
     apiClient.get<TaskStatusLog[]>(`/tasks/${taskUuid}/lifecycle/log`),
 
-  updateStep: (stepUuid: string, body: { assigneeUuid?: string; estimatedMinutes?: number }) =>
+  updateStep: (stepUuid: string, body: { assigneeUuids?: string[]; estimatedMinutes?: number }) =>
     apiClient.patch<TaskLifecycleStep>(`/lifecycle-steps/${stepUuid}`, body),
 
   startStep: (stepUuid: string) =>

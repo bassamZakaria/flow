@@ -18,9 +18,7 @@ export class LifecycleAssigneeSyncService {
 
     const allIds = Array.from(
       new Set(
-        steps
-          .filter(s => s.assigneeId != null)
-          .map(s => s.assigneeId as number),
+        steps.flatMap((s) => (s.assigneeIds ?? []).map((id) => Number(id))).filter(Number.isFinite),
       ),
     ).map(String);
 
@@ -29,8 +27,13 @@ export class LifecycleAssigneeSyncService {
       0,
     );
 
+    // Task.assigneeId mirrors the *primary* (first) assignee of the active step
+    // so single-assignee notifications, filters, and dashboard widgets keep working.
+    const primaryRaw = current?.assigneeIds?.[0];
+    const primary = primaryRaw != null ? Number(primaryRaw) : null;
+
     await manager.update(Task, taskId, {
-      assigneeId: current?.assigneeId ?? null,
+      assigneeId: primary != null && Number.isFinite(primary) ? primary : null,
       allAssigneeIds: allIds.length ? allIds : null,
       estimatedTotalMinutes: estimateSum,
     });

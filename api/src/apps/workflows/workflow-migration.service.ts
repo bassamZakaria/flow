@@ -170,7 +170,7 @@ export class WorkflowMigrationService {
             // Preserve the current row's status (Todo or Active) across the migration.
             status: oldActive!.status,
             attemptNumber: oldActive!.attemptNumber ?? 1,
-            assigneeId: oldActive!.assigneeId ?? null,
+            assigneeIds: oldActive!.assigneeIds ?? null,
             estimatedMinutes: oldActive!.estimatedMinutes ?? null,
             timeSpentMinutes: oldActive!.timeSpentMinutes ?? 0,
             enteredAt: oldActive!.enteredAt ?? new Date(),
@@ -182,7 +182,7 @@ export class WorkflowMigrationService {
           taskId: task!.id, workflowStepId: s.id, position: idx,
           status: old?.status ?? LifecycleStepStatus.Todo,
           attemptNumber: old?.attemptNumber ?? 1,
-          assigneeId: old?.assigneeId ?? null,
+          assigneeIds: old?.assigneeIds ?? null,
           estimatedMinutes: old?.estimatedMinutes ?? null,
           timeSpentMinutes: old?.timeSpentMinutes ?? 0,
           enteredAt: old?.enteredAt ?? null,

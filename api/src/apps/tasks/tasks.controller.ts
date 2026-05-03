@@ -217,7 +217,10 @@ export class TasksController {
 
   @Patch('lifecycle-steps/:uuid')
   @RequirePermission(PermissionKey.TasksAssign)
-  updateLifecycleStep(@Param('uuid') uuid: string, @Body() body: { assigneeUuid?: string; estimatedMinutes?: number }) {
+  updateLifecycleStep(
+    @Param('uuid') uuid: string,
+    @Body() body: { assigneeUuids?: string[]; estimatedMinutes?: number },
+  ) {
     return this.tasksService.updateLifecycleStep(uuid, body);
   }
 
