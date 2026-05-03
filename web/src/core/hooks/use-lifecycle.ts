@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lifecycleApi } from '@/core/api/endpoints/lifecycle.api';
 import { useToast } from '@/core/toast/toast-context';
 import { humanizeStatus } from '@/core/utils/formatters';
-import type { GroupedLifecycle, TaskLifecycleStep } from '@/core/types/domain';
+import type { GroupedLifecycle, TaskLifecycleStep, User } from '@/core/types/domain';
+import type { Paginated } from '@/core/types/api';
 
 export function useLifecycleSteps(taskUuid: string | undefined) {
   return useQuery({
@@ -93,8 +94,17 @@ export function useUpdateLifecycleStep() {
       lifecycleApi.updateStep(stepUuid, body),
     // Optimistic: patch the step inside every cached ['lifecycle', taskUuid]
     // so the panel reflects the new estimate/assignee before the server responds.
-    onMutate: async ({ stepUuid, estimatedMinutes }) => {
+    onMutate: async ({ stepUuid, estimatedMinutes, assigneeUuid }) => {
       await qc.cancelQueries({ queryKey: ['lifecycle'] });
+      // Resolve the assignee from the cached user list so we can patch the
+      // full User object (avatar, name) — the picker reads the same cache.
+      let nextAssignee: User | null | undefined;
+      if (assigneeUuid !== undefined) {
+        const usersCache = qc.getQueryData<Paginated<User>>(['users']);
+        nextAssignee = assigneeUuid
+          ? usersCache?.items.find((u) => u.uuid === assigneeUuid) ?? null
+          : null;
+      }
       const snapshots = qc.getQueriesData<GroupedLifecycle>({ queryKey: ['lifecycle'] });
       snapshots.forEach(([key, value]) => {
         if (!value) return;
@@ -102,11 +112,16 @@ export function useUpdateLifecycleStep() {
           ...value,
           phases: value.phases.map((phase) => ({
             ...phase,
-            steps: phase.steps.map((s: TaskLifecycleStep) =>
-              s.uuid === stepUuid && estimatedMinutes !== undefined
-                ? { ...s, estimatedMinutes }
-                : s,
-            ),
+            steps: phase.steps.map((s: TaskLifecycleStep) => {
+              if (s.uuid !== stepUuid) return s;
+              const next: TaskLifecycleStep = { ...s };
+              if (estimatedMinutes !== undefined) next.estimatedMinutes = estimatedMinutes;
+              if (assigneeUuid !== undefined) {
+                next.assignee = nextAssignee ?? null;
+                next.assigneeId = nextAssignee?.id ?? null;
+              }
+              return next;
+            }),
           })),
         };
         qc.setQueryData(key, patched);
