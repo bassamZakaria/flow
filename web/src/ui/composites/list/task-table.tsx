@@ -291,7 +291,7 @@ export function TaskTable({
   const canDeleteTask = can(PermissionKey.TasksDelete);
 
   const col = (name: string) => visibleColumns.has(name);
-  const cellPy = density === 'compact' ? 'py-0.5' : 'py-1.5';
+  const cellPy = density === 'compact' ? 'py-2' : 'py-3';
   const cellText = density === 'compact' ? 'text-xs' : 'text-sm';
 
   // Multi-select state
@@ -720,7 +720,7 @@ export function TaskTable({
           {col('myTime') && <col style={{ width: widths.myTime }} />}
           {col('due') && <col style={{ width: widths.due }} />}
         </colgroup>
-        <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_theme(colors.slate.200)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
+        <thead className="sticky top-0 z-10 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600 shadow-[inset_0_-1px_0_theme(colors.slate.300)] dark:bg-slate-900 dark:text-slate-300 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
           <tr>
             <th className={`px-1 ${cellPy}`} aria-label="Drag" />
             <th className={`px-2 ${cellPy} text-center`}>
@@ -868,7 +868,7 @@ function FlatAddTaskRow({ projectUuid, colCount }: { projectUuid: string; colCou
   };
   return (
     <tr
-      className="group border-t border-slate-200 bg-slate-50/40 hover:bg-brand-50/40 dark:border-slate-700 dark:bg-slate-800/30 dark:hover:bg-brand-500/10"
+      className="group border-t border-slate-200 bg-slate-50/60 hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/40 dark:hover:bg-slate-700/40"
       onClick={() => !open && setOpen(true)}
     >
       <td colSpan={colCount} className="cursor-text px-3 py-2">
@@ -985,12 +985,12 @@ function GroupSection({
     <>
       <tr
         ref={setNodeRef}
-        className={`sticky top-7 z-10 cursor-pointer border-t border-slate-200 bg-slate-100 dark:border-slate-600 dark:bg-slate-800 ${
+        className={`sticky top-7 z-10 cursor-pointer border-y border-slate-200 bg-slate-100/90 backdrop-blur-sm dark:border-slate-600 dark:bg-slate-800/90 ${
           highlight ? 'ring-2 ring-inset ring-brand-400' : ''
         }`}
         onClick={onToggleGroup}
       >
-        <td colSpan={shared.colCount} className="px-3 py-1.5">
+        <td colSpan={shared.colCount} className="px-3 py-2">
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
             {collapsed ? <Icon name="ChevronRight" size={13} /> : <Icon name="ChevronDown" size={13} />}
             <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${accent}`} aria-hidden />
@@ -1021,7 +1021,7 @@ function GroupSection({
       )}
       {!collapsed && projectUuid && (
         <tr
-          className="group border-t border-slate-200 bg-slate-50/40 hover:bg-brand-50/40 dark:border-slate-700 dark:bg-slate-800/30 dark:hover:bg-brand-500/10"
+          className="group border-t border-slate-200 bg-slate-50/60 hover:bg-slate-100 dark:border-slate-700/60 dark:bg-slate-800/40 dark:hover:bg-slate-700/40"
           onClick={() => !addOpen && setAddOpen(true)}
         >
           <td colSpan={shared.colCount} className="cursor-text px-3 py-2">
@@ -1104,7 +1104,7 @@ function TaskRow({
   const users = usersData?.items ?? [];
 
   const vc = (name: string) => visibleColumns.has(name);
-  const cp = `overflow-hidden ${density === 'compact' ? 'py-0.5' : 'py-1.5'}`;
+  const cp = `overflow-hidden ${density === 'compact' ? 'py-2' : 'py-3'}`;
 
   // Inline editing state
   const [editingField, setEditingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
@@ -1174,7 +1174,7 @@ function TaskRow({
       )}
       <tr
         ref={setRowRef}
-        className={`group relative cursor-pointer border-b border-slate-100 transition-colors hover:bg-brand-50/30 dark:border-slate-800 dark:hover:bg-brand-500/5 ${isSelected ? 'bg-brand-50 shadow-[inset_3px_0_0_0_theme(colors.brand.500)] dark:bg-brand-500/15' : ''} ${nestClasses(zone === 'nest')} ${isDragging ? 'opacity-40' : ''}`}
+        className={`group relative cursor-pointer border-b border-slate-200 transition-colors hover:bg-slate-50 dark:border-slate-700/60 dark:hover:bg-slate-800/60 ${isSelected ? 'bg-brand-50 shadow-[inset_3px_0_0_0_theme(colors.brand.500)] dark:bg-brand-500/15' : ''} ${nestClasses(zone === 'nest')} ${isDragging ? 'opacity-40' : ''}`}
         onClick={() => onRowClick?.(task)}
         onContextMenu={(e) => onContextMenu(e, task)}
       >
