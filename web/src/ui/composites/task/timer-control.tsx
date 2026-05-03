@@ -8,17 +8,19 @@ interface RunningTimer {
   startTime: string;
 }
 
+export interface TimerStartParams {
+  taskUuid: string;
+  userUuid: string;
+  lifecycleStepKey?: string;
+  category?: string;
+}
+
 interface Props {
   taskId: number;
   taskUuid: string;
   userUuid: string | undefined;
   runningTimer: RunningTimer | null;
-  onStart: (params: {
-    taskUuid: string;
-    userUuid: string;
-    lifecycleStepKey?: string;
-    category?: string;
-  }) => void;
+  onStart: (params: TimerStartParams) => void;
   onStop: (timerUuid: string) => void;
   startPending: boolean;
   stopPending: boolean;
@@ -43,6 +45,119 @@ const TIME_CATEGORIES = [
   { value: 'category:MEETING', label: 'Meeting' },
 ];
 
+interface PopoverProps {
+  taskUuid: string;
+  userUuid: string | undefined;
+  runningTimer: RunningTimer | null;
+  onStart: (params: TimerStartParams) => void;
+  onStop: (timerUuid: string) => void;
+  startPending: boolean;
+  stopPending: boolean;
+  onClose: () => void;
+  align?: 'left' | 'right';
+  topClassName?: string;
+}
+
+export function TimerPopover({
+  taskUuid,
+  userUuid,
+  runningTimer,
+  onStart,
+  onStop,
+  startPending,
+  stopPending,
+  onClose,
+  align = 'right',
+  topClassName = 'top-9',
+}: PopoverProps) {
+  const [target, setTarget] = useState('');
+  const isRunning = !!runningTimer;
+
+  function handleStart() {
+    if (!userUuid || !target) return;
+    const isCat = target.startsWith('category:');
+    onStart({
+      taskUuid,
+      userUuid,
+      ...(isCat ? { category: target.split(':')[1] } : {}),
+    });
+    setTarget('');
+    onClose();
+  }
+
+  function handleStop() {
+    if (!runningTimer) return;
+    onStop(runningTimer.uuid);
+    onClose();
+  }
+
+  const alignClass = align === 'left' ? 'left-0' : 'right-0';
+
+  return (
+    <div
+      role="dialog"
+      aria-label="Timer"
+      data-cy="timer-popover"
+      className={`absolute ${alignClass} ${topClassName} z-30 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {isRunning ? (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+            <Icon name="Clock" size="sm" className="text-blue-500" />
+            <span>
+              Running since{' '}
+              <span className="font-medium">
+                {new Date(runningTimer!.startTime).toLocaleTimeString()}
+              </span>
+            </span>
+          </div>
+          <div className="rounded-md bg-slate-50 px-2 py-1.5 text-center font-mono text-lg tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
+            {formatElapsed(runningTimer!.startTime)}
+          </div>
+          <Button
+            data-cy="timer-stop"
+            variant="danger"
+            size="sm"
+            className="w-full"
+            disabled={stopPending}
+            onClick={handleStop}
+          >
+            <Icon name="Square" size={12} /> Stop timer
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <label className="block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+            Log time to
+          </label>
+          <Select
+            data-cy="timer-target"
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            className="h-8 w-full text-xs"
+          >
+            <option value="">Select a category...</option>
+            {TIME_CATEGORIES.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </Select>
+          <Button
+            data-cy="timer-start"
+            size="sm"
+            className="w-full"
+            disabled={startPending || !userUuid || !target}
+            onClick={handleStart}
+          >
+            <Icon name="Play" size={12} />
+            Start timer
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TimerControl({
   taskUuid,
   userUuid,
@@ -53,7 +168,6 @@ export function TimerControl({
   stopPending,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [target, setTarget] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
   const isRunning = !!runningTimer;
@@ -80,24 +194,6 @@ export function TimerControl({
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
-
-  function handleStart() {
-    if (!userUuid || !target) return;
-    const isCat = target.startsWith('category:');
-    onStart({
-      taskUuid,
-      userUuid,
-      ...(isCat ? { category: target.split(':')[1] } : {}),
-    });
-    setOpen(false);
-    setTarget('');
-  }
-
-  function handleStop() {
-    if (!runningTimer) return;
-    onStop(runningTimer.uuid);
-    setOpen(false);
-  }
 
   return (
     <div ref={containerRef} className="relative">
@@ -127,66 +223,16 @@ export function TimerControl({
       </button>
 
       {open && (
-        <div
-          role="dialog"
-          aria-label="Timer"
-          data-cy="timer-popover"
-          className="absolute right-0 top-9 z-30 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800"
-        >
-          {isRunning ? (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                <Icon name="Clock" size="sm" className="text-blue-500" />
-                <span>
-                  Running since{' '}
-                  <span className="font-medium">
-                    {new Date(runningTimer!.startTime).toLocaleTimeString()}
-                  </span>
-                </span>
-              </div>
-              <div className="rounded-md bg-slate-50 px-2 py-1.5 text-center font-mono text-lg tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
-                {formatElapsed(runningTimer!.startTime)}
-              </div>
-              <Button
-                data-cy="timer-stop"
-                variant="danger"
-                size="sm"
-                className="w-full"
-                disabled={stopPending}
-                onClick={handleStop}
-              >
-                <Icon name="Square" size={12} /> Stop timer
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <label className="block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                Log time to
-              </label>
-              <Select
-                data-cy="timer-target"
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                className="h-8 w-full text-xs"
-              >
-                <option value="">Select a category...</option>
-                {TIME_CATEGORIES.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </Select>
-              <Button
-                data-cy="timer-start"
-                size="sm"
-                className="w-full"
-                disabled={startPending || !userUuid || !target}
-                onClick={handleStart}
-              >
-                <Icon name="Play" size={12} />
-                Start timer
-              </Button>
-            </div>
-          )}
-        </div>
+        <TimerPopover
+          taskUuid={taskUuid}
+          userUuid={userUuid}
+          runningTimer={runningTimer}
+          onStart={onStart}
+          onStop={onStop}
+          startPending={startPending}
+          stopPending={stopPending}
+          onClose={() => setOpen(false)}
+        />
       )}
     </div>
   );

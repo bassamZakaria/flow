@@ -23,6 +23,7 @@ import { Button, Checkbox, Menu, MenuItem, MenuSeparator, Spinner } from '@/ui/p
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
+import { TimerPopover } from '../task/timer-control';
 import { ConcludeDemoDialog } from '@/ui/composites/demo/conclude-demo-dialog';
 import { Icon } from '@/ui/atoms';
 import { DropIndicator, nestClasses } from './drop-indicator';
@@ -1481,67 +1482,96 @@ function MyTimeCell({ task, cp }: { task: Task; cp: string }) {
     return () => window.clearInterval(id);
   }, [runningOnThis]);
 
-  function handleClick(e: React.MouseEvent) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  function handleToggle(e: React.MouseEvent) {
     e.stopPropagation();
-    if (!userUuid) return;
-    if (runningOnThis && running) {
-      stop.mutate(running.uuid);
-    } else if (!runningOnOther) {
-      start.mutate({ taskUuid: task.uuid, userUuid });
-    }
+    if (noUser || runningOnOther) return;
+    setOpen((v) => !v);
   }
 
   const label = noUser
     ? 'Sign in to track time'
     : runningOnThis
-      ? 'Stop timer'
+      ? 'Manage timer'
       : runningOnOther
         ? 'Stop the running timer first'
         : 'Start timer';
 
-  if (runningOnThis && running) {
-    return (
-      <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={handleClick}
-            disabled={stop.isPending}
-            title={label}
-            aria-label={label}
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-red-500 text-white hover:bg-red-600"
-          >
-            <Icon name="Square" size={10} />
-          </button>
-          <span className="font-mono tabular-nums text-xs text-blue-600 dark:text-blue-400">
-            {formatRunningElapsed(running.startTime)}
-          </span>
-        </div>
-      </td>
-    );
-  }
+  const popoverRunningTimer = runningOnThis && running
+    ? { uuid: running.uuid, taskId: running.taskId, startTime: running.startTime }
+    : null;
 
   const total = task.userActualMinutes ?? 0;
+
   return (
     <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center gap-1.5">
+      <div ref={containerRef} className="relative flex items-center gap-1.5">
         <button
           type="button"
-          onClick={handleClick}
-          disabled={noUser || runningOnOther || start.isPending}
+          onClick={handleToggle}
+          disabled={noUser || runningOnOther}
           title={label}
           aria-label={label}
-          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded ${
-            noUser || runningOnOther
-              ? 'cursor-not-allowed text-slate-300 dark:text-slate-600'
-              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200'
-          }`}
+          className={
+            runningOnThis
+              ? 'inline-flex h-5 shrink-0 items-center gap-1 rounded bg-blue-50 px-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50'
+              : `inline-flex h-5 w-5 shrink-0 items-center justify-center rounded ${
+                  noUser || runningOnOther
+                    ? 'cursor-not-allowed text-slate-300 dark:text-slate-600'
+                    : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200'
+                }`
+          }
         >
-          <Icon name="Play" size={11} />
+          {runningOnThis && running ? (
+            <>
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-blue-500" />
+              </span>
+              <span className="font-mono tabular-nums">{formatRunningElapsed(running.startTime)}</span>
+            </>
+          ) : (
+            <Icon name="Play" size={11} />
+          )}
         </button>
-        <span className="text-xs text-slate-600 dark:text-slate-400">
-          {total > 0 ? formatDuration(total) : <span className="text-slate-400">—</span>}
-        </span>
+        {!runningOnThis && (
+          <span className="text-xs text-slate-600 dark:text-slate-400">
+            {total > 0 ? formatDuration(total) : <span className="text-slate-400">—</span>}
+          </span>
+        )}
+
+        {open && (
+          <TimerPopover
+            taskUuid={task.uuid}
+            userUuid={userUuid}
+            runningTimer={popoverRunningTimer}
+            onStart={(params) => start.mutate(params)}
+            onStop={(uuid) => stop.mutate(uuid)}
+            startPending={start.isPending}
+            stopPending={stop.isPending}
+            onClose={() => setOpen(false)}
+            align="left"
+            topClassName="top-7"
+          />
+        )}
       </div>
     </td>
   );
