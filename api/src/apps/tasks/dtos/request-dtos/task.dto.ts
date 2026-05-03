@@ -160,6 +160,11 @@ export class ListTasksDto extends PaginationDto {
   @BooleanField({ optional: true })
   topLevelOnly?: boolean;
 
+  @BooleanField({ optional: true })
+  isBlocked?: boolean;
+
+  @BooleanField({ optional: true })
+  isInReview?: boolean;
 
   @UUIDField({ optional: true })
   projectUuid?: string;

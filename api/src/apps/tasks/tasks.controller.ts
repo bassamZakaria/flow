@@ -133,6 +133,22 @@ export class TasksController {
     return this.tasksService.listForWorkspace(workspaceUuid, dto, user?.sub);
   }
 
+  @Get('projects/:projectUuid/tasks/preset-counts')
+  presetCountsForProject(
+    @Param('projectUuid') projectUuid: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.tasksService.presetCountsForProject(projectUuid, user?.sub);
+  }
+
+  @Get('workspaces/:workspaceUuid/tasks/preset-counts')
+  presetCountsForWorkspace(
+    @Param('workspaceUuid') workspaceUuid: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.tasksService.presetCountsForWorkspace(workspaceUuid, user?.sub);
+  }
+
   @Get('tasks/:uuid')
   findOne(@Param('uuid') uuid: string) {
     return this.tasksService.findHydrated(uuid);

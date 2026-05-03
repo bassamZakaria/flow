@@ -173,6 +173,90 @@ describe('Tasks — Read', () => {
     const parent = await tasks.create({ projectUuid: project.uuid, title: 'Parent' });
     expect(await tasks.listSubtasks(parent.uuid)).toEqual([]);
   });
+
+  it('listForProject filters by isBlocked when a predecessor is open', async () => {
+    const { project } = await seedProject('blocked');
+    const blocker = await tasks.create({ projectUuid: project.uuid, title: 'Blocker open' });
+    const blocked = await tasks.create({ projectUuid: project.uuid, title: 'Blocked task' });
+    await tasks.create({ projectUuid: project.uuid, title: 'Free task' });
+    await tasks.addDependency(blocker.uuid, { successorUuid: blocked.uuid });
+
+    const onlyBlocked = await tasks.listForProject(project.uuid, {
+      isBlocked: true,
+      page: 1, pageSize: 20, skip: 0, take: 20,
+    } as Parameters<TasksService['listForProject']>[1]);
+    expect(onlyBlocked.items.map((t) => t.title).sort()).toEqual(['Blocked task']);
+
+    // Closing the blocker drops the task out of the "blocked" filter.
+    await tasks.update(blocker.uuid, { overallStatus: TaskOverallStatus.Done } as any);
+    const recheck = await tasks.listForProject(project.uuid, {
+      isBlocked: true,
+      page: 1, pageSize: 20, skip: 0, take: 20,
+    } as Parameters<TasksService['listForProject']>[1]);
+    expect(recheck.items).toHaveLength(0);
+  });
+});
+
+describe('Tasks — Preset counts', () => {
+  it('presetCountsForProject returns five counts and matches the underlying filters', async () => {
+    const { user, project } = await seedProject('pc');
+    const today = new Date();
+    const overdueDate = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'My open A' });
+    await tasks.update(a.uuid, { assigneeUuid: user.uuid } as any);
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'Overdue mine' });
+    await tasks.update(b.uuid, {
+      assigneeUuid: user.uuid,
+      dueDate: overdueDate,
+    } as any);
+    await tasks.create({ projectUuid: project.uuid, title: 'Free, not mine' });
+
+    const counts = await tasks.presetCountsForProject(project.uuid, user.uuid);
+    expect(counts.myOpen).toBe(2);
+    expect(counts.overdue).toBe(1);
+    // Recently updated includes everything we just touched.
+    expect(counts.recentlyUpdated).toBeGreaterThanOrEqual(3);
+    expect(counts.blocked).toBe(0);
+    expect(counts.inReview).toBe(0);
+  });
+
+  it('presetCountsForProject "blocked" reflects predecessor open state', async () => {
+    const { user, project } = await seedProject('pc-blocked');
+    const blocker = await tasks.create({ projectUuid: project.uuid, title: 'Blocker' });
+    const blocked = await tasks.create({ projectUuid: project.uuid, title: 'Blocked' });
+    await tasks.addDependency(blocker.uuid, { successorUuid: blocked.uuid });
+
+    let counts = await tasks.presetCountsForProject(project.uuid, user.uuid);
+    expect(counts.blocked).toBe(1);
+
+    await tasks.update(blocker.uuid, { overallStatus: TaskOverallStatus.Done } as any);
+    counts = await tasks.presetCountsForProject(project.uuid, user.uuid);
+    expect(counts.blocked).toBe(0);
+  });
+
+  it('presetCountsForWorkspace aggregates across projects in the workspace', async () => {
+    const { user, ws } = await seedProject('pc-ws');
+    const wsSpaces = await spaces.listForWorkspace(ws.uuid, {
+      page: 1, pageSize: 10, skip: 0, take: 10,
+    });
+    const space = wsSpaces.items[0];
+    const p1 = await projects.create({
+      workspaceUuid: ws.uuid, spaceUuid: space.uuid, name: 'P1', key: `PCA${counter}`,
+    });
+    const p2 = await projects.create({
+      workspaceUuid: ws.uuid, spaceUuid: space.uuid, name: 'P2', key: `PCB${counter}`,
+    });
+    const a = await tasks.create({ projectUuid: p1.uuid, title: 'mine 1' });
+    const b = await tasks.create({ projectUuid: p2.uuid, title: 'mine 2' });
+    await tasks.update(a.uuid, { assigneeUuid: user.uuid } as any);
+    await tasks.update(b.uuid, { assigneeUuid: user.uuid } as any);
+
+    const counts = await tasks.presetCountsForWorkspace(ws.uuid, user.uuid);
+    expect(counts.myOpen).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe('Tasks — Update', () => {

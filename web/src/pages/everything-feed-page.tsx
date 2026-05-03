@@ -4,9 +4,11 @@ import { Icon } from '@/ui/atoms';
 import { Button, PageSpinner } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 
+import { useAuth } from '@/core/hooks/use-auth';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useTasksForWorkspace, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { usePresetCountsForWorkspace } from '@/core/hooks/use-preset-counts';
 import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import {
@@ -21,8 +23,13 @@ import {
   type SavedView,
   type ViewConfig,
 } from '@/core/types/view';
+import {
+  applyPresetFilters,
+  SMART_PRESETS,
+  type SmartPresetId,
+} from '@/core/types/smart-preset';
 
-import { TaskFeed } from '@/ui/composites/feed';
+import { QuickFilterBar, TaskFeed } from '@/ui/composites/feed';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
 
@@ -71,17 +78,42 @@ export function EverythingFeedPage() {
   const debouncedSearch = useDebounce(filters.q ?? '', 300);
   const groupBy = localConfig.groupBy || 'overallStatus';
 
-  const { data: tasksData, isLoading } = useTasksForWorkspace(workspaceUuid, {
-    pageSize: 200,
-    q: debouncedSearch || undefined,
-    status: filters.status || undefined,
-    priority: filters.priority || undefined,
-    type: filters.type || undefined,
-    phase: filters.phase || undefined,
-    sort: localConfig.sort.field || undefined,
-    order: localConfig.sort.order || undefined,
-  });
+  const [activePresetId, setActivePresetId] = useState<SmartPresetId | null>(null);
+  const { user } = useAuth();
+  const presetDef = useMemo(
+    () => SMART_PRESETS.find((p) => p.id === activePresetId),
+    [activePresetId],
+  );
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const baseListParams = useMemo(
+    () => ({
+      pageSize: 200,
+      q: debouncedSearch || undefined,
+      status: filters.status || undefined,
+      priority: filters.priority || undefined,
+      type: filters.type || undefined,
+      phase: filters.phase || undefined,
+      sort: localConfig.sort.field || undefined,
+      order: localConfig.sort.order || undefined,
+    }),
+    [debouncedSearch, filters.status, filters.priority, filters.type, filters.phase, localConfig.sort.field, localConfig.sort.order],
+  );
+
+  const finalListParams = useMemo(() => {
+    if (!presetDef) return baseListParams;
+    return applyPresetFilters(presetDef, baseListParams, user?.uuid, todayIso);
+  }, [presetDef, baseListParams, user?.uuid, todayIso]);
+
+  const { data: tasksData, isLoading } = useTasksForWorkspace(workspaceUuid, finalListParams);
   const tasks = useMeFilter(tasksData?.items ?? []);
+
+  const { data: presetCounts } = usePresetCountsForWorkspace(workspaceUuid);
+
+  const pinnedViews = useMemo<SavedView[]>(
+    () => (views ?? []).filter((v) => v.config.pinnedAsChip),
+    [views],
+  );
 
   const { data: projectsData } = useProjectsForWorkspace(workspaceUuid);
   const projectsById = useMemo(() => {
@@ -203,6 +235,19 @@ export function EverythingFeedPage() {
         </div>
       ) : (
         <>
+          <QuickFilterBar
+            activePresetId={activePresetId}
+            onPresetChange={setActivePresetId}
+            counts={presetCounts}
+            pinnedViews={pinnedViews}
+            activeViewUuid={activeView?.uuid}
+            onPinnedViewClick={(view) => {
+              setActivePresetId(null);
+              if (view.uuid !== activeView?.uuid) {
+                navigate(`/workspace/${workspaceUuid}/feed/v/${view.uuid}`);
+              }
+            }}
+          />
           <FilterBar config={localConfig} onChange={setConfigAndClearSelection} />
           {isDirty && activeView && (
             <ViewChangesBanner

@@ -253,6 +253,98 @@ export class TasksService {
     return this.runListQuery(qb, dto, currentUserUuid);
   }
 
+  /**
+   * Returns the live counts powering the QuickFilterBar smart-preset chips
+   * on the List + Everything feed. All five counts come back in one
+   * round-trip via Promise.all on top of the same scoped query builder
+   * (project- or workspace-scoped) used by listFor*. Excludes soft-deleted
+   * tasks (TypeORM applies the filter automatically) and never includes
+   * Done / Cancelled in counts where the chip is action-oriented.
+   */
+  async presetCountsForProject(
+    projectUuid: string,
+    currentUserUuid?: string,
+  ): Promise<import('./dtos/response-dtos/preset-counts.dto').PresetCountsDto> {
+    const project = await this.projectsService.findByUuid(projectUuid);
+    return this.runPresetCounts(
+      () => this.taskRepo.createQueryBuilder('t').where('t.project_id = :pid', { pid: project.id }),
+      currentUserUuid,
+    );
+  }
+
+  async presetCountsForWorkspace(
+    workspaceUuid: string,
+    currentUserUuid?: string,
+  ): Promise<import('./dtos/response-dtos/preset-counts.dto').PresetCountsDto> {
+    return this.runPresetCounts(
+      () =>
+        this.taskRepo
+          .createQueryBuilder('t')
+          .innerJoin('t.project', 'p')
+          .where('p.workspace_id = (SELECT id FROM workspace WHERE uuid = :wsuuid)', {
+            wsuuid: workspaceUuid,
+          }),
+      currentUserUuid,
+    );
+  }
+
+  private async runPresetCounts(
+    baseQb: () => ReturnType<Repository<Task>['createQueryBuilder']>,
+    currentUserUuid: string | undefined,
+  ): Promise<import('./dtos/response-dtos/preset-counts.dto').PresetCountsDto> {
+    const openOnly = (qb: ReturnType<Repository<Task>['createQueryBuilder']>) =>
+      qb.andWhere('t.overall_status NOT IN (:...openSts)', {
+        openSts: [TaskOverallStatus.Done, TaskOverallStatus.Cancelled],
+      });
+
+    const myOpenQb = openOnly(baseQb());
+    if (currentUserUuid) {
+      myOpenQb.andWhere(
+        't.assignee_id = (SELECT id FROM "user" WHERE uuid = :auuid)',
+        { auuid: currentUserUuid },
+      );
+    } else {
+      // Without a user, "My open" is empty rather than undefined behaviour.
+      myOpenQb.andWhere('1 = 0');
+    }
+
+    const overdueQb = openOnly(baseQb()).andWhere('t.due_date < CURRENT_DATE');
+
+    const inReviewQb = openOnly(baseQb()).andWhere(`EXISTS (
+      SELECT 1 FROM workflow_step ws
+      WHERE ws.id = t.current_step_id
+        AND LOWER(ws.name) LIKE '%review%'
+    )`);
+    if (currentUserUuid) {
+      inReviewQb.andWhere(
+        't.assignee_id = (SELECT id FROM "user" WHERE uuid = :auuid)',
+        { auuid: currentUserUuid },
+      );
+    }
+
+    const blockedQb = openOnly(baseQb()).andWhere(`EXISTS (
+      SELECT 1 FROM task_dependency td
+      INNER JOIN task pred ON pred.id = td.predecessor_task_id
+      WHERE td.successor_task_id = t.id
+        AND pred.deleted_at IS NULL
+        AND pred.overall_status NOT IN ('DONE', 'CANCELLED')
+    )`);
+
+    const recentlyUpdatedQb = baseQb().andWhere(
+      "t.updated_at > (NOW() - INTERVAL '24 hours')",
+    );
+
+    const [myOpen, overdue, inReview, blocked, recentlyUpdated] = await Promise.all([
+      myOpenQb.getCount(),
+      overdueQb.getCount(),
+      inReviewQb.getCount(),
+      blockedQb.getCount(),
+      recentlyUpdatedQb.getCount(),
+    ]);
+
+    return { myOpen, overdue, inReview, blocked, recentlyUpdated };
+  }
+
   private async runListQuery(
     qb: ReturnType<Repository<Task>['createQueryBuilder']>,
     dto: ListTasksDto,
@@ -284,6 +376,22 @@ export class TasksService {
     }
     if (dto.topLevelOnly) {
       qb.andWhere('t.parent_task_id IS NULL');
+    }
+    if (dto.isBlocked) {
+      qb.andWhere(`EXISTS (
+        SELECT 1 FROM task_dependency td
+        INNER JOIN task pred ON pred.id = td.predecessor_task_id
+        WHERE td.successor_task_id = t.id
+          AND pred.deleted_at IS NULL
+          AND pred.overall_status NOT IN ('DONE', 'CANCELLED')
+      )`);
+    }
+    if (dto.isInReview) {
+      qb.andWhere(`EXISTS (
+        SELECT 1 FROM workflow_step ws
+        WHERE ws.id = t.current_step_id
+          AND LOWER(ws.name) LIKE '%review%'
+      )`);
     }
     if (dto.q) {
       qb.andWhere(

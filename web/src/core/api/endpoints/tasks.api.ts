@@ -13,12 +13,22 @@ export interface ListTasksParams {
   assigneeUuid?: string;
   parentTaskUuid?: string;
   topLevelOnly?: boolean;
+  isBlocked?: boolean;
+  isInReview?: boolean;
   projectUuid?: string;
   q?: string;
   page?: number;
   pageSize?: number;
   sort?: string;
   order?: string;
+}
+
+export interface PresetCounts {
+  myOpen: number;
+  overdue: number;
+  inReview: number;
+  blocked: number;
+  recentlyUpdated: number;
 }
 
 export type UpdateTaskBody = Omit<Partial<Task>, 'recurrence' | 'assigneeId' | 'assignee' | 'allAssigneeIds'> & {
@@ -68,6 +78,10 @@ export const tasksApi = {
       `/workspaces/${workspaceUuid}/tasks`,
       params as Record<string, unknown> | undefined,
     ),
+  presetCountsForProject: (projectUuid: string) =>
+    apiClient.get<PresetCounts>(`/projects/${projectUuid}/tasks/preset-counts`),
+  presetCountsForWorkspace: (workspaceUuid: string) =>
+    apiClient.get<PresetCounts>(`/workspaces/${workspaceUuid}/tasks/preset-counts`),
   get: (uuid: string) => apiClient.get<Task & Record<string, unknown>>(`/tasks/${uuid}`),
   create: (body: {
     projectUuid: string;

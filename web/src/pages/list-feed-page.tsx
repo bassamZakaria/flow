@@ -11,6 +11,7 @@ import { useAuth } from '@/core/hooks/use-auth';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
 import { useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { usePresetCountsForProject } from '@/core/hooks/use-preset-counts';
 import {
   useActiveView,
   useCreateView,
@@ -23,10 +24,15 @@ import { useTaskNavigation } from '@/core/hooks/use-task-navigation';
 
 import { PermissionKey } from '@/core/types/permission';
 import type { Task, TaskPriority } from '@/core/types/domain';
-import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
+import { EMPTY_VIEW_CONFIG, type ViewConfig, type SavedView } from '@/core/types/view';
+import {
+  applyPresetFilters,
+  SMART_PRESETS,
+  type SmartPresetId,
+} from '@/core/types/smart-preset';
 import { sortTasksBy } from '@/core/utils/task-sort';
 
-import { TaskFeed } from '@/ui/composites/feed';
+import { QuickFilterBar, TaskFeed } from '@/ui/composites/feed';
 import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
@@ -70,18 +76,46 @@ export function ListFeedPage() {
   const debouncedSearch = useDebounce(filters.q ?? '', 300);
   const groupBy = localConfig.groupBy || 'overallStatus';
 
-  const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(projectUuid, {
-    page: 1,
-    pageSize: 200,
-    q: debouncedSearch || undefined,
-    status: filters.status || undefined,
-    priority: filters.priority || undefined,
-    type: filters.type || undefined,
-    phase: filters.phase || undefined,
-    sort: localConfig.sort.field || undefined,
-    order: localConfig.sort.order || undefined,
-    topLevelOnly: debouncedSearch ? undefined : true,
-  });
+  const [activePresetId, setActivePresetId] = useState<SmartPresetId | null>(null);
+  const { user } = useAuth();
+  const presetDef = useMemo(
+    () => SMART_PRESETS.find((p) => p.id === activePresetId),
+    [activePresetId],
+  );
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const baseListParams = useMemo(
+    () => ({
+      page: 1,
+      pageSize: 200,
+      q: debouncedSearch || undefined,
+      status: filters.status || undefined,
+      priority: filters.priority || undefined,
+      type: filters.type || undefined,
+      phase: filters.phase || undefined,
+      sort: localConfig.sort.field || undefined,
+      order: localConfig.sort.order || undefined,
+      topLevelOnly: debouncedSearch ? undefined : true,
+    }),
+    [debouncedSearch, filters.status, filters.priority, filters.type, filters.phase, localConfig.sort.field, localConfig.sort.order],
+  );
+
+  const finalListParams = useMemo(() => {
+    if (!presetDef) return baseListParams;
+    return applyPresetFilters(presetDef, baseListParams, user?.uuid, todayIso);
+  }, [presetDef, baseListParams, user?.uuid, todayIso]);
+
+  const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(
+    projectUuid,
+    finalListParams,
+  );
+
+  const { data: presetCounts } = usePresetCountsForProject(projectUuid);
+
+  const pinnedViews = useMemo<SavedView[]>(
+    () => (views ?? []).filter((v) => v.config.pinnedAsChip),
+    [views],
+  );
 
   const rawTasks = tasksData?.items ?? [];
   const sortedTasks = useMemo(
@@ -148,7 +182,6 @@ export function ListFeedPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const { workspace } = useCurrentWorkspace();
-  const { user } = useAuth();
   const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
   const currentMember = wsMembers?.find((m) => m.user?.uuid === user?.uuid);
   const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
@@ -272,6 +305,19 @@ export function ListFeedPage() {
       />
 
       {projectUuid && <ProjectMigrationBanner projectUuid={projectUuid} />}
+      <QuickFilterBar
+        activePresetId={activePresetId}
+        onPresetChange={setActivePresetId}
+        counts={presetCounts}
+        pinnedViews={pinnedViews}
+        activeViewUuid={activeView?.uuid}
+        onPinnedViewClick={(view) => {
+          setActivePresetId(null);
+          if (view.uuid !== activeView?.uuid) {
+            navigate(`/list/${projectUuid}/feed/v/${view.uuid}`);
+          }
+        }}
+      />
       <FilterBar config={localConfig} onChange={setConfigAndClearSelection} />
       {isDirty && (
         <ViewChangesBanner

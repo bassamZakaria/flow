@@ -25,6 +25,10 @@ export interface ViewConfig {
   columns?: string[];
   boardGroupKey?: string;
   calendarDateField?: string;
+  /** When true, this SavedView appears as a chip in the feed's
+   *  QuickFilterBar alongside the built-in smart presets. Frontend-only;
+   *  SavedView.config is a jsonb column so no backend migration needed. */
+  pinnedAsChip?: boolean;
 }
 
 export type ViewScope = 'project' | 'workspace';
