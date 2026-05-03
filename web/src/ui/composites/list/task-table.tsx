@@ -1313,29 +1313,27 @@ function TaskRow({
               <option value="CANCELLED">Cancelled</option>
             </select>
           ) : (
-            <div className="flex min-w-0 items-start gap-1.5">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <button
-                  type="button"
-                  className="cursor-pointer self-start rounded transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
-                  onClick={() => setEditingField('status')}
-                  title="Click to change status"
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                className="cursor-pointer rounded transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                onClick={() => setEditingField('status')}
+                title="Click to change status"
+              >
+                <Badge dot tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+              </button>
+              {task.currentLifecycleStep?.phaseName && (
+                <Badge
+                  className="max-w-full"
+                  title={
+                    task.currentLifecycleStep.stepName
+                      ? `${task.currentLifecycleStep.phaseName} · ${task.currentLifecycleStep.stepName}`
+                      : task.currentLifecycleStep.phaseName
+                  }
                 >
-                  <Badge dot tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
-                </button>
-                {task.currentLifecycleStep?.phaseName && (
-                  <span
-                    className="truncate text-[11px] text-slate-500 dark:text-slate-400"
-                    title={
-                      task.currentLifecycleStep.stepName
-                        ? `${task.currentLifecycleStep.phaseName} · ${task.currentLifecycleStep.stepName}`
-                        : task.currentLifecycleStep.phaseName
-                    }
-                  >
-                    {task.currentLifecycleStep.phaseName}
-                  </span>
-                )}
-              </div>
+                  {task.currentLifecycleStep.phaseName}
+                </Badge>
+              )}
               {showSpinnerFor('status') && <Spinner size="sm" />}
             </div>
           )}
