@@ -1501,23 +1501,7 @@ function MyTimeCell({ task, cp }: { task: Task; cp: string }) {
   }, [runningOnThis]);
 
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   function handleToggle(e: React.MouseEvent) {
     e.stopPropagation();
@@ -1541,8 +1525,9 @@ function MyTimeCell({ task, cp }: { task: Task; cp: string }) {
 
   return (
     <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
-      <div ref={containerRef} className="relative flex items-center gap-1.5">
+      <div className="flex items-center gap-1.5">
         <button
+          ref={triggerRef}
           type="button"
           onClick={handleToggle}
           disabled={noUser || runningOnOther}
@@ -1575,22 +1560,22 @@ function MyTimeCell({ task, cp }: { task: Task; cp: string }) {
             {total > 0 ? formatDuration(total) : <span className="text-slate-400">—</span>}
           </span>
         )}
-
-        {open && (
-          <TimerPopover
-            taskUuid={task.uuid}
-            userUuid={userUuid}
-            runningTimer={popoverRunningTimer}
-            onStart={(params) => start.mutate(params)}
-            onStop={(uuid) => stop.mutate(uuid)}
-            startPending={start.isPending}
-            stopPending={stop.isPending}
-            onClose={() => setOpen(false)}
-            align="left"
-            topClassName="top-7"
-          />
-        )}
       </div>
+
+      {open && (
+        <TimerPopover
+          taskUuid={task.uuid}
+          userUuid={userUuid}
+          runningTimer={popoverRunningTimer}
+          onStart={(params) => start.mutate(params)}
+          onStop={(uuid) => stop.mutate(uuid)}
+          startPending={start.isPending}
+          stopPending={stop.isPending}
+          onClose={() => setOpen(false)}
+          triggerRef={triggerRef}
+          align="left"
+        />
+      )}
     </td>
   );
 }

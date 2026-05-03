@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/ui/atoms';
 import { Button, Select } from '@/ui/primitives';
 
@@ -54,9 +55,12 @@ interface PopoverProps {
   startPending: boolean;
   stopPending: boolean;
   onClose: () => void;
+  triggerRef: RefObject<HTMLElement | null>;
   align?: 'left' | 'right';
-  topClassName?: string;
 }
+
+const POPOVER_WIDTH = 288;
+const POPOVER_GAP = 4;
 
 export function TimerPopover({
   taskUuid,
@@ -67,11 +71,49 @@ export function TimerPopover({
   startPending,
   stopPending,
   onClose,
+  triggerRef,
   align = 'right',
-  topClassName = 'top-9',
 }: PopoverProps) {
   const [target, setTarget] = useState('');
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const isRunning = !!runningTimer;
+
+  useLayoutEffect(() => {
+    function place() {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const top = rect.bottom + POPOVER_GAP;
+      const rawLeft = align === 'left' ? rect.left : rect.right - POPOVER_WIDTH;
+      const left = Math.max(8, Math.min(rawLeft, window.innerWidth - POPOVER_WIDTH - 8));
+      setPos({ top, left });
+    }
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [triggerRef, align]);
+
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      const target = e.target as Node;
+      if (popoverRef.current?.contains(target)) return;
+      if (triggerRef.current?.contains(target)) return;
+      onClose();
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose, triggerRef]);
 
   function handleStart() {
     if (!userUuid || !target) return;
@@ -91,14 +133,16 @@ export function TimerPopover({
     onClose();
   }
 
-  const alignClass = align === 'left' ? 'left-0' : 'right-0';
+  if (!pos) return null;
 
-  return (
+  return createPortal(
     <div
+      ref={popoverRef}
       role="dialog"
       aria-label="Timer"
       data-cy="timer-popover"
-      className={`absolute ${alignClass} ${topClassName} z-30 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800`}
+      style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_WIDTH }}
+      className="z-50 overflow-hidden rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800"
       onClick={(e) => e.stopPropagation()}
     >
       {isRunning ? (
@@ -154,7 +198,8 @@ export function TimerPopover({
           </Button>
         </div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -168,7 +213,7 @@ export function TimerControl({
   stopPending,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const isRunning = !!runningTimer;
 
@@ -179,25 +224,10 @@ export function TimerControl({
     return () => window.clearInterval(id);
   }, [isRunning]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         data-cy="timer-toggle"
         aria-label={isRunning ? 'Stop timer' : 'Start timer'}
@@ -232,6 +262,7 @@ export function TimerControl({
           startPending={startPending}
           stopPending={stopPending}
           onClose={() => setOpen(false)}
+          triggerRef={triggerRef}
         />
       )}
     </div>
