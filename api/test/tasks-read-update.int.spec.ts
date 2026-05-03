@@ -380,10 +380,19 @@ describe('Tasks — Lifecycle', () => {
       title: 'lc task',
       type: TaskType.Task,
     });
-    const result = await tasks.getLifecycleSteps(task.uuid) as { phases: Array<{ steps: Array<{ workflowStep: { name: string } }> }> };
+    const result = await tasks.getLifecycleSteps(task.uuid) as {
+      phases: Array<{ steps: Array<{ workflowStepUuid: string; workflowStepName: string; workflowStep: { name: string } }> }>;
+    };
     const allSteps = result.phases.flatMap(p => p.steps);
     expect(allSteps.length).toBeGreaterThan(0);
     expect(allSteps[0].workflowStep.name).toBeDefined();
+    // Denormalized step name on the response — frontend uses this so the row
+    // never falls back to displaying the raw UUID when the workflow tree
+    // query lags or has drifted from the lifecycle's step references.
+    for (const s of allSteps) {
+      expect(s.workflowStepName).toBe(s.workflowStep.name);
+      expect(s.workflowStepUuid).toBeTruthy();
+    }
   });
 
   it('transitions to the next lifecycle step by step UUID', async () => {

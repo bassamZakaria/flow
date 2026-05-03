@@ -139,6 +139,7 @@ export interface TaskLifecycleStep {
   uuid: string;
   taskId: number;
   workflowStepUuid: string;
+  workflowStepName: string;
   attemptNumber: number;
   status: LifecycleStepStatus;
   position: number;

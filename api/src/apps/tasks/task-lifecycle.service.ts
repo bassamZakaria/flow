@@ -17,7 +17,10 @@ import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '@/apps/activity/activity.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 
-export type LifecycleStepResponse = TaskLifecycleStep & { workflowStepUuid: string };
+export type LifecycleStepResponse = TaskLifecycleStep & {
+  workflowStepUuid: string;
+  workflowStepName: string;
+};
 
 export interface PreviousAttempt {
   attemptNumber: number;
@@ -394,7 +397,10 @@ export class TaskLifecycleService {
     });
 
     const decorate = (s: TaskLifecycleStep): LifecycleStepResponse =>
-      Object.assign(s, { workflowStepUuid: s.workflowStep?.uuid ?? '' });
+      Object.assign(s, {
+        workflowStepUuid: s.workflowStep?.uuid ?? '',
+        workflowStepName: s.workflowStep?.name ?? '',
+      });
 
     const currentSteps = allSteps.map(decorate);
     const previousSteps: LifecycleStepResponse[] = [];

@@ -347,7 +347,7 @@ function Inner({ lifecycle, workflowTree, height = 480 }: Props) {
         const layout = stepLayouts.get(ls.step.uuid);
         const stepDef = stepDefByUuid.get(ls.step.workflowStepUuid);
         const isPending = stepDef?.behaviorKind === WorkflowStepBehavior.Gate;
-        const stepName = stepDef?.name ?? ls.step.workflowStepUuid;
+        const stepName = ls.step.workflowStepName || stepDef?.name || ls.step.workflowStepUuid;
         return {
           id: ls.step.uuid,
           type: 'step',

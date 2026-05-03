@@ -312,7 +312,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                   <LifecycleStepRow
                     step={step}
                     taskUuid={task.uuid}
-                    stepName={stepDef?.name ?? step.workflowStepUuid}
+                    stepName={step.workflowStepName || stepDef?.name || step.workflowStepUuid}
                     isPendingStep={stepDef?.behaviorKind === WorkflowStepBehavior.Gate}
                     isTerminalStep={stepDef?.behaviorKind === WorkflowStepBehavior.Terminal}
                     deployedVersion={task.deployedVersion ?? null}
