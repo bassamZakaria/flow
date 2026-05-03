@@ -15,6 +15,7 @@ import type { ReportDefinition, ReportResult, SavedReport } from '@/core/types/r
 import { ReportCatalogCard } from '@/ui/composites/reports/report-catalog-card';
 import { SavedReportRow } from '@/ui/composites/reports/saved-report-row';
 import { RunnerView } from '@/ui/composites/reports/runner-view';
+import '@/ui/composites/reports/register-views';
 
 type Tab = 'catalog' | 'saved';
 
