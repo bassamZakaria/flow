@@ -369,7 +369,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
         ) : null
       }
       title={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
             data-cy="task-key"
             className="rounded-md bg-brand-50 px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-brand-700 ring-1 ring-inset ring-brand-200/60 dark:bg-brand-500/15 dark:text-brand-300 dark:ring-brand-400/20"
@@ -498,10 +498,10 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 )}
               </div>
             ) : (
-              <div className="flex items-start gap-2">
+              <div className="flex items-start gap-2 min-w-0">
                 <h2
                   data-cy="task-title"
-                  className="flex-1 cursor-pointer text-2xl font-semibold leading-tight text-slate-900 hover:text-brand dark:text-white dark:hover:text-brand-400"
+                  className="flex-1 min-w-0 break-words cursor-pointer text-2xl font-semibold leading-tight text-slate-900 hover:text-brand dark:text-white dark:hover:text-brand-400"
                   onClick={() => { setTitleDraft(task.title); setEditingTitle(true); }}
                 >
                   {task.title}

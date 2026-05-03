@@ -1096,7 +1096,7 @@ function TaskRow({
   const users = usersData?.items ?? [];
 
   const vc = (name: string) => visibleColumns.has(name);
-  const cp = density === 'compact' ? 'py-0.5' : 'py-1.5';
+  const cp = `overflow-hidden ${density === 'compact' ? 'py-0.5' : 'py-1.5'}`;
 
   // Inline editing state
   const [editingField, setEditingField] = useState<'status' | 'priority' | 'assignee' | 'dueDate' | null>(null);
@@ -1224,7 +1224,7 @@ function TaskRow({
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
-          <div className="flex items-stretch">
+          <div className="flex items-stretch min-w-0">
             {indentPx > 0 && (
               <span
                 aria-hidden
@@ -1232,7 +1232,7 @@ function TaskRow({
                 className="shrink-0 border-r border-slate-200 dark:border-slate-700"
               />
             )}
-            <div className={`flex flex-wrap items-center gap-1.5 ${depth > 0 ? 'pl-2' : ''}`}>
+            <div className={`flex items-center gap-1.5 min-w-0 flex-1 ${depth > 0 ? 'pl-2' : ''}`}>
               <TaskTypeIcon type={task.type} size={13} />
               {titleEditing ? (
                 <input
@@ -1252,7 +1252,7 @@ function TaskRow({
                 />
               ) : (
                 <span
-                  className="truncate"
+                  className="truncate min-w-0 flex-1"
                   onDoubleClick={(e) => { e.stopPropagation(); setTitleDraft(task.title); setTitleEditing(true); }}
                   title="Double-click to rename"
                 >
