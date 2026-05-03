@@ -354,10 +354,12 @@ function SquadCard({
   );
 
   return (
-    <Card className="overflow-hidden transition-shadow hover:shadow-md">
+    <Card className="transition-shadow hover:shadow-md">
       {/* Header */}
       <button
-        className="flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30"
+        className={`flex w-full items-center gap-4 p-4 text-left transition-colors hover:bg-slate-50 dark:hover:bg-slate-700/30 ${
+          expanded ? 'rounded-t-lg' : 'rounded-lg'
+        }`}
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
@@ -415,7 +417,7 @@ function SquadCard({
 
       {/* Expanded member list */}
       {expanded && (
-        <div className="border-t border-slate-100 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-800/50">
+        <div className="border-t border-slate-100 bg-slate-50/50 rounded-b-lg dark:border-slate-700 dark:bg-slate-800/50">
           {/* Search + Add bar */}
           <div className="flex items-center gap-2 px-4 pt-3 pb-2">
             {members.length > 3 && (
