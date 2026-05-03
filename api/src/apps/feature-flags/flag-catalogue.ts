@@ -17,4 +17,5 @@ export const FLAG_CATALOGUE: readonly FlagMeta[] = [
   { key: 'squadsEnabled',       envVar: 'FEATURE_SQUADS_ENABLED',        defaultValue: true, description: 'Expose the Squads route and sidebar link' },
   { key: 'hrEnabled',           envVar: 'FEATURE_HR_ENABLED',            defaultValue: true, description: 'Expose HR requests + calendar routes and dashboard HR widgets' },
   { key: 'importEnabled',       envVar: 'FEATURE_IMPORT_ENABLED',        defaultValue: true, description: 'Expose the ClickUp import route and sidebar link' },
+  { key: 'reportsEnabled',      envVar: 'FEATURE_REPORTS_ENABLED',       defaultValue: true, description: 'Expose the Reports route, sidebar link, and report engine endpoints' },
 ];

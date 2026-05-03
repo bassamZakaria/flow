@@ -13,6 +13,7 @@ const DEFAULTS: FeatureFlags = {
   squadsEnabled: true,
   hrEnabled: true,
   importEnabled: true,
+  reportsEnabled: true,
 };
 
 export function useFeatureFlags() {

@@ -145,6 +145,9 @@ export class Environment {
   @IsBoolean()
   FEATURE_IMPORT_ENABLED: boolean = true;
 
+  @IsBoolean()
+  FEATURE_REPORTS_ENABLED: boolean = true;
+
   // --- Google OAuth ---
   @IsString()
   @IsOptional()
@@ -269,6 +272,8 @@ export function getEnv(): Environment {
       process.env.FEATURE_HR_ENABLED !== undefined ? toBool(process.env.FEATURE_HR_ENABLED) : undefined,
     FEATURE_IMPORT_ENABLED:
       process.env.FEATURE_IMPORT_ENABLED !== undefined ? toBool(process.env.FEATURE_IMPORT_ENABLED) : undefined,
+    FEATURE_REPORTS_ENABLED:
+      process.env.FEATURE_REPORTS_ENABLED !== undefined ? toBool(process.env.FEATURE_REPORTS_ENABLED) : undefined,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
     GOOGLE_CALENDAR_REDIRECT_URI: process.env.GOOGLE_CALENDAR_REDIRECT_URI,

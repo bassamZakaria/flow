@@ -12,6 +12,7 @@ export interface FeatureFlags {
   squadsEnabled: boolean;
   hrEnabled: boolean;
   importEnabled: boolean;
+  reportsEnabled: boolean;
   googleClientId?: string;
 }
 

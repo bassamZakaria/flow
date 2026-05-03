@@ -24,6 +24,7 @@ const DemosPage = lazy(() => import('@/pages/demos-page').then(m => ({ default: 
 const WorkloadPage = lazy(() => import('@/pages/workload-page').then(m => ({ default: m.WorkloadPage })));
 const StandupPage = lazy(() => import('@/pages/standup-page').then(m => ({ default: m.StandupPage })));
 const ImportPage = lazy(() => import('@/pages/import-page').then(m => ({ default: m.ImportPage })));
+const ReportsPage = lazy(() => import('@/pages/reports-page').then(m => ({ default: m.ReportsPage })));
 const SquadsPage = lazy(() => import('@/pages/squads-page').then(m => ({ default: m.SquadsPage })));
 const ProfilePage = lazy(() => import('@/pages/profile-page').then(m => ({ default: m.ProfilePage })));
 const MembersPage = lazy(() => import('@/pages/members-page').then(m => ({ default: m.MembersPage })));
@@ -105,6 +106,7 @@ export function App() {
         <Route path="/workspace/settings/permissions" element={<ErrorBoundary><WorkspaceSettingsPermissionsPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/audit-log" element={<ErrorBoundary><WorkspaceSettingsAuditLogPage /></ErrorBoundary>} />
         <Route path="/import" element={<FeatureRoute flag="importEnabled"><ErrorBoundary><ImportPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/reports" element={<FeatureRoute flag="reportsEnabled"><ErrorBoundary><ReportsPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
         <Route path="/hr/requests" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrRequestsPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/hr/calendar" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrCalendarPage /></ErrorBoundary></FeatureRoute>} />
