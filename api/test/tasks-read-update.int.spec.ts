@@ -395,25 +395,29 @@ describe('Tasks — Lifecycle', () => {
     }
   });
 
-  it('transitions to the next lifecycle step by step UUID', async () => {
+  it('transitions to the next lifecycle step by step UUID and lands in TODO', async () => {
     const { project, ws } = await seedProject('tr');
     const task = await tasks.create({
       projectUuid: project.uuid,
       title: 'tr task',
       type: TaskType.Task,
     });
-    // The first active step is "Research". Transition to "Pending Design" (next step),
-    // which auto-skips (Gate) and lands on "Design".
+    // The seeded default workflow wires every consecutive step with a forward
+    // connection, so "Pending Design" is a decision-point gate (not a pure
+    // pass-through) and the task parks ON the gate. The landed step is TODO
+    // until the user explicitly starts it.
     const workflow = await ds.getRepository(Workflow).findOneOrFail({ where: { workspaceId: ws.id, isSystem: true } });
     const pendingDesignStep = await ds.getRepository(WorkflowStep).findOneOrFail({
       where: { workflowVersionId: workflow.currentVersionId!, name: 'Pending Design' },
     });
-    await tasks.transitionLifecycle(task.uuid, pendingDesignStep.uuid);
-    const result = await tasks.getLifecycleSteps(task.uuid) as { phases: Array<{ steps: Array<{ status: string; workflowStep: { name: string } }> }> };
-    const allSteps = result.phases.flatMap(p => p.steps);
-    const active = allSteps.find((s) => s.status === 'ACTIVE');
-    // Gate auto-skips, so should land on 'Design'
-    expect(active?.workflowStep.name).toBe('Design');
+    const grouped = await tasks.transitionLifecycle(task.uuid, pendingDesignStep.uuid) as {
+      currentStepUuid: string | null;
+      phases: Array<{ steps: Array<{ status: string; workflowStepUuid: string; workflowStep: { name: string } }> }>;
+    };
+    const allSteps = grouped.phases.flatMap(p => p.steps);
+    const current = allSteps.find((s) => s.workflowStepUuid === grouped.currentStepUuid);
+    expect(current?.workflowStep.name).toBe('Pending Design');
+    expect(current?.status).toBe('TODO');
   });
 
   it('getLifecycleLog returns array (may be empty until transitions happen)', async () => {

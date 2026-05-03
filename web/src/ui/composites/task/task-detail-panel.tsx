@@ -18,7 +18,7 @@ import {
   priorityColor,
   statusColor,
 } from '@/core/utils/formatters';
-import { useLifecycleSteps, useLifecycleTransition, useUpdateLifecycleStep } from '@/core/hooks/use-lifecycle';
+import { useLifecycleSteps, useLifecycleTransition, useStartLifecycleStep, useUpdateLifecycleStep } from '@/core/hooks/use-lifecycle';
 import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useTask, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
 import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
 import { useUsers } from '@/core/hooks/use-users';
@@ -327,7 +327,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               }}
               footer={
                 hasTerminalStep && phase.steps.some(
-                  (s) => stepByUuid[s.workflowStepUuid]?.behaviorKind === WorkflowStepBehavior.Terminal && s.status === LifecycleStepStatus.Active,
+                  (s) => stepByUuid[s.workflowStepUuid]?.behaviorKind === WorkflowStepBehavior.Terminal && s.workflowStepUuid === currentStepUuid,
                 )
                   ? (
                     <Button
@@ -732,15 +732,22 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
 }) {
   const transition = useLifecycleTransition();
   const updateStep = useUpdateLifecycleStep();
+  const startStep = useStartLifecycleStep();
   const [editingEstimate, setEditingEstimate] = useState(false);
   const [estimateDraft, setEstimateDraft] = useState('');
 
   const isActive = step.status === LifecycleStepStatus.Active;
   const isDone = step.status === LifecycleStepStatus.Done;
   const isSkipped = step.status === LifecycleStepStatus.Skipped;
+  const isCurrent = step.workflowStepUuid === currentStepUuid;
+  const isTodoCurrent = isCurrent && step.status === LifecycleStepStatus.Todo;
 
   function onGoTo(toStepUuid: string, opts: { override?: boolean } = {}) {
     transition.mutate({ taskUuid, toStep: toStepUuid, override: opts.override === true });
+  }
+
+  function onStart() {
+    startStep.mutate({ stepUuid: step.uuid });
   }
 
   function saveEstimate() {
@@ -758,7 +765,9 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
   }
 
   function renderGoHereButton() {
-    if (isActive || isTerminalStep) return null;
+    // Hide on the current row (whether started or not — see Start button instead)
+    // and on the terminal step (only reachable via Mark Deployed).
+    if (isCurrent || isTerminalStep) return null;
     if (!enforced) {
       return (
         <button
@@ -804,7 +813,7 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
   return (
     <div
       className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-        isActive
+        isCurrent
           ? 'bg-brand-50 border border-brand-200 dark:bg-brand-900/20 dark:border-brand-800'
           : 'hover:bg-slate-50 dark:hover:bg-slate-800'
       } ${isSkipped ? 'opacity-40' : ''}`}
@@ -813,11 +822,17 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
         {isDone && <Icon name="CheckCircle2" size={16} className="text-green-500" />}
         {isActive && <Icon name="Circle" size={16} className="text-brand-500 fill-brand-500" />}
         {isSkipped && <Icon name="X" size={16} className="text-slate-400" />}
-        {step.status === LifecycleStepStatus.Todo && <Icon name="Circle" size={16} className="text-slate-300 dark:text-slate-600" />}
+        {step.status === LifecycleStepStatus.Todo && (
+          <Icon
+            name="Circle"
+            size={16}
+            className={isTodoCurrent ? 'text-brand-500' : 'text-slate-300 dark:text-slate-600'}
+          />
+        )}
       </div>
 
       <div className="flex-1 min-w-0">
-        <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isActive ? 'font-semibold' : ''}`}>
+        <span className={`${isPendingStep ? 'text-slate-500 dark:text-slate-400 italic' : 'text-slate-900 dark:text-white'} ${isCurrent ? 'font-semibold' : ''}`}>
           {stepName}
         </span>
         {(step.attemptNumber ?? 1) > 1 && (
@@ -881,10 +896,25 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
         />
       )}
 
+      {isTodoCurrent && !isTerminalStep && (
+        <button
+          data-cy="lifecycle-step-start-button"
+          onClick={onStart}
+          disabled={startStep.isPending}
+          className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent dark:text-emerald-400 dark:hover:bg-emerald-900/30 dark:disabled:text-slate-500"
+          title="Start working on this step (mark as in progress)"
+        >
+          Start
+        </button>
+      )}
+
       {renderGoHereButton()}
 
       {isActive && !isTerminalStep && (
-        <Badge tone="bg-brand-100 text-brand-700">Current</Badge>
+        <Badge tone="bg-brand-100 text-brand-700">In progress</Badge>
+      )}
+      {isTodoCurrent && !isTerminalStep && (
+        <Badge tone="bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">Todo</Badge>
       )}
 
     </div>

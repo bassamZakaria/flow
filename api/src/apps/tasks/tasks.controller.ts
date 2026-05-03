@@ -221,6 +221,12 @@ export class TasksController {
     return this.tasksService.updateLifecycleStep(uuid, body);
   }
 
+  @Post('lifecycle-steps/:uuid/start')
+  @RequirePermission(PermissionKey.TasksStatus)
+  startLifecycleStep(@Param('uuid') uuid: string) {
+    return this.tasksService.startLifecycleStep(uuid);
+  }
+
   @Post('tasks/bulk')
   bulk(@Body() dto: BulkUpdateTasksDto) {
     return this.tasksService.bulkUpdate(dto);

@@ -7,13 +7,14 @@ import { LifecycleStepStatus } from '@/common/enums/domain.enums';
 @Injectable()
 export class LifecycleAssigneeSyncService {
   async syncTaskFromSteps(manager: EntityManager, taskId: number): Promise<void> {
+    const task = await manager.findOne(Task, { where: { id: taskId } });
     const steps = await manager.find(TaskLifecycleStep, {
       where: { taskId },
       relations: { workflowStep: true },
       order: { position: 'ASC' },
     });
 
-    const active = this.pickActive(steps);
+    const current = this.pickCurrent(steps, task?.currentStepId ?? null);
 
     const allIds = Array.from(
       new Set(
@@ -29,13 +30,20 @@ export class LifecycleAssigneeSyncService {
     );
 
     await manager.update(Task, taskId, {
-      assigneeId: active?.assigneeId ?? null,
+      assigneeId: current?.assigneeId ?? null,
       allAssigneeIds: allIds.length ? allIds : null,
       estimatedTotalMinutes: estimateSum,
     });
   }
 
-  private pickActive(steps: TaskLifecycleStep[]): TaskLifecycleStep | null {
+  private pickCurrent(
+    steps: TaskLifecycleStep[],
+    currentStepId: number | null,
+  ): TaskLifecycleStep | null {
+    if (currentStepId != null) {
+      const byCurrent = steps.find(s => s.workflowStepId === currentStepId);
+      if (byCurrent) return byCurrent;
+    }
     const active = steps.find((s) => s.status === LifecycleStepStatus.Active);
     if (active) return active;
     const open = steps.find(

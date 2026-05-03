@@ -85,10 +85,14 @@ export class WorkflowMigrationService {
     const removed = sourceSteps.filter(s => !targetByUuid.has(s.uuid));
     const added = targetSteps.filter(s => !sourceByUuid.has(s.uuid));
 
-    const currentLifecycle = await this.lifecycle.find({
-      where: { taskId: task!.id, status: LifecycleStepStatus.Active },
-      relations: { workflowStep: true },
-    });
+    // The "current" step is whichever the task is parked on (Todo or Active),
+    // identified by task.currentStepId — not just rows with status === Active.
+    const currentLifecycle = task!.currentStepId
+      ? await this.lifecycle.find({
+          where: { taskId: task!.id, workflowStepId: task!.currentStepId },
+          relations: { workflowStep: true },
+        })
+      : [];
     const currentMappable =
       currentLifecycle.length === 0 || targetByUuid.has(currentLifecycle[0].workflowStep.uuid);
 
@@ -141,7 +145,10 @@ export class WorkflowMigrationService {
         where: { taskId: task!.id }, relations: { workflowStep: true },
       });
       const oldByUuid = new Map(oldRows.map(r => [r.workflowStep.uuid, r]));
-      const oldActive = oldRows.find(r => r.status === LifecycleStepStatus.Active) ?? null;
+      // The "current" row may now be Todo or Active — identify it via currentStepId.
+      const oldActive = task!.currentStepId
+        ? oldRows.find(r => r.workflowStepId === task!.currentStepId) ?? null
+        : oldRows.find(r => r.status === LifecycleStepStatus.Active) ?? null;
 
       const activeStepUuid = oldActive?.workflowStep.uuid ?? null;
       const activeMappedToUuid =
@@ -160,7 +167,8 @@ export class WorkflowMigrationService {
         if (activeMappedToUuid && activeMappedToUuid === s.uuid) {
           return tx.create(TaskLifecycleStep, {
             taskId: task!.id, workflowStepId: s.id, position: idx,
-            status: LifecycleStepStatus.Active,
+            // Preserve the current row's status (Todo or Active) across the migration.
+            status: oldActive!.status,
             attemptNumber: oldActive!.attemptNumber ?? 1,
             assigneeId: oldActive!.assigneeId ?? null,
             estimatedMinutes: oldActive!.estimatedMinutes ?? null,
@@ -343,10 +351,12 @@ export class WorkflowMigrationService {
       const taskUuids: string[] = [];
       for (const task of needMigration) {
         taskUuids.push(task.uuid);
-        const active = await this.lifecycle.findOne({
-          where: { taskId: task.id, status: LifecycleStepStatus.Active },
-          relations: { workflowStep: true },
-        });
+        const active = task.currentStepId
+          ? await this.lifecycle.findOne({
+              where: { taskId: task.id, workflowStepId: task.currentStepId },
+              relations: { workflowStep: true },
+            })
+          : null;
         const activeUuid = active?.workflowStep?.uuid ?? null;
         if (!activeUuid || targetStepUuids.has(activeUuid)) {
           autoCount++;

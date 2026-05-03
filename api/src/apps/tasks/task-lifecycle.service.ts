@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
@@ -45,6 +45,24 @@ export interface GroupedLifecycle {
   currentDevAttempt: number;
   cycleCount: number;
   phases: GroupedPhase[];
+}
+
+/**
+ * Picks the row that the task is currently sitting on. After a transition the
+ * row's status is `Todo` (waiting for the user to press Start) and after
+ * `startStep` it becomes `Active`. Either way, the row is the one whose
+ * `workflowStepId` matches `task.currentStepId`. Falls back to any Active row
+ * for legacy tasks with a stale `currentStepId`.
+ */
+function pickCurrentRow(
+  rows: TaskLifecycleStep[],
+  currentStepId: number | null,
+): TaskLifecycleStep | null {
+  if (currentStepId != null) {
+    const byCurrent = rows.find(r => r.workflowStepId === currentStepId);
+    if (byCurrent) return byCurrent;
+  }
+  return rows.find(r => r.status === LifecycleStepStatus.Active) ?? null;
 }
 
 @Injectable()
@@ -145,7 +163,8 @@ export class TaskLifecycleService {
     });
     const startStep = orderedSteps[0];
     const startRow = saved.find(r => r.workflowStepId === startStep.id)!;
-    startRow.status = LifecycleStepStatus.Active;
+    // Land in Todo — user must explicitly start the step to mark it Active.
+    startRow.status = LifecycleStepStatus.Todo;
     startRow.enteredAt = new Date();
     await manager.save(TaskLifecycleStep, startRow);
 
@@ -173,7 +192,13 @@ export class TaskLifecycleService {
     const target = lifecycleRows.find(r => r.workflowStep.uuid === toStepUuid);
     if (!target) ExceptionUtility.badRequest('Target step not found in this task');
 
-    const current = lifecycleRows.find(r => r.status === LifecycleStepStatus.Active);
+    // The "current" step is whichever row sits at task.currentStepId — its
+    // status may be Active (started) or Todo (transitioned-to but not started).
+    const current =
+      lifecycleRows.find(r => r.status === LifecycleStepStatus.Active) ??
+      (task.currentStepId
+        ? lifecycleRows.find(r => r.workflowStepId === task.currentStepId) ?? null
+        : null);
 
     // Look up the workflow's enforceConnections flag.
     const version = await manager.findOne(WorkflowVersion, { where: { id: task.workflowVersionId! } });
@@ -199,12 +224,17 @@ export class TaskLifecycleService {
 
     const now = new Date();
     if (current) {
+      // Only accrue time-spent when the user actually started work (Active);
+      // a Todo row was transitioned-to but never started.
+      const wasActive = current.status === LifecycleStepStatus.Active;
       current.status = LifecycleStepStatus.Done;
       current.completedAt = now;
-      const duration = current.enteredAt
-        ? Math.max(1, Math.round((now.getTime() - new Date(current.enteredAt).getTime()) / 60000))
-        : 0;
-      current.timeSpentMinutes = (current.timeSpentMinutes ?? 0) + duration;
+      if (wasActive) {
+        const duration = current.enteredAt
+          ? Math.max(1, Math.round((now.getTime() - new Date(current.enteredAt).getTime()) / 60000))
+          : 0;
+        current.timeSpentMinutes = (current.timeSpentMinutes ?? 0) + duration;
+      }
       await manager.save(TaskLifecycleStep, current);
     }
 
@@ -214,7 +244,8 @@ export class TaskLifecycleService {
     const isLoopBack =
       !!current && target!.position <= current.position;
 
-    target!.status = LifecycleStepStatus.Active;
+    // Land in Todo — user must explicitly start the step to mark it Active.
+    target!.status = LifecycleStepStatus.Todo;
     target!.enteredAt = now;
     if (isLoopBack) {
       target!.completedAt = null;
@@ -334,6 +365,10 @@ export class TaskLifecycleService {
       }
 
       case WorkflowStepBehavior.Terminal:
+        // Terminal = deployed/complete; the step itself is done — no Todo→Active stage.
+        lifecycleRow.status = LifecycleStepStatus.Done;
+        lifecycleRow.completedAt = new Date();
+        await manager.save(TaskLifecycleStep, lifecycleRow);
         task.overallStatus = TaskOverallStatus.Done;
         await manager.save(Task, task);
         await this.activityService.log({
@@ -430,21 +465,28 @@ export class TaskLifecycleService {
       phase.totalTimeMinutes += s.timeSpentMinutes ?? 0;
     }
 
-    const activeStep = currentSteps.find(s => s.status === LifecycleStepStatus.Active);
-    const activePhasePosition = activeStep?.workflowStep?.workflowPhase?.position ?? null;
+    // The "current" step is whichever row sits at task.currentStepId; its
+    // status may be Active (started) or Todo (transitioned-to but not started).
+    const currentRow =
+      currentSteps.find(s => s.status === LifecycleStepStatus.Active) ??
+      (task.currentStepId
+        ? currentSteps.find(s => s.workflowStepId === task.currentStepId) ?? null
+        : null);
+    const currentPhasePosition = currentRow?.workflowStep?.workflowPhase?.position ?? null;
+    const currentPhaseId = currentRow?.workflowStep?.workflowPhaseId ?? null;
 
     for (const phase of phaseMap.values()) {
       const steps = phase.steps;
       const allDone = steps.every(s => s.status === LifecycleStepStatus.Done || s.status === LifecycleStepStatus.Skipped);
-      const anyActive = steps.some(s => s.status === LifecycleStepStatus.Active);
+      const isCurrent = currentPhaseId !== null && steps.some(s => s.workflowStep?.workflowPhaseId === currentPhaseId);
       const phasePosition = steps[0]?.workflowStep?.workflowPhase?.position ?? 0;
 
-      if (anyActive) {
+      if (isCurrent) {
         phase.status = 'ACTIVE';
-      } else if (activePhasePosition != null && phasePosition > activePhasePosition) {
+      } else if (currentPhasePosition != null && phasePosition > currentPhasePosition) {
         // After a loop-back, downstream phases keep the Done step statuses
         // from the previous attempt, but they have not been re-completed in
-        // the current attempt — treat them as pending until the active step
+        // the current attempt — treat them as pending until the current step
         // progresses back to them.
         phase.status = 'PENDING';
       } else {
@@ -470,14 +512,14 @@ export class TaskLifecycleService {
         .map(([attemptNumber, steps]) => ({ attemptNumber, steps }));
     }
 
-    const currentPhaseEntry = activeStep
-      ? phaseMap.get(activeStep.workflowStep?.workflowPhaseId)
+    const currentPhaseEntry = currentRow
+      ? phaseMap.get(currentRow.workflowStep?.workflowPhaseId)
       : null;
 
     return {
       currentPhase: currentPhaseEntry?.phaseName ?? null,
       currentPhaseUuid: currentPhaseEntry?.phaseUuid ?? null,
-      currentStepUuid: activeStep?.workflowStep?.uuid ?? null,
+      currentStepUuid: currentRow?.workflowStep?.uuid ?? null,
       currentDevAttempt: currentAttempt,
       cycleCount: task.cycleCount ?? 0,
       phases: Array.from(phaseMap.values()),
@@ -530,14 +572,15 @@ export class TaskLifecycleService {
       .getMany();
 
     if (steps.length === 0) return null;
-    const active = steps.find(s => s.status === LifecycleStepStatus.Active);
-    if (!active) return null;
+    const task = await manager.findOne(Task, { where: { id: taskId } });
+    const current = pickCurrentRow(steps, task?.currentStepId ?? null);
+    if (!current) return null;
 
     return {
-      workflowStepId: active.workflowStepId,
-      stepUuid: active.workflowStep.uuid,
-      stepName: active.workflowStep.name,
-      phaseName: active.workflowStep.workflowPhase?.name ?? '',
+      workflowStepId: current.workflowStepId,
+      stepUuid: current.workflowStep.uuid,
+      stepName: current.workflowStep.name,
+      phaseName: current.workflowStep.workflowPhase?.name ?? '',
     };
   }
 
@@ -563,16 +606,19 @@ export class TaskLifecycleService {
       byTask.get(s.taskId)!.push(s);
     }
 
+    const tasks = await manager.find(Task, { where: { id: In(taskIds) } });
+    const currentStepIdByTask = new Map(tasks.map(t => [t.id, t.currentStepId ?? null]));
+
     for (const taskId of taskIds) {
       const rows = byTask.get(taskId) ?? [];
       if (rows.length === 0) { result.set(taskId, null); continue; }
-      const active = rows.find(s => s.status === LifecycleStepStatus.Active);
-      if (!active) { result.set(taskId, null); continue; }
+      const current = pickCurrentRow(rows, currentStepIdByTask.get(taskId) ?? null);
+      if (!current) { result.set(taskId, null); continue; }
       result.set(taskId, {
-        workflowStepId: active.workflowStepId,
-        stepUuid: active.workflowStep.uuid,
-        stepName: active.workflowStep.name,
-        phaseName: active.workflowStep.workflowPhase?.name ?? '',
+        workflowStepId: current.workflowStepId,
+        stepUuid: current.workflowStep.uuid,
+        stepName: current.workflowStep.name,
+        phaseName: current.workflowStep.workflowPhase?.name ?? '',
       });
     }
 
@@ -605,6 +651,55 @@ export class TaskLifecycleService {
     }
 
     return task;
+  }
+
+  /**
+   * Marks a Todo lifecycle step as Active, signalling the user has started
+   * working on it. No-op if the step is already Active. Errors otherwise —
+   * Done/Skipped steps must be re-entered via `transitionTo` first.
+   */
+  async startStep(
+    manager: EntityManager,
+    stepUuid: string,
+    actorId?: number | null,
+  ): Promise<TaskLifecycleStep> {
+    const step = await manager.findOne(TaskLifecycleStep, {
+      where: { uuid: stepUuid },
+      relations: { workflowStep: true },
+    });
+    if (!step) ExceptionUtility.notFound('TaskLifecycleStep', stepUuid);
+
+    const task = await manager.findOne(Task, { where: { id: step!.taskId } });
+    if (!task) ExceptionUtility.notFound('Task', String(step!.taskId));
+
+    if (task!.currentStepId !== step!.workflowStepId) {
+      ExceptionUtility.badRequest('Only the current step can be started');
+    }
+
+    if (step!.status === LifecycleStepStatus.Active) return step!;
+    if (step!.status !== LifecycleStepStatus.Todo) {
+      ExceptionUtility.badRequest(
+        `Step "${step!.workflowStep.name}" cannot be started from status ${step!.status}`,
+      );
+    }
+
+    step!.status = LifecycleStepStatus.Active;
+    // Refresh enteredAt so the timer for "time spent on this step" begins now.
+    step!.enteredAt = new Date();
+    const saved = await manager.save(TaskLifecycleStep, step!);
+
+    await this.activityService.log({
+      entityType: 'task_lifecycle_step',
+      entityId: saved.id,
+      action: ActivityAction.Updated,
+      actorId: actorId ?? null,
+      oldValue: { status: LifecycleStepStatus.Todo },
+      newValue: { status: LifecycleStepStatus.Active },
+      metadata: { field: 'status', workflowStepId: saved.workflowStepId, taskId: step!.taskId },
+    });
+
+    await this.sync.syncTaskFromSteps(manager, step!.taskId);
+    return saved;
   }
 
   async setCurrentDevAttempt(

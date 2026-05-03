@@ -14,7 +14,7 @@ import { WorkflowMigrationService } from './workflow-migration.service';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
-import { LifecycleStepStatus, TaskOverallStatus } from '@/common/enums/domain.enums';
+import { TaskOverallStatus } from '@/common/enums/domain.enums';
 import { Not, IsNull } from 'typeorm';
 
 export interface WorkflowStepResponse extends WorkflowStep {
@@ -311,10 +311,12 @@ export class WorkflowVersionsService {
       const safeTaskUuids: string[] = [];
       for (const task of projectTasks) {
         if (task.workflowVersionId === targetVersionId) continue;
-        const active = await this.lifecycleSteps.findOne({
-          where: { taskId: task.id, status: LifecycleStepStatus.Active },
-          relations: { workflowStep: true },
-        });
+        const active = task.currentStepId
+          ? await this.lifecycleSteps.findOne({
+              where: { taskId: task.id, workflowStepId: task.currentStepId },
+              relations: { workflowStep: true },
+            })
+          : null;
         const activeUuid = active?.workflowStep?.uuid ?? null;
         if (!activeUuid || targetStepUuids.has(activeUuid)) {
           safeTaskUuids.push(task.uuid);

@@ -173,7 +173,7 @@ describe('TaskLifecycleService', () => {
       await expect(service.transitionTo(manager, task, 'nonexistent-uuid')).rejects.toThrow();
     });
 
-    it('Plain → Plain succeeds and marks current Done + target Active', async () => {
+    it('Plain → Plain marks current Done + target Todo (user must Start to make Active)', async () => {
       const manager = makeMockManager();
       const task = makeTask();
       const step1 = makeStep({ id: 1, uuid: 'step-1-uuid', behaviorKind: WorkflowStepBehavior.Plain });
@@ -194,7 +194,7 @@ describe('TaskLifecycleService', () => {
       expect(savedCurrent).toBeDefined();
 
       const savedTarget = savedCalls.find(
-        (c: unknown[]) => (c[1] as TaskLifecycleStep)?.status === LifecycleStepStatus.Active && (c[1] as TaskLifecycleStep)?.workflowStepId === 2,
+        (c: unknown[]) => (c[1] as TaskLifecycleStep)?.status === LifecycleStepStatus.Todo && (c[1] as TaskLifecycleStep)?.workflowStepId === 2,
       );
       expect(savedTarget).toBeDefined();
     });
@@ -235,14 +235,18 @@ describe('TaskLifecycleService', () => {
 
       // Call sequence for find (enforceConnections=false skips computeReachableStepIds):
       //  1. lifecycle rows for first transitionTo(step-2-uuid)
-      //  2. phases for gate dispatch ordering
-      //  3. steps for gate dispatch ordering
-      //  4. lifecycle rows for recursive transitionTo(step-3-uuid) inside gate dispatch
+      //  2. outgoing connections in gate loop (empty = pass-through)
+      //  3. incoming connections in gate loop (empty = pass-through)
+      //  4. phases for gate dispatch ordering
+      //  5. steps for gate dispatch ordering
+      //  6. lifecycle rows for recursive transitionTo(step-3-uuid) inside gate dispatch
       (manager.find as jest.Mock)
         .mockResolvedValueOnce(allRows)                    // [1] lifecycle rows
-        .mockResolvedValueOnce([{ id: 100, position: 0 }]) // [2] phases in gate loop
-        .mockResolvedValueOnce([step1, step2, step3])      // [3] steps in gate loop
-        .mockResolvedValueOnce(allRows);                   // [4] lifecycle rows for recursive call
+        .mockResolvedValueOnce([])                         // [2] outgoing
+        .mockResolvedValueOnce([])                         // [3] incoming
+        .mockResolvedValueOnce([{ id: 100, position: 0 }]) // [4] phases in gate loop
+        .mockResolvedValueOnce([step1, step2, step3])      // [5] steps in gate loop
+        .mockResolvedValueOnce(allRows);                   // [6] lifecycle rows for recursive call
 
       // findOne sequence:
       //  1+2. version + workflow for first transitionTo
@@ -255,11 +259,83 @@ describe('TaskLifecycleService', () => {
 
       await service.transitionTo(manager, task, 'step-2-uuid');
 
-      const activatedSteps = (manager.save as jest.Mock).mock.calls
-        .filter((c: unknown[]) => (c[1] as TaskLifecycleStep)?.status === LifecycleStepStatus.Active)
+      // Gate auto-progresses past step 2 (Done) and lands on step 3 in Todo
+      // — the user must press Start to make step 3 Active.
+      const landedTodoSteps = (manager.save as jest.Mock).mock.calls
+        .filter((c: unknown[]) => (c[1] as TaskLifecycleStep)?.status === LifecycleStepStatus.Todo)
         .map((c: unknown[]) => (c[1] as TaskLifecycleStep).workflowStepId);
+      expect(landedTodoSteps).toContain(3);
 
-      expect(activatedSteps).toContain(3);
+      const doneSteps = (manager.save as jest.Mock).mock.calls
+        .filter((c: unknown[]) => (c[1] as TaskLifecycleStep)?.status === LifecycleStepStatus.Done)
+        .map((c: unknown[]) => (c[1] as TaskLifecycleStep).workflowStepId);
+      expect(doneSteps).toContain(2);
+    });
+  });
+
+  describe('startStep', () => {
+    it('flips the current Todo row to Active and refreshes enteredAt', async () => {
+      const manager = makeMockManager();
+      const step = makeStep({ id: 1, uuid: 'step-1-uuid' });
+      const row = makeLifecycleRow({
+        id: 1,
+        uuid: 'lr-uuid',
+        workflowStepId: 1,
+        workflowStep: step,
+        status: LifecycleStepStatus.Todo,
+        enteredAt: new Date('2020-01-01T00:00:00Z'),
+      });
+      const task = makeTask({ currentStepId: 1 });
+
+      (manager.findOne as jest.Mock)
+        .mockResolvedValueOnce(row)   // TaskLifecycleStep lookup
+        .mockResolvedValueOnce(task); // Task lookup
+
+      const before = Date.now();
+      await service.startStep(manager, 'lr-uuid');
+
+      const savedRow = (manager.save as jest.Mock).mock.calls.find(
+        (c: unknown[]) => (c[1] as TaskLifecycleStep)?.uuid === 'lr-uuid',
+      )?.[1] as TaskLifecycleStep;
+      expect(savedRow.status).toBe(LifecycleStepStatus.Active);
+      expect(new Date(savedRow.enteredAt!).getTime()).toBeGreaterThanOrEqual(before);
+    });
+
+    it('rejects starting a step that is not the current step', async () => {
+      const manager = makeMockManager();
+      const step = makeStep({ id: 2, uuid: 'step-2-uuid' });
+      const row = makeLifecycleRow({
+        uuid: 'lr-uuid',
+        workflowStepId: 2,
+        workflowStep: step,
+        status: LifecycleStepStatus.Todo,
+      });
+      const task = makeTask({ currentStepId: 1 });
+
+      (manager.findOne as jest.Mock)
+        .mockResolvedValueOnce(row)
+        .mockResolvedValueOnce(task);
+
+      await expect(service.startStep(manager, 'lr-uuid')).rejects.toThrow(/current step/i);
+    });
+
+    it('is a no-op when the step is already Active', async () => {
+      const manager = makeMockManager();
+      const step = makeStep({ id: 1, uuid: 'step-1-uuid' });
+      const row = makeLifecycleRow({
+        uuid: 'lr-uuid',
+        workflowStepId: 1,
+        workflowStep: step,
+        status: LifecycleStepStatus.Active,
+      });
+      const task = makeTask({ currentStepId: 1 });
+
+      (manager.findOne as jest.Mock)
+        .mockResolvedValueOnce(row)
+        .mockResolvedValueOnce(task);
+
+      await service.startStep(manager, 'lr-uuid');
+      expect(manager.save).not.toHaveBeenCalled();
     });
   });
 

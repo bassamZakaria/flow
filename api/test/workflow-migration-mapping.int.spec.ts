@@ -65,12 +65,13 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
   async function parkTaskOnStep(taskUuid: string, stepName: string, versionUuid: string) {
     const stepRepo = ds.getRepository(WorkflowStep);
     const lifecycleRepo = ds.getRepository(TaskLifecycleStep);
+    const taskRepo = ds.getRepository(Task);
     const versionRow = await ds.getRepository(WorkflowVersion).findOneByOrFail({ uuid: versionUuid });
     const target = await stepRepo.findOneByOrFail({
       workflowVersionId: versionRow.id,
       name: stepName,
     });
-    const taskRow = await ds.getRepository(Task).findOneByOrFail({ uuid: taskUuid });
+    const taskRow = await taskRepo.findOneByOrFail({ uuid: taskUuid });
     await lifecycleRepo.update(
       { taskId: taskRow.id, status: LifecycleStepStatus.Active },
       { status: LifecycleStepStatus.Todo },
@@ -82,6 +83,12 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
     await lifecycleRepo.update(targetRow.id, {
       status: LifecycleStepStatus.Active,
       enteredAt: new Date(),
+    });
+    // Migration code locates the parked step via task.currentStepId, so keep it
+    // in sync with the row we just made Active.
+    await taskRepo.update(taskRow.id, {
+      currentStepId: target.id,
+      currentPhaseId: target.workflowPhaseId,
     });
     return target;
   }

@@ -86,6 +86,23 @@ export function useLifecycleLog(taskUuid: string | undefined) {
   });
 }
 
+export function useStartLifecycleStep() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({ stepUuid }: { stepUuid: string }) => lifecycleApi.startStep(stepUuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['lifecycle'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['task'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['lifecycle-log'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['activity'], refetchType: 'all' });
+      success('Step started');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
 export function useUpdateLifecycleStep() {
   const qc = useQueryClient();
   const { success, error } = useToast();

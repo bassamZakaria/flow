@@ -932,6 +932,14 @@ export class TasksService {
     });
   }
 
+  async startLifecycleStep(stepUuid: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const saved = await this.lifecycle.startStep(manager, stepUuid);
+      const task = await manager.findOneOrFail(Task, { where: { id: saved.taskId } });
+      return this.lifecycle.getGroupedLifecycle(manager, task);
+    });
+  }
+
   async getLifecycleLog(taskUuid: string): Promise<TaskStatusLog[]> {
     const task = await this.findByUuid(taskUuid);
     return this.dataSource.getRepository(TaskStatusLog).find({

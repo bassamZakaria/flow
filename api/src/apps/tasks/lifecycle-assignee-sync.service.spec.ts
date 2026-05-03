@@ -20,8 +20,12 @@ function makeStep(overrides: Partial<TaskLifecycleStep> = {}): TaskLifecycleStep
   } as TaskLifecycleStep;
 }
 
-function makeMockManager(steps: TaskLifecycleStep[]): jest.Mocked<EntityManager> {
+function makeMockManager(
+  steps: TaskLifecycleStep[],
+  task: Partial<Task> = { id: 1, currentStepId: null },
+): jest.Mocked<EntityManager> {
   return {
+    findOne: jest.fn().mockResolvedValue(task),
     find: jest.fn().mockResolvedValue(steps),
     update: jest.fn().mockResolvedValue(undefined),
   } as unknown as jest.Mocked<EntityManager>;
