@@ -64,3 +64,34 @@ export function useMigrateProjectTasks() {
     },
   });
 }
+
+export function useWorkflowMigrationImpact(
+  workflowUuid: string | undefined,
+  targetVersionUuid: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['workflow-migration-impact', workflowUuid, targetVersionUuid],
+    queryFn: () => workflowsApi.previewWorkflowMigration(workflowUuid!, targetVersionUuid!),
+    enabled: enabled && !!workflowUuid && !!targetVersionUuid,
+  });
+}
+
+export function useMigrateWorkflowTasks() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workflowUuid,
+      targetVersionUuid,
+      stepMapping,
+    }: {
+      workflowUuid: string;
+      targetVersionUuid: string;
+      stepMapping?: Record<string, string>;
+    }) =>
+      workflowsApi.migrateWorkflowTasks(workflowUuid, targetVersionUuid, stepMapping),
+    onSuccess: () => {
+      void qc.invalidateQueries({ refetchType: 'all' });
+    },
+  });
+}

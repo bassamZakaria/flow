@@ -89,3 +89,21 @@ export interface MigrationPreview {
   targetSteps: WorkflowStep[];
   removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
 }
+
+export interface WorkflowMigrationProjectSummary {
+  projectUuid: string;
+  projectName: string;
+  taskUuids: string[];
+  autoMigratableCount: number;
+  needsMappingCount: number;
+}
+
+export interface WorkflowMigrationImpact {
+  targetVersionUuid: string;
+  targetSteps: WorkflowStep[];
+  removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
+  totalTasks: number;
+  autoMigratableCount: number;
+  needsMappingCount: number;
+  projects: WorkflowMigrationProjectSummary[];
+}

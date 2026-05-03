@@ -6,6 +6,7 @@ import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-s
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { WorkflowVersion } from '@/data-service/entities/workflow/workflow-version.entity';
+import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
@@ -23,6 +24,25 @@ export interface MigrationPreview {
   removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
 }
 
+export interface WorkflowMigrationProjectSummary {
+  projectUuid: string;
+  projectName: string;
+  taskUuids: string[];
+  autoMigratableCount: number;
+  needsMappingCount: number;
+}
+
+export interface WorkflowMigrationImpact {
+  targetVersionUuid: string;
+  targetSteps: WorkflowStep[];
+  /** Aggregated across all assigned projects — removed steps with stranded active tasks. */
+  removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
+  totalTasks: number;
+  autoMigratableCount: number;
+  needsMappingCount: number;
+  projects: WorkflowMigrationProjectSummary[];
+}
+
 @Injectable()
 export class WorkflowMigrationService {
   private readonly logger = new Logger(WorkflowMigrationService.name);
@@ -35,6 +55,7 @@ export class WorkflowMigrationService {
     @InjectRepository(WorkflowVersion) private readonly versions: Repository<WorkflowVersion>,
     @InjectRepository(Project) private readonly projects: Repository<Project>,
     @InjectRepository(WorkflowAssignment) private readonly assignments: Repository<WorkflowAssignment>,
+    @InjectRepository(Workflow) private readonly workflows: Repository<Workflow>,
   ) {}
 
   async previewTask(workspaceId: number, taskUuid: string, targetVersionUuid: string): Promise<MigrationPreview> {
@@ -268,5 +289,133 @@ export class WorkflowMigrationService {
         await this.assignments.save(assignment);
       }
     }
+  }
+
+  /**
+   * Workflow-level impact: aggregates per-project preview into a single rollup
+   * so the workflow editor can show "X tasks across N projects, Y need step
+   * mapping" right after publish, with one global mapping that applies to all
+   * stranded tasks regardless of which project they belong to.
+   */
+  async previewWorkflow(
+    workspaceId: number,
+    workflowUuid: string,
+    targetVersionUuid: string,
+  ): Promise<WorkflowMigrationImpact> {
+    const workflow = await this.workflows.findOne({ where: { uuid: workflowUuid, workspaceId } });
+    if (!workflow) ExceptionUtility.notFound('Workflow not found');
+
+    const targetVersion = await this.versions.findOne({ where: { uuid: targetVersionUuid } });
+    if (!targetVersion || targetVersion.workflowId !== workflow!.id) {
+      ExceptionUtility.notFound('Target workflow version not found');
+    }
+
+    const targetStepsUnsorted = await this.steps.find({ where: { workflowVersionId: targetVersion!.id } });
+    const targetSteps = [...targetStepsUnsorted].sort((a, b) => a.position - b.position);
+    const targetStepUuids = new Set(targetSteps.map(s => s.uuid));
+
+    const assignments = await this.assignments.find({
+      where: { workflowId: workflow!.id },
+      relations: { project: true },
+    });
+
+    const projects: WorkflowMigrationProjectSummary[] = [];
+    const aggregateUsage = new Map<string, { step: WorkflowStep; taskCount: number }>();
+    let totalTasks = 0;
+    let autoMigratableTotal = 0;
+    let needsMappingTotal = 0;
+
+    for (const assignment of assignments) {
+      if (!assignment.project) continue;
+      if (assignment.project.workspaceId !== workspaceId) continue;
+
+      const inFlight = await this.tasks.find({
+        where: {
+          projectId: assignment.projectId,
+          workflowVersionId: Not(IsNull()),
+          overallStatus: Not(TaskOverallStatus.Done),
+        },
+      });
+      const needMigration = inFlight.filter(t => t.workflowVersionId !== targetVersion!.id);
+
+      let autoCount = 0;
+      let mapCount = 0;
+      const taskUuids: string[] = [];
+      for (const task of needMigration) {
+        taskUuids.push(task.uuid);
+        const active = await this.lifecycle.findOne({
+          where: { taskId: task.id, status: LifecycleStepStatus.Active },
+          relations: { workflowStep: true },
+        });
+        const activeUuid = active?.workflowStep?.uuid ?? null;
+        if (!activeUuid || targetStepUuids.has(activeUuid)) {
+          autoCount++;
+        } else {
+          mapCount++;
+          const removedStep = active!.workflowStep;
+          const existing = aggregateUsage.get(removedStep.uuid);
+          if (existing) existing.taskCount += 1;
+          else aggregateUsage.set(removedStep.uuid, { step: removedStep, taskCount: 1 });
+        }
+      }
+
+      if (taskUuids.length === 0) continue;
+
+      projects.push({
+        projectUuid: assignment.project.uuid,
+        projectName: assignment.project.name,
+        taskUuids,
+        autoMigratableCount: autoCount,
+        needsMappingCount: mapCount,
+      });
+      totalTasks += taskUuids.length;
+      autoMigratableTotal += autoCount;
+      needsMappingTotal += mapCount;
+    }
+
+    return {
+      targetVersionUuid,
+      targetSteps,
+      removedWithUsage: Array.from(aggregateUsage.values()),
+      totalTasks,
+      autoMigratableCount: autoMigratableTotal,
+      needsMappingCount: needsMappingTotal,
+      projects,
+    };
+  }
+
+  /**
+   * Apply a single step mapping to every assigned project, migrating all
+   * in-flight tasks that need migration in one shot. The mapping is global
+   * because we present a single set of removed steps in the editor.
+   */
+  async migrateWorkflowTasks(
+    workspaceId: number,
+    workflowUuid: string,
+    targetVersionUuid: string,
+    stepMapping?: Record<string, string>,
+  ): Promise<{ migratedProjects: number; migratedTasks: number }> {
+    const impact = await this.previewWorkflow(workspaceId, workflowUuid, targetVersionUuid);
+
+    let migratedProjects = 0;
+    let migratedTasks = 0;
+    for (const projectSummary of impact.projects) {
+      try {
+        await this.migrateProjectTasks(
+          workspaceId,
+          projectSummary.projectUuid,
+          targetVersionUuid,
+          projectSummary.taskUuids,
+          stepMapping,
+        );
+        migratedProjects += 1;
+        migratedTasks += projectSummary.taskUuids.length;
+      } catch (err) {
+        this.logger.warn(
+          `Workflow-level migrate failed for project ${projectSummary.projectUuid}: ${(err as Error).message}`,
+        );
+      }
+    }
+    return { migratedProjects, migratedTasks };
   }
 }

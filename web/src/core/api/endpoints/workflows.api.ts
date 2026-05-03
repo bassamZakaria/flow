@@ -5,6 +5,7 @@ import type {
   WorkflowVersionTree,
   ValidationReport,
   MigrationPreview,
+  WorkflowMigrationImpact,
   WorkflowStatus,
 } from '@/core/types/workflow';
 
@@ -111,4 +112,23 @@ export const workflowsApi = {
       taskUuids,
       ...(stepMapping ? { stepMapping } : {}),
     }),
+
+  previewWorkflowMigration: (workflowUuid: string, targetVersionUuid: string) =>
+    apiClient.get<WorkflowMigrationImpact>(
+      `/workflows/${workflowUuid}/migration-impact`,
+      { targetVersionUuid },
+    ),
+
+  migrateWorkflowTasks: (
+    workflowUuid: string,
+    targetVersionUuid: string,
+    stepMapping?: Record<string, string>,
+  ) =>
+    apiClient.post<{ migratedProjects: number; migratedTasks: number }>(
+      `/workflows/${workflowUuid}/migrate-tasks`,
+      {
+        targetVersionUuid,
+        ...(stepMapping ? { stepMapping } : {}),
+      },
+    ),
 };

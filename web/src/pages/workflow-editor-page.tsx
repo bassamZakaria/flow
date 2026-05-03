@@ -17,6 +17,7 @@ import { Skeleton } from '@/ui/primitives/skeleton';
 import { WorkflowEditorHeader } from '@/ui/composites/workflow/workflow-editor-header';
 import { WorkflowEditorPanel } from '@/ui/composites/workflow/workflow-editor-panel';
 import { WorkflowFlowChart } from '@/ui/composites/workflow/workflow-flow-chart';
+import { PublishImpactDialog } from '@/ui/composites/workflow/publish-impact-dialog';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { useToast } from '@/ui/composites/shared/toast';
 
@@ -50,10 +51,23 @@ export function WorkflowEditorPage() {
   const toast = useToast();
 
   const [selectedStepUuid, setSelectedStepUuid] = useState<string | null>(null);
+  const [publishedVersion, setPublishedVersion] = useState<{ uuid: string; versionNumber: number } | null>(null);
 
   if (!workflow || !editor.tree) return <Skeleton className="m-6 h-96" />;
   const tree = editor.tree;
   const isReadOnly = tree.version.status === WorkflowVersionStatus.Published;
+
+  function handlePublish() {
+    publish.mutate(tree.version.uuid, {
+      onSuccess: (newVersion) => {
+        setPublishedVersion({ uuid: newVersion.uuid, versionNumber: newVersion.versionNumber });
+      },
+      onError: (err) => {
+        const message = err instanceof Error ? err.message : 'Failed to publish workflow';
+        toast.error(message);
+      },
+    });
+  }
 
   function handleCreateDraft() {
     createDraft.mutate(undefined, {
@@ -105,7 +119,7 @@ export function WorkflowEditorPage() {
         lastSavedAt={editor.lastSavedAt}
         saveError={editor.saveError}
         onSaveNow={editor.saveNow}
-        onPublish={() => publish.mutate(tree.version.uuid)}
+        onPublish={handlePublish}
         onCreateDraft={handleCreateDraft}
         isCreatingDraft={createDraft.isPending}
         onToggleStatus={handleToggleStatus}
@@ -147,6 +161,17 @@ export function WorkflowEditorPage() {
           />
         </div>
       </div>
+
+      {publishedVersion && (
+        <PublishImpactDialog
+          open
+          workflowUuid={workflow.uuid}
+          workflowName={workflow.name}
+          targetVersionUuid={publishedVersion.uuid}
+          targetVersionNumber={publishedVersion.versionNumber}
+          onClose={() => setPublishedVersion(null)}
+        />
+      )}
     </div>
   );
 }

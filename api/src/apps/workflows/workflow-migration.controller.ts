@@ -24,6 +24,11 @@ export class MigrateProjectTasksDto {
   @ObjectField({ optional: true }) stepMapping?: Record<string, string>;
 }
 
+export class MigrateWorkflowTasksDto {
+  @UUIDField() targetVersionUuid!: string;
+  @ObjectField({ optional: true }) stepMapping?: Record<string, string>;
+}
+
 @ApiTags('workflow-migration')
 @Controller()
 export class WorkflowMigrationController {
@@ -77,6 +82,30 @@ export class WorkflowMigrationController {
     const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.migrationService.migrateProjectTasks(
       workspaceId, projectUuid, dto.targetVersionUuid, dto.taskUuids, dto.stepMapping,
+    );
+  }
+
+  @Get('workflows/:uuid/migration-impact')
+  @RequirePermission(PermissionKey.WorkflowsView)
+  async previewWorkflow(
+    @Param('uuid') workflowUuid: string,
+    @Query() query: MigrationPreviewQuery,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
+    return this.migrationService.previewWorkflow(workspaceId, workflowUuid, query.targetVersionUuid);
+  }
+
+  @Post('workflows/:uuid/migrate-tasks')
+  @RequirePermission(PermissionKey.WorkflowsManage)
+  async migrateWorkflowTasks(
+    @Param('uuid') workflowUuid: string,
+    @Body() dto: MigrateWorkflowTasksDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
+    return this.migrationService.migrateWorkflowTasks(
+      workspaceId, workflowUuid, dto.targetVersionUuid, dto.stepMapping,
     );
   }
 }
