@@ -1313,28 +1313,46 @@ function TaskRow({
               <option value="CANCELLED">Cancelled</option>
             </select>
           ) : (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                className="cursor-pointer rounded transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
-                onClick={() => setEditingField('status')}
-                title="Click to change status"
-              >
-                <Badge dot tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
-              </button>
+            <div className="flex min-w-0 items-start gap-1.5">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <button
+                  type="button"
+                  className="cursor-pointer self-start rounded transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                  onClick={() => setEditingField('status')}
+                  title="Click to change status"
+                >
+                  <Badge dot tone={displayStatus(task).color}>{displayStatus(task).label}</Badge>
+                </button>
+                {task.currentLifecycleStep?.phaseName && (
+                  <span
+                    className="truncate text-[11px] text-slate-500 dark:text-slate-400"
+                    title={
+                      task.currentLifecycleStep.stepName
+                        ? `${task.currentLifecycleStep.phaseName} · ${task.currentLifecycleStep.stepName}`
+                        : task.currentLifecycleStep.phaseName
+                    }
+                  >
+                    {task.currentLifecycleStep.phaseName}
+                  </span>
+                )}
+              </div>
               {showSpinnerFor('status') && <Spinner size="sm" />}
             </div>
           )}
         </td>
         )}
 
-        {/* Lifecycle — read-only chip */}
+        {/* Lifecycle — read-only chip showing current phase + step */}
         {vc('lifecycle') && (
         <td className={`px-3 ${cp}`}>
-          {/* TODO(workflow-engine): show lifecycle chip using currentStepUuid lookup once workflow tree is passed via context */}
-          <span className="text-xs text-slate-400">
-            {task.currentStepUuid ? '●' : '—'}
-          </span>
+          {task.currentLifecycleStep ? (
+            <LifecycleChip
+              phaseName={task.currentLifecycleStep.phaseName}
+              stepName={task.currentLifecycleStep.stepName}
+            />
+          ) : (
+            <span className="text-xs text-slate-400">—</span>
+          )}
         </td>
         )}
 

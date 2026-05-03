@@ -223,6 +223,12 @@ export interface Task {
   workflowVersionUuid?: string | null;
   currentStepUuid?: string | null;
   currentPhaseUuid?: string | null;
+  currentLifecycleStep?: {
+    workflowStepId: number;
+    stepUuid: string;
+    stepName: string;
+    phaseName: string;
+  } | null;
   currentDevAttempt: number;
   priority: TaskPriority;
   assigneeId?: number | null;
