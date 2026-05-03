@@ -9,7 +9,9 @@ import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
-import { useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useBulkRemoveTasks, useBulkUpdateTasks, useTasksForProject, useUpdateTask } from '@/core/hooks/use-tasks';
+import { useBulkSelection } from '@/core/hooks/use-bulk-selection';
+import { useTaskFeedKeyboard } from '@/core/hooks/use-task-feed-keyboard';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { usePresetCountsForProject } from '@/core/hooks/use-preset-counts';
 import {
@@ -32,7 +34,7 @@ import {
 } from '@/core/types/smart-preset';
 import { sortTasksBy } from '@/core/utils/task-sort';
 
-import { QuickFilterBar, TaskFeed } from '@/ui/composites/feed';
+import { BulkActionBar, QuickFilterBar, TaskFeed } from '@/ui/composites/feed';
 import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
@@ -165,17 +167,25 @@ export function ListFeedPage() {
     [updateTask],
   );
 
-  const [selectedUuids, setSelectedUuids] = useState<Set<string>>(new Set());
-  const toggleSelect = useCallback((uuid: string) => {
-    setSelectedUuids((prev) => {
-      const next = new Set(prev);
-      if (next.has(uuid)) next.delete(uuid);
-      else next.add(uuid);
-      return next;
-    });
-  }, []);
+  const selection = useBulkSelection();
+  const taskOrder = useMemo(() => tasks.map((t) => t.uuid), [tasks]);
+  const toggleSelect = useCallback((uuid: string) => selection.toggle(uuid), [selection]);
+
+  const bulkUpdate = useBulkUpdateTasks();
+  const bulkRemove = useBulkRemoveTasks();
 
   const [selected, setSelected] = useState<Task | null>(null);
+
+  const { focusedUuid } = useTaskFeedKeyboard(
+    tasks,
+    {
+      onOpen: (t) => setSelected(t),
+      onToggleSelect: (uuid) => selection.toggle(uuid),
+      onSelectRange: (uuid) => selection.selectRange(uuid, taskOrder),
+      onClearSelection: () => selection.clear(),
+    },
+    /* disabled */ !!selected,
+  );
   const [showCreate, setShowCreate] = useState(false);
   const [manageAccessOpen, setManageAccessOpen] = useState(false);
   const [workflowSettingsOpen, setWorkflowSettingsOpen] = useState(false);
@@ -213,8 +223,8 @@ export function ListFeedPage() {
 
   const setConfigAndClearSelection = useCallback((next: ViewConfig) => {
     setLocalConfig(next);
-    setSelectedUuids(new Set());
-  }, []);
+    selection.clear();
+  }, [selection]);
 
   const hasActiveFilters = !!(
     filters.q ||
@@ -348,8 +358,9 @@ export function ListFeedPage() {
           projectKeyFallback={project.key}
           groupBy={groupBy}
           storageNamespace={`list:${projectUuid}`}
-          selectedUuids={selectedUuids}
+          selectedUuids={selection.selected}
           onToggleSelect={toggleSelect}
+          focusedUuid={focusedUuid}
           onOpenTask={openTask}
           onChangePriority={handleChangePriority}
           onChangeDueDate={handleChangeDueDate}
@@ -362,6 +373,35 @@ export function ListFeedPage() {
           onCreateInLane={() => setShowCreate(true)}
         />
       )}
+
+      <BulkActionBar
+        count={selection.size}
+        pending={bulkUpdate.isPending || bulkRemove.isPending}
+        onSetStatus={(status) =>
+          bulkUpdate.mutate(
+            { uuids: [...selection.selected], patch: { overallStatus: status } },
+            { onSuccess: () => selection.clear() },
+          )
+        }
+        onSetPriority={(priority) =>
+          bulkUpdate.mutate(
+            { uuids: [...selection.selected], patch: { priority } },
+            { onSuccess: () => selection.clear() },
+          )
+        }
+        onDelete={() => {
+          if (
+            window.confirm(
+              `Delete ${selection.size} task${selection.size === 1 ? '' : 's'}?`,
+            )
+          ) {
+            bulkRemove.mutate([...selection.selected], {
+              onSuccess: () => selection.clear(),
+            });
+          }
+        }}
+        onClear={() => selection.clear()}
+      />
 
       <TaskDetailPanelWithNav
         tasks={tasks}
