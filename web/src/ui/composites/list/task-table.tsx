@@ -19,7 +19,7 @@ import { PermissionKey } from '@/core/types/permission';
 import { useUsers } from '@/core/hooks/use-users';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useToast } from '@/ui/composites/shared/toast';
-import { Button, Menu, MenuItem, MenuSeparator, Spinner } from '@/ui/primitives';
+import { Button, Checkbox, Menu, MenuItem, MenuSeparator, Spinner } from '@/ui/primitives';
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
 import { DateField, dueDateTextColor, priorityIconColor } from '@/ui/composites/shared/form-fields';
 import { LifecycleChip } from '../task/lifecycle-chip';
@@ -47,25 +47,28 @@ import { DragOverlayRow } from './dnd/drag-overlay-row';
 // ---------------------------------------------------------------------------
 
 const DEFAULT_WIDTHS: Record<string, number> = {
-  drag: 24,
-  checkbox: 40,
-  expand: 40,
+  drag: 28,
+  checkbox: 36,
+  expand: 32,
   key: 96,
-  title: 300,
+  title: 320,
   type: 96,
   status: 112,
   lifecycle: 200,
   priority: 112,
-  assignee: 112,
+  assignee: 140,
   estimate: 96,
   tracked: 96,
   myTime: 112,
   due: 112,
 };
 
+// Utility columns are not user-resizable — they're always pinned to defaults.
+const FIXED_COLUMNS = new Set(['drag', 'checkbox', 'expand']);
+
 const MIN_COL_WIDTH = 60;
 const MAX_COL_WIDTH = 800;
-const STORAGE_KEY = 'flow:task-table:col-widths:v1';
+const STORAGE_KEY = 'flow:task-table:col-widths:v2';
 
 function loadStoredWidths(): Record<string, number> {
   if (typeof window === 'undefined') return DEFAULT_WIDTHS;
@@ -74,7 +77,12 @@ function loadStoredWidths(): Record<string, number> {
     if (!raw) return DEFAULT_WIDTHS;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
-      return { ...DEFAULT_WIDTHS, ...parsed };
+      // Always force fixed columns to their defaults — stored values can't override.
+      const merged = { ...DEFAULT_WIDTHS, ...parsed };
+      for (const col of FIXED_COLUMNS) {
+        merged[col] = DEFAULT_WIDTHS[col];
+      }
+      return merged;
     }
   } catch {
     // ignore malformed storage
@@ -119,6 +127,7 @@ function useColumnResize() {
   }, []);
 
   function startResize(col: string, e: React.MouseEvent) {
+    if (FIXED_COLUMNS.has(col)) return;
     e.preventDefault();
     e.stopPropagation();
     dragState.current = { col, startX: e.clientX, startW: widths[col] ?? DEFAULT_WIDTHS[col] ?? 100 };
@@ -713,16 +722,14 @@ export function TaskTable({
         <thead className="sticky top-0 z-10 bg-slate-50 text-xs uppercase tracking-wide text-slate-500 shadow-[inset_0_-1px_0_theme(colors.slate.200)] dark:bg-slate-900 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_theme(colors.slate.700)]">
           <tr>
             <th className={`px-1 ${cellPy}`} aria-label="Drag" />
-            <th className={`px-3 ${cellPy}`}>
-              <input
-                type="checkbox"
+            <th className={`px-2 ${cellPy} text-center`}>
+              <Checkbox
                 checked={tasks.length > 0 && selected.size === tasks.length}
                 onChange={selectAll}
-                className="h-4 w-4 rounded border-slate-300 text-brand-500 focus:ring-brand dark:border-slate-600"
                 aria-label="Select all tasks"
               />
             </th>
-            <th className={`px-3 ${cellPy}`}></th>
+            <th className={`px-1 ${cellPy}`} aria-label="Expand" />
             <th className={`relative px-3 ${cellPy}`}>Key<ResizeHandle col="key" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'key'} /></th>
             <th className={`relative px-3 ${cellPy}`}>Title<ResizeHandle col="title" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'title'} /></th>
             {col('type') && <th className={`relative px-3 ${cellPy}`}>Type<ResizeHandle col="type" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'type'} /></th>}
@@ -730,7 +737,7 @@ export function TaskTable({
             {col('lifecycle') && <th className={`relative px-3 ${cellPy}`}>Lifecycle<ResizeHandle col="lifecycle" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'lifecycle'} /></th>}
             {col('priority') && <th className={`relative px-3 ${cellPy}`}>Priority<ResizeHandle col="priority" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'priority'} /></th>}
             {col('assignee') && <th className={`relative px-3 ${cellPy}`}>Assignee<ResizeHandle col="assignee" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'assignee'} /></th>}
-            {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Est.<ResizeHandle col="estimate" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'estimate'} /></th>}
+            {col('estimate') && <th className={`relative px-3 ${cellPy}`}>Estimate<ResizeHandle col="estimate" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'estimate'} /></th>}
             {col('tracked') && <th className={`relative px-3 ${cellPy}`}>Tracked<ResizeHandle col="tracked" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'tracked'} /></th>}
             {col('myTime') && <th className={`relative px-3 ${cellPy}`}>My time<ResizeHandle col="myTime" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'myTime'} /></th>}
             {col('due') && <th className={`relative px-3 ${cellPy}`}>Due<ResizeHandle col="due" onMouseDown={startResize} onDoubleClick={resetColumn} active={draggingCol === 'due'} /></th>}
@@ -1186,37 +1193,36 @@ function TaskRow({
           ) : null}
         </td>
         {/* Checkbox column — hidden until row hover OR when any task is selected */}
-        <td className={`px-3 ${cp}`} onClick={(e) => e.stopPropagation()}>
-          <input
-            type="checkbox"
+        <td className={`px-2 ${cp} text-center`} onClick={(e) => e.stopPropagation()}>
+          <Checkbox
             checked={isSelected}
             onChange={(e) => {
               e.stopPropagation();
               onToggleSelect(task.uuid, e.nativeEvent instanceof MouseEvent ? e.nativeEvent.shiftKey : false);
             }}
             onClick={(e) => e.stopPropagation()}
-            className={`h-4 w-4 rounded border-slate-300 text-brand-500 transition-opacity focus:ring-brand focus-visible:opacity-100 dark:border-slate-600 ${
+            className={`transition-opacity focus-visible:opacity-100 ${
               isSelected || selected.size > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
             }`}
             aria-label={`Select ${task.title}`}
           />
         </td>
-        <td className={`px-3 ${cp}`}>
-          <div style={indentPx ? { paddingLeft: indentPx } : undefined} className="flex items-center">
+        <td className={`px-1 ${cp}`}>
+          <div className="flex items-center justify-center">
             {canExpand ? (
               <button
                 onClick={(e) => {
                   e.stopPropagation();
                   onToggleExpand(task.uuid);
                 }}
-                className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-brand"
+                className="rounded p-0.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-brand"
                 aria-expanded={isExpanded}
                 aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${task.title}`}
               >
                 {isExpanded ? <Icon name="ChevronDown" size="sm" /> : <Icon name="ChevronRight" size="sm" />}
               </button>
             ) : (
-              <span className="inline-block h-6 w-6" aria-hidden />
+              <span className="inline-block h-5 w-5" aria-hidden />
             )}
           </div>
         </td>
@@ -1224,7 +1230,7 @@ function TaskRow({
           {formatTaskNumber(projectKey, task.taskNumber)}
         </td>
         <td className={`px-3 ${cp} font-medium text-slate-900 dark:text-slate-100`}>
-          <div className="flex items-stretch min-w-0">
+          <div className="flex min-w-0 items-stretch">
             {indentPx > 0 && (
               <span
                 aria-hidden
@@ -1232,8 +1238,10 @@ function TaskRow({
                 className="shrink-0 border-r border-slate-200 dark:border-slate-700"
               />
             )}
-            <div className={`flex items-center gap-1.5 min-w-0 flex-1 ${depth > 0 ? 'pl-2' : ''}`}>
-              <TaskTypeIcon type={task.type} size={13} />
+            <div className={`flex min-w-0 flex-1 items-center gap-1.5 ${depth > 0 ? 'pl-2' : ''}`}>
+              <span className="shrink-0">
+                <TaskTypeIcon type={task.type} size={13} />
+              </span>
               {titleEditing ? (
                 <input
                   autoFocus
@@ -1252,9 +1260,9 @@ function TaskRow({
                 />
               ) : (
                 <span
-                  className="truncate min-w-0 flex-1"
+                  className="min-w-0 flex-1 truncate"
                   onDoubleClick={(e) => { e.stopPropagation(); setTitleDraft(task.title); setTitleEditing(true); }}
-                  title="Double-click to rename"
+                  title={task.title}
                 >
                   {task.title}
                 </span>
@@ -1372,7 +1380,7 @@ function TaskRow({
             if (list.length === 0) return <span className="text-xs text-slate-400">--</span>;
             return (
               <span
-                className="flex items-center gap-1.5"
+                className="flex min-w-0 items-center gap-1.5"
                 title={list.map((u) => `${u.firstName} ${u.lastName}`).join(', ')}
               >
                 <span className="flex -space-x-1.5 shrink-0">
@@ -1391,7 +1399,7 @@ function TaskRow({
                   )}
                 </span>
                 {list.length === 1 && (
-                  <span className="text-xs text-slate-600 dark:text-slate-400">
+                  <span className="min-w-0 flex-1 truncate text-xs text-slate-600 dark:text-slate-400">
                     {list[0].firstName}
                   </span>
                 )}
