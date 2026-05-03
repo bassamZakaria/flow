@@ -65,7 +65,7 @@ export function ListFeedPage() {
 
   useEffect(() => {
     if (activeView && !viewUuid && projectUuid) {
-      navigate(`/list/${projectUuid}/feed/v/${activeView.uuid}`, { replace: true });
+      navigate(`/list/${projectUuid}/v/${activeView.uuid}`, { replace: true });
     }
   }, [activeView?.uuid, viewUuid, projectUuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -237,10 +237,10 @@ export function ListFeedPage() {
   );
 
   const { addRecent } = useRecents();
-  const pagePath = `/list/${projectUuid}/feed`;
+  const pagePath = `/list/${projectUuid}`;
 
   useEffect(() => {
-    if (project) addRecent(`${project.name} / Feed`, pagePath);
+    if (project) addRecent(`${project.name} / List`, pagePath);
   }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!project || !allViews) return <PageSpinner label="Loading list…" />;
@@ -251,9 +251,9 @@ export function ListFeedPage() {
         breadcrumbs={[
           { label: 'Spaces', href: '/spaces' },
           { label: project.key, href: `/list/${project.uuid}` },
-          { label: 'Feed' },
+          { label: 'List' },
         ]}
-        favorite={{ path: pagePath, label: `${project.name} / Feed` }}
+        favorite={{ path: pagePath, label: `${project.name} / List` }}
         viewSwitcher={
           <div className="flex flex-wrap items-center gap-2">
             {projectUuid && <ProjectViewSwitcher projectUuid={projectUuid} />}
@@ -269,16 +269,6 @@ export function ListFeedPage() {
         }
         tools={
           <>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate(`/list/${project.uuid}`)}
-              aria-label="Back to classic list"
-              title="Back to classic list"
-            >
-              <Icon name="ArrowLeft" size="sm" />
-              <span className="hidden sm:inline">Back to classic</span>
-            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -324,7 +314,7 @@ export function ListFeedPage() {
         onPinnedViewClick={(view) => {
           setActivePresetId(null);
           if (view.uuid !== activeView?.uuid) {
-            navigate(`/list/${projectUuid}/feed/v/${view.uuid}`);
+            navigate(`/list/${projectUuid}/v/${view.uuid}`);
           }
         }}
       />
@@ -343,7 +333,7 @@ export function ListFeedPage() {
               config: localConfig,
               visibility: 'private',
             });
-            navigate(`/list/${projectUuid}/feed/v/${created.uuid}`);
+            navigate(`/list/${projectUuid}/v/${created.uuid}`);
           }}
           onReset={() => activeView && setLocalConfig(activeView.config)}
           saving={updateView.isPending || createView.isPending}

@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppShell } from '@/ui/layouts/app-shell';
 import { LoginPage } from '@/pages/login-page';
 import { AcceptInvitationPage } from '@/pages/accept-invitation-page';
@@ -12,10 +12,8 @@ const DashboardPage = lazy(() => import('@/pages/dashboard-page').then(m => ({ d
 const InboxPage = lazy(() => import('@/pages/inbox-page').then(m => ({ default: m.InboxPage })));
 const SearchPage = lazy(() => import('@/pages/search-page').then(m => ({ default: m.SearchPage })));
 const TrashPage = lazy(() => import('@/pages/trash-page').then(m => ({ default: m.TrashPage })));
-const EverythingPage = lazy(() => import('@/pages/everything-page').then(m => ({ default: m.EverythingPage })));
 const SpacesPage = lazy(() => import('@/pages/spaces-page').then(m => ({ default: m.SpacesPage })));
 const BoardPage = lazy(() => import('@/pages/board-page').then(m => ({ default: m.BoardPage })));
-const ListPage = lazy(() => import('@/pages/list-page').then(m => ({ default: m.ListPage })));
 const ListFeedPage = lazy(() => import('@/pages/list-feed-page').then(m => ({ default: m.ListFeedPage })));
 const EverythingFeedPage = lazy(() => import('@/pages/everything-feed-page').then(m => ({ default: m.EverythingFeedPage })));
 const GanttPage = lazy(() => import('@/pages/gantt-page').then(m => ({ default: m.GanttPage })));
@@ -43,6 +41,26 @@ function LoginPageWithReturnTo() {
   // when on a protected path, we set it from the current location.
   const location = useLocation();
   return <LoginPage defaultReturnTo={location.pathname + location.search} />;
+}
+
+// Compatibility shims: anyone who bookmarked /list/:uuid/feed during the
+// dogfood window is redirected to the now-canonical /list/:uuid. Removed
+// once the feed has been the default for a release cycle.
+function RedirectToListRoot() {
+  const { projectUuid } = useParams();
+  return <Navigate to={`/list/${projectUuid}`} replace />;
+}
+function RedirectToListView() {
+  const { projectUuid, viewUuid } = useParams();
+  return <Navigate to={`/list/${projectUuid}/v/${viewUuid}`} replace />;
+}
+function RedirectToWorkspaceRoot() {
+  const { workspaceUuid } = useParams();
+  return <Navigate to={`/workspace/${workspaceUuid}`} replace />;
+}
+function RedirectToWorkspaceView() {
+  const { workspaceUuid, viewUuid } = useParams();
+  return <Navigate to={`/workspace/${workspaceUuid}/v/${viewUuid}`} replace />;
 }
 
 function NotFoundPage() {
@@ -86,18 +104,18 @@ export function App() {
         <Route path="/inbox" element={<ErrorBoundary><InboxPage /></ErrorBoundary>} />
         <Route path="/search" element={<ErrorBoundary><SearchPage /></ErrorBoundary>} />
         <Route path="/trash" element={<ErrorBoundary><TrashPage /></ErrorBoundary>} />
-        <Route path="/workspace/:workspaceUuid" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
-        <Route path="/workspace/:workspaceUuid/v/:viewUuid" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
-        <Route path="/workspace/:workspaceUuid/feed" element={<ErrorBoundary><EverythingFeedPage /></ErrorBoundary>} />
-        <Route path="/workspace/:workspaceUuid/feed/v/:viewUuid" element={<ErrorBoundary><EverythingFeedPage /></ErrorBoundary>} />
-        <Route path="/everything" element={<ErrorBoundary><EverythingPage /></ErrorBoundary>} />
+        <Route path="/workspace/:workspaceUuid" element={<ErrorBoundary><EverythingFeedPage /></ErrorBoundary>} />
+        <Route path="/workspace/:workspaceUuid/v/:viewUuid" element={<ErrorBoundary><EverythingFeedPage /></ErrorBoundary>} />
+        <Route path="/workspace/:workspaceUuid/feed" element={<RedirectToWorkspaceRoot />} />
+        <Route path="/workspace/:workspaceUuid/feed/v/:viewUuid" element={<RedirectToWorkspaceView />} />
+        <Route path="/everything" element={<ErrorBoundary><EverythingFeedPage /></ErrorBoundary>} />
         <Route path="/spaces" element={<ErrorBoundary><SpacesPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
         <Route path="/board/:projectUuid/v/:viewUuid" element={<ErrorBoundary><BoardPage /></ErrorBoundary>} />
-        <Route path="/list/:projectUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />
-        <Route path="/list/:projectUuid/v/:viewUuid" element={<ErrorBoundary><ListPage /></ErrorBoundary>} />
-        <Route path="/list/:projectUuid/feed" element={<ErrorBoundary><ListFeedPage /></ErrorBoundary>} />
-        <Route path="/list/:projectUuid/feed/v/:viewUuid" element={<ErrorBoundary><ListFeedPage /></ErrorBoundary>} />
+        <Route path="/list/:projectUuid" element={<ErrorBoundary><ListFeedPage /></ErrorBoundary>} />
+        <Route path="/list/:projectUuid/v/:viewUuid" element={<ErrorBoundary><ListFeedPage /></ErrorBoundary>} />
+        <Route path="/list/:projectUuid/feed" element={<RedirectToListRoot />} />
+        <Route path="/list/:projectUuid/feed/v/:viewUuid" element={<RedirectToListView />} />
         <Route path="/gantt/:projectUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/gantt/:projectUuid/v/:viewUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
         <Route path="/calendar/:projectUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />

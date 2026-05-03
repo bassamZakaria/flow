@@ -67,7 +67,7 @@ export function EverythingFeedPage() {
 
   useEffect(() => {
     if (activeView && !viewUuid && workspaceUuid) {
-      navigate(`/workspace/${workspaceUuid}/feed/v/${activeView.uuid}`, { replace: true });
+      navigate(`/workspace/${workspaceUuid}/v/${activeView.uuid}`, { replace: true });
     }
   }, [activeView?.uuid, viewUuid, workspaceUuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -218,19 +218,7 @@ export function EverythingFeedPage() {
   return (
     <div className="flex h-full flex-col space-y-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Everything (Feed)' }]}
-        tools={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate(`/workspace/${workspaceUuid}`)}
-            aria-label="Back to classic Everything"
-            title="Back to classic"
-          >
-            <Icon name="ArrowLeft" size="sm" />
-            <span className="hidden sm:inline">Back to classic</span>
-          </Button>
-        }
+        breadcrumbs={[{ label: 'Everything' }]}
       />
 
       {!views ? (
@@ -254,7 +242,7 @@ export function EverythingFeedPage() {
             onPinnedViewClick={(view) => {
               setActivePresetId(null);
               if (view.uuid !== activeView?.uuid) {
-                navigate(`/workspace/${workspaceUuid}/feed/v/${view.uuid}`);
+                navigate(`/workspace/${workspaceUuid}/v/${view.uuid}`);
               }
             }}
           />
@@ -271,7 +259,7 @@ export function EverythingFeedPage() {
                   config: localConfig,
                   visibility: 'private',
                 });
-                navigate(`/workspace/${workspaceUuid}/feed/v/${created.uuid}`);
+                navigate(`/workspace/${workspaceUuid}/v/${created.uuid}`);
               }}
               onReset={() => setLocalConfig(activeView.config)}
               saving={updateView.isPending || createView.isPending}
