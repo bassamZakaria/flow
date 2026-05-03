@@ -74,5 +74,79 @@ export const paletteColors = [
 
 export const defaultPaletteColor = paletteColors[0];
 
+/**
+ * Semantic colors used by graph/chart UI (React Flow, mind maps, status charts,
+ * lifecycle/workflow flow charts). These props can't accept Tailwind classes —
+ * they expect raw colour strings — so we centralise the literals here and let
+ * call sites import named roles instead of hardcoding hex values.
+ *
+ * Values mirror the slate / brand palette so a Tailwind theme swap stays in sync.
+ */
+export const graphColors = {
+  /** Default node/edge stroke for "neutral" or "explicit" elements (slate-400). */
+  edgeExplicit: '#94a3b8',
+  /** Lighter / dashed edge for implicit-next or background-grid (slate-300). */
+  edgeImplicit: '#cbd5e1',
+  /** Background grid colour (slate-200, light theme). */
+  gridLight: '#e2e8f0',
+  /** Highlight stroke for backward / loop-back edges (blue-400). */
+  edgeBackward: '#60a5fa',
+  /** Brand accent fallback when a phase/node has no own colour (brand-500). */
+  brandFallback: '#6366f1',
+  /** Inverse stroke used on coloured node borders (slate-50). */
+  inverseStroke: '#f8fafc',
+  /** Status-chart series — keep the order stable; consumers may iterate by index. */
+  statusSeries: {
+    neutral: '#94a3b8', // slate-400
+    info: '#3b82f6',    // blue-500
+    success: '#10b981', // emerald-500
+    danger: '#f87171',  // red-400
+  },
+  /** Stroke for "danger" / critical-path edges (red-500). */
+  dangerStroke: '#ef4444',
+  /** Mind-map edge palette — distinct from flowchart edges. */
+  mindmap: {
+    blocked: '#a855f7',     // purple-500 — dashed blocker edge
+    dependency: '#3b82f6',  // blue-500  — depends-on edge
+  },
+} as const;
+
+/**
+ * User-pickable highlight (background) colors for the rich-text editor.
+ * Pastel palette so dark text stays legible. Hand-picked from Tailwind 100-tier.
+ */
+export const richTextHighlightColors = [
+  '#FEF3C7', // amber-100
+  '#DBEAFE', // blue-100
+  '#DCFCE7', // green-100
+  '#FEE2E2', // red-100
+  '#F3E8FF', // purple-100
+] as const;
+
+/**
+ * User-pickable foreground (text) colors for the rich-text editor.
+ * Saturated palette for body-copy emphasis.
+ */
+export const richTextTextColors = [
+  '#000000', // black
+  '#EF4444', // red-500
+  '#F59E0B', // amber-500
+  '#10B981', // emerald-500
+  '#3B82F6', // blue-500
+  '#8B5CF6', // violet-500
+  '#EC4899', // pink-500
+] as const;
+
+/**
+ * Vacation-type accent colors for HR badges. Hand-picked so each leave type
+ * has a distinct hue without colliding with status / brand palettes.
+ */
+export const vacationTypeColors = {
+  annual: '#0ea5e9',   // sky-500
+  sick: '#f43f5e',     // rose-500
+  unpaid: '#f59e0b',   // amber-500
+  other: '#64748b',    // slate-500
+} as const;
+
 export type ToneName = keyof typeof tokens.tone;
 export type SurfaceName = keyof typeof tokens.surface;

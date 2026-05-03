@@ -5,7 +5,7 @@ type TextVariant = 'label' | 'body' | 'title' | 'headline' | 'caption';
 type TextTone = 'default' | 'muted' | 'subtle' | 'inverse';
 
 const variantClass: Record<TextVariant, string> = {
-  caption: 'text-[11px] leading-tight',
+  caption: 'text-tiny leading-tight',
   label: 'text-xs',
   body: 'text-sm',
   title: 'text-lg font-semibold',

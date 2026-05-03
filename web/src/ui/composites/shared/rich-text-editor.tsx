@@ -23,6 +23,7 @@ import { marked } from 'marked';
 import TurndownService from 'turndown';
 import { useEffect, useMemo, useRef } from 'react';
 import { User } from '@/core/types/domain';
+import { graphColors, richTextHighlightColors, richTextTextColors } from '@/ui/tokens';
 import { escapeHtml, isSafeUrl, sanitizeHtml } from '@/core/utils/sanitize';
 import { useUsers } from '@/core/hooks/use-users';
 import { useUploadAttachment } from '@/core/hooks/use-attachments';
@@ -164,7 +165,7 @@ export function RichTextEditor({
       Subscript,
       Superscript,
       Typography,
-      Dropcursor.configure({ color: '#6366F1', width: 2 }),
+      Dropcursor.configure({ color: graphColors.brandFallback, width: 2 }),
       Highlight.configure({ multicolor: true }),
       TextStyle,
       Color,
@@ -282,7 +283,7 @@ export function RichTextEditor({
       <div style={{ minHeight }}>
         <EditorContent editor={editor} />
       </div>
-      <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-3 py-1 text-[10px] text-slate-400 dark:border-slate-700 dark:text-slate-500">
+      <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-3 py-1 text-2xs text-slate-400 dark:border-slate-700 dark:text-slate-500">
         <span>{editor.storage.characterCount.words()} words</span>
         <span>{editor.storage.characterCount.characters()} chars</span>
       </div>
@@ -392,7 +393,7 @@ function MiniBtn({ children, onClick, label }: { children: React.ReactNode; onCl
 }
 
 function HighlightButton({ editor }: { editor: Editor }) {
-  const colors = ['#FEF3C7', '#DBEAFE', '#DCFCE7', '#FEE2E2', '#F3E8FF'];
+  const colors = richTextHighlightColors;
   return (
     <div className="relative group">
       <ToolButton
@@ -426,7 +427,7 @@ function HighlightButton({ editor }: { editor: Editor }) {
 }
 
 function ColorButton({ editor }: { editor: Editor }) {
-  const colors = ['#000000', '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899'];
+  const colors = richTextTextColors;
   return (
     <div className="relative group">
       <button

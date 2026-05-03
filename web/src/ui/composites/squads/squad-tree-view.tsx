@@ -26,6 +26,7 @@ import {
   SquadRole,
 } from '@/core/types/domain';
 import { useToast } from '@/ui/composites/shared/toast';
+import { graphColors } from '@/ui/tokens';
 import { SquadNodeView, SquadRootNodeView } from './squad-node';
 import { UserLeafNodeView } from './user-leaf-node';
 import { buildTree, isDescendant, type AnyNodeData } from './tree-layout';
@@ -320,7 +321,7 @@ function TreeInner({ workspaceUuid, workspaceName }: Props) {
         panOnDrag={[1, 2]}
         proOptions={{ hideAttribution: true }}
       >
-        <Background gap={18} size={1} color="#e2e8f0" />
+        <Background gap={18} size={1} color={graphColors.gridLight} />
         <MiniMap
           pannable
           zoomable
@@ -328,15 +329,15 @@ function TreeInner({ workspaceUuid, workspaceName }: Props) {
           nodeColor={(n) => {
             const d = n.data as AnyNodeData | undefined;
             if (d?.kind === 'squad') return d.squad.color;
-            if (d?.kind === 'user') return '#94a3b8';
-            return '#cbd5e1';
+            if (d?.kind === 'user') return graphColors.edgeExplicit;
+            return graphColors.edgeImplicit;
           }}
           className="!bg-white dark:!bg-slate-800"
         />
         <Controls showInteractive={false} />
       </ReactFlow>
 
-      <div className="pointer-events-none absolute left-3 top-3 rounded-md bg-white/90 px-2.5 py-1.5 text-[11px] text-slate-600 shadow-sm dark:bg-slate-800/90 dark:text-slate-300">
+      <div className="pointer-events-none absolute left-3 top-3 rounded-md bg-white/90 px-2.5 py-1.5 text-tiny text-slate-600 shadow-sm dark:bg-slate-800/90 dark:text-slate-300">
         Drag squads to reparent • Drag users to reassign • Shift-click for multi-select
       </div>
 

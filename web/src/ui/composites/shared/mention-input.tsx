@@ -212,7 +212,7 @@ export function MentionInput({ value, onChange, placeholder, className, onSubmit
       {showDropdown && (
         <div
           ref={dropdownRef}
-          className="absolute z-50 max-h-48 w-56 overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-800"
+          className="absolute z-modal max-h-48 w-56 overflow-y-auto rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-600 dark:bg-slate-800"
           style={{ top: dropdownPosition.top, left: dropdownPosition.left }}
         >
           {filteredUsers.map((user, idx) => (
@@ -231,7 +231,7 @@ export function MentionInput({ value, onChange, placeholder, className, onSubmit
               }}
               onMouseEnter={() => setSelectedIndex(idx)}
             >
-              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-semibold text-brand-700">
+              <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-100 text-2xs font-semibold text-brand-700">
                 {user.firstName[0]}
                 {user.lastName[0]}
               </div>

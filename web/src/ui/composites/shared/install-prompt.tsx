@@ -125,7 +125,7 @@ function Banner({
       <div
         role="dialog"
         aria-label="Install Flow"
-        className="fixed inset-x-3 z-50 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl ring-1 ring-black/5 dark:border-slate-700 dark:bg-slate-800 dark:ring-white/10"
+        className="fixed inset-x-3 z-modal rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl ring-1 ring-black/5 dark:border-slate-700 dark:bg-slate-800 dark:ring-white/10"
         style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 76px)' }}
       >
         <button
@@ -141,7 +141,7 @@ function Banner({
             <Icon name="Smartphone" size="md" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold text-slate-900 dark:text-slate-100">
+            <p className="text-callout font-semibold text-slate-900 dark:text-slate-100">
               Install Flow for a better experience
             </p>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -174,7 +174,7 @@ function Banner({
     <div
       role="dialog"
       aria-label="Install Flow"
-      className="fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+      className="fixed bottom-6 right-6 z-modal flex max-w-md items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800"
     >
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:text-brand-400">
         <Icon name="Download" size="md" />
@@ -207,7 +207,7 @@ function IosInstructionsSheet({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-label="Install Flow on iOS"
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-modalAbove flex items-end justify-center bg-black/50 backdrop-blur-sm"
       onClick={onClose}
     >
       <div

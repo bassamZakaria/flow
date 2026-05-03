@@ -178,7 +178,7 @@ function Stat({ label, value, tone }: { label: string; value: number; tone: stri
   return (
     <div className="rounded-md border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
       <div className={`text-lg font-semibold ${tone}`}>{value}</div>
-      <div className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
+      <div className="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
     </div>
   );
 }

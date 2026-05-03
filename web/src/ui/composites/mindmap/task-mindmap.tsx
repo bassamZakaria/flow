@@ -22,6 +22,7 @@ import { useQueries } from '@tanstack/react-query';
 import type { Task, TaskDependency } from '@/core/types/domain';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { displayStatus, formatTaskNumber } from '@/core/utils/formatters';
+import { graphColors } from '@/ui/tokens';
 
 interface Props {
   tasks: Task[];
@@ -63,7 +64,7 @@ function TaskNode({ data }: NodeProps<Node<TaskNodeData>>) {
     >
       <Handle type="target" position={Position.Left} className="!h-2 !w-2 !border-0 !bg-slate-400" />
       <Handle type="source" position={Position.Right} className="!h-2 !w-2 !border-0 !bg-slate-400" />
-      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <div className="flex items-center gap-1.5 text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
         <span className="font-mono">{formatTaskNumber(projectKey, task.taskNumber)}</span>
         <span className="truncate">{displayStatus(task).label}</span>
       </div>
@@ -157,9 +158,9 @@ function Inner({ tasks, projectKey, onTaskClick }: Props) {
           target: t.uuid,
           type: 'smoothstep',
           animated: false,
-          style: { stroke: '#a855f7', strokeWidth: 2, strokeDasharray: '6 4' },
+          style: { stroke: graphColors.mindmap.blocked, strokeWidth: 2, strokeDasharray: '6 4' },
           label: 'subtask',
-          labelStyle: { fontSize: 10, fill: '#a855f7' },
+          labelStyle: { fontSize: 10, fill: graphColors.mindmap.blocked },
           labelBgStyle: { fill: 'rgba(255,255,255,0.85)' },
         });
       }
@@ -175,10 +176,10 @@ function Inner({ tasks, projectKey, onTaskClick }: Props) {
         target: targetUuid,
         type: 'smoothstep',
         animated: true,
-        style: { stroke: '#3b82f6', strokeWidth: 2 },
-        markerEnd: { type: MarkerType.ArrowClosed, color: '#3b82f6' },
+        style: { stroke: graphColors.mindmap.dependency, strokeWidth: 2 },
+        markerEnd: { type: MarkerType.ArrowClosed, color: graphColors.mindmap.dependency },
         label: 'depends on',
-        labelStyle: { fontSize: 10, fill: '#3b82f6' },
+        labelStyle: { fontSize: 10, fill: graphColors.mindmap.dependency },
         labelBgStyle: { fill: 'rgba(255,255,255,0.85)' },
       });
     }

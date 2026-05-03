@@ -141,7 +141,7 @@ export function InboxPage() {
               >
                 {t.label}
                 {count > 0 && (
-                  <span className="ml-1 rounded-full bg-slate-200 px-1.5 text-[10px] font-medium text-slate-700 dark:bg-slate-600 dark:text-slate-100">
+                  <span className="ml-1 rounded-full bg-slate-200 px-1.5 text-2xs font-medium text-slate-700 dark:bg-slate-600 dark:text-slate-100">
                     {count}
                   </span>
                 )}

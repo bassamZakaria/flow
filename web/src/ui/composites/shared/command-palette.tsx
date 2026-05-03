@@ -431,7 +431,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     <>
     <ConcludeDemoDialog open={concludeDemoOpen} onOpenChange={setConcludeDemoOpen} />
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/50 backdrop-blur-sm pt-[5vh] sm:pt-[15vh]"
+      className="fixed inset-0 z-toast flex items-start justify-center bg-black/50 backdrop-blur-sm pt-[5vh] sm:pt-[15vh]"
       onClick={() => onOpenChange(false)}
       role="presentation"
     >
@@ -461,7 +461,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd className="hidden shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-400 sm:inline-block dark:border-slate-600 dark:bg-slate-700 dark:text-slate-500">
+          <kbd className="hidden shrink-0 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-2xs text-slate-400 sm:inline-block dark:border-slate-600 dark:bg-slate-700 dark:text-slate-500">
             ESC
           </kbd>
         </div>
@@ -543,22 +543,22 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         <div className="flex items-center justify-between border-t border-slate-200 px-4 py-2 dark:border-slate-700">
           <div className="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
             <span className="flex items-center gap-1">
-              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-700">
+              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-2xs dark:border-slate-600 dark:bg-slate-700">
                 &uarr;
               </kbd>
-              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-700">
+              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-2xs dark:border-slate-600 dark:bg-slate-700">
                 &darr;
               </kbd>
               navigate
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-700">
+              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-2xs dark:border-slate-600 dark:bg-slate-700">
                 &crarr;
               </kbd>
               select
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-[10px] dark:border-slate-600 dark:bg-slate-700">
+              <kbd className="rounded border border-slate-200 bg-slate-100 px-1 py-0.5 font-mono text-2xs dark:border-slate-600 dark:bg-slate-700">
                 esc
               </kbd>
               close

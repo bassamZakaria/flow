@@ -250,7 +250,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 aria-selected={lifecycleView === 'canvas'}
                 data-cy="lifecycle-view-canvas"
                 onClick={() => setLifecycleView('canvas')}
-                className={`px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`px-2 py-1 text-tiny font-medium transition-colors ${
                   lifecycleView === 'canvas'
                     ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
                     : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
@@ -264,7 +264,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
                 aria-selected={lifecycleView === 'list'}
                 data-cy="lifecycle-view-list"
                 onClick={() => setLifecycleView('list')}
-                className={`border-l border-slate-200 px-2 py-1 text-[11px] font-medium transition-colors dark:border-slate-700 ${
+                className={`border-l border-slate-200 px-2 py-1 text-tiny font-medium transition-colors dark:border-slate-700 ${
                   lifecycleView === 'list'
                     ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
                     : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
@@ -361,7 +361,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
       headerRight={
         navHint ? (
           <span
-            className="hidden whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-inset ring-slate-200 sm:inline-block dark:text-slate-400 dark:ring-slate-700"
+            className="hidden whitespace-nowrap rounded px-2 py-0.5 text-tiny font-medium text-slate-500 ring-1 ring-inset ring-slate-200 sm:inline-block dark:text-slate-400 dark:ring-slate-700"
             title="Use j/k or ↑/↓ to navigate"
           >
             {navHint}
@@ -378,7 +378,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           </span>
           <span
             data-cy="task-type"
-            className={`rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ring-1 ring-inset ${
+            className={`rounded-md px-2 py-0.5 text-tiny font-semibold uppercase tracking-wider ring-1 ring-inset ${
               isEpic
                 ? 'bg-purple-50 text-purple-700 ring-purple-200/60 dark:bg-purple-500/15 dark:text-purple-300 dark:ring-purple-400/20'
                 : 'bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-700/60 dark:text-slate-300 dark:ring-slate-600'
@@ -837,7 +837,7 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
         </span>
         {(step.attemptNumber ?? 1) > 1 && (
           <span
-            className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+            className="ml-1.5 inline-flex items-center rounded-full bg-amber-100 px-1.5 py-0 text-2xs font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
             title={`Reopened ${(step.attemptNumber ?? 1) - 1} time(s)`}
           >
             ×{step.attemptNumber}
@@ -1230,7 +1230,7 @@ function LifecycleStepAssigneePicker({
         )}
       </button>
       {open && (
-        <div className="absolute right-0 z-50 mt-1 w-48 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute right-0 z-modal mt-1 w-48 rounded-md border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
           <ul className="max-h-60 overflow-auto">
             {users.map((u) => (
               <li key={u.uuid}>

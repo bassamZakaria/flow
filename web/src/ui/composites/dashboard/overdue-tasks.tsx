@@ -83,7 +83,7 @@ export function OverdueTasks({ tasks, projects }: OverdueTasksProps) {
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {t.assignee && (
-                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500 text-[10px] font-medium text-white" title={`${t.assignee.firstName} ${t.assignee.lastName}`}>
+                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500 text-2xs font-medium text-white" title={`${t.assignee.firstName} ${t.assignee.lastName}`}>
                       {t.assignee.firstName[0]}
                       {t.assignee.lastName[0]}
                     </div>

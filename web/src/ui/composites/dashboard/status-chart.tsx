@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Icon } from '@/ui/atoms';
 import { Card } from '@/ui/primitives';
+import { graphColors } from '@/ui/tokens';
 import { Task, TaskOverallStatus } from '@/core/types/domain';
 
 interface StatusChartProps {
@@ -8,10 +9,10 @@ interface StatusChartProps {
 }
 
 const STATUS_CONFIG: { key: TaskOverallStatus; label: string; color: string; svgColor: string }[] = [
-  { key: TaskOverallStatus.Todo, label: 'To Do', color: 'bg-slate-400', svgColor: '#94a3b8' },
-  { key: TaskOverallStatus.Active, label: 'Active', color: 'bg-blue-500', svgColor: '#3b82f6' },
-  { key: TaskOverallStatus.Done, label: 'Done', color: 'bg-emerald-500', svgColor: '#10b981' },
-  { key: TaskOverallStatus.Cancelled, label: 'Cancelled', color: 'bg-red-400', svgColor: '#f87171' },
+  { key: TaskOverallStatus.Todo, label: 'To Do', color: 'bg-slate-400', svgColor: graphColors.statusSeries.neutral },
+  { key: TaskOverallStatus.Active, label: 'Active', color: 'bg-blue-500', svgColor: graphColors.statusSeries.info },
+  { key: TaskOverallStatus.Done, label: 'Done', color: 'bg-emerald-500', svgColor: graphColors.statusSeries.success },
+  { key: TaskOverallStatus.Cancelled, label: 'Cancelled', color: 'bg-red-400', svgColor: graphColors.statusSeries.danger },
 ];
 
 export function StatusChart({ tasks }: StatusChartProps) {

@@ -185,7 +185,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         {/* Metadata row */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <TaskTypeIcon type={task.type} size={13} />
-          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] font-medium text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
+          <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-tiny font-medium text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
             {formatTaskNumber(projectKey, task.taskNumber)}
           </span>
           <Badge dot tone={displayStatus(task).color} className="shrink-0">{displayStatus(task).label}</Badge>
@@ -225,7 +225,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
                   </div>
                 ))}
                 {(task.assignees ?? []).length > 3 && (
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-[10px] font-medium text-slate-600 ring-2 ring-white dark:bg-slate-600 dark:text-slate-300 dark:ring-slate-800">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-2xs font-medium text-slate-600 ring-2 ring-white dark:bg-slate-600 dark:text-slate-300 dark:ring-slate-800">
                     +{(task.assignees ?? []).length - 3}
                   </span>
                 )}

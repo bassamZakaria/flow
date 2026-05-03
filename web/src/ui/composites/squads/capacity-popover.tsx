@@ -28,12 +28,12 @@ export function CapacityPopover({
   return (
     <>
       <div
-        className="fixed inset-0 z-40"
+        className="fixed inset-0 z-dropdown"
         onClick={onCancel}
         aria-hidden="true"
       />
       <div
-        className="fixed z-50 w-72 rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800"
+        className="fixed z-modal w-72 rounded-lg border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-800"
         style={{
           left: Math.min(x, window.innerWidth - 300),
           top: Math.min(y, window.innerHeight - 200),

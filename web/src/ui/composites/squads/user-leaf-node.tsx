@@ -52,12 +52,11 @@ export function UserLeafNodeView({ data, selected }: UserLeafProps) {
 
   return (
     <div
-      className={`group rounded-lg border bg-white dark:bg-slate-800 shadow-sm transition-all ${
+      className={`group w-[240px] rounded-lg border bg-white dark:bg-slate-800 shadow-sm transition-all ${
         selected
           ? 'border-brand ring-2 ring-brand/40 dark:border-brand-400'
           : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
       }`}
-      style={{ width: 240 }}
       data-node-kind="user"
       data-user-uuid={member.user.uuid}
       data-squad-uuid={squadUuid}
@@ -78,7 +77,7 @@ export function UserLeafNodeView({ data, selected }: UserLeafProps) {
               <Icon name="Crown" size={11} className="shrink-0 text-amber-500" />
             )}
           </div>
-          <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="truncate text-tiny text-slate-500 dark:text-slate-400">
             {member.user.email}
           </div>
         </div>
@@ -105,7 +104,7 @@ export function UserLeafNodeView({ data, selected }: UserLeafProps) {
               e.stopPropagation();
               setEditing(true);
             }}
-            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+            className={`shrink-0 rounded-full px-2 py-0.5 text-tiny font-semibold transition-colors ${
               over
                 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'
                 : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'

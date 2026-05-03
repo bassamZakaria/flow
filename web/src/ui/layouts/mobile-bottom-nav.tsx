@@ -32,7 +32,7 @@ export function MobileBottomNav({ onSearch }: Props) {
           type="button"
           onClick={onSearch}
           aria-label="Search (Cmd+K)"
-          className="flex flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[10px] font-medium min-h-[56px] text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+          className="flex flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-2xs font-medium min-h-[56px] text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
         >
           <Icon name="Search" size="lg" />
           <span className="truncate">Search</span>
@@ -52,7 +52,7 @@ function NavLink({ item, active }: { item: Item; active: boolean }) {
       aria-current={active ? 'page' : undefined}
       aria-label={item.label}
       className={clsx(
-        'flex flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-[10px] font-medium min-h-[56px]',
+        'flex flex-1 flex-col items-center justify-center gap-0.5 px-1 py-2 text-2xs font-medium min-h-[56px]',
         active
           ? 'text-brand-600 dark:text-brand-400'
           : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200',

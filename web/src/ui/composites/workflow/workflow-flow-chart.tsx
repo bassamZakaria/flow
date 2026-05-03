@@ -27,6 +27,7 @@ import {
   type ValidationReport,
 } from '@/core/types/workflow';
 import { Icon, type IconProps } from '@/ui/atoms/icon';
+import { graphColors } from '@/ui/tokens';
 import { computeOrderedSteps } from '@/core/utils/workflow-order';
 
 const NODE_WIDTH = 220;
@@ -50,8 +51,8 @@ const BEHAVIOR_TONE: Record<WorkflowStepBehavior, string> = {
   [WorkflowStepBehavior.Terminal]: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
 };
 
-const EDGE_COLOR_EXPLICIT = '#94a3b8';
-const EDGE_COLOR_IMPLICIT = '#cbd5e1';
+const EDGE_COLOR_EXPLICIT = graphColors.edgeExplicit;
+const EDGE_COLOR_IMPLICIT = graphColors.edgeImplicit;
 
 interface StepNodeData extends Record<string, unknown> {
   step: WorkflowStep;
@@ -62,7 +63,7 @@ interface StepNodeData extends Record<string, unknown> {
 
 function StepNode({ data }: NodeProps<Node<StepNodeData>>) {
   const { step, phase, hasError, selected } = data;
-  const phaseColor = phase?.color ?? '#6366F1';
+  const phaseColor = phase?.color ?? graphColors.brandFallback;
   return (
     <div
       className={clsx(
@@ -81,31 +82,31 @@ function StepNode({ data }: NodeProps<Node<StepNodeData>>) {
         className="pointer-events-none absolute inset-0"
         style={{ background: `linear-gradient(180deg, ${phaseColor}1a 0%, transparent 60%)` }}
       />
-      <Handle type="target" position={Position.Top} style={{ background: phaseColor, width: 8, height: 8, border: '2px solid #F8FAFC' }} />
+      <Handle type="target" position={Position.Top} style={{ background: phaseColor, width: 8, height: 8, border: `2px solid ${graphColors.inverseStroke}` }} />
 
       {phase && (
         <div className="relative z-10 flex items-center gap-1.5">
           <span className="h-1 w-1 rounded-full" style={{ background: phaseColor }} aria-hidden />
-          <span className="text-[9px] font-bold uppercase tracking-[0.12em]" style={{ color: phaseColor }}>
+          <span className="text-3xs font-bold uppercase tracking-[0.12em]" style={{ color: phaseColor }}>
             {phase.name}
           </span>
         </div>
       )}
 
       <div className="relative z-10 flex items-center gap-2">
-        <span className="truncate text-[13px] font-semibold leading-tight text-slate-900 dark:text-white">
+        <span className="truncate text-stat font-semibold leading-tight text-slate-900 dark:text-white">
           {step.name}
         </span>
       </div>
 
       <div className="relative z-10 flex items-center gap-1.5">
-        <span className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium', BEHAVIOR_TONE[step.behaviorKind])}>
+        <span className={clsx('inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-medium', BEHAVIOR_TONE[step.behaviorKind])}>
           <Icon name={BEHAVIOR_ICON[step.behaviorKind]} size="xs" />
           {BEHAVIOR_LABEL[step.behaviorKind]}
         </span>
       </div>
 
-      <Handle type="source" position={Position.Bottom} style={{ background: phaseColor, width: 8, height: 8, border: '2px solid #F8FAFC' }} />
+      <Handle type="source" position={Position.Bottom} style={{ background: phaseColor, width: 8, height: 8, border: `2px solid ${graphColors.inverseStroke}` }} />
     </div>
   );
 }
@@ -126,15 +127,15 @@ function PhaseNode({ data }: NodeProps<Node<PhaseNodeData>>) {
     >
       <div className="flex items-center gap-2 rounded-t-xl px-3 py-2" style={{ background: `${phase.color}1a` }}>
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
-        <span className="text-[11px] font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
+        <span className="text-tiny font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
           {phase.name}
         </span>
-        <span className="text-[10px] font-medium opacity-70" style={{ color: phase.color }}>
+        <span className="text-2xs font-medium opacity-70" style={{ color: phase.color }}>
           {stepCount} step{stepCount === 1 ? '' : 's'}
         </span>
       </div>
       {stepCount === 0 && (
-        <div className="flex flex-1 items-center justify-center px-4 py-4 text-center text-[11px] italic" style={{ color: `${phase.color}aa` }}>
+        <div className="flex flex-1 items-center justify-center px-4 py-4 text-center text-tiny italic" style={{ color: `${phase.color}aa` }}>
           No steps in this phase yet.
         </div>
       )}
@@ -152,7 +153,7 @@ interface ViewEdgeData extends Record<string, unknown> {
 
 function ViewEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, label, markerEnd }: EdgeProps<Edge<ViewEdgeData>>) {
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
-  const color = data?.color ?? '#94a3b8';
+  const color = data?.color ?? graphColors.edgeExplicit;
   return (
     <>
       <BaseEdge
@@ -170,7 +171,7 @@ function ViewEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
         <foreignObject x={labelX - 30} y={labelY - 10} width={60} height={20} style={{ overflow: 'visible' }}>
           <div className="flex h-full items-center justify-center">
             <span
-              className="rounded bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold ring-1 ring-inset ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"
+              className="rounded bg-slate-50 px-1.5 py-0.5 text-2xs font-semibold ring-1 ring-inset ring-slate-200 dark:bg-slate-900 dark:ring-slate-700"
               style={{ color }}
             >
               {label}
@@ -409,7 +410,7 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
         minZoom={0.2}
         maxZoom={1.6}
       >
-        <Background color="#cbd5e1" gap={24} size={1} className="opacity-50" />
+        <Background color={graphColors.edgeImplicit} gap={24} size={1} className="opacity-50" />
         <Controls
           showInteractive={false}
           className="!rounded-lg !border-slate-200 !bg-slate-50 !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
@@ -421,10 +422,10 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
           nodeColor={(n) => {
             if (n.type === 'phase') {
               const data = n.data as PhaseNodeData;
-              return data.phase ? `${data.phase.color}33` : '#cbd5e133';
+              return data.phase ? `${data.phase.color}33` : `${graphColors.edgeImplicit}33`;
             }
             const data = n.data as StepNodeData;
-            return data.phase?.color ?? '#6366F1';
+            return data.phase?.color ?? graphColors.brandFallback;
           }}
           nodeBorderRadius={4}
           className="!overflow-hidden !rounded-lg !border !border-slate-200 !bg-slate-50 !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
@@ -433,7 +434,7 @@ function Inner({ tree, validation, selectedStepUuid, onSelectStep }: Props) {
       </ReactFlow>
 
       <div className="pointer-events-none absolute left-4 top-4 z-10">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50/90 px-2.5 py-1 text-[10px] font-medium text-slate-500 shadow-sm ring-1 ring-inset ring-slate-200 backdrop-blur-sm dark:bg-slate-900/90 dark:text-slate-400 dark:ring-slate-700">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-50/90 px-2.5 py-1 text-2xs font-medium text-slate-500 shadow-sm ring-1 ring-inset ring-slate-200 backdrop-blur-sm dark:bg-slate-900/90 dark:text-slate-400 dark:ring-slate-700">
           <Icon name="Eye" size="xs" /> Preview · changes are made in the panel
         </span>
       </div>

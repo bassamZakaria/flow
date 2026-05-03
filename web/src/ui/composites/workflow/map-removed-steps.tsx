@@ -34,7 +34,7 @@ export function MapRemovedSteps({ removedWithUsage, targetSteps, value, onChange
           Map removed steps
         </h3>
         <label className="flex items-center gap-2">
-          <span className="text-[10px] text-amber-800/80 dark:text-amber-300/80 whitespace-nowrap">
+          <span className="text-2xs text-amber-800/80 dark:text-amber-300/80 whitespace-nowrap">
             Apply to all:
           </span>
           <Select
@@ -64,7 +64,7 @@ export function MapRemovedSteps({ removedWithUsage, targetSteps, value, onChange
               <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
                 {r.step.name}
               </p>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">
+              <p className="text-2xs text-slate-500 dark:text-slate-400">
                 {r.taskCount} task{r.taskCount === 1 ? '' : 's'} on this step
               </p>
             </div>

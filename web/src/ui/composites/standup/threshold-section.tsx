@@ -90,9 +90,9 @@ function Bucket({ title, subtitle, icon, tone, members, emptyLabel }: BucketProp
         <Icon name={icon} size={14} className={`shrink-0 ${c.icon}`} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{title}</div>
-          <div className="truncate text-[11px] text-gray-500">{subtitle}</div>
+          <div className="truncate text-tiny text-gray-500">{subtitle}</div>
         </div>
-        <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium ${c.chip}`}>
+        <span className={`shrink-0 rounded px-1.5 py-0.5 text-tiny font-medium ${c.chip}`}>
           {members.length}
         </span>
       </header>
@@ -104,12 +104,12 @@ function Bucket({ title, subtitle, icon, tone, members, emptyLabel }: BucketProp
             <li key={m.userUuid} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate text-gray-800 dark:text-gray-200">
                 {m.firstName} {m.lastName}
-                {m.isLead && <span className="ml-1 text-[10px] text-gray-500">(lead)</span>}
+                {m.isLead && <span className="ml-1 text-2xs text-gray-500">(lead)</span>}
                 {m.squadName && (
-                  <span className="ml-1 text-[10px] text-gray-500">· {m.squadName}</span>
+                  <span className="ml-1 text-2xs text-gray-500">· {m.squadName}</span>
                 )}
               </span>
-              <span className="shrink-0 font-mono text-[11px] text-gray-600 dark:text-gray-400">
+              <span className="shrink-0 font-mono text-tiny text-gray-600 dark:text-gray-400">
                 {formatDuration(m.totalMinutes)}
               </span>
             </li>

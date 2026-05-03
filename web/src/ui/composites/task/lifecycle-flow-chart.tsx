@@ -26,6 +26,7 @@ import {
 } from '@/core/types/workflow';
 import { LifecycleStepStatus, type GroupedLifecycle, type TaskLifecycleStep } from '@/core/types/domain';
 import { Icon } from '@/ui/atoms/icon';
+import { graphColors } from '@/ui/tokens';
 
 const NODE_W = 220;
 const NODE_H = 76;
@@ -45,8 +46,8 @@ const STATUS_ICON: Record<LifecycleStepStatus, 'CheckCircle2' | 'Circle' | 'X'> 
 };
 
 const EDGE_PALETTE = {
-  forward: '#94a3b8',
-  backward: '#60a5fa',
+  forward: graphColors.edgeExplicit,
+  backward: graphColors.edgeBackward,
 } as const;
 
 interface StepNodeData extends Record<string, unknown> {
@@ -59,7 +60,7 @@ interface StepNodeData extends Record<string, unknown> {
 
 function StepNode({ data }: NodeProps<Node<StepNodeData>>) {
   const { step, stepName, phase, isCurrent, isPending } = data;
-  const phaseColor = phase?.color ?? '#6366F1';
+  const phaseColor = phase?.color ?? graphColors.brandFallback;
   const status = step.status;
   const isDone = status === LifecycleStepStatus.Done;
   const isSkipped = status === LifecycleStepStatus.Skipped;
@@ -97,16 +98,16 @@ function StepNode({ data }: NodeProps<Node<StepNodeData>>) {
         </span>
       </div>
       {phase && (
-        <span className="text-[10px] font-medium uppercase tracking-wide" style={{ color: phaseColor }}>
+        <span className="text-2xs font-medium uppercase tracking-wide" style={{ color: phaseColor }}>
           {phase.name}
         </span>
       )}
       <div className="flex items-center gap-1">
-        <span className={clsx('inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium', STATUS_TONE[status])}>
+        <span className={clsx('inline-flex items-center rounded px-1.5 py-0.5 text-2xs font-medium', STATUS_TONE[status])}>
           {status}
         </span>
         {step.timeSpentMinutes > 0 && (
-          <span className="text-[10px] text-slate-500 dark:text-slate-400">
+          <span className="text-2xs text-slate-500 dark:text-slate-400">
             {Math.round(step.timeSpentMinutes)}m
           </span>
         )}
@@ -132,10 +133,10 @@ function PhaseNode({ data }: NodeProps<Node<PhaseNodeData>>) {
     >
       <div className="flex items-center gap-2 rounded-t-xl px-3 py-1.5" style={{ background: `${phase.color}1a` }}>
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
+        <span className="text-2xs font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
           {phase.name}
         </span>
-        <span className="text-[10px] font-medium opacity-70" style={{ color: phase.color }}>
+        <span className="text-2xs font-medium opacity-70" style={{ color: phase.color }}>
           {stepCount} step{stepCount === 1 ? '' : 's'}
         </span>
       </div>
@@ -153,7 +154,7 @@ interface ViewEdgeData extends Record<string, unknown> {
 
 function ViewEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd }: EdgeProps<Edge<ViewEdgeData>>) {
   const [path] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
-  const color = data?.color ?? '#94a3b8';
+  const color = data?.color ?? graphColors.edgeExplicit;
   return (
     <BaseEdge
       id={id}
@@ -444,7 +445,7 @@ function Inner({ lifecycle, workflowTree, height = 480 }: Props) {
         minZoom={0.3}
         maxZoom={1.6}
       >
-        <Background color="#cbd5e1" gap={20} size={1} className="opacity-40" />
+        <Background color={graphColors.edgeImplicit} gap={20} size={1} className="opacity-40" />
         <Controls
           showInteractive={false}
           className="!rounded-md !border-slate-200 !bg-white !shadow-sm dark:!border-slate-700 dark:!bg-slate-900"
@@ -459,7 +460,7 @@ function Inner({ lifecycle, workflowTree, height = 480 }: Props) {
               return `${data.phase.color}33`;
             }
             const data = n.data as StepNodeData;
-            return data.phase?.color ?? '#6366F1';
+            return data.phase?.color ?? graphColors.brandFallback;
           }}
           className="!hidden md:!block !overflow-hidden !rounded-md !border !border-slate-200 !bg-white dark:!border-slate-700 dark:!bg-slate-900"
           style={{ width: 140, height: 90 }}

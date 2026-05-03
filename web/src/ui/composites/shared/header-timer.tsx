@@ -127,7 +127,7 @@ function StartTimerPopover({
   };
 
   return (
-    <div className="absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+    <div className="absolute right-0 top-full z-modal mt-2 w-80 rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
       <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 dark:border-slate-700">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           <Icon name="Clock" size={12} /> Start timer

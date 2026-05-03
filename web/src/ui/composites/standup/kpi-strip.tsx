@@ -100,12 +100,12 @@ function KpiTile({ label, value, sub, icon, tone = 'default', delta, deltaGoodIs
         <Icon name={icon} size={15} />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
+        <div className="text-tiny font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
         <div className="flex items-baseline gap-1.5">
           <span className="truncate text-lg font-semibold text-slate-900 dark:text-white">{value}</span>
           {sub && <span className="truncate text-xs text-slate-500 dark:text-slate-400">{sub}</span>}
         </div>
-        {deltaLabel && <div className={clsx('mt-0.5 text-[11px] font-medium', deltaTone)}>{deltaLabel} vs prev</div>}
+        {deltaLabel && <div className={clsx('mt-0.5 text-tiny font-medium', deltaTone)}>{deltaLabel} vs prev</div>}
       </div>
     </div>
   );

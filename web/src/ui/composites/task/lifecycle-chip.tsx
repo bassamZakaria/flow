@@ -24,9 +24,9 @@ export function LifecycleChip({ phaseName, phaseTone = DEFAULT_PHASE_TONE, stepN
       </Badge>
       {stepName && (
         <>
-          <span className="shrink-0 text-[11px] text-slate-400 dark:text-slate-500">·</span>
+          <span className="shrink-0 text-tiny text-slate-400 dark:text-slate-500">·</span>
           <span
-            className={`min-w-0 truncate ${size === 'sm' ? 'text-[11px]' : 'text-xs'} text-slate-600 dark:text-slate-300`}
+            className={`min-w-0 truncate ${size === 'sm' ? 'text-tiny' : 'text-xs'} text-slate-600 dark:text-slate-300`}
             title={stepName}
           >
             {stepName}

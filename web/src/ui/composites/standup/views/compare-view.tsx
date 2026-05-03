@@ -46,7 +46,7 @@ export function CompareView({ report, history }: Props) {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
-          <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+          <thead className="bg-slate-50 text-tiny uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
             <tr>
               <th className="px-4 py-2 text-left font-semibold">Member</th>
               <th className="px-4 py-2 text-left font-semibold">Hours logged</th>

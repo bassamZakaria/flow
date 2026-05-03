@@ -43,7 +43,7 @@ export function AddViewMenu({ onCreate, disabled }: Props) {
         <Icon name="Plus" size={14} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute left-0 top-full z-modal mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
           {visible.map(({ type, icon }) => (
             <button
               key={type}

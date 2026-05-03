@@ -24,7 +24,7 @@ export function StandupHistoryDrawer({ open, onClose, items, activeUuid, onSelec
       />
       <aside
         className={clsx(
-          'fixed right-0 top-0 z-40 flex h-full w-[320px] flex-col border-l border-slate-200 bg-white shadow-xl transition-transform duration-200 dark:border-slate-700 dark:bg-slate-800',
+          'fixed right-0 top-0 z-dropdown flex h-full w-[320px] flex-col border-l border-slate-200 bg-white shadow-xl transition-transform duration-200 dark:border-slate-700 dark:bg-slate-800',
           open ? 'translate-x-0' : 'translate-x-full',
         )}
         role="dialog"

@@ -92,7 +92,7 @@ export function Dialog({ open, onOpenChange, title, children, size = 'md', heade
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm md:items-center md:p-4"
+      className="fixed inset-0 z-modal flex items-end justify-center bg-black/50 backdrop-blur-sm md:items-center md:p-4"
       onClick={() => onOpenChange(false)}
       role="presentation"
       aria-hidden="true"

@@ -172,7 +172,7 @@ function MemberMultiSelect({
                   <span className="min-w-0 flex-1 truncate">
                     {u.firstName} {u.lastName}
                   </span>
-                  <span className="truncate text-[10px] text-slate-400 dark:text-slate-500">
+                  <span className="truncate text-2xs text-slate-400 dark:text-slate-500">
                     {u.email}
                   </span>
                 </button>
@@ -628,7 +628,7 @@ function SquadCard({
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <div
-                  className="h-5 w-5 rounded flex items-center justify-center text-white text-[10px] font-bold"
+                  className="h-5 w-5 rounded flex items-center justify-center text-white text-2xs font-bold"
                   style={{ backgroundColor: squad.color }}
                 >
                   {squad.name.charAt(0)}

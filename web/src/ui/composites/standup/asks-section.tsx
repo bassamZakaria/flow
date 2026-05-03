@@ -88,7 +88,7 @@ function AskGroup({ kind, items }: { kind: StandupConsolidatedAsk['kind']; items
           <Icon name="ChevronRight" size={14} className="shrink-0 text-slate-400 dark:text-slate-500" />
         )}
         <Icon name={meta.icon} size={14} className={`shrink-0 ${meta.tone}`} />
-        <span className={`text-[11px] font-medium uppercase tracking-wide ${meta.tone}`}>{meta.label}</span>
+        <span className={`text-tiny font-medium uppercase tracking-wide ${meta.tone}`}>{meta.label}</span>
         <span className="ml-auto text-xs text-gray-500">{items.length}</span>
       </button>
       {expanded && (

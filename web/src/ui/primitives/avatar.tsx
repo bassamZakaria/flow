@@ -8,7 +8,7 @@ interface AvatarProps {
 }
 
 const sizes = {
-  sm: 'h-6 w-6 text-[10px]',
+  sm: 'h-6 w-6 text-2xs',
   md: 'h-8 w-8 text-xs',
   lg: 'h-10 w-10 text-sm',
 };

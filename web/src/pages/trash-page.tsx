@@ -90,7 +90,7 @@ export function TrashPage() {
           {rows.map((t) => (
             <li key={t.uuid} className="flex flex-wrap items-center gap-3 py-2">
               <TaskTypeIcon type={t.type} size={13} />
-              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
+              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-tiny text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
                 {project ? formatTaskNumber(project.key, t.taskNumber) : `#${t.taskNumber}`}
               </span>
               <span className="min-w-0 flex-1 truncate text-sm text-slate-900 dark:text-slate-100">{t.title}</span>
@@ -170,7 +170,7 @@ function ConfirmDialog({
   pending: boolean;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{title}</h3>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{body}</p>

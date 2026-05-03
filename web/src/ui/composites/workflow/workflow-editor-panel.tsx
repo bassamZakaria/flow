@@ -39,13 +39,11 @@ import { Text } from '@/ui/atoms/text';
 import { Stack } from '@/ui/atoms/stack';
 import { Inline } from '@/ui/atoms/stack';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
+import { paletteColors } from '@/ui/tokens';
 import { reorderStep } from '@/core/utils/workflow-reorder';
 import { computeOrderedSteps } from '@/core/utils/workflow-order';
 
-const PHASE_SWATCHES = [
-  '#A855F7', '#3B82F6', '#06B6D4', '#10B981',
-  '#F59E0B', '#EF4444', '#EC4899', '#6366F1', '#64748B',
-];
+const PHASE_SWATCHES = paletteColors;
 
 const BEHAVIOR_OPTIONS: Array<{ value: WorkflowStepBehavior; label: string; iconName: IconProps['name']; tone: string }> = [
   { value: WorkflowStepBehavior.Plain, label: 'Step', iconName: 'Circle', tone: 'text-slate-600 dark:text-slate-300' },
@@ -140,7 +138,7 @@ function PhasesSection({
 }) {
   const [editingUuid, setEditingUuid] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
-  const [draftColor, setDraftColor] = useState(PHASE_SWATCHES[0]);
+  const [draftColor, setDraftColor] = useState<string>(PHASE_SWATCHES[0]);
   const confirm = useConfirm();
 
   function startCreate() {
@@ -252,7 +250,7 @@ function PhasesSection({
                         )}
                         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
                         <span className="flex-1 truncate text-sm font-medium text-slate-900 dark:text-white">{phase.name}</span>
-                        <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">
+                        <span className="shrink-0 text-2xs text-slate-400 dark:text-slate-500">
                           {stepCount} step{stepCount === 1 ? '' : 's'}
                         </span>
                         {!readOnly && (
@@ -422,7 +420,7 @@ function StepsSection({
   return (
     <Section title="Steps" hint="Each step is one stage in the lifecycle, grouped by phase. Drag to reorder.">
       {orderedPhases.length === 0 ? (
-        <p className="rounded-md border border-dashed border-slate-300 px-3 py-4 text-center text-[11px] italic text-slate-500 dark:border-slate-700 dark:text-slate-400">
+        <p className="rounded-md border border-dashed border-slate-300 px-3 py-4 text-center text-tiny italic text-slate-500 dark:border-slate-700 dark:text-slate-400">
           Create at least one phase first.
         </p>
       ) : (
@@ -465,7 +463,7 @@ function StepsSection({
           </div>
           <DragOverlay>
             {activeStep ? (
-              <div className="rounded-lg border border-brand-300 bg-white px-3 py-2 text-[13px] font-semibold shadow-md dark:border-brand-700 dark:bg-slate-900 dark:text-white">
+              <div className="rounded-lg border border-brand-300 bg-white px-3 py-2 text-stat font-semibold shadow-md dark:border-brand-700 dark:bg-slate-900 dark:text-white">
                 {activeStep.name}
               </div>
             ) : null}
@@ -490,15 +488,15 @@ function PhaseStepGroup({
     <div>
       <div className="flex items-center gap-2 px-1 pb-1.5">
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: phase.color }} aria-hidden />
-        <span className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
+        <span className="text-2xs font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
           {phase.name}
         </span>
-        <span className="text-[10px] text-slate-400">{phaseSteps.length}</span>
+        <span className="text-2xs text-slate-400">{phaseSteps.length}</span>
         {!readOnly && (
           <button
             type="button"
             onClick={onAdd}
-            className="ml-auto inline-flex h-5 items-center gap-1 rounded px-1.5 text-[10px] font-medium text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+            className="ml-auto inline-flex h-5 items-center gap-1 rounded px-1.5 text-2xs font-medium text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
           >
             <Icon name="Plus" size="xs" /> Step
           </button>
@@ -515,7 +513,7 @@ function PhaseStepGroup({
           {children}
           {phaseSteps.length === 0 && (
             <li className={clsx(
-              'rounded-md border border-dashed px-3 py-2 text-center text-[11px] italic',
+              'rounded-md border border-dashed px-3 py-2 text-center text-tiny italic',
               isOver
                 ? 'border-brand-300 text-brand-700 dark:border-brand-700 dark:text-brand-300'
                 : 'border-slate-200 text-slate-400 dark:border-slate-700',
@@ -623,9 +621,9 @@ function StepCard({
           size="xs"
           className="shrink-0 text-slate-400"
         />
-        <span className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">{step.name}</span>
+        <span className="truncate text-stat font-semibold text-slate-900 dark:text-white">{step.name}</span>
         {beh && (
-          <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+          <span className="ml-auto inline-flex items-center gap-1 text-2xs text-slate-500 dark:text-slate-400">
             <Icon name={beh.iconName} size="xs" className={beh.tone} />
             {beh.label}
           </span>
@@ -641,7 +639,7 @@ function StepCard({
       {expanded && (
         <div className="space-y-4 border-t border-slate-200 px-3 py-3 dark:border-slate-700">
           {hasError && (
-            <ul className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-[11px] text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300">
+            <ul className="rounded-md border border-red-200 bg-red-50 px-2 py-1.5 text-tiny text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300">
               {errors.map((err, i) => <li key={i}>· {err.message}</li>)}
             </ul>
           )}
@@ -673,7 +671,7 @@ function StepCard({
                     onClick={() => patch('behaviorKind', opt.value)}
                     disabled={readOnly}
                     className={clsx(
-                      'flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors',
+                      'flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-tiny font-semibold transition-colors',
                       sel
                         ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800',
@@ -828,8 +826,8 @@ function ConnectionsField({
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">{title}</h2>
-      {hint && <p className="mb-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{hint}</p>}
+      <h2 className="text-2xs font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">{title}</h2>
+      {hint && <p className="mb-2 mt-0.5 text-tiny text-slate-500 dark:text-slate-400">{hint}</p>}
       <div className={hint ? '' : 'mt-2'}>{children}</div>
     </section>
   );
@@ -838,8 +836,8 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block text-[11px] font-medium text-slate-700 dark:text-slate-300">{label}</span>
-      {hint && <span className="mb-1 block text-[10px] text-slate-500 dark:text-slate-400">{hint}</span>}
+      <span className="mb-1 block text-tiny font-medium text-slate-700 dark:text-slate-300">{label}</span>
+      {hint && <span className="mb-1 block text-2xs text-slate-500 dark:text-slate-400">{hint}</span>}
       {children}
     </label>
   );

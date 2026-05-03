@@ -38,7 +38,7 @@ export function ViewActionsMenu({
         <Icon name="MoreHorizontal" size="xs" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute right-0 top-full z-modal mt-1 w-48 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
           <MenuItem icon={<Icon name="Pencil" size="xs" />} label="Rename" onClick={() => { setOpen(false); onRename(); }} />
           <MenuItem icon={<Icon name="Copy" size="xs" />} label="Duplicate" onClick={() => { setOpen(false); onDuplicate(); }} />
           <MenuItem

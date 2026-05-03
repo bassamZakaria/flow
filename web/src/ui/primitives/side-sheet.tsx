@@ -109,7 +109,7 @@ export function SideSheet({
 
   return (
     <div
-      className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`}
+      className={`fixed inset-0 z-modal ${open ? '' : 'pointer-events-none'}`}
       role="presentation"
       aria-hidden={!open}
     >

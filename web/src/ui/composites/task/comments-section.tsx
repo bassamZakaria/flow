@@ -69,7 +69,7 @@ function CommentReactions({ commentUuid, currentUserName }: { commentUuid: strin
         {showPicker && (
           <div
             ref={pickerRef}
-            className="absolute bottom-full left-0 z-50 mb-1 flex gap-0.5 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-600 dark:bg-slate-800"
+            className="absolute bottom-full left-0 z-modal mb-1 flex gap-0.5 rounded-lg border border-slate-200 bg-white p-1.5 shadow-lg dark:border-slate-600 dark:bg-slate-800"
           >
             {REACTION_EMOJIS.map((emoji) => (
               <button

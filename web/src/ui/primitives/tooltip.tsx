@@ -54,7 +54,7 @@ export function Tooltip({ label, side = 'top', children }: TooltipProps) {
           role="tooltip"
           id={id}
           className={clsx(
-            'pointer-events-none absolute z-40 whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-md dark:bg-slate-100 dark:text-slate-900',
+            'pointer-events-none absolute z-dropdown whitespace-nowrap rounded bg-slate-900 px-2 py-1 text-tiny font-medium text-white shadow-md dark:bg-slate-100 dark:text-slate-900',
             positions[side],
           )}
         >

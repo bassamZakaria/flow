@@ -146,7 +146,7 @@ export function AppShell() {
     <div className="flex h-full bg-slate-50 dark:bg-slate-950">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[200] focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-contextMenu focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-white"
       >
         Skip to content
       </a>
@@ -158,7 +158,7 @@ export function AppShell() {
 
       {/* Mobile drawer backdrop */}
       <div
-        className={`fixed inset-0 z-40 bg-black/40 transition-opacity md:hidden ${
+        className={`fixed inset-0 z-dropdown bg-black/40 transition-opacity md:hidden ${
           drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         onClick={() => setDrawerOpen(false)}
@@ -167,7 +167,7 @@ export function AppShell() {
       {/* Mobile drawer. role="dialog" + aria-modal are only set when actually open
           (D-011) so AT users aren't told a hidden modal is blocking the page. */}
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 transform transition-transform duration-200 md:hidden ${
+        className={`fixed inset-y-0 left-0 z-modal w-72 transform transition-transform duration-200 md:hidden ${
           drawerOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         role={drawerOpen ? 'dialog' : undefined}
@@ -200,7 +200,7 @@ export function AppShell() {
             >
               <Icon name="Search" size="sm" />
               <span>Search tasks, projects…</span>
-              <kbd className="ml-8 rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⌘K</kbd>
+              <kbd className="ml-8 rounded border border-slate-300 bg-white px-1.5 py-px font-mono text-2xs text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⌘K</kbd>
             </button>
             <button
               onClick={() => setShowCommandPalette(true)}
@@ -245,7 +245,7 @@ export function AppShell() {
               {showOverflow && (
                 <div
                   role="menu"
-                  className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg z-50 dark:border-slate-700 dark:bg-slate-800"
+                  className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg z-modal dark:border-slate-700 dark:bg-slate-800"
                 >
                   <button
                     role="menuitem"
@@ -302,7 +302,7 @@ export function AppShell() {
                   ref={userMenuPanelRef}
                   role="menu"
                   aria-label="User menu"
-                  className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-50"
+                  className="absolute right-0 top-full mt-2 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800 z-modal"
                 >
                   {user && (
                     <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-700">
@@ -335,7 +335,7 @@ export function AppShell() {
                       {theme === 'dark' ? <Icon name="Sun" size="sm" /> : <Icon name="Moon" size="sm" />}
                       {theme === 'dark' ? 'Light mode' : 'Dark mode'}
                     </span>
-                    <kbd className="rounded border border-slate-300 bg-white px-1 text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⇧D</kbd>
+                    <kbd className="rounded border border-slate-300 bg-white px-1 text-2xs text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">⇧D</kbd>
                   </button>
                   <button
                     role="menuitem"
@@ -355,7 +355,7 @@ export function AppShell() {
                       <kbd className="font-mono text-xs">?</kbd>
                       Keyboard shortcuts
                     </span>
-                    <kbd className="rounded border border-slate-300 bg-white px-1 text-[10px] text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">?</kbd>
+                    <kbd className="rounded border border-slate-300 bg-white px-1 text-2xs text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400">?</kbd>
                   </button>
                   {user && (
                     <button

@@ -149,7 +149,7 @@ export function AttachmentsSection({ taskUuid }: Props) {
             {upload.isPending ? 'Uploading…' : 'Choose file'}
           </Button>
         </label>
-        <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">
+        <span className="shrink-0 text-2xs text-slate-400 dark:text-slate-500">
           up to {MAX_UPLOAD_MB} MB
         </span>
       </div>

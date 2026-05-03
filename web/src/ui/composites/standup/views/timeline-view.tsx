@@ -43,11 +43,11 @@ export function TimelineView({ report }: Props) {
   return (
     <Card className="overflow-hidden">
       <div className="grid grid-cols-[160px_minmax(0,1fr)] items-stretch text-xs">
-        <div className="border-r border-slate-200 bg-slate-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+        <div className="border-r border-slate-200 bg-slate-50 px-3 py-2 text-tiny font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
           Member
         </div>
         <div className="relative bg-slate-50 px-3 py-2 dark:bg-slate-800/60">
-          <div className="flex text-[10px] font-medium text-slate-400">
+          <div className="flex text-2xs font-medium text-slate-400">
             {hours.map((h) => (
               <div key={h} className="flex-1 text-left">
                 {h % 12 === 0 ? 12 : h % 12}{h < 12 ? 'a' : 'p'}
@@ -73,12 +73,12 @@ function MemberRow({ member }: { member: StandupData['members'][number] }) {
           <div className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
             {member.user.firstName} {member.user.lastName}
           </div>
-          <div className="text-[11px] text-slate-500">{formatDuration(member.totalMinutes)}</div>
+          <div className="text-tiny text-slate-500">{formatDuration(member.totalMinutes)}</div>
         </div>
       </div>
       <div className="relative border-t border-slate-200 px-3 py-2 dark:border-slate-700">
         {member.entries.length === 0 ? (
-          <div className="flex h-6 items-center text-[11px] text-slate-400 dark:text-slate-500">
+          <div className="flex h-6 items-center text-tiny text-slate-400 dark:text-slate-500">
             No time entries logged
           </div>
         ) : (
@@ -91,7 +91,7 @@ function MemberRow({ member }: { member: StandupData['members'][number] }) {
               return (
                 <div
                   key={i}
-                  className={`${projectColor(e.projectKey)} flex h-full items-center justify-start overflow-hidden whitespace-nowrap px-1 text-[10px] font-medium text-white/90`}
+                  className={`${projectColor(e.projectKey)} flex h-full items-center justify-start overflow-hidden whitespace-nowrap px-1 text-2xs font-medium text-white/90`}
                   style={{ width: `${width}%` }}
                   title={`${e.projectKey}-${e.taskNumber} ${e.taskTitle} — ${formatDuration(e.durationMinutes)}`}
                 >

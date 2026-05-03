@@ -68,7 +68,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
         >
           <Icon name="GripVertical" size="sm" />
         </button>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+        <span className="min-w-0 flex-1 truncate text-stat font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-200">
           {column.name}
         </span>
         <span

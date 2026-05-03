@@ -1,4 +1,5 @@
 import { Badge } from '@/ui/primitives';
+import { vacationTypeColors } from '@/ui/tokens';
 import { VacationType } from '@/core/types/domain';
 
 const TONES: Record<VacationType, string> = {
@@ -22,12 +23,12 @@ export function VacationTypeBadge({ type }: { type: VacationType }) {
 export function vacationTypeColor(type: VacationType): string {
   switch (type) {
     case VacationType.Vacation:
-      return '#0ea5e9';
+      return vacationTypeColors.annual;
     case VacationType.Sick:
-      return '#f43f5e';
+      return vacationTypeColors.sick;
     case VacationType.Personal:
-      return '#f59e0b';
+      return vacationTypeColors.unpaid;
     case VacationType.Unpaid:
-      return '#64748b';
+      return vacationTypeColors.other;
   }
 }

@@ -28,13 +28,13 @@ export function WorkflowCard({ workflow, onClick, onToggleStatus, onDelete }: Pr
         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: workflow.color }} aria-hidden />
         <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">{workflow.name}</span>
         {workflow.isSystem && (
-          <Badge tone="bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300" className="text-[10px]">System</Badge>
+          <Badge tone="bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300" className="text-2xs">System</Badge>
         )}
       </div>
       {workflow.description && (
         <p className="pointer-events-none relative line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{workflow.description}</p>
       )}
-      <div className="pointer-events-none relative mt-auto flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400">
+      <div className="pointer-events-none relative mt-auto flex items-center justify-between text-2xs text-slate-500 dark:text-slate-400">
         <span>{isActive ? 'Active' : 'Inactive'}</span>
         {workflow.currentVersion && <span>v{workflow.currentVersion.versionNumber}</span>}
       </div>

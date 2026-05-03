@@ -185,7 +185,7 @@ export function FilterBar({ config, onChange }: Props) {
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             data-cy="filter-active-count"
-            className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-[10px] font-semibold text-brand-700 dark:bg-brand-400/10 dark:text-brand-300"
+            className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-2xs font-semibold text-brand-700 dark:bg-brand-400/10 dark:text-brand-300"
             aria-label={`${activeFilterCount} active filter${activeFilterCount === 1 ? '' : 's'}`}
           >
             {activeFilterCount}
@@ -349,7 +349,7 @@ function AssigneeControl({
               name={`${selected.firstName} ${selected.lastName}`}
               src={selected.avatarUrl}
               size="sm"
-              className="h-4 w-4 text-[8px]"
+              className="h-4 w-4 text-4xs"
             />
             <span className="max-w-[8rem] truncate">
               {selected.firstName} {selected.lastName}
@@ -370,7 +370,7 @@ function AssigneeControl({
                     name={`${u.firstName} ${u.lastName}`}
                     src={u.avatarUrl}
                     size="sm"
-                    className="h-4 w-4 text-[8px] ring-1 ring-white dark:ring-slate-900"
+                    className="h-4 w-4 text-4xs ring-1 ring-white dark:ring-slate-900"
                   />
                 ))}
               </span>
@@ -383,7 +383,7 @@ function AssigneeControl({
         <Icon name="ChevronDown" size={11} className="text-slate-400 dark:text-slate-500" />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute left-0 top-full z-dropdown mt-1 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
           <ul role="listbox" className="max-h-64 overflow-y-auto py-1">
             <li>
               <button
@@ -479,10 +479,10 @@ function AddFilterControl({
         <Icon name="Filter" size={12} /> Filter
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute left-0 top-full z-dropdown mt-1 w-56 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
           {field === null ? (
             <>
-              <div className="border-b border-slate-100 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              <div className="border-b border-slate-100 px-2.5 py-1.5 text-2xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-700 dark:text-slate-400">
                 Filter by
               </div>
               <ul className="py-1">
@@ -512,7 +512,7 @@ function AddFilterControl({
               <button
                 type="button"
                 onClick={() => setField(null)}
-                className="flex w-full items-center gap-1.5 border-b border-slate-100 px-2.5 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/60"
+                className="flex w-full items-center gap-1.5 border-b border-slate-100 px-2.5 py-1.5 text-left text-2xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-700/60"
               >
                 ← {FIELD_OPTIONS[field].label}
               </button>
@@ -570,7 +570,7 @@ function GroupByControl({
         <Icon name="ChevronDown" size={11} className="text-slate-400 dark:text-slate-500" />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute left-0 top-full z-dropdown mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
           <ul className="py-1">
             {GROUP_FIELDS.map((g) => (
               <li key={g.value || 'none'}>
@@ -646,7 +646,7 @@ function SortControl({
         )}
       </div>
       {open && (
-        <div className="absolute right-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute right-0 top-full z-dropdown mt-1 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
           <ul className="py-1">
             {SORT_FIELDS.map((s) => (
               <li key={s.value || 'position'}>

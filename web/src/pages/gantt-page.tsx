@@ -8,6 +8,7 @@ import { useRecents } from '@/core/hooks/use-recents';
 import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useActiveView, useViewsForProject } from '@/core/hooks/use-views';
 import { Card, Button, Badge, PageSpinner } from '@/ui/primitives';
+import { graphColors } from '@/ui/tokens';
 import { humanizeStatus } from '@/core/utils/formatters';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
@@ -306,11 +307,11 @@ function GanttTimeline({
                 <span className="truncate text-slate-700 dark:text-slate-300" title={step.taskTitle}>
                   {step.taskTitle}
                 </span>
-                <Badge className="ml-auto text-[10px]">{step.phaseType[0]}</Badge>
+                <Badge className="ml-auto text-2xs">{step.phaseType[0]}</Badge>
               </div>
               <div className="relative h-6 rounded bg-slate-50 dark:bg-slate-700/50">
                 <div
-                  className={`absolute top-0.5 h-5 rounded text-[10px] leading-5 text-white ${
+                  className={`absolute top-0.5 h-5 rounded text-2xs leading-5 text-white ${
                     step.isCritical ? 'bg-red-500' : 'bg-brand-500'
                   }`}
                   style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
@@ -337,17 +338,17 @@ function GanttTimeline({
         >
           <defs>
             <marker id="fp-gantt-arrow-normal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
+              <path d="M 0 0 L 10 5 L 0 10 z" fill={graphColors.edgeExplicit} />
             </marker>
             <marker id="fp-gantt-arrow-critical" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ef4444" />
+              <path d="M 0 0 L 10 5 L 0 10 z" fill={graphColors.dangerStroke} />
             </marker>
           </defs>
           {arrows.map((a, idx) => {
             const y1 = a.fromRow * ROW_HEIGHT + ROW_HEIGHT / 2;
             const y2 = a.toRow * ROW_HEIGHT + ROW_HEIGHT / 2;
             const midX = (a.fromRight + a.toLeft) / 2;
-            const stroke = a.critical ? '#ef4444' : '#94a3b8';
+            const stroke = a.critical ? graphColors.dangerStroke : graphColors.edgeExplicit;
             const marker = a.critical ? 'url(#fp-gantt-arrow-critical)' : 'url(#fp-gantt-arrow-normal)';
             // Path: from predecessor finish → horizontal out → vertical → horizontal in → successor start (with arrow head).
             const d = `M ${a.fromRight}% ${y1} L ${midX}% ${y1} L ${midX}% ${y2} L ${a.toLeft}% ${y2}`;

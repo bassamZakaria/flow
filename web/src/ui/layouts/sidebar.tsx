@@ -105,7 +105,7 @@ const SUB_LINK_BASE = 'flex items-center gap-2 rounded-md px-3 py-1 text-xs tran
 const SUB_LINK_ACTIVE = 'bg-white/10 text-white font-medium';
 const SUB_LINK_IDLE = 'text-slate-400 hover:bg-white/5 hover:text-slate-100';
 
-const SECTION_LABEL = 'mb-1 flex items-center gap-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400';
+const SECTION_LABEL = 'mb-1 flex items-center gap-1.5 px-2.5 text-2xs font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400';
 
 export function Sidebar() {
   const location = useLocation();
@@ -265,7 +265,7 @@ export function Sidebar() {
         )}
       </nav>
 
-      <div className="border-t border-slate-800 px-3 py-2 text-[10px] text-slate-500 dark:text-slate-400">
+      <div className="border-t border-slate-800 px-3 py-2 text-2xs text-slate-500 dark:text-slate-400">
         v0.1.0
       </div>
     </aside>
@@ -345,7 +345,7 @@ function SidebarSpaceItem({
         {expanded ? <Icon name="ChevronDown" size={11} /> : <Icon name="ChevronRight" size={11} />}
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: space.color }} aria-hidden />
         <span className="truncate">{space.name}</span>
-        <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">{totalProjects}</span>
+        <span className="ml-auto text-2xs text-slate-500 dark:text-slate-400">{totalProjects}</span>
       </button>
       {expanded && (
         <ul className="ml-3 space-y-0.5" role="list">
@@ -365,7 +365,7 @@ function SidebarSpaceItem({
             />
           ))}
           {totalProjects === 0 && (
-            <li className="px-3 py-1 text-[10px] text-slate-500 dark:text-slate-400">No projects</li>
+            <li className="px-3 py-1 text-2xs text-slate-500 dark:text-slate-400">No projects</li>
           )}
         </ul>
       )}
@@ -397,7 +397,7 @@ function SidebarFolderItem({
           <Icon name="FolderClosed" size={11} className="shrink-0 text-amber-400" />
         )}
         <span className="truncate">{folder.name}</span>
-        <span className="ml-auto text-[10px] text-slate-500 dark:text-slate-400">{folder.projects.length}</span>
+        <span className="ml-auto text-2xs text-slate-500 dark:text-slate-400">{folder.projects.length}</span>
       </button>
       {expanded && (
         <ul className="ml-3 space-y-0.5" role="list">
@@ -410,7 +410,7 @@ function SidebarFolderItem({
             />
           ))}
           {folder.projects.length === 0 && (
-            <li className="px-3 py-1 text-[10px] text-slate-500 dark:text-slate-400">Empty folder</li>
+            <li className="px-3 py-1 text-2xs text-slate-500 dark:text-slate-400">Empty folder</li>
           )}
         </ul>
       )}

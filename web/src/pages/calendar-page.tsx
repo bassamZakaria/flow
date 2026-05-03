@@ -637,7 +637,7 @@ function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onDay
                 {visibleTasks.map((task) => (
                   <button
                     key={task.uuid}
-                    className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[10px] sm:text-[11px] leading-tight hover:bg-slate-100 dark:hover:bg-slate-700/60"
+                    className="flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-2xs sm:text-tiny leading-tight hover:bg-slate-100 dark:hover:bg-slate-700/60"
                     onClick={() => onTaskClick(task)}
                     title={task.title}
                   >
@@ -652,7 +652,7 @@ function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onDay
                 ))}
                 {!isExpanded && hiddenCount > 0 && (
                   <button
-                    className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/20"
+                    className="w-full rounded px-1.5 py-0.5 text-left text-tiny font-medium text-brand-600 hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-900/20"
                     onClick={() => onExpand(day.dateKey)}
                   >
                     +{hiddenCount} more
@@ -660,7 +660,7 @@ function MonthGrid({ days, tasksByDate, expandedDay, onExpand, onCollapse, onDay
                 )}
                 {isExpanded && dayTasks.length > maxVisible && (
                   <button
-                    className="w-full rounded px-1.5 py-0.5 text-left text-[11px] font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/60"
+                    className="w-full rounded px-1.5 py-0.5 text-left text-tiny font-medium text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700/60"
                     onClick={onCollapse}
                   >
                     Show less

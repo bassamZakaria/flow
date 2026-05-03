@@ -56,11 +56,11 @@ export function TeamCalendar({ month, vacations }: Props) {
           <div key={wIdx} className="border-b border-slate-100 dark:border-slate-700">
             {/* Day numbers row */}
             <div className="grid grid-cols-[200px_repeat(7,minmax(0,1fr))] bg-slate-50/40 dark:bg-slate-900/30">
-              <div className="p-1 text-[10px] text-slate-400" />
+              <div className="p-1 text-2xs text-slate-400" />
               {weekDays.map((d) => (
                 <div
                   key={d.iso}
-                  className={`p-1 text-[10px] ${
+                  className={`p-1 text-2xs ${
                     d.inMonth ? 'text-slate-500 dark:text-slate-400' : 'text-slate-300 dark:text-slate-600'
                   }`}
                 >
@@ -91,7 +91,7 @@ export function TeamCalendar({ month, vacations }: Props) {
                       <div
                         key={v.uuid}
                         title={`${v.type} • ${v.startDate} → ${v.endDate}${v.reason ? ` • ${v.reason}` : ''}`}
-                        className="absolute top-1.5 h-5 truncate rounded px-2 text-[10px] font-medium text-white shadow-sm"
+                        className="absolute top-1.5 h-5 truncate rounded px-2 text-2xs font-medium text-white shadow-sm"
                         style={{
                           left: `${bar.leftPct}%`,
                           width: `${bar.widthPct}%`,

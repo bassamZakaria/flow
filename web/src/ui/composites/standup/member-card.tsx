@@ -122,7 +122,7 @@ function TimeRing({ progress, minutes }: { progress: number; minutes: number }) 
           transform="rotate(-90 22 22)"
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-[10px] font-semibold text-slate-700 dark:text-slate-200">
+      <span className="absolute inset-0 flex items-center justify-center text-2xs font-semibold text-slate-700 dark:text-slate-200">
         {Math.round(progress * 100)}%
       </span>
     </div>
@@ -150,7 +150,7 @@ function SummaryColumn({
 
   return (
     <div className="min-w-0 rounded-md border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-700/60 dark:bg-slate-800/40">
-      <div className={`mb-1 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide ${toneClass}`}>
+      <div className={`mb-1 flex items-center gap-1 text-tiny font-semibold uppercase tracking-wide ${toneClass}`}>
         <Icon name={icon} size={11} /> {title}
       </div>
       {text ? (
@@ -171,7 +171,7 @@ function StatChip({ icon, label, tone }: { icon: IconName; label: string; tone: 
     danger: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300',
   };
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}>
+    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-tiny font-medium ${tones[tone]}`}>
       <Icon name={icon} size={10} /> {label}
     </span>
   );

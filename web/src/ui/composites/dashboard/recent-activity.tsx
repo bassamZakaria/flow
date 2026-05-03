@@ -151,7 +151,7 @@ function ActivityRow({ entry }: { entry: ActivityEntry }) {
           )}
         </div>
         {showDetails && hasDetails && (
-          <pre className="mt-1.5 max-h-40 overflow-auto rounded bg-slate-100 p-2 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          <pre className="mt-1.5 max-h-40 overflow-auto rounded bg-slate-100 p-2 text-tiny text-slate-700 dark:bg-slate-800 dark:text-slate-300">
 {JSON.stringify(
   {
     ...(entry.oldValue ? { oldValue: entry.oldValue } : {}),

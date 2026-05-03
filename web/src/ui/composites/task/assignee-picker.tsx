@@ -145,7 +145,7 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
                           {u.firstName} {u.lastName}
                         </span>
                         {isMe && (
-                          <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-[10px] font-medium uppercase text-slate-500 dark:bg-slate-700 dark:text-slate-300">
+                          <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-2xs font-medium uppercase text-slate-500 dark:bg-slate-700 dark:text-slate-300">
                             Me
                           </span>
                         )}

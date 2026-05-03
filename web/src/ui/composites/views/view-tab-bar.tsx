@@ -145,7 +145,7 @@ export function ViewTabBar({ projectUuid, views, activeUuid, isDirty }: Props) {
               +{overflowTabs.length} more <Icon name="ChevronDown" size={11} />
             </button>
             {overflowOpen && (
-              <div className="absolute right-0 top-full z-50 mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+              <div className="absolute right-0 top-full z-modal mt-1 max-h-72 w-56 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                 {overflowTabs.map((v) => (
                   <div key={v.uuid} className="flex items-center gap-1 px-1">
                     <ViewTab

@@ -65,7 +65,7 @@ export function WorkspaceSwitcher() {
           <div className="truncate text-sm font-semibold text-white">
             {workspace?.name ?? 'Loading…'}
           </div>
-          <div className="truncate text-[10px] text-slate-400">
+          <div className="truncate text-2xs text-slate-400">
             {workspaces.length} workspace{workspaces.length === 1 ? '' : 's'}
           </div>
         </div>
@@ -97,7 +97,7 @@ export function WorkspaceSwitcher() {
                   role="menuitemradio"
                   aria-checked={selected}
                 >
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-gradient-to-br from-brand-400 to-brand-600 text-[10px] font-bold text-white">
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-gradient-to-br from-brand-400 to-brand-600 text-2xs font-bold text-white">
                     {initials(ws.name)}
                   </div>
                   <span className="truncate flex-1">{ws.name}</span>

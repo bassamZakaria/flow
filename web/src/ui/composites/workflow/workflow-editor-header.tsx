@@ -85,7 +85,7 @@ export function WorkflowEditorHeader({
           <h1 className="truncate text-sm font-semibold leading-tight text-slate-900 dark:text-white">
             {workflow.name}
           </h1>
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 flex items-center gap-1.5 text-tiny text-slate-500 dark:text-slate-400">
             {hasVersionPicker ? (
               <Menu
                 align="start"
@@ -94,13 +94,13 @@ export function WorkflowEditorHeader({
                     type="button"
                     aria-label="Switch version"
                     data-cy="workflow-version-picker"
-                    className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-[11px] text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                    className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-tiny text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                   >
                     <span>v{version.versionNumber}</span>
                     <span aria-hidden>·</span>
                     <span
                       className={clsx(
-                        'inline-flex items-center rounded-full px-1.5 py-0 text-[10px] font-medium ring-1 ring-inset',
+                        'inline-flex items-center rounded-full px-1.5 py-0 text-2xs font-medium ring-1 ring-inset',
                         statusToneClass(version.status),
                       )}
                     >
@@ -125,7 +125,7 @@ export function WorkflowEditorHeader({
                         <span className="font-medium">v{v.versionNumber}</span>
                         <span
                           className={clsx(
-                            'inline-flex items-center rounded-full px-1.5 py-0 text-[10px] font-medium ring-1 ring-inset',
+                            'inline-flex items-center rounded-full px-1.5 py-0 text-2xs font-medium ring-1 ring-inset',
                             statusToneClass(v.status),
                           )}
                         >
@@ -145,7 +145,7 @@ export function WorkflowEditorHeader({
                 <span aria-hidden>·</span>
                 <span
                   className={clsx(
-                    'inline-flex items-center rounded-full px-1.5 py-0 text-[10px] font-medium ring-1 ring-inset',
+                    'inline-flex items-center rounded-full px-1.5 py-0 text-2xs font-medium ring-1 ring-inset',
                     statusToneClass(version.status),
                   )}
                 >

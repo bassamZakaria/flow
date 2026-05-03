@@ -43,6 +43,26 @@ export default {
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       },
+      // Sub-`text-xs` micro-tiers used across compact UI (kbd hints, kicker labels,
+      // squad-tree node tags, kanban column titles, etc.). Centralised so a redesign
+      // can re-tune the smallest end of the scale in one place.
+      fontSize: {
+        '4xs': ['0.5rem', { lineHeight: '0.75rem' }],     // 8px
+        '3xs': ['0.5625rem', { lineHeight: '0.8125rem' }],// 9px
+        '2xs': ['0.625rem', { lineHeight: '0.875rem' }],  // 10px
+        tiny: ['0.6875rem', { lineHeight: '1rem' }],      // 11px
+        stat: ['0.8125rem', { lineHeight: '1.125rem' }],  // 13px
+        callout: ['0.9375rem', { lineHeight: '1.375rem' }], // 15px
+      },
+      // Layering scale — every overlay, dropdown, dialog, toast, etc. should pick a
+      // semantic name from here instead of hand-picking a number. Higher number wins.
+      zIndex: {
+        dropdown: '40',     // page-level dropdowns, popovers, side drawers, tooltips
+        modal: '50',        // dialogs, side sheets, modal overlays, mobile menu
+        modalAbove: '60',   // overlays that must layer above modals (install prompt)
+        toast: '100',       // toasts, command palette
+        contextMenu: '200', // context menus, focus skip-link (must beat toast)
+      },
     },
   },
   plugins: [],

@@ -10,12 +10,11 @@ export function SquadNodeView({ data, selected }: SquadNodeProps) {
   const { squad, expanded, hasChildren } = data;
   return (
     <div
-      className={`group rounded-lg border bg-white dark:bg-slate-800 shadow-sm transition-all ${
+      className={`group w-[260px] rounded-lg border bg-white dark:bg-slate-800 shadow-sm transition-all ${
         selected
           ? 'border-brand ring-2 ring-brand/40 dark:border-brand-400'
           : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
       }`}
-      style={{ width: 260 }}
       data-node-kind="squad"
       data-squad-uuid={squad.uuid}
     >
@@ -43,7 +42,7 @@ export function SquadNodeView({ data, selected }: SquadNodeProps) {
             <Icon name="Users2" size={10} />
             <span>{squad.memberCount}</span>
             {hasChildren && !expanded && (
-              <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+              <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                 +sub-squads
               </span>
             )}
@@ -62,8 +61,7 @@ interface RootNodeProps extends NodeProps {
 export function SquadRootNodeView({ data }: RootNodeProps) {
   return (
     <div
-      className="rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800/50 dark:text-slate-200 flex items-center gap-2"
-      style={{ width: 220 }}
+      className="w-[220px] rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-sm font-medium text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800/50 dark:text-slate-200 flex items-center gap-2"
       data-node-kind="root"
     >
       <Icon name="Building2" size="sm" className="text-slate-400" />

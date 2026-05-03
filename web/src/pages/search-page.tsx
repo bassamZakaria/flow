@@ -86,7 +86,7 @@ export function SearchPage() {
                       className="flex items-center gap-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     >
                       <TaskTypeIcon type={t.type} size={13} />
-                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-tiny text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
                         {t.projectKey}-{t.taskNumber}
                       </span>
                       <span className="truncate text-sm text-slate-900 dark:text-slate-100">{t.title}</span>
@@ -108,7 +108,7 @@ export function SearchPage() {
                       className="flex items-center gap-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     >
                       <Icon name="FolderOpen" size={13} className="text-slate-400 dark:text-slate-500" />
-                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-tiny text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
                         {p.key}
                       </span>
                       <span className="truncate text-sm text-slate-900 dark:text-slate-100">{p.name}</span>
@@ -131,7 +131,7 @@ export function SearchPage() {
                     >
                       <div className="flex items-center gap-2">
                         <Icon name="MessageSquare" size={13} className="shrink-0 text-amber-500" />
-                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-tiny text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
                           {c.projectKey}-{c.taskNumber}
                         </span>
                         <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{c.taskTitle}</span>

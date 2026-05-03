@@ -625,7 +625,7 @@ export function TaskTable({
                       bulkMove.mutate({ uuids, parentTaskUuid: t.uuid });
                     }}
                   >
-                    <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="font-mono text-tiny text-slate-500 dark:text-slate-400">
                       {formatTaskNumber(projectKey, t.taskNumber)}
                     </span>{' '}
                     {t.title}
@@ -665,7 +665,7 @@ export function TaskTable({
       )}
 
       {confirmBulkDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-sm rounded-lg border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Delete {selected.size} task{selected.size === 1 ? '' : 's'}?</h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -997,7 +997,7 @@ function GroupSection({
             <span className="uppercase tracking-wide">{humanizeStatus(groupName)}</span>
             <span className="font-normal text-slate-500 dark:text-slate-400">{tasks.length}</span>
             {sumEstimateMin > 0 && (
-              <span className="ml-auto font-mono text-[11px] font-normal text-slate-500 dark:text-slate-400" title="Sum of estimates">
+              <span className="ml-auto font-mono text-tiny font-normal text-slate-500 dark:text-slate-400" title="Sum of estimates">
                 {formatMinutesShort(sumEstimateMin)}
               </span>
             )}
@@ -1012,7 +1012,7 @@ function GroupSection({
           <td colSpan={shared.colCount} className="px-3 py-1.5 text-center">
             <button
               onClick={(e) => { e.stopPropagation(); setGroupLimit((l) => l + RENDER_BATCH); }}
-              className="rounded-md bg-slate-100 px-3 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
+              className="rounded-md bg-slate-100 px-3 py-1 text-tiny font-medium text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
             >
               Show {Math.min(RENDER_BATCH, tasks.length - groupLimit)} more ({tasks.length - groupLimit} remaining)
             </button>
@@ -1410,7 +1410,7 @@ function TaskRow({
                     />
                   ))}
                   {list.length > 3 && (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-2xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                       +{list.length - 3}
                     </span>
                   )}
