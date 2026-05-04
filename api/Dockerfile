@@ -1,29 +1,32 @@
 # syntax=docker/dockerfile:1.6
 # Multi-stage build for the Flow NestJS API. Targets linux/arm64 to match the
-# a container runtime.
-
-FROM node:20-alpine AS deps
-WORKDIR /app
-COPY api/package.json api/package-lock.json* ./
-RUN npm ci
+# a container runtime. The repo is an npm workspaces monorepo,
+# so the build context is the repo root and `npm ci -w api` installs from the
+# single root package-lock.json.
 
 FROM node:20-alpine AS build
-WORKDIR /app
-COPY --from=deps /app/node_modules ./node_modules
-COPY api/ .
-RUN npm run build && npm prune --omit=dev
+WORKDIR /repo
+COPY package.json package-lock.json ./
+COPY api/package.json ./api/
+COPY web/package.json ./web/
+RUN npm ci -w api --include-workspace-root
+COPY tsconfig.base.json ./
+COPY api ./api
+RUN npm run build -w api
 
 FROM node:20-alpine AS runtime
 ENV NODE_ENV=production
-WORKDIR /app
 RUN apk add --no-cache tini && addgroup -S app && adduser -S app -G app
-COPY --from=build --chown=app:app /app/dist ./dist
-COPY --from=build --chown=app:app /app/node_modules ./node_modules
-COPY --from=build --chown=app:app /app/package.json ./package.json
-COPY --from=build --chown=app:app /app/src/database ./src/database
-COPY --from=build --chown=app:app /app/src/config ./src/config
-COPY --from=build --chown=app:app /app/tsconfig.json ./tsconfig.json
+WORKDIR /repo
+COPY --from=build --chown=app:app /repo/node_modules ./node_modules
+COPY --from=build --chown=app:app /repo/package.json ./package.json
+COPY --from=build --chown=app:app /repo/package-lock.json ./package-lock.json
+COPY --from=build --chown=app:app /repo/api/package.json ./api/package.json
+COPY --from=build --chown=app:app /repo/api/dist ./api/dist
+COPY --from=build --chown=app:app /repo/api/src/database ./api/src/database
+COPY --from=build --chown=app:app /repo/api/src/config ./api/src/config
 USER app
+WORKDIR /repo/api
 EXPOSE 3001
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["sh", "-c", "npm run migration:run && node dist/main.js"]
+CMD ["sh", "-c", "npm run migration:run:prod && node dist/main.js"]
