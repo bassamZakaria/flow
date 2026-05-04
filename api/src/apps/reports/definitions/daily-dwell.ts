@@ -89,7 +89,7 @@ export const dailyDwellDefinition: ReportDefinition<DailyDwellParams> = {
         's.name AS space',
         's.uuid AS space_uuid',
         'p.uuid AS project_uuid',
-        'u.name AS assignee',
+        `TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS assignee`,
         'u.id AS assignee_id',
         `EXTRACT(EPOCH FROM (now() - t.created_at)) / 3600 AS "dwellHours"`,
       ])

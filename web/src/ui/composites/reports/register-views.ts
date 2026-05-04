@@ -1,5 +1,6 @@
 import { registerReportView } from './view-registry';
 import { DailyDwellView } from './views/daily-dwell-view';
+import { SeriesView } from './views/series-view';
 
 /**
  * Register per-key result-view components.
@@ -11,5 +12,7 @@ import { DailyDwellView } from './views/daily-dwell-view';
  * before any result is rendered.
  */
 registerReportView('daily-dwell', DailyDwellView);
+registerReportView('created-vs-resolved', SeriesView);
+registerReportView('throughput', SeriesView);
 
 export {};
