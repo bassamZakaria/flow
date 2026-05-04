@@ -109,7 +109,9 @@ flow/
 ├── docs/
 │   ├── architecture.md           # technical spec
 │   ├── deploy-railway.md         # production deployment guide
-│   └── superpowers/specs/        # design specs + plans (per task)
+│   └── superpowers/
+│       ├── specs/                # design specs + plans (per task)
+│       └── meetings/             # meeting minutes (decision log)
 ├── docker-compose.yml            # Postgres 17 service
 └── package.json                  # npm workspaces
 ```
