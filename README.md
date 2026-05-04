@@ -35,7 +35,8 @@ auto-scheduling, HR module, and a swappable design system.
 7. [Configuration](#-configuration)
 8. [Scripts](#-scripts)
 9. [Testing](#-testing)
-10. [Contributing](#-contributing)
+10. [Claude Code Agents](#-claude-code-agents)
+11. [Contributing](#-contributing)
 
 ---
 
@@ -482,6 +483,29 @@ few buckets — full reference and defaults are in
 - **Backend** — Jest, with a real Postgres at `flow_test`. Helpers wipe schema before each run via `dropSchema: true` + `synchronize: true`. **The database is never mocked** — earlier mock-based tests masked migration drift.
 - **Frontend** — Cypress against the live api and a seeded Postgres. **59 E2E suites** at `web/cypress/e2e/` cover smoke routes, every page, every primary flow, and the workflow editor + migration banner.
 - **Manual test catalog** — [`docs/superpowers/specs/2026-05-01-test-catalog/`](./docs/superpowers/specs/) — single-file agent-runnable catalog (3257 cases). The 2026-05-01 workflow-focused pass: **72/72 verifications, 0 defects**.
+
+---
+
+## 🤖 Claude Code Agents
+
+Flow ships a set of project-scoped [Claude Code](https://docs.claude.com/en/docs/claude-code) subagents under [`.claude/agents/`](./.claude/agents). Anyone with the repo and Claude Code installed gets them automatically — no extra setup.
+
+| Agent | When to invoke | Skills it delegates to |
+|---|---|---|
+| [`tester`](./.claude/agents/tester.md) | Run Jest (`api`) or Cypress (`web`) suites, triage failures, confirm green after a fix. | — |
+| [`designer`](./.claude/agents/designer.md) | Review UI changes against the atoms → primitives → composites → pages layering and 1280px+ overflow rules. | — |
+| [`product`](./.claude/agents/product.md) | Triage incoming feature asks against the roadmap and Flow's "internal-grade ClickUp/Jira clone" positioning. | — |
+| [`client`](./.claude/agents/client.md) | Draft stakeholder updates — release notes, weekly progress, demo scripts. | — |
+| [`reviewer`](./.claude/agents/reviewer.md) | Pre-merge review for NestJS conventions, frontend layering, and migration safety. | `pr-review` |
+| [`security`](./.claude/agents/security.md) | Authn/authz, input validation, SQL injection, secrets, and OWASP review for anything touching auth, queries, uploads, or third-party integrations. | `pr-review` |
+
+**Use them by name** in any prompt: _"have the reviewer check the diff"_, _"ask the security agent to look at the new upload endpoint"_, or run `/agents` to manage them interactively. Edit any file under `.claude/agents/` to tune behavior — changes are picked up next session.
+
+> **Source of truth:** these are project-specific overrides of the generic agents in [acme-org/agent-skills](https://github.com/acme-org/agent-skills). The central versions stay project-agnostic; the copies here add Flow's exact conventions (NestJS folder layout, ExceptionUtility, three-layer frontend, 1280px+ overflow rules, etc.). Update the central repo when a change should propagate to other projects; update the local copy when it's Flow-specific.
+>
+> The `reviewer` and `security` agents have the `Skill` tool in their allowlist so they can invoke the [`pr-review`](https://github.com/acme-org/agent-skills/tree/main/pr-review) skill (install it once with `~/dev-projects/agent-skills/install.sh pr-review`).
+>
+> The rest of `.claude/` (settings, harness state, runtime worktrees) stays gitignored — only `.claude/agents/` is shared.
 
 ---
 

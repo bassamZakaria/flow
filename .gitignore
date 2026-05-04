@@ -48,8 +48,10 @@ tmp/
 
 # Claude harness state — settings.json auto-updates mid-session; the
 # rest is local-only (process locks, runtime worktrees, build output
-# from those worktrees, machine-specific overrides).
-.claude/
+# from those worktrees, machine-specific overrides). `.claude/agents/`
+# IS shared with the team — see README "Claude Code Agents".
+.claude/*
+!.claude/agents/
 .superpowers/
 
 # Superpowers isolated worktrees
