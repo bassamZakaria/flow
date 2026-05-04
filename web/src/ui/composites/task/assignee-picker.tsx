@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@/ui/atoms';
 import type { User } from '@/core/types/domain';
 import { Avatar } from '@/ui/primitives';
@@ -11,23 +12,62 @@ interface Props {
   me?: User | null;
 }
 
+const POPOVER_WIDTH = 288;
+const POPOVER_GAP = 4;
+const VIEWPORT_MARGIN = 8;
+
 /**
  * ClickUp-style assignee picker: avatar stack + dashed add button that opens a
  * searchable popover. Clicking an assigned user's avatar removes them; the
  * popover toggles assignment with a checkmark on selected rows.
+ *
+ * The popover is rendered into a portal at fixed coordinates derived from the
+ * trigger so it never overflows ancestor scroll containers (which previously
+ * shifted the side panel left when the search input auto-focused).
  */
 export function AssigneePicker({ users, assignees, onChange, me }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const containerRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const assignedUuids = useMemo(() => new Set(assignees.map((a) => a.uuid)), [assignees]);
 
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    function place() {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const top = rect.bottom + POPOVER_GAP;
+      // Right-align the popover with the trigger so it grows leftward — the
+      // picker sits on the right side of its row, so left-align would overflow
+      // the side panel and trigger an auto-scroll on focus.
+      const rawLeft = rect.right - POPOVER_WIDTH;
+      const maxLeft = window.innerWidth - POPOVER_WIDTH - VIEWPORT_MARGIN;
+      const left = Math.max(VIEWPORT_MARGIN, Math.min(rawLeft, maxLeft));
+      setPos({ top, left });
+    }
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Node;
+      if (popoverRef.current?.contains(target)) return;
+      if (triggerRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
@@ -42,7 +82,7 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
 
   useEffect(() => {
     if (open) {
-      requestAnimationFrame(() => inputRef.current?.focus());
+      requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
     } else {
       setQuery('');
     }
@@ -75,7 +115,7 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
   }, [users, q, me]);
 
   return (
-    <div ref={containerRef} className="relative flex items-center gap-1">
+    <div className="flex items-center gap-1">
       <div className="flex items-center -space-x-1.5">
         {assignees.map((u) => (
           <button
@@ -84,16 +124,19 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
             onClick={() => remove(u.uuid)}
             aria-label={`Remove ${u.firstName} ${u.lastName}`}
             title={`${u.firstName} ${u.lastName} — click to remove`}
-            className="group relative rounded-full ring-2 ring-white transition-transform hover:z-10 hover:-translate-y-0.5 dark:ring-slate-800"
+            className="group grid rounded-full ring-2 ring-white transition-transform hover:z-10 hover:-translate-y-0.5 dark:ring-slate-800"
           >
-            <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
-            <span className="absolute -right-0.5 -top-0.5 hidden h-3 w-3 items-center justify-center rounded-full bg-red-500 text-white group-hover:flex">
+            <span className="col-start-1 row-start-1">
+              <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+            </span>
+            <span className="col-start-1 row-start-1 hidden h-3 w-3 -translate-y-0.5 translate-x-0.5 items-center justify-center justify-self-end self-start rounded-full bg-red-500 text-white group-hover:flex">
               <Icon name="X" size={8} strokeWidth={3} />
             </span>
           </button>
         ))}
       </div>
       <button
+        ref={triggerRef}
         type="button"
         data-cy="assignee-add-button"
         aria-label="Add assignee"
@@ -104,12 +147,14 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
         <Icon name="Plus" size={12} strokeWidth={2.5} />
       </button>
 
-      {open && (
+      {open && pos && createPortal(
         <div
+          ref={popoverRef}
           role="dialog"
           aria-label="Assign people"
           data-cy="assignee-popover"
-          className="absolute left-0 top-8 z-30 w-72 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800"
+          style={{ position: 'fixed', top: pos.top, left: pos.left, width: POPOVER_WIDTH }}
+          className="z-modal overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800"
         >
           <div className="flex items-center gap-2 border-b border-slate-200 px-2.5 py-2 dark:border-slate-700">
             <Icon name="Search" size={14} className="text-slate-400" />
@@ -162,7 +207,8 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
               );
             })}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
