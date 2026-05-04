@@ -101,7 +101,46 @@ export function InboxPage() {
   const items: Notification[] = data?.items ?? [];
   const unreadCount = unread?.count ?? 0;
 
-  const rows = useMemo(() => items, [items]);
+  const [groupByTask, setGroupByTask] = useState(true);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
+
+  type Row =
+    | { kind: 'single'; entry: Notification }
+    | { kind: 'group'; key: string; entries: Notification[]; primary: Notification };
+
+  const rows = useMemo<Row[]>(() => {
+    if (!groupByTask) return items.map((entry) => ({ kind: 'single', entry }));
+    const buckets = new Map<string, Notification[]>();
+    const ungrouped: Notification[] = [];
+    for (const entry of items) {
+      if (entry.entityType === 'task' && entry.entityUuid) {
+        const key = entry.entityUuid;
+        const list = buckets.get(key);
+        if (list) list.push(entry);
+        else buckets.set(key, [entry]);
+      } else {
+        ungrouped.push(entry);
+      }
+    }
+    const result: Row[] = [];
+    const seenOrder = new Set<string>();
+    for (const entry of items) {
+      if (entry.entityType === 'task' && entry.entityUuid) {
+        if (seenOrder.has(entry.entityUuid)) continue;
+        seenOrder.add(entry.entityUuid);
+        const entries = buckets.get(entry.entityUuid)!;
+        if (entries.length === 1) {
+          result.push({ kind: 'single', entry: entries[0] });
+        } else {
+          result.push({ kind: 'group', key: entry.entityUuid, entries, primary: entries[0] });
+        }
+      } else {
+        result.push({ kind: 'single', entry });
+      }
+    }
+    // ungrouped remain inline in their original position
+    return result;
+  }, [items, groupByTask]);
 
   function resolveLink(entry: Notification): string | null {
     if (entry.entityType !== 'task' || !entry.projectUuid || !entry.entityUuid) return null;
@@ -158,6 +197,15 @@ export function InboxPage() {
           />
           Unread only
         </label>
+        <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+          <input
+            type="checkbox"
+            checked={groupByTask}
+            onChange={(e) => setGroupByTask(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300"
+          />
+          Group by task
+        </label>
         {unreadCount > 0 && (
           <span className="inline-flex h-5 shrink-0 items-center justify-center rounded-full bg-brand-500/10 px-2 text-xs font-semibold text-brand-600 dark:text-brand-400">
             {unreadCount} unread
@@ -175,50 +223,68 @@ export function InboxPage() {
         />
       ) : (
         <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
-          {rows.map((entry) => {
-            const isUnread = !entry.readAt;
-            const actorName = entry.actor
-              ? `${entry.actor.firstName} ${entry.actor.lastName}`
-              : 'System';
-            const href = resolveLink(entry);
-            const onClick = () => { if (isUnread) markRead.mutate(entry.uuid); };
-            const body = (
-              <div className="flex gap-3 px-2 py-3">
-                <div className="flex w-2 shrink-0 items-start pt-2">
-                  {isUnread && <span className="h-2 w-2 rounded-full bg-brand-500" />}
-                </div>
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800">
-                  {typeIcon(entry.type)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Avatar name={actorName} src={entry.actor?.avatarUrl ?? undefined} size="sm" />
-                    <span className="text-xs font-medium text-slate-900 dark:text-slate-100">
-                      {actorName}
-                    </span>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">{describe(entry)}</span>
-                  </div>
-                  <span className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-                    {timeAgo(entry.createdAt)}
-                  </span>
-                </div>
-              </div>
-            );
+          {rows.map((row) => {
+            if (row.kind === 'single') {
+              return (
+                <NotificationRow
+                  key={row.entry.uuid}
+                  entry={row.entry}
+                  href={resolveLink(row.entry)}
+                  onMarkRead={() => {
+                    if (!row.entry.readAt) markRead.mutate(row.entry.uuid);
+                  }}
+                />
+              );
+            }
+            const expanded = !!expandedGroups[row.key];
+            const groupHasUnread = row.entries.some((e) => !e.readAt);
             return (
-              <li key={entry.uuid} className={isUnread ? '' : 'opacity-70'}>
-                {href ? (
-                  <Link to={href} onClick={onClick} className="block hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    {body}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onClick}
-                    aria-label="Mark notification as read"
-                    className="block w-full text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                  >
-                    {body}
-                  </button>
+              <li key={row.key} className={groupHasUnread ? '' : 'opacity-70'}>
+                <button
+                  type="button"
+                  onClick={() => setExpandedGroups((prev) => ({ ...prev, [row.key]: !prev[row.key] }))}
+                  className="flex w-full items-center gap-3 px-2 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  aria-expanded={expanded}
+                  aria-label={expanded ? 'Collapse notification group' : 'Expand notification group'}
+                >
+                  <div className="flex w-2 shrink-0 items-start pt-2">
+                    {groupHasUnread && <span className="h-2 w-2 rounded-full bg-brand-500" />}
+                  </div>
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800">
+                    {typeIcon(row.primary.type)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                        {row.entries.length} updates on the same task
+                      </span>
+                      <span className="rounded-full bg-slate-200 px-1.5 text-2xs font-medium text-slate-700 dark:bg-slate-600 dark:text-slate-100">
+                        +{row.entries.length - 1} more
+                      </span>
+                    </div>
+                    <span className="mt-0.5 block text-xs text-slate-400 dark:text-slate-500">
+                      Latest: {timeAgo(row.primary.createdAt)}
+                    </span>
+                  </div>
+                  <Icon
+                    name={expanded ? 'ChevronDown' : 'ChevronRight'}
+                    size="sm"
+                    className="shrink-0 text-slate-400 dark:text-slate-500"
+                  />
+                </button>
+                {expanded && (
+                  <ul className="ml-9 border-l border-slate-200 pl-2 dark:border-slate-700">
+                    {row.entries.map((entry) => (
+                      <NotificationRow
+                        key={entry.uuid}
+                        entry={entry}
+                        href={resolveLink(entry)}
+                        onMarkRead={() => {
+                          if (!entry.readAt) markRead.mutate(entry.uuid);
+                        }}
+                      />
+                    ))}
+                  </ul>
                 )}
               </li>
             );
@@ -226,5 +292,58 @@ export function InboxPage() {
         </ul>
       )}
     </div>
+  );
+}
+
+interface NotificationRowProps {
+  entry: Notification;
+  href: string | null;
+  onMarkRead: () => void;
+}
+
+function NotificationRow({ entry, href, onMarkRead }: NotificationRowProps) {
+  const isUnread = !entry.readAt;
+  const actorName = entry.actor
+    ? `${entry.actor.firstName} ${entry.actor.lastName}`
+    : 'System';
+  const body = (
+    <div className="flex gap-3 px-2 py-3">
+      <div className="flex w-2 shrink-0 items-start pt-2">
+        {isUnread && <span className="h-2 w-2 rounded-full bg-brand-500" />}
+      </div>
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white dark:border-slate-600 dark:bg-slate-800">
+        {typeIcon(entry.type)}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Avatar name={actorName} src={entry.actor?.avatarUrl ?? undefined} size="sm" />
+          <span className="text-xs font-medium text-slate-900 dark:text-slate-100">
+            {actorName}
+          </span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">{describe(entry)}</span>
+        </div>
+        <span className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+          {timeAgo(entry.createdAt)}
+        </span>
+      </div>
+    </div>
+  );
+  return (
+    <li className={isUnread ? '' : 'opacity-70'}>
+      {href ? (
+        <Link to={href} onClick={onMarkRead} className="block hover:bg-slate-50 dark:hover:bg-slate-800/50">
+          {body}
+        </Link>
+      ) : (
+        <button
+          type="button"
+          onClick={onMarkRead}
+          aria-label="Mark notification as read"
+          className="block w-full text-left cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
+        >
+          {body}
+        </button>
+      )}
+    </li>
   );
 }

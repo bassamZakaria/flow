@@ -60,3 +60,74 @@ export function SkeletonDashboard() {
     </div>
   );
 }
+
+/** Kanban board skeleton: 4 columns each with 3 card-shaped blocks */
+export function SkeletonBoard({ columns = 4, cardsPerColumn = 3 }: { columns?: number; cardsPerColumn?: number } = {}) {
+  return (
+    <div className="flex h-full gap-3 overflow-x-auto pb-4">
+      {Array.from({ length: columns }).map((_, c) => (
+        <div
+          key={c}
+          className="flex w-72 shrink-0 flex-col gap-2 rounded-md border border-slate-200 bg-slate-50/40 p-3 dark:border-slate-700 dark:bg-slate-800/30"
+        >
+          <div className="mb-1 flex items-center justify-between">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-6" />
+          </div>
+          {Array.from({ length: cardsPerColumn }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-md border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800"
+            >
+              <Skeleton className="mb-2 h-4 w-3/4" />
+              <Skeleton className="mb-1 h-3 w-1/2" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Month-grid calendar skeleton: 7-column grid, 6 rows of skeleton day cells */
+export function SkeletonCalendar({ weeks = 6 }: { weeks?: number } = {}) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+      <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+        {Array.from({ length: 7 }).map((_, i) => (
+          <div key={i} className="px-2 py-2">
+            <Skeleton className="mx-auto h-3 w-8" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7">
+        {Array.from({ length: weeks * 7 }).map((_, i) => (
+          <div
+            key={i}
+            className="min-h-[100px] border-b border-r border-slate-100 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900"
+          >
+            <Skeleton className="ml-auto h-3 w-5" />
+            <Skeleton className="mt-2 h-2.5 w-4/5" />
+            <Skeleton className="mt-1 h-2.5 w-3/5" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Search results skeleton: 5 list-row entries with icon + title + subtitle */
+export function SkeletonSearchResults({ rows = 5 }: { rows?: number } = {}) {
+  return (
+    <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+      {Array.from({ length: rows }).map((_, i) => (
+        <li key={i} className="flex items-center gap-2 py-2">
+          <Skeleton className="h-3 w-3 rounded-full" />
+          <Skeleton className="h-4 w-12" />
+          <Skeleton className="h-4 w-2/5" />
+        </li>
+      ))}
+    </ul>
+  );
+}

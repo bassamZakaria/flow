@@ -9,7 +9,8 @@ import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
 const TaskDetailPanel = lazy(() => import('@/ui/composites/task/task-detail-panel').then(m => ({ default: m.TaskDetailPanel })));
 import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
-import { Dialog, Button, PageSpinner } from '@/ui/primitives';
+import { Dialog, Button, EmptyState, SkeletonCalendar } from '@/ui/primitives';
+import { exportTasksAsCsv } from '@/core/utils/csv-export';
 import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
@@ -192,7 +193,7 @@ export function CalendarPage() {
 
   const filters = localConfig.filters;
   const debouncedSearch = useDebounce(filters.q ?? '', 300);
-  const { data: tasksData } = useTasksForProject(projectUuid, {
+  const { data: tasksData, isLoading: tasksLoading } = useTasksForProject(projectUuid, {
     pageSize: 100,
     q: debouncedSearch || undefined,
     status: filters.status || undefined,
@@ -310,7 +311,17 @@ export function CalendarPage() {
     return singleDay.date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   }
 
-  if (!project || !allViews) return <PageSpinner label="Loading calendar..." />;
+  if (!project || !allViews) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="mt-3 flex-1 overflow-auto">
+          <SkeletonCalendar />
+        </div>
+      </div>
+    );
+  }
+
+  const showEmpty = !tasksLoading && tasks.length === 0;
 
   return (
     <div className="flex h-full flex-col">
@@ -333,6 +344,18 @@ export function CalendarPage() {
               />
             )}
           </div>
+        }
+        tools={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => exportTasksAsCsv(`${project.key}-calendar`, tasks, project.key)}
+            disabled={tasks.length === 0}
+            aria-label="Export visible tasks as CSV"
+            title="Export visible tasks as CSV"
+          >
+            <Icon name="Download" size="sm" /> <span className="hidden sm:inline">Export CSV</span>
+          </Button>
         }
         primaryAction={
           <Button size="sm" onClick={() => setShowCreate(true)}>
@@ -467,7 +490,22 @@ export function CalendarPage() {
 
       {/* Calendar body */}
       <div ref={rootRef} className="mt-3 flex-1 overflow-auto rounded-lg border border-slate-200 dark:border-slate-700">
-        {viewMode === 'month' && (
+        {tasksLoading ? (
+          <SkeletonCalendar />
+        ) : showEmpty ? (
+          <div className="mx-auto max-w-xl p-8">
+            <EmptyState
+              icon="Calendar"
+              title="No scheduled tasks"
+              description="Tasks with a due date will appear on this calendar. Set a due date on any task or create a new one to get started."
+              action={
+                <Button size="sm" onClick={() => setShowCreate(true)}>
+                  <Icon name="Plus" size="sm" /> New task
+                </Button>
+              }
+            />
+          </div>
+        ) : viewMode === 'month' ? (
           <MonthGrid
             days={calendarDays}
             tasksByDate={tasksByDate}
@@ -478,15 +516,13 @@ export function CalendarPage() {
             onTaskClick={setSelectedTask}
             containerWidth={containerWidth}
           />
-        )}
-        {viewMode === 'week' && (
+        ) : viewMode === 'week' ? (
           <WeekAgenda
             days={weekDays}
             tasksByDate={tasksByDate}
             onTaskClick={setSelectedTask}
           />
-        )}
-        {viewMode === 'day' && (
+        ) : (
           <DayAgenda
             day={singleDay}
             tasks={tasksByDate.get(singleDay.dateKey) ?? []}

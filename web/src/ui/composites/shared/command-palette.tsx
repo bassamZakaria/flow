@@ -27,6 +27,8 @@ interface PaletteItem {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** When provided, the "Create new task" action opens this handler instead of navigating away. */
+  onQuickCreateTask?: () => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -39,7 +41,7 @@ const DEBOUNCE_MS = 250;
 // Component
 // ---------------------------------------------------------------------------
 
-export function CommandPalette({ open, onOpenChange }: Props) {
+export function CommandPalette({ open, onOpenChange, onQuickCreateTask }: Props) {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -194,9 +196,15 @@ export function CommandPalette({ open, onOpenChange }: Props) {
         id: 'action-create-task',
         icon: <Icon name="Plus" size="md" />,
         title: 'Create new task',
-        subtitle: 'Open spaces to create a task',
+        subtitle: onQuickCreateTask ? 'Quick-add a task to any project' : 'Open spaces to create a task',
         section: 'actions',
-        onSelect: () => navigate('/spaces'),
+        onSelect: () => {
+          if (onQuickCreateTask) {
+            onQuickCreateTask();
+          } else {
+            navigate('/spaces');
+          }
+        },
       },
       {
         id: 'action-conclude-demo',
@@ -212,7 +220,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
     ];
 
     return [...nav, ...actions];
-  }, [navigate, onOpenChange]);
+  }, [navigate, onOpenChange, onQuickCreateTask]);
 
   // ---------------------------------------------------------------------------
   // Debounce the search query

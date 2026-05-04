@@ -19,7 +19,15 @@ export { Input, Textarea, Select } from './input';
 export { Menu, MenuItem, MenuSeparator } from './menu';
 export { Pagination } from './pagination';
 export { SideSheet } from './side-sheet';
-export { Skeleton, SkeletonTable, SkeletonCard, SkeletonDashboard } from './skeleton';
+export {
+  Skeleton,
+  SkeletonTable,
+  SkeletonCard,
+  SkeletonDashboard,
+  SkeletonBoard,
+  SkeletonCalendar,
+  SkeletonSearchResults,
+} from './skeleton';
 export { Spinner, PageSpinner } from './spinner';
 export { Switch } from './switch';
 export { Tooltip } from './tooltip';

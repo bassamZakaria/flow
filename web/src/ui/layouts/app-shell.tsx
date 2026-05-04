@@ -9,6 +9,7 @@ import { useHotkey } from '@/core/hooks/use-hotkeys';
 import { useAuth } from '@/core/hooks/use-auth';
 import { ShortcutsDialog } from '@/ui/composites/shared/shortcuts-dialog';
 import { CommandPalette } from '@/ui/composites/shared/command-palette';
+import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
 import { NotificationInbox } from '@/ui/composites/shared/notification-inbox';
 import { HeaderTimer } from '@/ui/composites/shared/header-timer';
 import { Avatar, PageSpinner } from '@/ui/primitives';
@@ -23,6 +24,7 @@ export function AppShell() {
   const [meMode, setMeMode] = useMeMode();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showQuickCreate, setShowQuickCreate] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showOverflow, setShowOverflow] = useState(false);
@@ -388,7 +390,12 @@ export function AppShell() {
       <MobileBottomNav onSearch={() => setShowCommandPalette(true)} />
 
       <ShortcutsDialog open={showShortcuts} onOpenChange={setShowShortcuts} />
-      <CommandPalette open={showCommandPalette} onOpenChange={setShowCommandPalette} />
+      <CommandPalette
+        open={showCommandPalette}
+        onOpenChange={setShowCommandPalette}
+        onQuickCreateTask={() => setShowQuickCreate(true)}
+      />
+      <CreateTaskDialog open={showQuickCreate} onOpenChange={setShowQuickCreate} />
       <InstallPrompt />
     </div>
   );

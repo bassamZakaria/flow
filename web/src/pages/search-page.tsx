@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Icon } from '@/ui/atoms';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
-import { Input } from '@/ui/primitives';
+import { Input, SkeletonSearchResults } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 
@@ -71,6 +71,8 @@ export function SearchPage() {
             </Link>
           </div>
         </div>
+      ) : isFetching && total === 0 ? (
+        <SkeletonSearchResults />
       ) : total === 0 && !isFetching ? (
         <p className="text-sm text-slate-400 dark:text-slate-500">No matches for "{debounced}".</p>
       ) : (

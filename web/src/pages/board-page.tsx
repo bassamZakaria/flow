@@ -15,7 +15,8 @@ import { FilterBar } from '@/ui/composites/shared/filter-bar';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
 import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
 import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
-import { Button, PageSpinner } from '@/ui/primitives';
+import { Button, EmptyState, SkeletonBoard } from '@/ui/primitives';
+import { exportTasksAsCsv } from '@/core/utils/csv-export';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageHeader } from '@/ui/layouts/page-header';
@@ -110,9 +111,17 @@ export function BoardPage() {
     if (project) addRecent(`${project.name} / Board`, pagePath);
   }, [project?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!project || !board || tasksLoading || !allViews) {
-    return <PageSpinner label="Loading board…" />;
+  if (!project || !board || !allViews) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="mt-3 flex-1 overflow-hidden">
+          <SkeletonBoard />
+        </div>
+      </div>
+    );
   }
+
+  const showEmpty = !tasksLoading && tasks.length === 0;
 
   function handleSave() {
     if (!activeView) return;
@@ -157,6 +166,18 @@ export function BoardPage() {
             )}
           </div>
         }
+        tools={
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => exportTasksAsCsv(`${project.key}-board`, tasks, project.key)}
+            disabled={tasks.length === 0}
+            aria-label="Export visible tasks as CSV"
+            title="Export visible tasks as CSV"
+          >
+            <Icon name="Download" size="sm" /> <span className="hidden sm:inline">Export CSV</span>
+          </Button>
+        }
         primaryAction={
           <div className="flex items-center gap-2">
             {canEditProjectSettings && (
@@ -189,12 +210,29 @@ export function BoardPage() {
       )}
 
       <div className="mt-3 flex-1 overflow-hidden">
-        <KanbanBoard
-          board={board}
-          tasks={tasks}
-          projectKey={project.key}
-          onTaskClick={openTask}
-        />
+        {tasksLoading ? (
+          <SkeletonBoard columns={Math.max(2, board.columns?.length ?? 4)} />
+        ) : showEmpty ? (
+          <div className="mx-auto max-w-xl pt-8">
+            <EmptyState
+              icon="Kanban"
+              title="No tasks on this board yet"
+              description="Drag-and-drop work into columns to start tracking progress. Press N or use the New task button to create your first one."
+              action={
+                <Button size="sm" onClick={() => setShowCreate(true)}>
+                  <Icon name="Plus" size="sm" /> New task
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <KanbanBoard
+            board={board}
+            tasks={tasks}
+            projectKey={project.key}
+            onTaskClick={openTask}
+          />
+        )}
       </div>
 
       <Suspense fallback={null}>

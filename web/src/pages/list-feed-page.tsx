@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, lazy, Suspense } from 'react
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
 import { Button, PageSpinner, SkeletonTable } from '@/ui/primitives';
+import { exportTasksAsCsv } from '@/core/utils/csv-export';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 import { useProject } from '@/core/hooks/use-projects';
@@ -269,6 +270,17 @@ export function ListFeedPage() {
         }
         tools={
           <>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => exportTasksAsCsv(`${project.key}-list`, tasks, project.key)}
+              disabled={tasks.length === 0}
+              aria-label="Export visible tasks as CSV"
+              title="Export visible tasks as CSV"
+            >
+              <Icon name="Download" size="sm" />
+              <span className="hidden sm:inline">Export CSV</span>
+            </Button>
             <Button
               variant="ghost"
               size="sm"
