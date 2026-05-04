@@ -96,7 +96,7 @@ export const dailyDwellDefinition: ReportDefinition<DailyDwellParams> = {
       .from('task', 't')
       .innerJoin('project', 'p', 'p.id = t.project_id')
       .leftJoin('space', 's', 's.id = p.space_id')
-      .leftJoin('"user"', 'u', 'u.id = t.assignee_id')
+      .leftJoin('user', 'u', 'u.id = t.assignee_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
       .andWhere('t.overall_status = :todo', { todo: TaskOverallStatus.Todo })
