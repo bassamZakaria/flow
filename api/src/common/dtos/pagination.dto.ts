@@ -6,7 +6,7 @@ export class PaginationDto {
   @NumberField({ optional: true, int: true, min: 1, default: 1 })
   page: number = 1;
 
-  @NumberField({ optional: true, int: true, min: 1, max: 100, default: 25 })
+  @NumberField({ optional: true, int: true, min: 1, max: 200, default: 25 })
   pageSize: number = 25;
 
   @StringField({ optional: true, allowEmpty: true })
