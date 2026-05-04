@@ -25,3 +25,12 @@ export function useFeatureFlags() {
   });
   return data ?? DEFAULTS;
 }
+
+export function useFeatureFlagsQuery() {
+  return useQuery({
+    queryKey: ['feature-flags'],
+    queryFn: featureFlagsApi.get,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  });
+}
