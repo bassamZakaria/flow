@@ -13,7 +13,6 @@ import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
 import { NotificationInbox } from '@/ui/composites/shared/notification-inbox';
 import { HeaderTimer } from '@/ui/composites/shared/header-timer';
 import { Avatar, PageSpinner } from '@/ui/primitives';
-import { InstallPrompt } from '@/ui/composites/shared/install-prompt';
 import { useMeMode } from '@/core/hooks/use-me-mode';
 
 export function AppShell() {
@@ -396,7 +395,6 @@ export function AppShell() {
         onQuickCreateTask={() => setShowQuickCreate(true)}
       />
       <CreateTaskDialog open={showQuickCreate} onOpenChange={setShowQuickCreate} />
-      <InstallPrompt />
     </div>
   );
 }
