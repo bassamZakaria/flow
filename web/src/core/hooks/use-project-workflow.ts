@@ -84,12 +84,19 @@ export function useMigrateWorkflowTasks() {
       workflowUuid,
       targetVersionUuid,
       stepMapping,
+      onlyProjectUuids,
     }: {
       workflowUuid: string;
       targetVersionUuid: string;
       stepMapping?: Record<string, string>;
+      onlyProjectUuids?: string[];
     }) =>
-      workflowsApi.migrateWorkflowTasks(workflowUuid, targetVersionUuid, stepMapping),
+      workflowsApi.migrateWorkflowTasks(
+        workflowUuid,
+        targetVersionUuid,
+        stepMapping,
+        onlyProjectUuids,
+      ),
     onSuccess: () => {
       void qc.invalidateQueries({ refetchType: 'all' });
     },

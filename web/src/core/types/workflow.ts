@@ -90,6 +90,12 @@ export interface MigrationPreview {
   removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
 }
 
+export interface ProjectMigrationPreview {
+  /** Project-wide rollup of stranded removed steps. The picker reads from this. */
+  aggregateRemovedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
+  tasks: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }>;
+}
+
 export interface WorkflowMigrationProjectSummary {
   projectUuid: string;
   projectName: string;
@@ -106,4 +112,16 @@ export interface WorkflowMigrationImpact {
   autoMigratableCount: number;
   needsMappingCount: number;
   projects: WorkflowMigrationProjectSummary[];
+}
+
+export interface WorkflowMigrationFailure {
+  projectUuid: string;
+  projectName: string;
+  error: string;
+}
+
+export interface WorkflowMigrationResult {
+  migratedProjects: number;
+  migratedTasks: number;
+  failures: WorkflowMigrationFailure[];
 }

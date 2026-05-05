@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { WorkflowStep } from '@/core/types/workflow';
 import { Select } from '@/ui/primitives/input';
 
@@ -11,9 +12,11 @@ interface Props {
   targetSteps: WorkflowStep[];
   value: Record<string, string>;
   onChange: (next: Record<string, string>) => void;
+  /** Optional render-prop appended to each row, after the destination select. */
+  rowSuffix?: (row: RemovedUsage) => ReactNode;
 }
 
-export function MapRemovedSteps({ removedWithUsage, targetSteps, value, onChange }: Props) {
+export function MapRemovedSteps({ removedWithUsage, targetSteps, value, onChange, rowSuffix }: Props) {
   if (removedWithUsage.length === 0) return null;
 
   function setRow(removedUuid: string, destUuid: string) {
@@ -83,6 +86,7 @@ export function MapRemovedSteps({ removedWithUsage, targetSteps, value, onChange
                 </option>
               ))}
             </Select>
+            {rowSuffix?.(r)}
           </div>
         ))}
       </div>

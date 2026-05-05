@@ -24,6 +24,16 @@ export interface MigrationPreview {
   removedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
 }
 
+export interface ProjectMigrationPreview {
+  /**
+   * Project-wide rollup of removed steps that have at least one in-flight task
+   * parked on them. The picker reads from this — *not* from any single task's
+   * `preview.removedWithUsage`, which is filtered per-task and may miss rows.
+   */
+  aggregateRemovedWithUsage: Array<{ step: WorkflowStep; taskCount: number }>;
+  tasks: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }>;
+}
+
 export interface WorkflowMigrationProjectSummary {
   projectUuid: string;
   projectName: string;
@@ -41,6 +51,18 @@ export interface WorkflowMigrationImpact {
   autoMigratableCount: number;
   needsMappingCount: number;
   projects: WorkflowMigrationProjectSummary[];
+}
+
+export interface WorkflowMigrationFailure {
+  projectUuid: string;
+  projectName: string;
+  error: string;
+}
+
+export interface WorkflowMigrationResult {
+  migratedProjects: number;
+  migratedTasks: number;
+  failures: WorkflowMigrationFailure[];
 }
 
 @Injectable()
@@ -213,7 +235,7 @@ export class WorkflowMigrationService {
     workspaceId: number,
     projectUuid: string,
     targetVersionUuid: string,
-  ): Promise<Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }>> {
+  ): Promise<ProjectMigrationPreview> {
     const project = await this.projects.findOne({ where: { uuid: projectUuid } });
     if (!project || project.workspaceId !== workspaceId) ExceptionUtility.notFound('Project not found');
 
@@ -231,26 +253,23 @@ export class WorkflowMigrationService {
       (t) => t.workflowVersionId !== targetVersion!.id,
     );
 
-    const results: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }> = [];
+    const tasks: Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }> = [];
     const aggregateUsage = new Map<string, { step: WorkflowStep; taskCount: number }>();
     for (const task of tasksNeedingMigration) {
       const preview = await this.previewTask(workspaceId, task.uuid, targetVersionUuid);
-      results.push({ taskUuid: task.uuid, taskTitle: task.title, preview });
+      tasks.push({ taskUuid: task.uuid, taskTitle: task.title, preview });
       for (const usage of preview.removedWithUsage) {
         const existing = aggregateUsage.get(usage.step.uuid);
         if (existing) existing.taskCount += usage.taskCount;
         else aggregateUsage.set(usage.step.uuid, { step: usage.step, taskCount: usage.taskCount });
       }
     }
-    // Stamp the project-level aggregate onto each task preview so the FE can show
-    // counts based on full project usage rather than per-task (always 0 or 1).
-    const aggregateArray = Array.from(aggregateUsage.values());
-    for (const r of results) {
-      r.preview.removedWithUsage = aggregateArray.filter(u =>
-        r.preview.removed.some(rs => rs.uuid === u.step.uuid),
-      );
-    }
-    return results;
+    const aggregateRemovedWithUsage = Array.from(aggregateUsage.values());
+    // Per-task `preview.removedWithUsage` is intentionally left untouched so the
+    // FE picker reads the project-wide aggregate from `aggregateRemovedWithUsage`
+    // instead of stitching it together from `tasks[0]`. The per-task field still
+    // carries that single task's own removed-step usage.
+    return { aggregateRemovedWithUsage, tasks };
   }
 
   async migrateProjectTasks(
@@ -271,11 +290,15 @@ export class WorkflowMigrationService {
       ExceptionUtility.badRequest('One or more task UUIDs do not belong to this project');
     }
 
-    await this.dataSource.transaction(async () => {
-      for (const task of tasks) {
-        await this.migrateTask(workspaceId, task.uuid, targetVersionUuid, stepMapping);
-      }
-    });
+    // Each `migrateTask` call opens its own transaction internally, so wrapping
+    // this loop in another `dataSource.transaction(...)` would create a NEW
+    // outer connection that does nothing — the inner txn would still commit
+    // independently. We accept per-task atomicity (each task either fully
+    // migrates or doesn't) and surface partial progress at the workflow level
+    // via `migrateWorkflowTasks`'s `failures` field.
+    for (const task of tasks) {
+      await this.migrateTask(workspaceId, task.uuid, targetVersionUuid, stepMapping);
+    }
 
     const targetVersion = await this.versions.findOne({ where: { uuid: targetVersionUuid } });
     const assignment = await this.assignments.findOne({ where: { projectId: project!.id } });
@@ -404,12 +427,19 @@ export class WorkflowMigrationService {
     workflowUuid: string,
     targetVersionUuid: string,
     stepMapping?: Record<string, string>,
-  ): Promise<{ migratedProjects: number; migratedTasks: number }> {
+    onlyProjectUuids?: string[],
+  ): Promise<WorkflowMigrationResult> {
     const impact = await this.previewWorkflow(workspaceId, workflowUuid, targetVersionUuid);
+
+    const filter = onlyProjectUuids?.length ? new Set(onlyProjectUuids) : null;
+    const projects = filter
+      ? impact.projects.filter((p) => filter.has(p.projectUuid))
+      : impact.projects;
 
     let migratedProjects = 0;
     let migratedTasks = 0;
-    for (const projectSummary of impact.projects) {
+    const failures: WorkflowMigrationFailure[] = [];
+    for (const projectSummary of projects) {
       try {
         await this.migrateProjectTasks(
           workspaceId,
@@ -421,11 +451,17 @@ export class WorkflowMigrationService {
         migratedProjects += 1;
         migratedTasks += projectSummary.taskUuids.length;
       } catch (err) {
+        const message = (err as Error).message ?? 'Unknown error';
         this.logger.warn(
-          `Workflow-level migrate failed for project ${projectSummary.projectUuid}: ${(err as Error).message}`,
+          `Workflow-level migrate failed for project ${projectSummary.projectUuid}: ${message}`,
         );
+        failures.push({
+          projectUuid: projectSummary.projectUuid,
+          projectName: projectSummary.projectName,
+          error: message,
+        });
       }
     }
-    return { migratedProjects, migratedTasks };
+    return { migratedProjects, migratedTasks, failures };
   }
 }

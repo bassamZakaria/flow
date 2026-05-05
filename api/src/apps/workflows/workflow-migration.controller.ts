@@ -27,6 +27,7 @@ export class MigrateProjectTasksDto {
 export class MigrateWorkflowTasksDto {
   @UUIDField() targetVersionUuid!: string;
   @ObjectField({ optional: true }) stepMapping?: Record<string, string>;
+  @UUIDField({ optional: true, each: true }) onlyProjectUuids?: string[];
 }
 
 @ApiTags('workflow-migration')
@@ -105,7 +106,11 @@ export class WorkflowMigrationController {
   ) {
     const workspaceId = await resolveWorkspaceIdOrFail(this.ds, user);
     return this.migrationService.migrateWorkflowTasks(
-      workspaceId, workflowUuid, dto.targetVersionUuid, dto.stepMapping,
+      workspaceId,
+      workflowUuid,
+      dto.targetVersionUuid,
+      dto.stepMapping,
+      dto.onlyProjectUuids,
     );
   }
 }

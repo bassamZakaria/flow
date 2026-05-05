@@ -5,7 +5,9 @@ import type {
   WorkflowVersionTree,
   ValidationReport,
   MigrationPreview,
+  ProjectMigrationPreview,
   WorkflowMigrationImpact,
+  WorkflowMigrationResult,
   WorkflowStatus,
 } from '@/core/types/workflow';
 
@@ -96,7 +98,7 @@ export const workflowsApi = {
     apiClient.get<{ workflow: Workflow; workflowVersion: WorkflowVersion }>(`/projects/${projectUuid}/workflow-assignment`),
 
   previewProjectMigration: (projectUuid: string, targetVersionUuid: string) =>
-    apiClient.get<Array<{ taskUuid: string; taskTitle: string; preview: MigrationPreview }>>(
+    apiClient.get<ProjectMigrationPreview>(
       `/projects/${projectUuid}/migration-preview`,
       { targetVersionUuid },
     ),
@@ -123,12 +125,14 @@ export const workflowsApi = {
     workflowUuid: string,
     targetVersionUuid: string,
     stepMapping?: Record<string, string>,
+    onlyProjectUuids?: string[],
   ) =>
-    apiClient.post<{ migratedProjects: number; migratedTasks: number }>(
+    apiClient.post<WorkflowMigrationResult>(
       `/workflows/${workflowUuid}/migrate-tasks`,
       {
         targetVersionUuid,
         ...(stepMapping ? { stepMapping } : {}),
+        ...(onlyProjectUuids?.length ? { onlyProjectUuids } : {}),
       },
     ),
 };

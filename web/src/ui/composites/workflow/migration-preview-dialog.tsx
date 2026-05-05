@@ -4,7 +4,8 @@ import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Spinner } from '@/ui/primitives/spinner';
-import { MapRemovedSteps, defaultMapping } from './map-removed-steps';
+import { defaultMapping } from './map-removed-steps';
+import { MigrationPanel } from './migration-panel';
 
 interface Props {
   taskUuid: string;
@@ -27,6 +28,9 @@ export function MigrationPreviewDialog({ taskUuid, targetVersionUuid, open, onCl
   const targetSteps = preview.data?.targetSteps ?? [];
 
   useEffect(() => {
+    // Wrappers (not the panel) own the `defaultMapping` initialisation so the
+    // user's picker edits aren't silently overwritten when React Query
+    // refetches in the background.
     if (preview.data && !initialised) {
       setMapping(defaultMapping(removedWithUsage, targetSteps));
       setInitialised(true);
@@ -65,51 +69,36 @@ export function MigrationPreviewDialog({ taskUuid, targetVersionUuid, open, onCl
         ) : undefined
       }
     >
-      <div className="space-y-3 text-sm">
-        {preview.isLoading && (
-          <div className="flex justify-center py-6">
-            <Spinner size="md" />
-          </div>
-        )}
-        {preview.isError && (
-          <p className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
-            Failed to load migration preview.
-          </p>
-        )}
-        {preview.data && (
-          <>
-            <MapRemovedSteps
-              removedWithUsage={removedWithUsage}
-              targetSteps={targetSteps}
-              value={mapping}
-              onChange={setMapping}
-            />
-            <MigrationSection title="Kept" items={preview.data.kept.map((k) => k.to.name)} tone="text-slate-600 dark:text-slate-400" />
-            <MigrationSection title="Renamed" items={preview.data.renamed.map((r) => `${r.from.name} → ${r.to.name}`)} tone="text-amber-600 dark:text-amber-400" />
-            <MigrationSection title="Removed" items={preview.data.removed.map((r) => r.name)} tone="text-red-600 dark:text-red-400" />
-            <MigrationSection title="Added" items={preview.data.added.map((a) => a.name)} tone="text-green-600 dark:text-green-400" />
-            {apply.isError && (
-              <p className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
-                Migration failed: {(apply.error as Error).message}
-              </p>
-            )}
-          </>
-        )}
-      </div>
+      {preview.isLoading && (
+        <div className="flex justify-center py-6">
+          <Spinner size="md" />
+        </div>
+      )}
+      {preview.isError && (
+        <p className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
+          Failed to load migration preview.
+        </p>
+      )}
+      {preview.data && (
+        <>
+          <MigrationPanel
+            variant="task"
+            added={preview.data.added}
+            removed={preview.data.removed}
+            renamed={preview.data.renamed}
+            kept={preview.data.kept}
+            removedWithUsage={removedWithUsage}
+            targetSteps={targetSteps}
+            mapping={mapping}
+            onMappingChange={setMapping}
+          />
+          {apply.isError && (
+            <p className="mt-3 rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
+              Migration failed: {(apply.error as Error).message}
+            </p>
+          )}
+        </>
+      )}
     </Dialog>
-  );
-}
-
-function MigrationSection({ title, items, tone }: { title: string; items: string[]; tone: string }) {
-  if (items.length === 0) return null;
-  return (
-    <div>
-      <h3 className={`mb-1 text-xs font-semibold uppercase tracking-wide ${tone}`}>{title}</h3>
-      <ul className="space-y-0.5 text-xs text-slate-700 dark:text-slate-300">
-        {items.map((item, i) => (
-          <li key={i}>{item}</li>
-        ))}
-      </ul>
-    </div>
   );
 }

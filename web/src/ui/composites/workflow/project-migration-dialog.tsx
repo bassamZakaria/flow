@@ -3,21 +3,37 @@ import { Dialog } from '@/ui/primitives/dialog';
 import { Button } from '@/ui/primitives/button';
 import { Spinner } from '@/ui/primitives/spinner';
 import { useProjectMigrationPreview, useMigrateProjectTasks } from '@/core/hooks/use-project-workflow';
-import { MapRemovedSteps, defaultMapping } from './map-removed-steps';
+import { defaultMapping } from './map-removed-steps';
+import { MigrationPanel, type MigrationPanelTaskRow } from './migration-panel';
 
 interface Props {
   projectUuid: string;
   targetVersionUuid: string;
   targetVersionNumber: number;
+  sourceVersionNumber?: number;
   onClose: () => void;
 }
 
-export function ProjectMigrationDialog({ projectUuid, targetVersionUuid, targetVersionNumber, onClose }: Props) {
+export function ProjectMigrationDialog({
+  projectUuid,
+  targetVersionUuid,
+  targetVersionNumber,
+  sourceVersionNumber,
+  onClose,
+}: Props) {
   const preview = useProjectMigrationPreview(projectUuid, targetVersionUuid);
   const apply = useMigrateProjectTasks();
-  const tasks = preview.data ?? [];
-  const removedWithUsage = tasks[0]?.preview.removedWithUsage ?? [];
-  const targetSteps = tasks[0]?.preview.targetSteps ?? [];
+  const data = preview.data;
+  const tasks = useMemo(() => data?.tasks ?? [], [data]);
+  // Project-wide aggregate is the source of truth for the picker. The bug we
+  // are fixing: previously the FE read removedWithUsage from tasks[0].preview,
+  // which is filtered per-task and silently missed rows used by other tasks.
+  const removedWithUsage = data?.aggregateRemovedWithUsage ?? [];
+  // Diff (kept/renamed/added/removed) is identical across every task in the
+  // project — they all see the same workflow version change. Pull from any
+  // task. If there are no tasks, no diff to render.
+  const sampleDiff = tasks[0]?.preview;
+  const targetSteps = sampleDiff?.targetSteps ?? [];
 
   const eligibleUuids = useMemo(() => tasks.map((t) => t.taskUuid), [tasks]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -25,6 +41,9 @@ export function ProjectMigrationDialog({ projectUuid, targetVersionUuid, targetV
   const [initialised, setInitialised] = useState(false);
 
   useEffect(() => {
+    // Wrappers (not the panel) own the `defaultMapping` initialisation so the
+    // user's picker edits aren't silently overwritten when React Query
+    // refetches in the background.
     if (preview.data && !initialised) {
       setSelected(new Set(eligibleUuids));
       setMapping(defaultMapping(removedWithUsage, targetSteps));
@@ -35,7 +54,8 @@ export function ProjectMigrationDialog({ projectUuid, targetVersionUuid, targetV
   function toggle(uuid: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      next.has(uuid) ? next.delete(uuid) : next.add(uuid);
+      if (next.has(uuid)) next.delete(uuid);
+      else next.add(uuid);
       return next;
     });
   }
@@ -51,6 +71,17 @@ export function ProjectMigrationDialog({ projectUuid, targetVersionUuid, targetV
     });
     onClose();
   }
+
+  const taskRows: MigrationPanelTaskRow[] = tasks.map((t) => ({
+    taskUuid: t.taskUuid,
+    taskTitle: t.taskTitle,
+    selected: selected.has(t.taskUuid),
+    onToggleSelected: () => toggle(t.taskUuid),
+    keptCount: t.preview.kept.length,
+    renamedCount: t.preview.renamed.length,
+    addedCount: t.preview.added.length,
+    removedCount: t.preview.removed.length,
+  }));
 
   return (
     <Dialog
@@ -70,51 +101,39 @@ export function ProjectMigrationDialog({ projectUuid, targetVersionUuid, targetV
         </div>
       }
     >
-      <div className="max-h-[60vh] space-y-4 overflow-auto text-sm">
+      <div className="max-h-[60vh] overflow-auto">
         {preview.isLoading && (
           <div className="flex justify-center py-6">
             <Spinner size="md" />
           </div>
         )}
-        {preview.data && (
-          <MapRemovedSteps
+        {preview.data && tasks.length === 0 && (
+          <p className="text-xs text-slate-500">No in-flight tasks need migration.</p>
+        )}
+        {preview.data && tasks.length > 0 && sampleDiff && (
+          <MigrationPanel
+            variant="project"
+            sourceVersionLabel={sourceVersionNumber !== undefined ? `v${sourceVersionNumber}` : 'Current'}
+            targetVersionLabel={`v${targetVersionNumber}`}
+            added={sampleDiff.added}
+            removed={sampleDiff.removed}
+            renamed={sampleDiff.renamed}
+            kept={sampleDiff.kept}
             removedWithUsage={removedWithUsage}
             targetSteps={targetSteps}
-            value={mapping}
-            onChange={setMapping}
+            mapping={mapping}
+            onMappingChange={setMapping}
+            totalTasks={tasks.length}
+            autoMigratable={tasks.filter((t) => t.preview.currentMappable).length}
+            needsMapping={tasks.filter((t) => !t.preview.currentMappable).length}
+            tasks={taskRows}
           />
         )}
-        <div className="space-y-2">
-          {tasks.length === 0 && !preview.isLoading && (
-            <p className="text-xs text-slate-500">No in-flight tasks need migration.</p>
-          )}
-          {tasks.map((t) => {
-            const p = t.preview;
-            const summary = `${p.kept.length} kept · ${p.renamed.length} renamed · ${p.added.length} added · ${p.removed.length} removed`;
-            return (
-              <label
-                key={t.taskUuid}
-                className="flex items-start gap-2 rounded border border-slate-200 p-2 dark:border-slate-700 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={selected.has(t.taskUuid)}
-                  onChange={() => toggle(t.taskUuid)}
-                  className="mt-0.5 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-slate-900 dark:text-white">{t.taskTitle}</p>
-                  <p className="text-2xs text-slate-500 dark:text-slate-400">{summary}</p>
-                </div>
-              </label>
-            );
-          })}
-          {apply.isError && (
-            <p className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
-              Migration failed: {(apply.error as Error).message}
-            </p>
-          )}
-        </div>
+        {apply.isError && (
+          <p className="mt-2 rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
+            Migration failed: {(apply.error as Error).message}
+          </p>
+        )}
       </div>
     </Dialog>
   );

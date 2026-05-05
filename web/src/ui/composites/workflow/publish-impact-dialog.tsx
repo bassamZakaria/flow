@@ -6,7 +6,9 @@ import {
   useWorkflowMigrationImpact,
   useMigrateWorkflowTasks,
 } from '@/core/hooks/use-project-workflow';
-import { MapRemovedSteps, defaultMapping } from './map-removed-steps';
+import { defaultMapping } from './map-removed-steps';
+import { MigrationPanel } from './migration-panel';
+import type { WorkflowMigrationFailure } from '@/core/types/workflow';
 import { useToast } from '@/ui/composites/shared/toast';
 
 interface Props {
@@ -35,15 +37,20 @@ export function PublishImpactDialog({
 
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [initialised, setInitialised] = useState(false);
+  const [failures, setFailures] = useState<WorkflowMigrationFailure[]>([]);
 
   useEffect(() => {
     if (!open) {
       setInitialised(false);
       setMapping({});
+      setFailures([]);
     }
   }, [open]);
 
   useEffect(() => {
+    // Wrappers (not the panel) own the `defaultMapping` initialisation so the
+    // user's picker edits aren't silently overwritten when React Query
+    // refetches in the background.
     if (impact.data && !initialised) {
       setMapping(defaultMapping(removedWithUsage, targetSteps));
       setInitialised(true);
@@ -55,17 +62,25 @@ export function PublishImpactDialog({
     [removedWithUsage, mapping],
   );
 
-  async function applyMigration() {
+  async function applyMigration(onlyProjectUuids?: string[]) {
     try {
       const result = await apply.mutateAsync({
         workflowUuid,
         targetVersionUuid,
         stepMapping: removedWithUsage.length > 0 ? mapping : undefined,
+        onlyProjectUuids,
       });
-      toast.success(
-        `Migrated ${result.migratedTasks} task${result.migratedTasks === 1 ? '' : 's'} across ${result.migratedProjects} project${result.migratedProjects === 1 ? '' : 's'}.`,
-      );
-      onClose();
+      const succeededMessage = `Migrated ${result.migratedTasks} task${result.migratedTasks === 1 ? '' : 's'} across ${result.migratedProjects} project${result.migratedProjects === 1 ? '' : 's'}.`;
+      if (result.failures.length > 0) {
+        setFailures(result.failures);
+        toast.error(
+          `${succeededMessage} ${result.failures.length} project${result.failures.length === 1 ? '' : 's'} failed.`,
+        );
+      } else {
+        setFailures([]);
+        toast.success(succeededMessage);
+        onClose();
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Migration failed';
       toast.error(message);
@@ -74,8 +89,6 @@ export function PublishImpactDialog({
 
   const data = impact.data;
   const totalTasks = data?.totalTasks ?? 0;
-  const auto = data?.autoMigratableCount ?? 0;
-  const needsMapping = data?.needsMappingCount ?? 0;
 
   const ctaLabel = (() => {
     if (apply.isPending) return 'Migrating…';
@@ -96,7 +109,7 @@ export function PublishImpactDialog({
           </Button>
           {totalTasks > 0 && (
             <Button
-              onClick={applyMigration}
+              onClick={() => applyMigration()}
               disabled={apply.isPending || !allMapped}
               title={!allMapped ? 'Map every removed step before migrating' : undefined}
             >
@@ -106,79 +119,49 @@ export function PublishImpactDialog({
         </div>
       }
     >
-      <div className="space-y-4 text-sm">
-        {impact.isLoading && (
-          <div className="flex justify-center py-6">
-            <Spinner size="md" />
-          </div>
-        )}
-        {impact.isError && (
-          <p className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
-            Failed to load migration impact. You can still migrate later from the
-            board or list view of each project.
-          </p>
-        )}
-        {data && (
-          <>
-            {totalTasks === 0 ? (
-              <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-900/20 dark:text-emerald-300">
-                No in-flight tasks need migration — every assigned project is
-                already on the new version.
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 gap-2">
-                <Stat label="In-flight tasks" value={totalTasks} tone="text-slate-700 dark:text-slate-200" />
-                <Stat label="Auto-migratable" value={auto} tone="text-emerald-700 dark:text-emerald-300" />
-                <Stat label="Need mapping" value={needsMapping} tone={needsMapping > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'} />
-              </div>
-            )}
-
-            {totalTasks > 0 && (
-              <MapRemovedSteps
-                removedWithUsage={removedWithUsage}
-                targetSteps={targetSteps}
-                value={mapping}
-                onChange={setMapping}
-              />
-            )}
-
-            {data.projects.length > 0 && (
-              <div className="space-y-1.5">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  Affected projects
-                </h3>
-                <ul className="space-y-1">
-                  {data.projects.map((p) => (
-                    <li
-                      key={p.projectUuid}
-                      className="flex items-center justify-between gap-2 rounded border border-slate-200 px-2 py-1.5 text-xs dark:border-slate-700"
-                    >
-                      <span className="truncate font-medium text-slate-800 dark:text-slate-200">{p.projectName}</span>
-                      <span className="shrink-0 text-slate-500 dark:text-slate-400">
-                        {p.taskUuids.length} task{p.taskUuids.length === 1 ? '' : 's'}
-                        {p.needsMappingCount > 0 && (
-                          <span className="ml-2 text-amber-700 dark:text-amber-300">
-                            · {p.needsMappingCount} need mapping
-                          </span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      {impact.isLoading && (
+        <div className="flex justify-center py-6">
+          <Spinner size="md" />
+        </div>
+      )}
+      {impact.isError && (
+        <p className="rounded bg-red-50 p-2 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-300">
+          Failed to load migration impact. You can still migrate later from the
+          board or list view of each project.
+        </p>
+      )}
+      {data && totalTasks === 0 && failures.length === 0 && (
+        <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-900/20 dark:text-emerald-300">
+          No in-flight tasks need migration — every assigned project is already
+          on the new version.
+        </div>
+      )}
+      {data && (totalTasks > 0 || failures.length > 0) && (
+        <MigrationPanel
+          variant="workflow"
+          targetVersionLabel={`v${targetVersionNumber}`}
+          added={[]}
+          removed={removedWithUsage.map((u) => u.step)}
+          renamed={[]}
+          kept={[]}
+          removedWithUsage={removedWithUsage}
+          targetSteps={targetSteps}
+          mapping={mapping}
+          onMappingChange={setMapping}
+          totalTasks={totalTasks}
+          autoMigratable={data.autoMigratableCount}
+          needsMapping={data.needsMappingCount}
+          projects={data.projects.map((p) => ({
+            projectUuid: p.projectUuid,
+            projectName: p.projectName,
+            taskCount: p.taskUuids.length,
+            needsMappingCount: p.needsMappingCount,
+          }))}
+          failures={failures}
+          onRetryFailed={() => applyMigration(failures.map((f) => f.projectUuid))}
+          retryFailedDisabled={apply.isPending}
+        />
+      )}
     </Dialog>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: number; tone: string }) {
-  return (
-    <div className="rounded-md border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
-      <div className={`text-lg font-semibold ${tone}`}>{value}</div>
-      <div className="text-2xs uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</div>
-    </div>
   );
 }

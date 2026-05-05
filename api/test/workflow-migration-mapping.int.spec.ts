@@ -221,7 +221,7 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
     await app.close();
   });
 
-  it('preview returns removedWithUsage and targetSteps; mapping migrates a task on a removed step', async () => {
+  it('preview returns aggregateRemovedWithUsage + per-task entries; mapping migrates a task on a removed step', async () => {
     const project = await makeProject('mig1');
     const wfBefore = await currentWorkflow();
     const sourceVersionUuid = wfBefore.currentVersion.uuid;
@@ -245,7 +245,19 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
       .query({ targetVersionUuid })
       .expect(200);
 
-    const taskPreview = previewRes.body.data.find(
+    // New shape: { aggregateRemovedWithUsage, tasks }. The aggregate is the
+    // FE picker's source of truth; per-task `preview.removedWithUsage` carries
+    // only that specific task's stranded step.
+    expect(previewRes.body.data.aggregateRemovedWithUsage).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          step: expect.objectContaining({ name: 'Pending PR Review' }),
+          taskCount: 1,
+        }),
+      ]),
+    );
+
+    const taskPreview = previewRes.body.data.tasks.find(
       (t: { taskUuid: string }) => t.taskUuid === task.uuid,
     );
     expect(taskPreview).toBeDefined();
@@ -285,6 +297,48 @@ describe('Workflow migration with step mapping (dev-mode)', () => {
     const activeStep = await stepRepo.findOneByOrFail({ id: active.workflowStepId });
     expect(activeStep.name).toBe('PR Review');
     expect(activeStep.workflowVersionId).not.toBe(stuckStep.workflowVersionId);
+  });
+
+  it('aggregateRemovedWithUsage spans every task in the project, not just tasks[0]', async () => {
+    // Guards against the bug where the FE used to read removedWithUsage from
+    // tasks[0].preview. The BE filters that array per-task, so when a project
+    // has multiple in-flight tasks parked on different removed steps, the
+    // picker would silently miss rows for any step that wasn't on tasks[0].
+    // Step choices avoid collision with the prior `mig1` test (which removed
+    // 'Pending PR Review' from the workflow's current version).
+    const project = await makeProject('mig-agg');
+    const wfBefore = await currentWorkflow();
+    const sourceVersionUuid = wfBefore.currentVersion.uuid;
+
+    const taskA = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'Parked on Research',
+    } as Parameters<TasksService['create']>[0]);
+    const taskB = await tasks.create({
+      projectUuid: project.uuid,
+      title: 'Parked on Fix Review Comments',
+    } as Parameters<TasksService['create']>[0]);
+
+    await parkTaskOnStep(taskA.uuid, 'Research', sourceVersionUuid);
+    await parkTaskOnStep(taskB.uuid, 'Fix Review Comments', sourceVersionUuid);
+
+    await publishVersionWithoutSteps(['Research', 'Fix Review Comments']);
+
+    const wfAfter = await currentWorkflow();
+    const targetVersionUuid = wfAfter.currentVersion.uuid;
+
+    const previewRes = await request(app.getHttpServer())
+      .get(`/projects/${project.uuid}/migration-preview`)
+      .set('Authorization', auth())
+      .query({ targetVersionUuid })
+      .expect(200);
+
+    const aggregateNames: string[] = previewRes.body.data.aggregateRemovedWithUsage
+      .map((u: { step: { name: string } }) => u.step.name);
+    expect(aggregateNames).toEqual(
+      expect.arrayContaining(['Research', 'Fix Review Comments']),
+    );
+    expect(aggregateNames).toHaveLength(2);
   });
 
   it('rejects migrate when current step was removed and no mapping is provided', async () => {

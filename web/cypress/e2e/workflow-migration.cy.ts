@@ -34,15 +34,87 @@ const ASSIGNMENT_ON_V1 = {
   workflowVersion: { uuid: 'wfv-1', versionNumber: 1, status: 'ARCHIVED', publishedAt: '2026-04-01T00:00:00.000Z', notes: null },
 };
 
+// Matches the BE ProjectMigrationPreview shape: { aggregateRemovedWithUsage, tasks }.
+// `targetSteps` and per-task `removedWithUsage` are populated minimally —
+// just what the FE composite reads.
 const PROJECT_PREVIEW = {
+  aggregateRemovedWithUsage: [],
   tasks: [
     {
-      taskUuid: 'task-1', taskTitle: 'Implement search',
-      preview: { kept: [{ from: { name: 'Design' }, to: { name: 'Design' } }], renamed: [], removed: [], added: [{ name: 'Smoke Test' }], currentMappable: true },
+      taskUuid: 'task-1',
+      taskTitle: 'Implement search',
+      preview: {
+        kept: [{ from: { uuid: 's1', name: 'Design' }, to: { uuid: 's1', name: 'Design' } }],
+        renamed: [],
+        removed: [],
+        added: [{ uuid: 's2', name: 'Smoke Test' }],
+        currentMappable: true,
+        targetSteps: [
+          { uuid: 's1', name: 'Design', position: 0 },
+          { uuid: 's2', name: 'Smoke Test', position: 1 },
+        ],
+        removedWithUsage: [],
+      },
     },
     {
-      taskUuid: 'task-2', taskTitle: 'Fix login bug',
-      preview: { kept: [], renamed: [{ from: { name: 'Develop' }, to: { name: 'Development' } }], removed: [], added: [], currentMappable: true },
+      taskUuid: 'task-2',
+      taskTitle: 'Fix login bug',
+      preview: {
+        kept: [],
+        renamed: [
+          { from: { uuid: 's3', name: 'Develop' }, to: { uuid: 's3', name: 'Development' } },
+        ],
+        removed: [],
+        added: [],
+        currentMappable: true,
+        targetSteps: [{ uuid: 's3', name: 'Development', position: 0 }],
+        removedWithUsage: [],
+      },
+    },
+  ],
+};
+
+// Exercises the bug we are fixing: tasks[0] has no per-task removedWithUsage
+// of its own (it's auto-migratable), but the project-wide aggregate does. The
+// picker must still render rows by reading from `aggregateRemovedWithUsage`.
+const PROJECT_PREVIEW_AGGREGATE = {
+  aggregateRemovedWithUsage: [
+    { step: { uuid: 'sr1', name: 'Pending Demo', position: 5 }, taskCount: 1 },
+  ],
+  tasks: [
+    {
+      taskUuid: 'task-clean',
+      taskTitle: 'Auto-migratable task',
+      preview: {
+        kept: [{ from: { uuid: 's1', name: 'Design' }, to: { uuid: 's1', name: 'Design' } }],
+        renamed: [],
+        removed: [{ uuid: 'sr1', name: 'Pending Demo', position: 5 }],
+        added: [],
+        currentMappable: true,
+        targetSteps: [
+          { uuid: 's1', name: 'Design', position: 0 },
+          { uuid: 's3', name: 'Development', position: 1 },
+        ],
+        removedWithUsage: [],
+      },
+    },
+    {
+      taskUuid: 'task-stuck',
+      taskTitle: 'Parked on removed step',
+      preview: {
+        kept: [],
+        renamed: [],
+        removed: [{ uuid: 'sr1', name: 'Pending Demo', position: 5 }],
+        added: [],
+        currentMappable: false,
+        targetSteps: [
+          { uuid: 's1', name: 'Design', position: 0 },
+          { uuid: 's3', name: 'Development', position: 1 },
+        ],
+        removedWithUsage: [
+          { step: { uuid: 'sr1', name: 'Pending Demo', position: 5 }, taskCount: 1 },
+        ],
+      },
     },
   ],
 };
@@ -106,6 +178,24 @@ describe('Project workflow migration banner', () => {
       expect(body.targetVersionUuid).to.eq('wfv-2');
       expect(body.taskUuids).to.have.length(2);
     });
+  });
+
+  it('renders picker rows from aggregateRemovedWithUsage even when tasks[0] has none', () => {
+    // Regression guard for the bug where the FE used to read removedWithUsage
+    // from tasks[0].preview, missing rows used by other tasks in the project.
+    cy.intercept('GET', `/api/v1/projects/${PROJECT.uuid}/migration-preview*`, {
+      body: PROJECT_PREVIEW_AGGREGATE,
+    }).as('aggregatePreview');
+
+    cy.visit(`/list/${PROJECT.uuid}`);
+    cy.get('[data-cy="sidebar"]', { timeout: 15000 }).should('be.visible');
+    cy.contains('button', 'Review migration').click();
+
+    // The picker section header from MapRemovedSteps.
+    cy.contains('Map removed steps').should('exist');
+    // The removed step name from the aggregate — even though tasks[0] has
+    // empty removedWithUsage, the picker should render this row.
+    cy.contains('Pending Demo').should('exist');
   });
 
   it('hides the banner when project is already on the current version', () => {
