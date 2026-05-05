@@ -13,6 +13,13 @@ declare global {
       getFirstProjectUuid(): Chainable<string>;
       /** Intercept and alias common API calls */
       interceptApi(): Chainable<void>;
+      /**
+       * Fill the lifecycle plan section in the open Create Task Dialog
+       * (assigns every step to the current user via the bulk shortcut and
+       * sets every estimate to 1h). No-op when the section is absent
+       * (e.g., projects without a workflow assigned).
+       */
+      fillCreateTaskPlan(): Chainable<void>;
     }
   }
 }
@@ -101,6 +108,16 @@ Cypress.Commands.add('interceptApi', () => {
   // Timer
   cy.intercept('POST', '/api/v1/time-entries/start').as('startTimer');
   cy.intercept('POST', '/api/v1/time-entries/*/stop').as('stopTimer');
+});
+
+Cypress.Commands.add('fillCreateTaskPlan', () => {
+  cy.get('body').then(($body) => {
+    if ($body.find('[data-cy="lifecycle-plan-assign-me"]').length === 0) return;
+    cy.get('[data-cy="lifecycle-plan-assign-me"]').click();
+    cy.get('[data-cy="plan-step-estimate"]').each(($input) => {
+      cy.wrap($input).clear().type('1');
+    });
+  });
 });
 
 export {};

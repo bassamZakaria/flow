@@ -37,6 +37,7 @@ describe('Task CRUD', () => {
     it('creates a new task with title only', () => {
       cy.get('[data-cy="new-task-button"]').click();
       cy.get('[data-cy="task-title-input"]').type('E2E Test Task - Basic');
+      cy.fillCreateTaskPlan();
       cy.get('[data-cy="create-task-submit"]').click();
 
       cy.wait('@createTask').its('response.statusCode').should('be.oneOf', [200, 201]);
@@ -57,12 +58,14 @@ describe('Task CRUD', () => {
         cy.get('select').contains('None').parent().select('HIGH');
       });
 
+      cy.fillCreateTaskPlan();
       cy.get('[data-cy="create-task-submit"]').click();
       cy.wait('@createTask').its('response.statusCode').should('be.oneOf', [200, 201]);
     });
 
     it('validates that title is required', () => {
       cy.get('[data-cy="new-task-button"]').click();
+      cy.fillCreateTaskPlan();
       cy.get('[data-cy="create-task-submit"]').click();
       // Dialog should remain open since title is empty
       cy.get('[role="dialog"]').should('be.visible');
@@ -92,6 +95,7 @@ describe('Task CRUD', () => {
     it('resets form after successful creation', () => {
       cy.get('[data-cy="new-task-button"]').click();
       cy.get('[data-cy="task-title-input"]').type('Task to verify reset');
+      cy.fillCreateTaskPlan();
       cy.get('[data-cy="create-task-submit"]').click();
       cy.wait('@createTask');
 

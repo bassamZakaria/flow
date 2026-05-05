@@ -132,8 +132,14 @@ describe('Create Task Dialog — Full Coverage', () => {
   });
 
   describe('Submit button', () => {
-    it('is disabled when isPending', () => {
-      cy.get('[data-cy="create-task-submit"]').should('not.be.disabled');
+    it('is disabled until the lifecycle plan is complete', () => {
+      // With a workflow-assigned project the plan is required, so the button
+      // is initially disabled. With no workflow, the title alone enables it.
+      cy.get('body').then(($body) => {
+        if ($body.find('[data-cy="lifecycle-plan-assign-me"]').length > 0) {
+          cy.get('[data-cy="create-task-submit"]').should('be.disabled');
+        }
+      });
     });
 
     it('shows "Create task" text', () => {
@@ -143,14 +149,15 @@ describe('Create Task Dialog — Full Coverage', () => {
     it('submits with all fields filled', () => {
       cy.get('[data-cy="task-title-input"]').type('Full coverage task');
       cy.get('[role="dialog"]').find('textarea').type('Description text');
+      cy.fillCreateTaskPlan();
       cy.get('[data-cy="create-task-submit"]').click();
       cy.wait('@createTask');
       cy.get('[role="dialog"]').should('not.exist');
     });
 
     it('does not submit with empty title', () => {
+      cy.fillCreateTaskPlan();
       cy.get('[data-cy="create-task-submit"]').click();
-      // Dialog should remain open (form validation prevents submit)
       cy.get('[role="dialog"]').should('be.visible');
     });
   });
@@ -178,6 +185,7 @@ describe('Create Task Dialog — Full Coverage', () => {
   describe('Form resets after creation', () => {
     it('fields are cleared after successful create', () => {
       cy.get('[data-cy="task-title-input"]').type('Reset test task');
+      cy.fillCreateTaskPlan();
       cy.get('[data-cy="create-task-submit"]').click();
       cy.wait('@createTask');
 

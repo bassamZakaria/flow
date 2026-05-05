@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import clsx from 'clsx';
 import {
   Dialog,
   DialogFieldLabel,
@@ -8,12 +9,17 @@ import {
   Textarea,
   Skeleton,
   EmptyState,
+  Avatar,
+  Menu,
+  MenuItem,
 } from '@/ui/primitives';
+import { Icon } from '@/ui/atoms/icon';
 import { useCreateTask } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useSpaces } from '@/core/hooks/use-spaces';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useAuth } from '@/core/hooks/use-auth';
 import {
   useProjectWorkflowAssignment,
   useWorkflowVersionTree,
@@ -31,6 +37,11 @@ interface Props {
 
 type StepFormEntry = { assigneeUuid?: string; estimatedHours?: number };
 
+function userLabel(u: { firstName?: string; lastName?: string; email: string }) {
+  const name = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim();
+  return name || u.email;
+}
+
 export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpenChange }: Props) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -39,7 +50,7 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
   const [spaceUuid, setSpaceUuid] = useState('');
   const [projectUuid, setProjectUuid] = useState(initialProjectUuid ?? '');
   const [stepEntries, setStepEntries] = useState<Record<string, StepFormEntry>>({});
-  const [planExpanded, setPlanExpanded] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const createTask = useCreateTask();
   const { workspace } = useCurrentWorkspace();
@@ -49,11 +60,12 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
   const { data: projectsData } = useProjectsForWorkspace(workspaceUuid);
   const allProjects = projectsData?.items ?? [];
 
-  const { data: assignment } = useProjectWorkflowAssignment(projectUuid, !!projectUuid);
-  const versionUuid = assignment?.workflowVersion?.uuid;
+  const assignmentQuery = useProjectWorkflowAssignment(projectUuid, !!projectUuid);
+  const versionUuid = assignmentQuery.data?.workflowVersion?.uuid;
   const treeQuery = useWorkflowVersionTree(versionUuid, !!versionUuid);
   const { data: usersData } = useUsers();
   const workspaceUsers = usersData?.items ?? [];
+  const { user: currentUser } = useAuth();
 
   const spaceIdByUuid = useMemo(() => {
     const m = new Map<string, number>();
@@ -80,12 +92,62 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
     });
   }, [treeQuery.data]);
 
+  useEffect(() => {
+    setSubmitAttempted(false);
+  }, [open, projectUuid]);
+
   const projectsForSpace = useMemo(() => {
     if (!spaceUuid) return [];
     const sid = spaceIdByUuid.get(spaceUuid);
     if (sid == null) return [];
     return allProjects.filter((p) => p.spaceId === sid);
   }, [allProjects, spaceUuid, spaceIdByUuid]);
+
+  const planSteps = useMemo(
+    () => (treeQuery.data?.steps ?? []).filter((s) => s.behaviorKind !== WorkflowStepBehavior.Terminal),
+    [treeQuery.data],
+  );
+
+  const stepCompleteness = useMemo(() => {
+    const map = new Map<string, { hasAssignee: boolean; hasEstimate: boolean }>();
+    for (const s of planSteps) {
+      const e = stepEntries[s.uuid];
+      map.set(s.uuid, {
+        hasAssignee: !!e?.assigneeUuid,
+        hasEstimate: typeof e?.estimatedHours === 'number' && (e.estimatedHours ?? 0) > 0,
+      });
+    }
+    return map;
+  }, [planSteps, stepEntries]);
+
+  const totalHours = useMemo(
+    () =>
+      planSteps.reduce((sum, s) => {
+        const e = stepEntries[s.uuid];
+        return sum + (typeof e?.estimatedHours === 'number' ? e.estimatedHours : 0);
+      }, 0),
+    [planSteps, stepEntries],
+  );
+
+  const incompleteCount = useMemo(
+    () =>
+      planSteps.filter((s) => {
+        const c = stepCompleteness.get(s.uuid);
+        return !c?.hasAssignee || !c?.hasEstimate;
+      }).length,
+    [planSteps, stepCompleteness],
+  );
+
+  const workflowFetchInFlight =
+    !!projectUuid && (assignmentQuery.isLoading || treeQuery.isLoading);
+  const workflowAbsent = !!projectUuid && !workflowFetchInFlight && !versionUuid;
+  const workflowErrored = !!treeQuery.error;
+  const planRequired =
+    !!projectUuid && !workflowAbsent && !workflowErrored && !workflowFetchInFlight;
+  const planComplete =
+    workflowAbsent ||
+    workflowErrored ||
+    (planRequired && planSteps.length > 0 && incompleteCount === 0);
 
   function resetForm() {
     setTitle('');
@@ -95,12 +157,31 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
     setSpaceUuid('');
     setProjectUuid(initialProjectUuid ?? '');
     setStepEntries({});
-    setPlanExpanded(false);
+    setSubmitAttempted(false);
+  }
+
+  function patchEntry(stepUuid: string, patch: StepFormEntry) {
+    setStepEntries((prev) => ({ ...prev, [stepUuid]: { ...prev[stepUuid], ...patch } }));
+  }
+
+  function assignAllToMe() {
+    if (!currentUser) return;
+    setStepEntries((prev) => {
+      const next = { ...prev };
+      for (const s of planSteps) {
+        if (!next[s.uuid]?.assigneeUuid) {
+          next[s.uuid] = { ...next[s.uuid], assigneeUuid: currentUser.uuid };
+        }
+      }
+      return next;
+    });
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !projectUuid) return;
+    setSubmitAttempted(true);
+    if (!planComplete) return;
 
     const lifecycleSteps = Object.entries(stepEntries)
       .filter(([, v]) => v.assigneeUuid || typeof v.estimatedHours === 'number')
@@ -124,7 +205,13 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
     onOpenChange(false);
   }
 
-  const canSubmit = !!title.trim() && !!projectUuid && !createTask.isPending;
+  const canSubmit =
+    !!title.trim() && !!projectUuid && planComplete && !createTask.isPending;
+
+  const submitTitle =
+    !planComplete && planRequired
+      ? "Complete every step's assignee and estimate"
+      : undefined;
 
   return (
     <Dialog
@@ -140,6 +227,7 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
             form="create-task-form"
             data-cy="create-task-submit"
             disabled={!canSubmit}
+            title={submitTitle}
           >
             {createTask.isPending ? 'Creating…' : 'Create task'}
           </Button>
@@ -208,18 +296,19 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
 
         {projectUuid && (
           <LifecyclePlanSection
-            expanded={planExpanded}
-            onToggle={() => setPlanExpanded((v) => !v)}
-            treeLoading={treeQuery.isLoading}
+            treeLoading={workflowFetchInFlight}
             treeError={treeQuery.error as Error | null}
-            assignmentMissing={!!projectUuid && !treeQuery.isLoading && !versionUuid}
+            assignmentMissing={workflowAbsent}
             phases={treeQuery.data?.phases ?? []}
             steps={treeQuery.data?.steps ?? []}
             users={workspaceUsers}
             entries={stepEntries}
-            onEntryChange={(stepUuid, patch) =>
-              setStepEntries((prev) => ({ ...prev, [stepUuid]: { ...prev[stepUuid], ...patch } }))
-            }
+            stepCompleteness={stepCompleteness}
+            totalHours={totalHours}
+            incompleteCount={incompleteCount}
+            showValidation={submitAttempted}
+            onEntryChange={patchEntry}
+            onAssignAllToMe={currentUser ? assignAllToMe : undefined}
           />
         )}
 
@@ -234,21 +323,22 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
 }
 
 interface LifecyclePlanSectionProps {
-  expanded: boolean;
-  onToggle: () => void;
   treeLoading: boolean;
   treeError: Error | null;
   assignmentMissing: boolean;
   phases: WorkflowPhase[];
   steps: WorkflowStep[];
   users: User[];
-  entries: Record<string, { assigneeUuid?: string; estimatedHours?: number }>;
-  onEntryChange: (stepUuid: string, patch: { assigneeUuid?: string; estimatedHours?: number }) => void;
+  entries: Record<string, StepFormEntry>;
+  stepCompleteness: Map<string, { hasAssignee: boolean; hasEstimate: boolean }>;
+  totalHours: number;
+  incompleteCount: number;
+  showValidation: boolean;
+  onEntryChange: (stepUuid: string, patch: StepFormEntry) => void;
+  onAssignAllToMe?: () => void;
 }
 
 function LifecyclePlanSection({
-  expanded,
-  onToggle,
   treeLoading,
   treeError,
   assignmentMissing,
@@ -256,14 +346,14 @@ function LifecyclePlanSection({
   steps,
   users,
   entries,
+  stepCompleteness,
+  totalHours,
+  incompleteCount,
+  showValidation,
   onEntryChange,
+  onAssignAllToMe,
 }: LifecyclePlanSectionProps) {
   const planSteps = steps.filter((s) => s.behaviorKind !== WorkflowStepBehavior.Terminal);
-  const planned = planSteps.filter((s) => {
-    const e = entries[s.uuid];
-    return !!e?.assigneeUuid && typeof e?.estimatedHours === 'number';
-  }).length;
-  const missing = planSteps.length - planned;
 
   const stepsByPhase = useMemo(() => {
     const m = new Map<string, WorkflowStep[]>();
@@ -276,115 +366,264 @@ function LifecyclePlanSection({
   }, [steps]);
   const orderedPhases = useMemo(() => [...phases].sort((a, b) => a.position - b.position), [phases]);
 
+  const totalLabel = `${totalHours.toFixed(1)}h`;
+
   return (
-    <div className="rounded-md border border-slate-200 dark:border-slate-700">
-      <button
-        type="button"
-        data-cy="plan-this-task-toggle"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        aria-controls="plan-this-task-panel"
-        className="flex w-full items-center justify-between px-3 py-2 text-sm"
-      >
-        <span className="font-medium">
-          Plan this task{' '}
-          <span className="text-slate-500">
-            ({planned} of {planSteps.length} steps planned)
-          </span>
-        </span>
-        <span className="text-slate-500">{expanded ? '▾' : '▸'}</span>
-      </button>
-      {expanded && (
-        <div id="plan-this-task-panel" className="border-t border-slate-200 px-3 py-3 dark:border-slate-700">
-          {treeLoading && <Skeleton className="h-32 w-full" />}
-          {treeError && (
-            <p className="text-sm text-red-600">
-              Couldn't load the workflow for this project. Submit is still allowed.
-            </p>
-          )}
-          {assignmentMissing && (
-            <EmptyState
-              title="No workflow assigned"
-              description="This project has no workflow. Assign one in Project Settings."
-            />
-          )}
-          {!treeLoading && !treeError && !assignmentMissing && (
-            <>
-              {missing > 0 && (
-                <p className="mb-3 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300">
-                  {missing} step{missing === 1 ? '' : 's'} have no assignee or estimate.
-                </p>
-              )}
-              <div className="space-y-3">
-                {orderedPhases.map((phase) => (
+    <div data-cy="lifecycle-plan-section" className="rounded-md border border-slate-200 dark:border-slate-700">
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">
+            Lifecycle plan <span className="text-red-600">*</span>
+          </p>
+          <p className="text-xs text-slate-500">Every step needs an assignee and estimate.</p>
+        </div>
+        {!treeLoading && !treeError && !assignmentMissing && planSteps.length > 0 && (
+          <div className="flex shrink-0 items-center gap-2 text-xs">
+            <span
+              data-cy="lifecycle-plan-total"
+              className="rounded-full bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+            >
+              Total {totalLabel} · {planSteps.length} step{planSteps.length === 1 ? '' : 's'}
+            </span>
+            {incompleteCount > 0 && (
+              <span
+                data-cy="lifecycle-plan-incomplete"
+                className="rounded-full bg-amber-100 px-2 py-1 font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+              >
+                {incompleteCount} incomplete
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-slate-200 px-3 py-3 dark:border-slate-700">
+        {treeLoading && <Skeleton className="h-32 w-full" />}
+        {treeError && (
+          <p className="text-sm text-red-600">
+            Couldn't load the workflow for this project. Submit is still allowed.
+          </p>
+        )}
+        {assignmentMissing && (
+          <EmptyState
+            title="No workflow assigned"
+            description="This project has no workflow. Assign one in Project Settings."
+          />
+        )}
+        {!treeLoading && !treeError && !assignmentMissing && (
+          <>
+            {onAssignAllToMe && planSteps.length > 0 && (
+              <div className="mb-3">
+                <button
+                  type="button"
+                  data-cy="lifecycle-plan-assign-me"
+                  onClick={onAssignAllToMe}
+                  className="text-xs font-medium text-brand-700 hover:underline dark:text-brand-300"
+                >
+                  Assign all empty steps to me
+                </button>
+              </div>
+            )}
+            <div className="space-y-4">
+              {orderedPhases.map((phase) => {
+                const phaseSteps = stepsByPhase.get(phase.uuid) ?? [];
+                if (phaseSteps.length === 0) return null;
+                return (
                   <div key={phase.uuid}>
-                    <p className="mb-1 text-xs uppercase tracking-wide text-slate-500">{phase.name}</p>
-                    <ul className="space-y-1">
-                      {(stepsByPhase.get(phase.uuid) ?? []).map((step) => {
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      {phase.name}
+                    </p>
+                    <ul className="space-y-3">
+                      {phaseSteps.map((step) => {
                         if (step.behaviorKind === WorkflowStepBehavior.Terminal) {
                           return (
-                            <li key={step.uuid} className="flex items-center gap-2 px-1 py-1 text-sm text-slate-500">
-                              <span className="min-w-0 flex-1 truncate">{step.name}</span>
+                            <li
+                              key={step.uuid}
+                              className="flex items-center justify-between gap-2 rounded-md border border-dashed border-slate-200 px-3 py-2 text-sm text-slate-500 dark:border-slate-700"
+                            >
+                              <span className="min-w-0 truncate">{step.name}</span>
                               <span className="shrink-0 text-xs italic">End state</span>
                             </li>
                           );
                         }
                         const entry = entries[step.uuid] ?? {};
+                        const completeness = stepCompleteness.get(step.uuid) ?? {
+                          hasAssignee: false,
+                          hasEstimate: false,
+                        };
                         return (
                           <li
                             key={step.uuid}
                             data-cy="plan-step-row"
                             data-step-uuid={step.uuid}
-                            className="flex items-center gap-2 px-1 py-1 text-sm"
+                            className="space-y-1.5"
                           >
-                            <span className="min-w-0 flex-1 truncate">{step.name}</span>
-                            <Select
-                              data-cy="plan-step-assignee"
-                              aria-label={`Assignee for ${step.name}`}
-                              className="min-w-0 flex-1"
-                              value={entry.assigneeUuid ?? ''}
-                              onChange={(e) =>
-                                onEntryChange(step.uuid, { assigneeUuid: e.target.value || undefined })
-                              }
-                            >
-                              <option value="">Assignee…</option>
-                              {users.map((u) => {
-                                const label = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || u.email;
-                                return (
-                                  <option key={u.uuid} value={u.uuid}>
-                                    {label}
-                                  </option>
-                                );
-                              })}
-                            </Select>
-                            <Input
-                              data-cy="plan-step-estimate"
-                              aria-label={`Estimate in hours for ${step.name}`}
-                              className="w-20 shrink-0"
-                              type="number"
-                              min={0}
-                              step={0.5}
-                              placeholder="h"
-                              value={entry.estimatedHours ?? ''}
-                              onChange={(e) => {
-                                const raw = e.target.value;
-                                const n = raw === '' ? undefined : Number(raw);
-                                onEntryChange(step.uuid, {
-                                  estimatedHours: typeof n === 'number' && Number.isFinite(n) ? n : undefined,
-                                });
-                              }}
-                            />
+                            <p className="text-sm font-medium text-slate-800 dark:text-slate-100">
+                              {step.name}
+                            </p>
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                              <div className="min-w-0 flex-1">
+                                <AssigneePicker
+                                  value={entry.assigneeUuid}
+                                  users={users}
+                                  ariaLabel={`Assignee for ${step.name}`}
+                                  invalid={showValidation && !completeness.hasAssignee}
+                                  onChange={(uuid) => onEntryChange(step.uuid, { assigneeUuid: uuid })}
+                                />
+                              </div>
+                              <div className="shrink-0">
+                                <EstimateStepper
+                                  value={entry.estimatedHours}
+                                  ariaLabel={`Estimate in hours for ${step.name}`}
+                                  invalid={showValidation && !completeness.hasEstimate}
+                                  onChange={(n) =>
+                                    onEntryChange(step.uuid, { estimatedHours: n })
+                                  }
+                                />
+                              </div>
+                            </div>
                           </li>
                         );
                       })}
                     </ul>
                   </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface AssigneePickerProps {
+  value?: string;
+  users: User[];
+  ariaLabel: string;
+  invalid: boolean;
+  onChange: (uuid: string | undefined) => void;
+}
+
+function AssigneePicker({ value, users, ariaLabel, invalid, onChange }: AssigneePickerProps) {
+  const selected = users.find((u) => u.uuid === value);
+  const ringClass = invalid
+    ? 'ring-1 ring-red-500 dark:ring-red-400'
+    : 'ring-1 ring-transparent';
+
+  const trigger = (
+    <button
+      type="button"
+      data-cy="plan-step-assignee"
+      aria-label={ariaLabel}
+      className={clsx(
+        'flex h-9 w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-2 text-left text-sm transition hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-slate-600',
+        ringClass,
       )}
+    >
+      {selected ? (
+        <>
+          <Avatar size="sm" name={userLabel(selected)} src={selected.avatarUrl ?? null} />
+          <span className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100">
+            {userLabel(selected)}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-300 text-slate-400 dark:border-slate-600">
+            <Icon name="User" size={14} />
+          </span>
+          <span className="min-w-0 flex-1 truncate text-slate-500">
+            {invalid ? 'Required' : 'Assign…'}
+          </span>
+        </>
+      )}
+      <Icon name="ChevronDown" size={14} className="shrink-0 text-slate-400" />
+    </button>
+  );
+
+  return (
+    <Menu trigger={trigger} className="max-h-64 w-64 overflow-y-auto">
+      {selected && (
+        <MenuItem onClick={() => onChange(undefined)}>
+          <span className="text-slate-500">Clear assignee</span>
+        </MenuItem>
+      )}
+      {users.map((u) => (
+        <MenuItem key={u.uuid} onClick={() => onChange(u.uuid)}>
+          <span className="flex min-w-0 items-center gap-2">
+            <Avatar size="sm" name={userLabel(u)} src={u.avatarUrl ?? null} />
+            <span className="min-w-0 flex-1 truncate">{userLabel(u)}</span>
+          </span>
+        </MenuItem>
+      ))}
+    </Menu>
+  );
+}
+
+interface EstimateStepperProps {
+  value?: number;
+  ariaLabel: string;
+  invalid: boolean;
+  onChange: (value: number | undefined) => void;
+}
+
+function EstimateStepper({ value, ariaLabel, invalid, onChange }: EstimateStepperProps) {
+  const ringClass = invalid
+    ? 'ring-1 ring-red-500 dark:ring-red-400'
+    : 'ring-1 ring-transparent';
+  const step = 0.5;
+
+  function bump(direction: 1 | -1) {
+    const current = typeof value === 'number' ? value : 0;
+    const next = Math.max(0, Math.round((current + direction * step) * 2) / 2);
+    onChange(next === 0 && direction < 0 ? undefined : next);
+  }
+
+  return (
+    <div
+      className={clsx(
+        'flex h-9 w-32 items-center rounded-md border border-slate-200 bg-white text-sm dark:border-slate-700 dark:bg-slate-800',
+        ringClass,
+      )}
+    >
+      <button
+        type="button"
+        aria-label={`Decrease ${ariaLabel}`}
+        className="flex h-full w-8 items-center justify-center text-slate-500 hover:text-slate-700 disabled:opacity-40 dark:hover:text-slate-200"
+        onClick={() => bump(-1)}
+        disabled={!value}
+      >
+        <Icon name="Minus" size={14} />
+      </button>
+      <Input
+        data-cy="plan-step-estimate"
+        aria-label={ariaLabel}
+        type="number"
+        min={0}
+        step={step}
+        placeholder="—"
+        value={value ?? ''}
+        onChange={(e) => {
+          const raw = e.target.value;
+          if (raw === '') {
+            onChange(undefined);
+            return;
+          }
+          const n = Number(raw);
+          onChange(Number.isFinite(n) && n >= 0 ? n : undefined);
+        }}
+        className="h-full w-full border-0 bg-transparent px-1 text-center focus-visible:ring-0"
+      />
+      <span className="px-1 text-xs text-slate-400">h</span>
+      <button
+        type="button"
+        aria-label={`Increase ${ariaLabel}`}
+        className="flex h-full w-8 items-center justify-center text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"
+        onClick={() => bump(1)}
+      >
+        <Icon name="Plus" size={14} />
+      </button>
     </div>
   );
 }
