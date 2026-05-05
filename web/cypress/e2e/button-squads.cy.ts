@@ -105,38 +105,41 @@ describe('Squads Page Buttons', () => {
     });
   });
 
-  describe('Add member dialog', () => {
-    it('opens from the row menu', () => {
+  describe('Add member popover', () => {
+    it('opens from the row menu with focused search input', () => {
       cy.wait('@squadsTree').then((interception) => {
         const items = interception.response?.body?.items ?? [];
         if (items.length === 0) return;
         cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
         cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
         cy.get('[data-cy="squad-menu-add-member"]').click();
-        cy.get('[role="dialog"]').contains('Add member to').should('be.visible');
+        cy.get('[data-cy="add-member-popover"]').should('be.visible');
+        cy.get('[data-cy="add-member-search"]').should('be.focused');
       });
     });
 
-    it('Cancel closes the dialog', () => {
+    it('closes on Escape', () => {
       cy.wait('@squadsTree').then((interception) => {
         const items = interception.response?.body?.items ?? [];
         if (items.length === 0) return;
         cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
         cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
         cy.get('[data-cy="squad-menu-add-member"]').click();
-        cy.get('[role="dialog"]').contains('Cancel').click();
-        cy.get('[role="dialog"]').should('not.exist');
+        cy.get('[data-cy="add-member-popover"]').should('be.visible');
+        cy.get('body').type('{esc}');
+        cy.get('[data-cy="add-member-popover"]').should('not.exist');
       });
     });
 
-    it('confirm button is disabled when no users are selected', () => {
+    it('closes on backdrop click', () => {
       cy.wait('@squadsTree').then((interception) => {
         const items = interception.response?.body?.items ?? [];
         if (items.length === 0) return;
         cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
         cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
         cy.get('[data-cy="squad-menu-add-member"]').click();
-        cy.get('[data-cy="add-member-confirm"]').should('be.disabled');
+        cy.get('[data-cy="add-member-popover-backdrop"]').click('topLeft');
+        cy.get('[data-cy="add-member-popover"]').should('not.exist');
       });
     });
   });

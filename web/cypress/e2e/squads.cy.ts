@@ -100,14 +100,15 @@ describe('Squads Page', () => {
     });
   });
 
-  it('opens add-member dialog from the row menu', () => {
+  it('opens add-member popover from the row menu', () => {
     cy.wait('@squadsTree').then((interception) => {
       const items = interception.response?.body?.items ?? [];
       if (items.length === 0) return;
       cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
       cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
       cy.get('[data-cy="squad-menu-add-member"]').click();
-      cy.get('[role="dialog"]').contains('Add member to').should('be.visible');
+      cy.get('[data-cy="add-member-popover"]').should('be.visible');
+      cy.get('[data-cy="add-member-search"]').should('be.focused');
     });
   });
 

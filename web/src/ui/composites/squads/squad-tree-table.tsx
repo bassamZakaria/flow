@@ -7,7 +7,7 @@ import {
 } from '@/core/types/domain';
 import { buildSquadTree } from './build-squad-tree';
 import { SquadTreeRow } from './squad-tree-row';
-import { AddMemberDialog } from './add-member-dialog';
+import { AddMemberPopover } from './add-member-popover';
 import { EditMemberSideSheet } from './edit-member-side-sheet';
 
 interface Props {
@@ -24,12 +24,7 @@ interface Props {
   onRename: (squadUuid: string, name: string) => void;
   onMove: (squadUuid: string, parentUuid: string | null) => void;
   onDelete: (squad: SquadTreeNode) => void;
-  onAddMember: (
-    squadUuid: string,
-    userUuid: string,
-    role: SquadRole,
-    capacityPercent: number,
-  ) => Promise<void>;
+  onAddMember: (squadUuid: string, userUuid: string) => Promise<void>;
   onUpdateMember: (
     squadUuid: string,
     userUuid: string,
@@ -115,15 +110,13 @@ export function SquadTreeTable({
         />
       ))}
 
-      <AddMemberDialog
+      <AddMemberPopover
         open={addTargetSquad != null}
         squad={addTargetSquad}
         users={users}
         members={addTargetSquad ? membersBySquadUuid[addTargetSquad.uuid] ?? [] : []}
         onClose={() => setAddTargetSquad(null)}
-        onAdd={(userUuid, role, cap) =>
-          onAddMember(addTargetSquad!.uuid, userUuid, role, cap)
-        }
+        onAdd={(userUuid) => onAddMember(addTargetSquad!.uuid, userUuid)}
       />
 
       <EditMemberSideSheet

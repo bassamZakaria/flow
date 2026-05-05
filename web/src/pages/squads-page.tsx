@@ -169,13 +169,14 @@ export function SquadsPage() {
     });
   }
 
-  async function handleAddMember(
-    squadUuid: string,
-    userUuid: string,
-    role: SquadRole,
-    capacityPercent: number,
-  ) {
-    await addMember.mutateAsync({ squadUuid, userUuid, role, capacityPercent });
+  async function handleAddMember(squadUuid: string, userUuid: string) {
+    try {
+      await addMember.mutateAsync({ squadUuid, userUuid });
+      toast.success('Member added');
+    } catch {
+      toast.error('Failed to add member');
+      throw new Error('add-member-failed');
+    }
   }
 
   async function handleUpdateMember(
