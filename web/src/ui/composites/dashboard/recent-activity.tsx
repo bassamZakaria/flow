@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Icon } from '@/ui/atoms';
-import { useQuery } from '@tanstack/react-query';
 import { Card } from '@/ui/primitives';
-import { activityApi, ActivityEntry } from '@/core/api/endpoints/activity.api';
+import { ActivityEntry } from '@/core/api/endpoints/activity.api';
+import { useActivity } from '@/core/hooks/use-activity';
 import { humanizeStatus } from '@/core/utils/formatters';
 
 function timeAgo(iso: string): string {
@@ -84,10 +84,7 @@ function actionIcon(action: string): string {
 }
 
 export function RecentActivity() {
-  const { data, isLoading } = useQuery({
-    queryKey: ['dashboard-activity'],
-    queryFn: () => activityApi.list({ pageSize: 10 }),
-  });
+  const { data, isLoading } = useActivity({ pageSize: 10 });
 
   const entries = data?.items ?? [];
 

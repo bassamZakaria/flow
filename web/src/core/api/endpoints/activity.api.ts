@@ -21,6 +21,12 @@ export interface ActivityEntry {
 }
 
 export const activityApi = {
-  list: (params?: { entityType?: string; entityId?: number; actorUuid?: string; projectUuid?: string; page?: number; pageSize?: number }) =>
-    apiClient.get<{ items: ActivityEntry[]; meta: { page: number; pageSize: number; total: number } }>('/activity', params as Record<string, unknown>),
+  list: (
+    workspaceUuid: string,
+    params?: { entityType?: string; entityId?: number; actorUuid?: string; projectUuid?: string; page?: number; pageSize?: number },
+  ) =>
+    apiClient.get<{ items: ActivityEntry[]; meta: { page: number; pageSize: number; total: number } }>(
+      `/workspaces/${workspaceUuid}/activity`,
+      params as Record<string, unknown>,
+    ),
 };
