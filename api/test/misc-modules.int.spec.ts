@@ -69,31 +69,6 @@ describe('Health', () => {
   });
 });
 
-describe('FeatureFlags', () => {
-  it('GET /feature-flags returns all catalogue keys', async () => {
-    const res = await request(app.getHttpServer()).get('/feature-flags');
-    expect(res.status).toBe(200);
-    const body = res.body.data ?? res.body;
-    const expectedKeys = [
-      'watchersEnabled',
-      'checklistsEnabled',
-      'attachmentsEnabled',
-      'ganttEnabled',
-      'schedulerEnabled',
-      'workloadEnabled',
-      'standupEnabled',
-      'timesheetsEnabled',
-      'squadsEnabled',
-      'hrEnabled',
-      'importEnabled',
-    ];
-    for (const key of expectedKeys) {
-      expect(body).toHaveProperty(key);
-      expect(typeof body[key]).toBe('boolean');
-    }
-  });
-});
-
 describe('Activity', () => {
   it('logs and lists an activity entry', async () => {
     const { user, ws } = await seedWorkspaceProject('act');

@@ -467,12 +467,6 @@ export interface VacationRequest {
   updatedAt?: string;
 }
 
-export interface GoogleCalendarStatus {
-  connected: boolean;
-  accountEmail?: string | null;
-  scope?: string | null;
-}
-
 export interface DemoSessionTaskItem {
   uuid: string;
   taskUuid: string;

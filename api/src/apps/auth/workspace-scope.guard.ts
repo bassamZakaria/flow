@@ -73,7 +73,7 @@ type RouteKind =
  * graph, then enforces that `req.user` has a `workspace_member` row with role ≥
  * the handler's minimum role. Routes marked `@Public()` reach this guard without
  * `req.user`; we let those through and rely on the controller to do the right
- * thing (e.g. `/health`, `/feature-flags`).
+ * thing (e.g. `/health`).
  */
 @Injectable()
 export class WorkspaceScopeGuard implements CanActivate {

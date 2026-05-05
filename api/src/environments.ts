@@ -111,55 +111,10 @@ export class Environment {
   @IsBoolean()
   SWAGGER_ENABLED: boolean = true;
 
-  // --- Feature flags ---
-  @IsBoolean()
-  FEATURE_WATCHERS_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_CHECKLISTS_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_ATTACHMENTS_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_GANTT_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_SCHEDULER_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_WORKLOAD_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_STANDUP_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_TIMESHEETS_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_SQUADS_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_HR_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_IMPORT_ENABLED: boolean = true;
-
-  @IsBoolean()
-  FEATURE_REPORTS_ENABLED: boolean = true;
-
-  // --- Google OAuth ---
+  // --- Google OAuth (sign-in) ---
   @IsString()
   @IsOptional()
   GOOGLE_CLIENT_ID: string = '';
-
-  @IsString()
-  @IsOptional()
-  GOOGLE_CLIENT_SECRET: string = '';
-
-  @IsString()
-  @IsOptional()
-  GOOGLE_CALENDAR_REDIRECT_URI: string = '';
 
   @IsString()
   @IsOptional()
@@ -185,17 +140,6 @@ export class Environment {
     message: 'AUTH_JWT_SECRET must not be the well-known placeholder; rotate it (openssl rand -base64 48).',
   })
   AUTH_JWT_SECRET: string = '';
-
-  // --- OAuth state-token signing secret ---
-  // Used by the Google Calendar integration to HMAC-sign the OAuth `state`
-  // parameter so the callback can't be forged with another user's UUID.
-  // Required only when the Calendar OAuth flow is actually wired (i.e. the
-  // redirect URI is set). Sign-in via Google Identity Services does not
-  // need this secret — Google verifies its own ID token there.
-  @ValidateIf((o: Environment) => o.GOOGLE_CLIENT_ID.length > 0 || o.GOOGLE_CALENDAR_REDIRECT_URI.length > 0)
-  @IsString()
-  @MinLength(32, { message: 'OAUTH_STATE_SECRET must be at least 32 characters' })
-  OAUTH_STATE_SECRET: string = '';
 
   // --- GitHub webhook ---
   // Mandatory in production: unsigned webhooks let anyone forge PR events.
@@ -250,38 +194,11 @@ export function getEnv(): Environment {
     MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB ? Number(process.env.MAX_UPLOAD_MB) : undefined,
     SWAGGER_ENABLED:
       process.env.SWAGGER_ENABLED !== undefined ? toBool(process.env.SWAGGER_ENABLED) : undefined,
-    FEATURE_WATCHERS_ENABLED:
-      process.env.FEATURE_WATCHERS_ENABLED !== undefined ? toBool(process.env.FEATURE_WATCHERS_ENABLED) : undefined,
-    FEATURE_CHECKLISTS_ENABLED:
-      process.env.FEATURE_CHECKLISTS_ENABLED !== undefined ? toBool(process.env.FEATURE_CHECKLISTS_ENABLED) : undefined,
-    FEATURE_ATTACHMENTS_ENABLED:
-      process.env.FEATURE_ATTACHMENTS_ENABLED !== undefined ? toBool(process.env.FEATURE_ATTACHMENTS_ENABLED) : undefined,
-    FEATURE_GANTT_ENABLED:
-      process.env.FEATURE_GANTT_ENABLED !== undefined ? toBool(process.env.FEATURE_GANTT_ENABLED) : undefined,
-    FEATURE_SCHEDULER_ENABLED:
-      process.env.FEATURE_SCHEDULER_ENABLED !== undefined ? toBool(process.env.FEATURE_SCHEDULER_ENABLED) : undefined,
-    FEATURE_WORKLOAD_ENABLED:
-      process.env.FEATURE_WORKLOAD_ENABLED !== undefined ? toBool(process.env.FEATURE_WORKLOAD_ENABLED) : undefined,
-    FEATURE_STANDUP_ENABLED:
-      process.env.FEATURE_STANDUP_ENABLED !== undefined ? toBool(process.env.FEATURE_STANDUP_ENABLED) : undefined,
-    FEATURE_TIMESHEETS_ENABLED:
-      process.env.FEATURE_TIMESHEETS_ENABLED !== undefined ? toBool(process.env.FEATURE_TIMESHEETS_ENABLED) : undefined,
-    FEATURE_SQUADS_ENABLED:
-      process.env.FEATURE_SQUADS_ENABLED !== undefined ? toBool(process.env.FEATURE_SQUADS_ENABLED) : undefined,
-    FEATURE_HR_ENABLED:
-      process.env.FEATURE_HR_ENABLED !== undefined ? toBool(process.env.FEATURE_HR_ENABLED) : undefined,
-    FEATURE_IMPORT_ENABLED:
-      process.env.FEATURE_IMPORT_ENABLED !== undefined ? toBool(process.env.FEATURE_IMPORT_ENABLED) : undefined,
-    FEATURE_REPORTS_ENABLED:
-      process.env.FEATURE_REPORTS_ENABLED !== undefined ? toBool(process.env.FEATURE_REPORTS_ENABLED) : undefined,
     GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
-    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
-    GOOGLE_CALENDAR_REDIRECT_URI: process.env.GOOGLE_CALENDAR_REDIRECT_URI,
     APP_URL: process.env.APP_URL,
     WEB_APP_URL: process.env.WEB_APP_URL,
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     AUTH_JWT_SECRET: process.env.AUTH_JWT_SECRET,
-    OAUTH_STATE_SECRET: process.env.OAUTH_STATE_SECRET,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
     WEBHOOKS_ALLOW_UNSIGNED:
       process.env.WEBHOOKS_ALLOW_UNSIGNED !== undefined ? toBool(process.env.WEBHOOKS_ALLOW_UNSIGNED) : undefined,
@@ -299,9 +216,6 @@ export function getEnv(): Environment {
   }
 
   // Cross-field invariants
-  if (env.OAUTH_STATE_SECRET && env.AUTH_JWT_SECRET && env.OAUTH_STATE_SECRET === env.AUTH_JWT_SECRET) {
-    throw new Error('OAUTH_STATE_SECRET must be distinct from AUTH_JWT_SECRET (cross-purpose secret reuse).');
-  }
   if (env.NODE_ENV === NodeEnv.Production && env.SWAGGER_ENABLED) {
     throw new Error('SWAGGER_ENABLED must be false in production (it disables CSP).');
   }

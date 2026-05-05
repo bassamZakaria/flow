@@ -47,7 +47,6 @@ Cypress.Commands.add('getFirstProjectUuid', () => {
 });
 
 Cypress.Commands.add('interceptApi', () => {
-  cy.intercept('GET', '/api/v1/feature-flags').as('featureFlags');
   cy.intercept('GET', '/api/v1/workspaces').as('workspaces');
   cy.intercept('GET', '/api/v1/workspaces/*/projects').as('projects');
   cy.intercept('GET', '/api/v1/workspaces/*/hierarchy').as('hierarchy');

@@ -3,20 +3,9 @@
  */
 describe('Login Page — Full Coverage', () => {
   beforeEach(() => {
-    // Force auth mode on with no session
-    cy.intercept('GET', '/api/v1/feature-flags', {
-      body: {
-        authEnabled: true,
-        googleClientId: 'test-google-id',
-        watchersEnabled: true,
-        checklistsEnabled: true,
-      },
-    }).as('flags');
-
     cy.intercept('GET', '/api/v1/auth/me', { statusCode: 401, body: { message: 'Unauthorized' } }).as('me');
 
     cy.visit('/');
-    cy.wait('@flags');
   });
 
   it('renders the app title', () => {

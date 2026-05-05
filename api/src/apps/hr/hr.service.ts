@@ -1,15 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   GoogleSyncStatus,
   VacationRequest,
   VacationStatus,
-  VacationType,
 } from '@/data-service/entities/hr/vacation-request.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
-import { GoogleCalendarService } from '../integrations/google-calendar.service';
 import {
   CalendarRangeDto,
   CreateVacationRequestDto,
@@ -20,12 +18,9 @@ import {
 
 @Injectable()
 export class HrService {
-  private readonly logger = new Logger(HrService.name);
-
   constructor(
     @InjectRepository(VacationRequest) private readonly vacationRepo: Repository<VacationRequest>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
-    private readonly googleCalendar: GoogleCalendarService,
   ) {}
 
   async create(dto: CreateVacationRequestDto): Promise<VacationRequest> {
@@ -78,13 +73,8 @@ export class HrService {
     if (rec.status === VacationStatus.Cancelled || rec.status === VacationStatus.Rejected) {
       ExceptionUtility.conflict(`Cannot cancel a ${rec.status.toLowerCase()} request`);
     }
-    const wasApproved = rec.status === VacationStatus.Approved;
     rec.status = VacationStatus.Cancelled;
-    const saved = await this.vacationRepo.save(rec);
-    if (wasApproved && saved.googleEventId) {
-      await this.deleteGoogleEvent(saved);
-    }
-    return saved;
+    return this.vacationRepo.save(rec);
   }
 
   async approve(uuid: string, dto: DecideVacationDto): Promise<VacationRequest> {
@@ -99,7 +89,6 @@ export class HrService {
     rec.decidedAt = new Date();
     rec.decisionNote = dto.note ?? null;
     const saved = await this.vacationRepo.save(rec);
-    await this.createGoogleEvent(saved);
     return this.findByUuid(saved.uuid);
   }
 
@@ -108,18 +97,13 @@ export class HrService {
     if (rec.status === VacationStatus.Rejected || rec.status === VacationStatus.Cancelled) {
       ExceptionUtility.conflict(`Cannot reject a ${rec.status.toLowerCase()} request`);
     }
-    const wasApproved = rec.status === VacationStatus.Approved;
     const decider = await this.userRepo.findOne({ where: { uuid: dto.deciderUuid } });
     if (!decider) ExceptionUtility.notFound('User', dto.deciderUuid);
     rec.status = VacationStatus.Rejected;
     rec.decidedById = decider!.id;
     rec.decidedAt = new Date();
     rec.decisionNote = dto.note ?? null;
-    const saved = await this.vacationRepo.save(rec);
-    if (wasApproved && saved.googleEventId) {
-      await this.deleteGoogleEvent(saved);
-    }
-    return saved;
+    return this.vacationRepo.save(rec);
   }
 
   async findByUuid(uuid: string): Promise<VacationRequest> {
@@ -205,55 +189,6 @@ export class HrService {
     });
   }
 
-  // --- Google Calendar sync -------------------------------------------------
-
-  private async createGoogleEvent(rec: VacationRequest): Promise<void> {
-    const requester = await this.userRepo.findOne({ where: { id: rec.requesterId } });
-    if (!requester) return;
-    try {
-      const integration = await this.googleCalendar.getIntegration(rec.requesterId);
-      if (!integration) {
-        rec.googleSyncStatus = GoogleSyncStatus.Pending;
-        rec.googleSyncError = 'User has not connected Google Calendar';
-        await this.vacationRepo.save(rec);
-        this.logger.warn(`Skipping Google sync for vacation ${rec.uuid}: no integration`);
-        return;
-      }
-      const summary = `${requester.firstName} - Out of Office (${labelForType(rec.type)})`;
-      const eventId = await this.googleCalendar.createAllDayEvent({
-        userId: rec.requesterId,
-        summary,
-        description: rec.reason ?? undefined,
-        startDate: rec.startDate,
-        endDate: rec.endDate,
-      });
-      rec.googleEventId = eventId ?? null;
-      rec.googleSyncStatus = eventId ? GoogleSyncStatus.Synced : GoogleSyncStatus.Pending;
-      rec.googleSyncError = null;
-      await this.vacationRepo.save(rec);
-    } catch (err) {
-      rec.googleSyncStatus = GoogleSyncStatus.Failed;
-      rec.googleSyncError = (err as Error).message.slice(0, 500);
-      await this.vacationRepo.save(rec);
-      this.logger.error(`Google sync failed for vacation ${rec.uuid}: ${rec.googleSyncError}`);
-    }
-  }
-
-  private async deleteGoogleEvent(rec: VacationRequest): Promise<void> {
-    if (!rec.googleEventId) return;
-    try {
-      await this.googleCalendar.deleteEvent(rec.requesterId, rec.googleEventId);
-      rec.googleEventId = null;
-      rec.googleSyncStatus = GoogleSyncStatus.None;
-      rec.googleSyncError = null;
-      await this.vacationRepo.save(rec);
-    } catch (err) {
-      rec.googleSyncStatus = GoogleSyncStatus.Failed;
-      rec.googleSyncError = (err as Error).message.slice(0, 500);
-      await this.vacationRepo.save(rec);
-      this.logger.error(`Google delete failed for vacation ${rec.uuid}: ${rec.googleSyncError}`);
-    }
-  }
 }
 
 function toDateOnly(value: Date | string): string {
@@ -262,17 +197,4 @@ function toDateOnly(value: Date | string): string {
   const m = String(value.getMonth() + 1).padStart(2, '0');
   const d = String(value.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-function labelForType(type: VacationType): string {
-  switch (type) {
-    case VacationType.Vacation:
-      return 'Vacation';
-    case VacationType.Sick:
-      return 'Sick';
-    case VacationType.Personal:
-      return 'Personal';
-    case VacationType.Unpaid:
-      return 'Unpaid';
-  }
 }

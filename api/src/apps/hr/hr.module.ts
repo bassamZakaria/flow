@@ -4,10 +4,9 @@ import { VacationRequest } from '@/data-service/entities/hr/vacation-request.ent
 import { User } from '@/data-service/entities/user/user.entity';
 import { HrController } from './hr.controller';
 import { HrService } from './hr.service';
-import { IntegrationsModule } from '../integrations/integrations.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([VacationRequest, User]), IntegrationsModule],
+  imports: [TypeOrmModule.forFeature([VacationRequest, User])],
   controllers: [HrController],
   providers: [HrService],
   exports: [HrService],

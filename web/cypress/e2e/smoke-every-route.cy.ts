@@ -53,9 +53,6 @@ describe('Smoke — every top-level route renders without error', () => {
     cy.intercept('GET', '/api/v1/hr/vacation-requests/calendar*', { body: [] }).as('vacationCalendar');
     cy.intercept('GET', '/api/v1/hr/vacation-requests/out-today', { body: [] }).as('vacationOutToday');
     cy.intercept('GET', '/api/v1/hr/vacation-requests/upcoming*', { body: [] }).as('vacationUpcoming');
-    cy.intercept('GET', '/api/v1/integrations/google-calendar/status*', {
-      body: { connected: false },
-    }).as('gcalStatus');
   });
 
   function assertHealthy(routeName: string): void {

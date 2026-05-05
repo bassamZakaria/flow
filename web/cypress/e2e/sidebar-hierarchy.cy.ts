@@ -58,7 +58,6 @@ const mockWorkspaces = {
 };
 
 function setupMocks() {
-  cy.intercept('GET', '/api/v1/feature-flags', { body: {} }).as('featureFlags');
   cy.intercept('GET', '/api/v1/workspaces', { body: mockWorkspaces }).as('workspaces');
   cy.intercept('GET', '/api/v1/workspaces/*/hierarchy', { body: mockHierarchy }).as('hierarchy');
   cy.intercept('GET', '/api/v1/workspaces/*/projects', { body: { items: [] } }).as('projects');

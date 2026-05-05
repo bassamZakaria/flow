@@ -27,9 +27,7 @@ import { SpacesModule } from '@/apps/spaces/spaces.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { AuthModule } from '@/apps/auth/auth.module';
 import { PermissionsModule } from '@/apps/permissions/permissions.module';
-import { FeatureFlagsModule } from '@/apps/feature-flags/feature-flags.module';
 import { HrModule } from '@/apps/hr/hr.module';
-import { IntegrationsModule } from '@/apps/integrations/integrations.module';
 import { PullRequestsModule } from '@/apps/pull-requests/pull-requests.module';
 import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
 import { SchedulingModule } from '@/apps/scheduling/scheduling.module';
@@ -47,9 +45,6 @@ export async function createTestApp(): Promise<INestApplication> {
   // Always provide a strong test JWT secret — env validator requires ≥32 chars.
   if (!process.env.AUTH_JWT_SECRET) {
     process.env.AUTH_JWT_SECRET = 'test-jwt-secret-please-do-not-use-in-prod-32+chars';
-  }
-  if (!process.env.OAUTH_STATE_SECRET) {
-    process.env.OAUTH_STATE_SECRET = 'test-oauth-state-secret-please-do-not-use-32+chars';
   }
   const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'acme.test', 'test', 'workflow-fix.test', 'migration-mapping.test'];
   const existingDomains = (process.env.AUTH_ALLOWED_DOMAIN ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -94,9 +89,7 @@ export async function createTestApp(): Promise<INestApplication> {
       SquadsModule,
       AuthModule,
       PermissionsModule,
-      FeatureFlagsModule,
       HrModule,
-      IntegrationsModule,
       PullRequestsModule,
       SavedViewsModule,
       SchedulingModule,

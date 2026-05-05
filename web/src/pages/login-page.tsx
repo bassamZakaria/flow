@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/core/hooks/use-auth';
-import { useFeatureFlagsQuery } from '@/core/hooks/use-feature-flags';
-import { Skeleton } from '@/ui/primitives/skeleton';
 
 declare global {
   interface Window {
@@ -39,8 +37,7 @@ interface LoginPageProps {
 
 export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
   const { login } = useAuth();
-  const { data: flags, isPending: flagsLoading, isError: flagsError } = useFeatureFlagsQuery();
-  const googleClientId = flags?.googleClientId;
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined;
   const btnRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -124,17 +121,11 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
         </div>
 
         <div className="flex flex-col items-center gap-4">
-          {flagsLoading ? (
-            <Skeleton className="h-10 w-[320px] rounded-md" />
-          ) : googleClientId ? (
+          {googleClientId ? (
             <div ref={btnRef} className="flex justify-center" />
-          ) : flagsError ? (
-            <div className="w-full rounded-md bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400">
-              Couldn't reach the server. Check that the API is running and refresh.
-            </div>
           ) : (
             <div className="w-full rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-              Sign-in is not configured. Ask an admin to set <code>GOOGLE_CLIENT_ID</code>.
+              Sign-in is not configured. Ask an admin to set <code>VITE_GOOGLE_CLIENT_ID</code>.
             </div>
           )}
           {loading && googleClientId && (

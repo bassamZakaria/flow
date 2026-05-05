@@ -1,5 +1,5 @@
 import { apiClient } from '@/core/api/client';
-import { GoogleCalendarStatus, VacationRequest, VacationStatus, VacationType } from '@/core/types/domain';
+import { VacationRequest, VacationStatus, VacationType } from '@/core/types/domain';
 
 export interface CreateVacationRequestInput {
   requesterUuid: string;
@@ -74,13 +74,4 @@ export const hrApi = {
 
   upcomingForUser: (requesterUuid: string) =>
     apiClient.get<VacationRequest[]>('/hr/vacation-requests/upcoming', { requesterUuid }),
-};
-
-export const googleCalendarApi = {
-  status: (userUuid: string) =>
-    apiClient.get<GoogleCalendarStatus>('/integrations/google-calendar/status', { userUuid }),
-  initConnect: (userUuid: string) =>
-    apiClient.post<{ authUrl: string }>('/integrations/google-calendar/connect/init', { userUuid }),
-  disconnect: (userUuid: string) =>
-    apiClient.delete<void>(`/integrations/google-calendar?userUuid=${userUuid}`),
 };

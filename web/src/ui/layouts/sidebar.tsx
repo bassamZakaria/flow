@@ -6,28 +6,18 @@ import { useRecents } from '@/core/hooks/use-recents';
 import { useFavorites } from '@/core/hooks/use-favorites';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useHierarchy } from '@/core/hooks/use-spaces';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
 import { PermissionKey } from '@/core/types/permission';
-import type { FeatureFlags } from '@/core/api/endpoints/feature-flags.api';
 import type { HierarchySpace } from '@/core/api/endpoints/spaces.api';
 import type { Project, Folder } from '@/core/types/domain';
 import { WorkspaceSwitcher } from './workspace-switcher';
-
-type BooleanFlagKey = Exclude<
-  {
-    [K in keyof FeatureFlags]: FeatureFlags[K] extends boolean ? K : never;
-  }[keyof FeatureFlags],
-  undefined
->;
 
 interface NavItem {
   to: string;
   label: string;
   icon: IconName;
-  flag?: BooleanFlagKey;
   requiresSettingsView?: boolean;
   requiresWorkflowsView?: boolean;
 }
@@ -44,10 +34,10 @@ const NAV_GROUPS: NavGroup[] = [
     iconName: 'LayoutDashboard',
     items: [
       { to: '/dashboard',  label: 'Dashboard',     icon: 'LayoutDashboard' },
-      { to: '/standup',    label: 'Daily Standup', icon: 'CalendarClock', flag: 'standupEnabled' },
-      { to: '/timesheets', label: 'Timesheets',    icon: 'Clock', flag: 'timesheetsEnabled' },
+      { to: '/standup',    label: 'Daily Standup', icon: 'CalendarClock' },
+      { to: '/timesheets', label: 'Timesheets',    icon: 'Clock' },
       { to: '/workflows',  label: 'Workflows',     icon: 'Workflow', requiresWorkflowsView: true },
-      { to: '/reports',    label: 'Reports',       icon: 'BarChart3', flag: 'reportsEnabled' },
+      { to: '/reports',    label: 'Reports',       icon: 'BarChart3' },
       { to: '/inbox',      label: 'Inbox',         icon: 'Inbox' },
     ],
   },
@@ -65,16 +55,8 @@ const NAV_GROUPS: NavGroup[] = [
     iconName: 'Users',
     items: [
       { to: '/members',  label: 'Members',  icon: 'Users' },
-      { to: '/squads',   label: 'Squads',   icon: 'Users2', flag: 'squadsEnabled' },
-      { to: '/workload', label: 'Workload', icon: 'Users', flag: 'workloadEnabled' },
-    ],
-  },
-  {
-    label: 'HR',
-    iconName: 'Plane',
-    items: [
-      { to: '/hr/requests', label: 'My Time Off',   icon: 'Plane', flag: 'hrEnabled' },
-      { to: '/hr/calendar', label: 'Team Calendar', icon: 'CalendarDays', flag: 'hrEnabled' },
+      { to: '/squads',   label: 'Squads',   icon: 'Users2' },
+      { to: '/workload', label: 'Workload', icon: 'Users' },
     ],
   },
   {
@@ -89,7 +71,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Utilities',
     iconName: 'Download',
     items: [
-      { to: '/import', label: 'Import ClickUp', icon: 'Download', flag: 'importEnabled' },
+      { to: '/import', label: 'Import ClickUp', icon: 'Download' },
       { to: '/trash',  label: 'Trash',          icon: 'Trash2' },
     ],
   },
@@ -113,7 +95,6 @@ export function Sidebar() {
   const { items: recents, pruneToKnownProjects } = useRecents();
   const { workspace: ws } = useCurrentWorkspace();
   const { data: hierarchyData } = useHierarchy(ws?.uuid);
-  const flags = useFeatureFlags();
   const { user } = useAuth();
   const { data: members } = useWorkspaceMembers(ws?.uuid);
   const currentMember = members?.find((m) => m.user?.uuid === user?.uuid);
@@ -121,7 +102,6 @@ export function Sidebar() {
   const canSettingsView = can(PermissionKey.SettingsView);
   const canWorkflowsView = can(PermissionKey.WorkflowsView);
   const isItemVisible = (n: NavItem) =>
-    (!n.flag || flags[n.flag]) &&
     (!n.requiresSettingsView || canSettingsView) &&
     (!n.requiresWorkflowsView || canWorkflowsView);
   const visibleGroups = NAV_GROUPS.map((group) => ({

@@ -40,26 +40,4 @@ describe('Task attachments', () => {
     cy.wait('@deleteAttachment');
   });
 
-  it('hides section when attachmentsEnabled=false', () => {
-    cy.intercept('GET', '/api/v1/feature-flags', {
-      body: {
-        authEnabled: false,
-        watchersEnabled: true,
-        checklistsEnabled: true,
-        attachmentsEnabled: false,
-        ganttEnabled: true,
-        schedulerEnabled: true,
-        workloadEnabled: true,
-        standupEnabled: true,
-        timesheetsEnabled: true,
-        squadsEnabled: true,
-        hrEnabled: true,
-        importEnabled: true,
-      },
-    }).as('featureFlagsOff');
-    cy.visit('/board/proj-1');
-    cy.get('[data-cy="task-card"]', { timeout: 10000 }).first().click();
-    cy.get('[role="dialog"]').should('be.visible');
-    cy.get('[data-cy="attachments-section"]').should('not.exist');
-  });
 });

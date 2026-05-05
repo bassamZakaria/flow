@@ -5,7 +5,6 @@ import {
   hrApi,
   ListVacationRequestsParams,
   UpdateVacationRequestInput,
-  googleCalendarApi,
 } from '@/core/api/endpoints/hr.api';
 import { useToast } from '@/core/toast/toast-context';
 
@@ -114,38 +113,6 @@ export function useRejectVacation() {
     onSuccess: () => {
       invalidateAll(qc);
       success('Request rejected');
-    },
-    onError: (err) => error((err as Error).message),
-  });
-}
-
-export function useGoogleCalendarStatus(userUuid: string | undefined) {
-  return useQuery({
-    queryKey: ['google-calendar-status', userUuid],
-    queryFn: () => googleCalendarApi.status(userUuid!),
-    enabled: !!userUuid,
-  });
-}
-
-export function useConnectGoogleCalendar() {
-  const { error } = useToast();
-  return useMutation({
-    mutationFn: (userUuid: string) => googleCalendarApi.initConnect(userUuid),
-    onSuccess: (res) => {
-      window.location.href = res.authUrl;
-    },
-    onError: (err) => error((err as Error).message),
-  });
-}
-
-export function useDisconnectGoogleCalendar() {
-  const qc = useQueryClient();
-  const { success, error } = useToast();
-  return useMutation({
-    mutationFn: (userUuid: string) => googleCalendarApi.disconnect(userUuid),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['google-calendar-status'], refetchType: 'all' });
-      success('Google Calendar disconnected');
     },
     onError: (err) => error((err as Error).message),
   });

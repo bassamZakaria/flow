@@ -5,7 +5,6 @@ import { LoginPage } from '@/pages/login-page';
 import { AcceptInvitationPage } from '@/pages/accept-invitation-page';
 import { Button } from '@/ui/primitives';
 import { ErrorBoundary } from '@/ui/composites/shared/error-boundary';
-import { FeatureRoute } from '@/ui/layouts/feature-route';
 import { useAuth } from '@/core/hooks/use-auth';
 
 const DashboardPage = lazy(() => import('@/pages/dashboard-page').then(m => ({ default: m.DashboardPage })));
@@ -116,24 +115,24 @@ export function App() {
         <Route path="/list/:projectUuid/v/:viewUuid" element={<ErrorBoundary><ListFeedPage /></ErrorBoundary>} />
         <Route path="/list/:projectUuid/feed" element={<RedirectToListRoot />} />
         <Route path="/list/:projectUuid/feed/v/:viewUuid" element={<RedirectToListView />} />
-        <Route path="/gantt/:projectUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
-        <Route path="/gantt/:projectUuid/v/:viewUuid" element={<FeatureRoute flag="ganttEnabled"><ErrorBoundary><GanttPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/gantt/:projectUuid" element={<ErrorBoundary><GanttPage /></ErrorBoundary>} />
+        <Route path="/gantt/:projectUuid/v/:viewUuid" element={<ErrorBoundary><GanttPage /></ErrorBoundary>} />
         <Route path="/calendar/:projectUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
         <Route path="/mindmap/:projectUuid" element={<ErrorBoundary><MindMapPage /></ErrorBoundary>} />
         <Route path="/calendar/:projectUuid/v/:viewUuid" element={<ErrorBoundary><CalendarPage /></ErrorBoundary>} />
-        <Route path="/timesheets" element={<FeatureRoute flag="timesheetsEnabled"><ErrorBoundary><TimesheetsPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/timesheets" element={<ErrorBoundary><TimesheetsPage /></ErrorBoundary>} />
         <Route path="/demos" element={<ErrorBoundary><DemosPage /></ErrorBoundary>} />
-        <Route path="/squads" element={<FeatureRoute flag="squadsEnabled"><ErrorBoundary><SquadsPage /></ErrorBoundary></FeatureRoute>} />
-        <Route path="/workload" element={<FeatureRoute flag="workloadEnabled"><ErrorBoundary><WorkloadPage /></ErrorBoundary></FeatureRoute>} />
-        <Route path="/standup" element={<FeatureRoute flag="standupEnabled"><ErrorBoundary><StandupPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/squads" element={<ErrorBoundary><SquadsPage /></ErrorBoundary>} />
+        <Route path="/workload" element={<ErrorBoundary><WorkloadPage /></ErrorBoundary>} />
+        <Route path="/standup" element={<ErrorBoundary><StandupPage /></ErrorBoundary>} />
         <Route path="/members" element={<ErrorBoundary><MembersPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/permissions" element={<ErrorBoundary><WorkspaceSettingsPermissionsPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/audit-log" element={<ErrorBoundary><WorkspaceSettingsAuditLogPage /></ErrorBoundary>} />
-        <Route path="/import" element={<FeatureRoute flag="importEnabled"><ErrorBoundary><ImportPage /></ErrorBoundary></FeatureRoute>} />
-        <Route path="/reports" element={<FeatureRoute flag="reportsEnabled"><ErrorBoundary><ReportsPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/import" element={<ErrorBoundary><ImportPage /></ErrorBoundary>} />
+        <Route path="/reports" element={<ErrorBoundary><ReportsPage /></ErrorBoundary>} />
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
-        <Route path="/hr/requests" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrRequestsPage /></ErrorBoundary></FeatureRoute>} />
-        <Route path="/hr/calendar" element={<FeatureRoute flag="hrEnabled"><ErrorBoundary><HrCalendarPage /></ErrorBoundary></FeatureRoute>} />
+        <Route path="/hr/requests" element={<ErrorBoundary><HrRequestsPage /></ErrorBoundary>} />
+        <Route path="/hr/calendar" element={<ErrorBoundary><HrCalendarPage /></ErrorBoundary>} />
         <Route path="/workflows" element={<ErrorBoundary><WorkflowsPage /></ErrorBoundary>} />
         <Route path="/workflows/:workflowUuid" element={<ErrorBoundary><WorkflowEditorPage /></ErrorBoundary>} />
         <Route path="/workflows/:workflowUuid/v/:versionUuid" element={<ErrorBoundary><WorkflowEditorPage /></ErrorBoundary>} />

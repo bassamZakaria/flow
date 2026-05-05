@@ -2,11 +2,6 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
-import {
-  useConnectGoogleCalendar,
-  useDisconnectGoogleCalendar,
-  useGoogleCalendarStatus,
-} from '@/core/hooks/use-hr';
 import { usersApi } from '@/core/api/endpoints/users.api';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useTheme } from '@/core/hooks/use-theme';
@@ -292,9 +287,6 @@ export function ProfilePage() {
         </div>
       </Card>
 
-      {/* Google Calendar integration */}
-      {currentUser && <GoogleCalendarCard userUuid={currentUser.uuid} />}
-
       {/* Keyboard Shortcuts card */}
       <Card className="p-6">
         <h2 className="mb-2 text-lg font-semibold text-slate-900 dark:text-white">Keyboard Shortcuts</h2>
@@ -323,52 +315,3 @@ export function ProfilePage() {
   );
 }
 
-function GoogleCalendarCard({ userUuid }: { userUuid: string }) {
-  const { data, isLoading } = useGoogleCalendarStatus(userUuid);
-  const connect = useConnectGoogleCalendar();
-  const disconnect = useDisconnectGoogleCalendar();
-
-  return (
-    <Card className="p-6">
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-brand-500/10 text-brand-400">
-            <Icon name="CalendarDays" size={18} />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Google Calendar</h2>
-            <p className="truncate text-sm text-slate-500 dark:text-slate-400">
-              {isLoading
-                ? 'Checking connection...'
-                : data?.connected
-                  ? `Connected${data.accountEmail ? ` as ${data.accountEmail}` : ''}`
-                  : 'Not connected — approved vacations will not sync to your calendar.'}
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          {data?.connected ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={disconnect.isPending}
-              onClick={() => disconnect.mutate(userUuid)}
-              className="whitespace-nowrap shrink-0"
-            >
-              Disconnect
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              disabled={connect.isPending}
-              onClick={() => connect.mutate(userUuid)}
-              className="whitespace-nowrap shrink-0"
-            >
-              Connect Google Calendar
-            </Button>
-          )}
-        </div>
-      </div>
-    </Card>
-  );
-}

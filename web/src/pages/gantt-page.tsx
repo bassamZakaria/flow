@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/core/api/client';
 import { useProject } from '@/core/hooks/use-projects';
 import { useRecents } from '@/core/hooks/use-recents';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useActiveView, useViewsForProject } from '@/core/hooks/use-views';
 import { Card, Button, Badge, PageSpinner } from '@/ui/primitives';
 import { graphColors } from '@/ui/tokens';
@@ -75,7 +74,6 @@ export function GanttPage() {
   }, [runScheduling.data, bannerDismissed]);
 
   const { addRecent } = useRecents();
-  const flags = useFeatureFlags();
   const pagePath = `/gantt/${projectUuid}`;
 
   useEffect(() => {
@@ -132,11 +130,9 @@ export function GanttPage() {
           </div>
         }
         primaryAction={
-          flags.schedulerEnabled ? (
-            <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
-              <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
-            </Button>
-          ) : undefined
+          <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
+            <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+          </Button>
         }
       />
 
@@ -169,11 +165,9 @@ export function GanttPage() {
         <Card className="flex flex-col items-center gap-3 p-10 text-center text-sm text-slate-500 dark:text-slate-400">
           <p className="text-base text-slate-700 dark:text-slate-200">No planned dates yet</p>
           <p>Run the scheduler to compute the timeline from task estimates and dependencies.</p>
-          {flags.schedulerEnabled && (
-            <Button size="md" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending} className="mt-2">
-              <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
-            </Button>
-          )}
+          <Button size="md" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending} className="mt-2">
+            <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+          </Button>
         </Card>
       )}
 

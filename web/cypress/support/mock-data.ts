@@ -343,24 +343,6 @@ export const ACTIVITY_ENTRY = {
  * Set up all intercepts with mock data so tests never skip due to missing data.
  */
 export function stubAllApis() {
-  // Feature flags
-  cy.intercept('GET', '/api/v1/feature-flags', {
-    body: {
-      authEnabled: false,
-      watchersEnabled: true,
-      checklistsEnabled: true,
-      attachmentsEnabled: true,
-      ganttEnabled: true,
-      schedulerEnabled: true,
-      workloadEnabled: true,
-      standupEnabled: true,
-      timesheetsEnabled: true,
-      squadsEnabled: true,
-      hrEnabled: true,
-      importEnabled: true,
-    },
-  }).as('featureFlags');
-
   // Workspace
   cy.intercept('GET', '/api/v1/workspaces', { body: { items: [WORKSPACE] } }).as('workspaces');
   cy.intercept('GET', '/api/v1/workspaces/ws-1', { body: WORKSPACE }).as('workspace');

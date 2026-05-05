@@ -2,25 +2,23 @@ import { Icon, type IconName } from '@/ui/atoms';
 import { useEffect, useRef, useState } from 'react';
 import type { ViewType } from '@/core/types/view';
 import { VIEW_TYPE_LABELS } from '@/core/types/view';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 
 interface Props {
   onCreate: (viewType: ViewType) => void;
   disabled?: boolean;
 }
 
-const TYPES: { type: ViewType; icon: IconName; flag?: 'ganttEnabled' }[] = [
+const TYPES: { type: ViewType; icon: IconName }[] = [
   { type: 'board', icon: 'Trello' },
   { type: 'list', icon: 'List' },
-  { type: 'gantt', icon: 'BarChart3', flag: 'ganttEnabled' },
+  { type: 'gantt', icon: 'BarChart3' },
   { type: 'calendar', icon: 'Calendar' },
 ];
 
 export function AddViewMenu({ onCreate, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const flags = useFeatureFlags();
-  const visible = TYPES.filter(({ flag }) => !flag || flags[flag]);
+  const visible = TYPES;
 
   useEffect(() => {
     if (!open) return;

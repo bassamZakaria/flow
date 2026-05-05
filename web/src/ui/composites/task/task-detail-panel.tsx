@@ -25,7 +25,6 @@ import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useClickOutside } from '@/core/hooks/use-click-outside';
-import { useFeatureFlags } from '@/core/hooks/use-feature-flags';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
@@ -76,7 +75,6 @@ interface Props {
 }
 
 export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open, onOpenChange, onNavigate, navHint }: Props) {
-  const flags = useFeatureFlags();
   // Subscribe to the live single-task cache so mutations reflect in the panel
   // without a hard refresh. The parent passes in a snapshot (taskProp) from
   // its list query — we use that as the initial paint and prefer the live
@@ -665,9 +663,9 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           <PullRequestsSection taskUuid={task.uuid} />
           <RelationshipsSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
           <DependenciesSection taskUuid={task.uuid} projectUuid={projectUuid} projectKey={projectKey} />
-          {flags.watchersEnabled && <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />}
-          {flags.checklistsEnabled && <ChecklistSection taskUuid={task.uuid} />}
-          {flags.attachmentsEnabled && <AttachmentsSection taskUuid={task.uuid} />}
+          <WatchersSection taskUuid={task.uuid} users={users} assignees={task.assignees ?? (task.assignee ? [task.assignee] : [])} />
+          <ChecklistSection taskUuid={task.uuid} />
+          <AttachmentsSection taskUuid={task.uuid} />
           <RemindersSection taskUuid={task.uuid} />
         </div>
 
