@@ -216,7 +216,7 @@ export function SquadTreeRow(props: Props) {
 
           {!isLoadingMembers && !erroredMembers && members.length === 0 && (
             <div style={{ paddingLeft: indentPx + 48 }} className="px-3 py-2">
-              <InlineEmpty icon="UserPlus">No members yet — add one.</InlineEmpty>
+              <InlineEmpty icon="UserPlus">No members yet.</InlineEmpty>
             </div>
           )}
 
@@ -239,6 +239,18 @@ export function SquadTreeRow(props: Props) {
               data-cy="squad-show-more"
             >
               Show {hidden} more
+            </button>
+          )}
+
+          {!isLoadingMembers && !erroredMembers && (
+            <button
+              type="button"
+              onClick={() => onAddMember(squad)}
+              className="flex items-center gap-1.5 py-2 text-xs font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
+              style={{ paddingLeft: indentPx + 48 }}
+              data-cy="squad-add-member-inline"
+            >
+              <Icon name="UserPlus" size="sm" /> Add member
             </button>
           )}
 
