@@ -6,7 +6,8 @@ import { SpacesService } from '@/apps/spaces/spaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import { NotificationsService } from '@/apps/notifications/notifications.service';
-import { TaskOverallStatus } from '@/common/enums/domain.enums';
+import { TaskOverallStatus, WorkspaceRole } from '@/common/enums/domain.enums';
+import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
 
 let app: INestApplication;
 let users: UsersService;
@@ -29,7 +30,7 @@ async function seedWorkspaceWithProject(prefix: string) {
     name: `${prefix} Project`,
     key: prefix.toUpperCase().slice(0, 3) + counter,
   });
-  return { user, project };
+  return { user, ws, project };
 }
 
 beforeAll(async () => {
@@ -99,9 +100,15 @@ describe('Notifications', () => {
   });
 
   it('assignee change emits ASSIGNED_TO_ME to the new assignee only', async () => {
-    const { user: author, project } = await seedWorkspaceWithProject('nass');
+    const { user: author, ws, project } = await seedWorkspaceWithProject('nass');
     const alice = await users.create({ email: ue('a'), firstName: 'Alice', lastName: 'X' });
     const bob = await users.create({ email: ue('b'), firstName: 'Bob', lastName: 'X' });
+
+    const { DataSource } = await import('typeorm');
+    const ds = app.get(DataSource);
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: alice.id, role: WorkspaceRole.Member }));
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: bob.id, role: WorkspaceRole.Member }));
+
     const task = await tasks.create({
       projectUuid: project.uuid,
       title: 't',
@@ -113,8 +120,6 @@ describe('Notifications', () => {
     // step is Active, the first non-Done/Skipped step in position order).
     // Change THAT step so the sync flips task.assigneeId — Postgres does not
     // guarantee row order on an unordered `findOne`, so we sort explicitly.
-    const { DataSource } = await import('typeorm');
-    const ds = app.get(DataSource);
     const { TaskLifecycleStep } = await import('@/data-service/entities/task/task-lifecycle-step.entity');
     const { LifecycleStepStatus } = await import('@/common/enums/domain.enums');
     const allTaskSteps = await ds.getRepository(TaskLifecycleStep).find({

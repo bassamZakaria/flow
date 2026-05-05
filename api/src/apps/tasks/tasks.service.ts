@@ -50,6 +50,7 @@ import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service'
 import { computeNewPosition } from './utils/fractional-position';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
+import { WorkspaceMemberGuard } from '@/apps/users/workspace-member.guard';
 
 @Injectable()
 export class TasksService {
@@ -71,6 +72,7 @@ export class TasksService {
     private readonly notifications: NotificationsService,
     private readonly lifecycleSync: LifecycleAssigneeSyncService,
     private readonly audit: AuditService,
+    private readonly workspaceMembers: WorkspaceMemberGuard,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -156,35 +158,118 @@ export class TasksService {
       // Auto-create lifecycle steps (for TASK/BUG types)
       await this.lifecycle.initializeLifecycle(manager, saved);
 
-      // Fan-out the top-level assignee(s)/estimate to all lifecycle steps.
-      // Per-step overrides are not yet part of the create-task DTO; add lifecycleSteps[] there when needed.
+      // Fan-out the top-level assignee(s)/estimate to all lifecycle steps,
+      // applying any per-step overrides from `dto.lifecycleSteps[]` first so
+      // they win over the fan-out values.
       if (taskType !== TaskType.Epic) {
-        // Resolve the multi-assignee list. `assigneeUuids` (multi) wins over the
-        // legacy single `assigneeUuid`; if neither is given, fall back to the
-        // single resolved `assignee` (set above for backwards compat).
-        let resolvedIds: string[] = [];
+        // Resolve and authorize the task-level multi-assignee list.
+        let resolvedTaskLevelIds: string[] = [];
         if (dto.assigneeUuids && dto.assigneeUuids.length) {
-          const users = await Promise.all(
-            dto.assigneeUuids.map((u) => this.usersService.findByUuid(u)),
+          resolvedTaskLevelIds = await this.workspaceMembers.assertAllMembers(
+            dto.assigneeUuids,
+            project.workspaceId,
           );
-          resolvedIds = Array.from(new Set(users.map((u) => String(u.id))));
         } else if (assignee) {
-          resolvedIds = [String(assignee.id)];
+          resolvedTaskLevelIds = await this.workspaceMembers.assertAllMembers(
+            [assignee.uuid],
+            project.workspaceId,
+          );
         }
 
-        const steps = await manager.find(TaskLifecycleStep, { where: { taskId: saved.id } });
+        const stepRows = await manager.find(TaskLifecycleStep, {
+          where: { taskId: saved.id },
+          relations: { workflowStep: true },
+        });
+        const rowByStepUuid = new Map(stepRows.map((r) => [r.workflowStep.uuid, r]));
+
+        const priorByRowId = new Map<number, { assigneeIds: string[]; estimatedMinutes: number }>(
+          stepRows.map((r) => [r.id, {
+            assigneeIds: (r.assigneeIds ?? []).slice(),
+            estimatedMinutes: r.estimatedMinutes ?? 0,
+          }]),
+        );
+
+        // Apply per-step overrides first; track which rows were overridden so
+        // the fan-out below skips them.
+        const overriddenRowIds = new Set<number>();
+        const overrides = dto.lifecycleSteps ?? [];
         let changed = false;
-        for (const step of steps) {
-          if (resolvedIds.length) { step.assigneeIds = resolvedIds; changed = true; }
+        for (const o of overrides) {
+          const row = rowByStepUuid.get(o.stepUuid);
+          if (!row) {
+            ExceptionUtility.badRequest(
+              `lifecycleSteps[].stepUuid does not belong to this task's workflow: ${o.stepUuid}`,
+            );
+          }
+          if (o.assigneeUuids !== undefined) {
+            const ids = await this.workspaceMembers.assertAllMembers(
+              o.assigneeUuids,
+              project.workspaceId,
+            );
+            row!.assigneeIds = ids.length ? ids : null;
+            changed = true;
+          }
+          if (o.estimatedMinutes !== undefined && o.estimatedMinutes !== null) {
+            row!.estimatedMinutes = o.estimatedMinutes;
+            changed = true;
+          }
+          overriddenRowIds.add(row!.id);
+        }
+
+        // Fan-out task-level values to non-overridden rows.
+        for (const row of stepRows) {
+          if (overriddenRowIds.has(row.id)) continue;
+          if (resolvedTaskLevelIds.length) {
+            row.assigneeIds = resolvedTaskLevelIds;
+            changed = true;
+          }
           if (dto.estimatedMinutes !== undefined && dto.estimatedMinutes !== null) {
-            step.estimatedMinutes = dto.estimatedMinutes;
+            row.estimatedMinutes = dto.estimatedMinutes;
             changed = true;
           }
         }
         if (changed) {
-          await manager.save(TaskLifecycleStep, steps);
+          await manager.save(TaskLifecycleStep, stepRows);
         }
         await this.lifecycleSync.syncTaskFromSteps(manager, saved.id);
+
+        // Activity log per overridden row.
+        for (const o of overrides) {
+          const row = rowByStepUuid.get(o.stepUuid)!;
+          const prior = priorByRowId.get(row.id)!;
+          if (o.assigneeUuids !== undefined) {
+            await this.activityService.log({
+              entityType: 'task_lifecycle_step',
+              entityId: row.id,
+              action: ActivityAction.Assigned,
+              projectId: saved.projectId,
+              oldValue: { assigneeIds: prior.assigneeIds },
+              newValue: { assigneeIds: row.assigneeIds ?? [] },
+              metadata: {
+                field: 'assigneeIds',
+                workflowStepId: row.workflowStepId,
+                taskId: saved.id,
+                source: 'create',
+              },
+            });
+          }
+          if (o.estimatedMinutes !== undefined && o.estimatedMinutes !== null) {
+            await this.activityService.log({
+              entityType: 'task_lifecycle_step',
+              entityId: row.id,
+              action: ActivityAction.Updated,
+              projectId: saved.projectId,
+              oldValue: { estimatedMinutes: prior.estimatedMinutes },
+              newValue: { estimatedMinutes: row.estimatedMinutes },
+              metadata: {
+                field: 'estimatedMinutes',
+                workflowStepId: row.workflowStepId,
+                taskId: saved.id,
+                source: 'create',
+              },
+            });
+          }
+        }
       }
 
       // Re-read so the returned task reflects the synced mirror fields.
@@ -1088,10 +1173,12 @@ export class TasksService {
         if (body.assigneeUuids.length === 0) {
           step!.assigneeIds = null;
         } else {
-          const users = await Promise.all(
-            body.assigneeUuids.map((u) => this.usersService.findByUuid(u)),
+          const taskRow = await manager.findOneOrFail(Task, { where: { id: step!.taskId } });
+          const project = await manager.findOneOrFail(Project, { where: { id: taskRow.projectId } });
+          step!.assigneeIds = await this.workspaceMembers.assertAllMembers(
+            body.assigneeUuids,
+            project.workspaceId,
           );
-          step!.assigneeIds = Array.from(new Set(users.map((u) => String(u.id))));
         }
       }
       if (body.estimatedMinutes !== undefined) {

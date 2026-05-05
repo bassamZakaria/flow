@@ -96,8 +96,8 @@ export const tasksApi = {
     parentTaskUuid?: string;
     estimatedMinutes?: number;
     lifecycleSteps?: Array<{
-      workflowStepUuid: string;
-      assigneeUuid?: string;
+      stepUuid: string;
+      assigneeUuids?: string[];
       estimatedMinutes?: number;
     }>;
   }) => apiClient.post<Task>('/tasks', body),

@@ -9,6 +9,8 @@ import { TasksService } from '@/apps/tasks/tasks.service';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
+import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 let app: INestApplication;
 let users: UsersService;
@@ -31,7 +33,7 @@ async function seedProject(prefix: string) {
     name: `${prefix} Project`,
     key: prefix.toUpperCase().slice(0, 3) + (counter % 100),
   });
-  return { user, project };
+  return { user, ws, project };
 }
 
 beforeAll(async () => {
@@ -50,8 +52,9 @@ afterAll(async () => {
 
 describe('Task-level assignees are derived from lifecycle steps', () => {
   it('create with assigneeUuid fans out to non-pending steps and task.assigneeId mirrors the active step', async () => {
-    const { project } = await seedProject('fan');
+    const { ws, project } = await seedProject('fan');
     const alice = await users.create({ email: ue('a'), firstName: 'Alice', lastName: 'X' });
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: alice.id, role: WorkspaceRole.Member }));
 
     const task = await tasks.create({
       projectUuid: project.uuid,
@@ -75,9 +78,11 @@ describe('Task-level assignees are derived from lifecycle steps', () => {
   });
 
   it('changing a step assignee updates task.assigneeId via sync', async () => {
-    const { project } = await seedProject('sync');
+    const { ws, project } = await seedProject('sync');
     const alice = await users.create({ email: ue('a'), firstName: 'Alice', lastName: 'X' });
     const bob = await users.create({ email: ue('b'), firstName: 'Bob', lastName: 'X' });
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: alice.id, role: WorkspaceRole.Member }));
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: bob.id, role: WorkspaceRole.Member }));
 
     const task = await tasks.create({
       projectUuid: project.uuid,
@@ -95,10 +100,13 @@ describe('Task-level assignees are derived from lifecycle steps', () => {
   });
 
   it('updateLifecycleStep accepts multiple assignees', async () => {
-    const { project } = await seedProject('multi');
+    const { ws, project } = await seedProject('multi');
     const alice = await users.create({ email: ue('a'), firstName: 'Alice', lastName: 'X' });
     const bob = await users.create({ email: ue('b'), firstName: 'Bob', lastName: 'X' });
     const carol = await users.create({ email: ue('c'), firstName: 'Carol', lastName: 'X' });
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: alice.id, role: WorkspaceRole.Member }));
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: bob.id, role: WorkspaceRole.Member }));
+    await ds.manager.save(WorkspaceMember, ds.manager.create(WorkspaceMember, { workspaceId: ws.id, userId: carol.id, role: WorkspaceRole.Member }));
 
     const task = await tasks.create({
       projectUuid: project.uuid,

@@ -32,7 +32,7 @@ export class CreateTaskLifecycleStepDto {
   @UUIDField({ each: true, optional: true })
   assigneeUuids?: string[];
 
-  @NumberField({ optional: true, int: true, min: 0 })
+  @NumberField({ optional: true, int: true, min: 0, max: 525960 })
   estimatedMinutes?: number;
 }
 
@@ -76,7 +76,7 @@ export class CreateTaskDto {
   @DateField({ optional: true })
   startDate?: Date;
 
-  @NumberField({ optional: true, int: true, min: 0 })
+  @NumberField({ optional: true, int: true, min: 0, max: 525960 })
   estimatedMinutes?: number;
 
   @NestedField({ optional: true, isArray: true, type: () => CreateTaskLifecycleStepDto })

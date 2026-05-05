@@ -95,3 +95,14 @@ export function useMigrateWorkflowTasks() {
     },
   });
 }
+
+export function useWorkflowVersionTree(
+  versionUuid: string | undefined,
+  enabled: boolean = true,
+) {
+  return useQuery({
+    queryKey: ['workflow-version-tree', versionUuid],
+    queryFn: () => workflowsApi.getTree(versionUuid!),
+    enabled: !!versionUuid && enabled,
+  });
+}

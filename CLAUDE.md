@@ -40,7 +40,7 @@ core/   ────────────────────────
 
 **The swap rule:** to change the visual theme or replace the underlying component library, only `ui/atoms/`, `ui/primitives/`, `ui/tokens.ts`, and `tailwind.config.ts` change. `core/`, `pages/`, `ui/composites/`, and `ui/layouts/` stay untouched. PRs that violate this layering are rejected.
 
-**Shell-widget exception:** a small set of self-contained widgets that have no single owning page may call `core/hooks/` directly. These are: `HeaderTimer`, `HealthBadge`, `NotificationInbox`, dashboard widgets (`MyTasks`, `RecentActivity`, `TimeSummary`), `MigrationPreviewDialog`, and the task `TaskDetailPanel` shell. Composites OUTSIDE this allowlist must remain pure and receive data via props.
+**Shell-widget exception:** a small set of self-contained widgets that have no single owning page may call `core/hooks/` directly. These are: `HeaderTimer`, `HealthBadge`, `NotificationInbox`, dashboard widgets (`MyTasks`, `RecentActivity`, `TimeSummary`), `MigrationPreviewDialog`, the task `TaskDetailPanel` shell, and `CreateTaskDialog`. Composites OUTSIDE this allowlist must remain pure and receive data via props.
 
 ### Frontend layout rules
 - Every element must fit without overflow or text wrapping on 1280px+ screens. Mentally test: "would this break on a 13-inch MacBook?"
