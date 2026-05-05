@@ -21,7 +21,6 @@ export function SquadRowMenu({ squad, allSquads, onAddMember, onMove, onDelete }
           className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200"
           aria-label="Squad actions"
           data-cy="squad-row-menu"
-          onClick={(e) => e.stopPropagation()}
         >
           <Icon name="MoreHorizontal" size="sm" />
         </button>
