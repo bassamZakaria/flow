@@ -22,6 +22,7 @@ export { SideSheet } from './side-sheet';
 export {
   Skeleton,
   SkeletonTable,
+  SkeletonTreeTable,
   SkeletonCard,
   SkeletonDashboard,
   SkeletonBoard,

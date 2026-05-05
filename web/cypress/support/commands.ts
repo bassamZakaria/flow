@@ -65,6 +65,12 @@ Cypress.Commands.add('interceptApi', () => {
   cy.intercept('DELETE', '/api/v1/tasks/*').as('deleteTask');
   cy.intercept('GET', '/api/v1/users').as('users');
   cy.intercept('GET', '/api/v1/workspaces/*/squads').as('squads');
+  cy.intercept('GET', '/api/v1/squads/tree*').as('squadsTree');
+  cy.intercept('GET', '/api/v1/squads/*/members').as('squadMembers');
+  cy.intercept('PATCH', '/api/v1/squads/*').as('updateSquad');
+  cy.intercept('DELETE', '/api/v1/squads/*').as('deleteSquad');
+  cy.intercept('POST', '/api/v1/squads/*/members').as('addSquadMember');
+  cy.intercept('DELETE', '/api/v1/squads/*/members/*').as('removeSquadMember');
   cy.intercept('POST', '/api/v1/squads').as('createSquad');
   cy.intercept('GET', '/api/v1/time-entries*').as('timeEntries');
   // Task detail

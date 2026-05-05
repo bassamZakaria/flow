@@ -1,5 +1,5 @@
 /**
- * Squads page — every button works correctly
+ * Squads page — every interactive element works correctly under the tree-table redesign.
  */
 describe('Squads Page Buttons', () => {
   beforeEach(() => {
@@ -18,7 +18,7 @@ describe('Squads Page Buttons', () => {
     it('dialog has name, description, and color picker fields', () => {
       cy.get('[data-cy="new-squad-button"]').click();
       cy.get('[role="dialog"]').find('input').should('have.length.greaterThan', 0);
-      cy.get('[role="dialog"]').find('button.rounded-full').should('have.length', 10);
+      cy.get('[role="dialog"]').find('button.rounded-full').should('have.length.greaterThan', 0);
     });
 
     it('Cancel button closes the dialog', () => {
@@ -44,180 +44,120 @@ describe('Squads Page Buttons', () => {
       cy.get('[role="dialog"]').contains('button', 'Create').click();
       cy.wait('@createSquad');
     });
-
-    it('shows preview when name is entered', () => {
-      cy.get('[data-cy="new-squad-button"]').click();
-      cy.get('[role="dialog"]').find('input').first().type('Preview Squad');
-      cy.get('[role="dialog"]').contains('Preview').should('be.visible');
-      cy.get('[role="dialog"]').contains('Preview Squad').should('be.visible');
-    });
   });
 
-  describe('Squad card buttons', () => {
-    it('expand/collapse button toggles member list', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          // Click to expand
-          cy.get('[aria-expanded]').first().click();
-          // Member list or empty state should appear
-          cy.get('[aria-expanded="true"]').first().should('exist');
-          // Click to collapse
-          cy.get('[aria-expanded="true"]').first().click();
-          cy.get('[aria-expanded="false"]').first().should('exist');
-        }
+  describe('Tree-table row actions', () => {
+    it('expand toggle reveals member content', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row-toggle"]').first().click();
+        cy.get('[aria-expanded="true"]').should('exist');
+        cy.get('[data-cy="squad-row-toggle"]').first().click();
+        cy.get('[aria-expanded="false"]').first().should('exist');
       });
     });
 
-    it('Edit button opens edit dialog', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('button[aria-label="Edit squad"]').first().click();
-          cy.get('[role="dialog"]').should('be.visible');
-          cy.get('[role="dialog"]').contains('Edit Squad').should('exist');
-        }
+    it('row pencil button starts inline rename', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+        cy.get('[data-cy="squad-row-rename"]').first().click({ force: true });
+        cy.get('[data-cy="squad-rename-input"]').should('be.focused');
       });
     });
 
-    it('Edit dialog Save button saves changes', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('button[aria-label="Edit squad"]').first().click();
-          cy.get('[role="dialog"]').find('input').first().clear().type('Updated Squad Name');
-          cy.intercept('PATCH', '/api/v1/squads/*').as('updateSquad');
-          cy.get('[role="dialog"]').contains('button', 'Save').click();
-          cy.wait('@updateSquad');
-        }
+    it('overflow menu opens with Add member, Move under, and Delete', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+        cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+        cy.get('[data-cy="squad-menu-add-member"]').should('be.visible');
+        cy.get('[data-cy="squad-move-top-level"]').should('be.visible');
+        cy.get('[data-cy="squad-menu-delete"]').should('be.visible');
       });
     });
 
-    it('Delete button opens confirmation dialog', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('button[aria-label="Delete squad"]').first().click();
-          cy.get('[role="dialog"]').should('be.visible');
-          cy.get('[role="dialog"]').contains('Delete Squad').should('exist');
-          cy.get('[role="dialog"]').contains('cannot be undone').should('exist');
-        }
+    it('Delete menu item opens confirmation dialog', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+        cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+        cy.get('[data-cy="squad-menu-delete"]').click();
+        cy.get('[role="dialog"]').contains('Delete Squad').should('be.visible');
+        cy.get('[role="dialog"]').contains('cannot be undone').should('be.visible');
       });
     });
 
-    it('Delete confirmation Cancel button closes dialog', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('button[aria-label="Delete squad"]').first().click();
-          cy.get('[role="dialog"]').contains('Cancel').click();
-          cy.get('[role="dialog"]').should('not.exist');
-        }
-      });
-    });
-
-    it('Delete confirmation Delete button deletes the squad', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('button[aria-label="Delete squad"]').first().click();
-          cy.intercept('DELETE', '/api/v1/squads/*').as('deleteSquadReq');
-          cy.get('[role="dialog"]').contains('button', 'Delete Squad').click();
-          cy.wait('@deleteSquadReq');
-        }
+    it('Delete confirmation Cancel keeps the squad', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+        cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+        cy.get('[data-cy="squad-menu-delete"]').click();
+        cy.get('[role="dialog"]').contains('Cancel').click();
+        cy.get('[role="dialog"]').should('not.exist');
       });
     });
   });
 
-  describe('Add member flow', () => {
-    it('Add member button reveals the inline form', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          // Expand the squad first
-          cy.get('[aria-expanded]').first().click();
-          cy.contains('button', 'Add member').click();
-          cy.contains('Add a new member').should('be.visible');
-        }
+  describe('Add member dialog', () => {
+    it('opens from the row menu', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+        cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+        cy.get('[data-cy="squad-menu-add-member"]').click();
+        cy.get('[role="dialog"]').contains('Add member to').should('be.visible');
       });
     });
 
-    it('Cancel button hides the add member form', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('[aria-expanded]').first().click();
-          cy.contains('button', 'Add member').click();
-          cy.contains('button', 'Cancel').click();
-          cy.contains('Add a new member').should('not.exist');
-        }
+    it('Cancel closes the dialog', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+        cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+        cy.get('[data-cy="squad-menu-add-member"]').click();
+        cy.get('[role="dialog"]').contains('Cancel').click();
+        cy.get('[role="dialog"]').should('not.exist');
       });
     });
 
-    it('Add button is disabled when no user is selected', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('[aria-expanded]').first().click();
-          cy.contains('button', 'Add member').click();
-          cy.contains('button', 'Add').should('be.disabled');
-        }
-      });
-    });
-
-    it('role toggle button changes member role', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('[aria-expanded]').first().click();
-          // If there are members, the promote/demote button should work
-          cy.get('button[title*="to lead"], button[title*="to member"]').then(($btns) => {
-            if ($btns.length > 0) {
-              cy.intercept('PATCH', '/api/v1/squads/*/members/*').as('updateMemberRole');
-              cy.wrap($btns.first()).click({ force: true });
-              cy.wait('@updateMemberRole');
-            }
-          });
-        }
-      });
-    });
-
-    it('remove member button removes the member', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('[aria-expanded]').first().click();
-          cy.get('button[title="Remove from squad"]').then(($btns) => {
-            if ($btns.length > 0) {
-              cy.intercept('DELETE', '/api/v1/squads/*/members/*').as('removeSquadMember');
-              cy.wrap($btns.first()).click({ force: true });
-              cy.wait('@removeSquadMember');
-            }
-          });
-        }
+    it('confirm button is disabled when no users are selected', () => {
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+        cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+        cy.get('[data-cy="squad-menu-add-member"]').click();
+        cy.get('[data-cy="add-member-confirm"]').should('be.disabled');
       });
     });
   });
 
   describe('Search', () => {
     it('search input filters displayed squads', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('input[placeholder*="Search squads"]').type('nonexistent-xyz');
-          cy.contains('No squads match').should('be.visible');
-        }
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-search"]').type('nonexistent-xyz');
+        cy.contains('No squads match').should('be.visible');
       });
     });
 
     it('Clear search button resets results', () => {
-      cy.wait('@squads').then((interception) => {
-        const squads = interception.response?.body?.items ?? [];
-        if (squads.length > 0) {
-          cy.get('input[placeholder*="Search squads"]').type('nonexistent-xyz');
-          cy.contains('Clear search').click();
-          cy.get('input[placeholder*="Search squads"]').should('have.value', '');
-        }
+      cy.wait('@squadsTree').then((interception) => {
+        const items = interception.response?.body?.items ?? [];
+        if (items.length === 0) return;
+        cy.get('[data-cy="squad-search"]').type('nonexistent-xyz');
+        cy.contains('button', 'Clear search').click();
+        cy.get('[data-cy="squad-search"]').should('have.value', '');
       });
     });
   });

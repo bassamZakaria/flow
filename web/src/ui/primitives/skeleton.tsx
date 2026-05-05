@@ -131,3 +131,28 @@ export function SkeletonSearchResults({ rows = 5 }: { rows?: number } = {}) {
     </ul>
   );
 }
+
+/** Tree-table skeleton: alternating depths to suggest hierarchy. */
+export function SkeletonTreeTable({ rows = 6 }: { rows?: number } = {}) {
+  return (
+    <div className="w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div
+          key={i}
+          className={`flex items-center gap-3 border-b border-slate-100 pr-3 py-2.5 last:border-b-0 dark:border-slate-800 ${
+            i % 2 === 1 ? 'pl-9' : 'pl-3'
+          }`}
+        >
+          <Skeleton className="h-3 w-3 rounded-full" />
+          <Skeleton className="h-4 w-3 rounded" />
+          <Skeleton className="h-4 w-44" />
+          <div className="ml-auto flex items-center gap-1">
+            <Skeleton className="h-5 w-5 rounded-full" />
+            <Skeleton className="h-5 w-5 rounded-full" />
+            <Skeleton className="h-5 w-5 rounded-full" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

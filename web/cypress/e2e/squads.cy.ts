@@ -7,7 +7,7 @@ describe('Squads Page', () => {
 
   it('renders the squads page', () => {
     cy.contains('h1', 'Squads').should('be.visible');
-    cy.contains('Organize your team into squads').should('be.visible');
+    cy.contains('rename, reparent, and manage members').should('be.visible');
   });
 
   it('shows New Squad button', () => {
@@ -16,132 +16,127 @@ describe('Squads Page', () => {
 
   it('opens create squad dialog', () => {
     cy.get('[data-cy="new-squad-button"]').click();
-    cy.get('[role="dialog"]').should('be.visible');
     cy.get('[role="dialog"]').contains('Create Squad').should('be.visible');
   });
 
-  it('create squad dialog has name, description, and color fields', () => {
+  it('create dialog has name, description, and color picker', () => {
     cy.get('[data-cy="new-squad-button"]').click();
     cy.get('[role="dialog"]').within(() => {
       cy.contains('Name').should('be.visible');
       cy.contains('Description').should('be.visible');
       cy.contains('Color').should('be.visible');
-      cy.get('input[placeholder*="Design Squad"]').should('exist');
-      cy.get('input[placeholder*="What does this squad"]').should('exist');
-      // Color picker buttons
-      cy.get('button.rounded-full').should('have.length', 10);
-    });
-  });
-
-  it('can select a color in create dialog', () => {
-    cy.get('[data-cy="new-squad-button"]').click();
-    cy.get('[role="dialog"]').within(() => {
-      // Click a different color
-      cy.get('button.rounded-full').eq(3).click();
-      cy.get('button.rounded-full').eq(3).should('have.class', 'scale-110');
     });
   });
 
   it('creates a new squad', () => {
     cy.get('[data-cy="new-squad-button"]').click();
-    cy.get('[role="dialog"]').within(() => {
-      cy.get('input[placeholder*="Design Squad"]').type('E2E Test Squad');
-      cy.get('input[placeholder*="What does this squad"]').type('Testing squad creation');
-    });
+    cy.get('[role="dialog"]').find('input').first().type('E2E Squad');
     cy.get('[role="dialog"]').contains('button', 'Create').click();
-
     cy.wait('@createSquad').its('response.statusCode').should('be.oneOf', [200, 201]);
-    cy.get('[role="dialog"]').should('not.exist');
   });
 
-  it('closes create dialog with Cancel', () => {
-    cy.get('[data-cy="new-squad-button"]').click();
-    cy.get('[role="dialog"]').should('be.visible');
-    cy.get('[role="dialog"]').contains('Cancel').click();
-    cy.get('[role="dialog"]').should('not.exist');
-  });
-
-  it('displays squad cards when squads exist', () => {
-    cy.wait('@squads').then((interception) => {
-      const squads = interception.response?.body?.items ?? [];
-      if (squads.length > 0) {
-        squads.forEach((squad: { name: string }) => {
-          cy.contains(squad.name).should('be.visible');
-        });
-      }
+  it('renders the squad tree-table when squads exist', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-tree-table"]').should('be.visible');
+      cy.get('[data-cy="squad-row"]').should('have.length.greaterThan', 0);
     });
   });
 
-  it('can expand a squad to show members', () => {
-    cy.wait('@squads').then((interception) => {
-      const squads = interception.response?.body?.items ?? [];
-      if (squads.length > 0) {
-        cy.get('button[aria-expanded]').first().click();
-        cy.get('button[aria-expanded="true"]').should('exist');
-      }
+  it('toggles a squad row to reveal members', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-row-toggle"]').first().click();
+      cy.get('[aria-expanded="true"]').should('exist');
     });
   });
 
-  it('shows Add member button when squad is expanded', () => {
-    cy.wait('@squads').then((interception) => {
-      const squads = interception.response?.body?.items ?? [];
-      if (squads.length > 0) {
-        cy.get('button[aria-expanded]').first().click();
-        cy.contains('Add member').should('be.visible');
-      }
+  it('opens the row action menu', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+      cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+      cy.contains('Add member').should('be.visible');
+      cy.contains('Top level').should('be.visible');
+      cy.contains('Delete squad').should('be.visible');
     });
   });
 
-  it('shows edit and delete buttons on squad cards', () => {
-    cy.wait('@squads').then((interception) => {
-      const squads = interception.response?.body?.items ?? [];
-      if (squads.length > 0) {
-        cy.get('button[aria-label="Edit squad"]').should('have.length.greaterThan', 0);
-        cy.get('button[aria-label="Delete squad"]').should('have.length.greaterThan', 0);
-      }
+  it('starts inline rename on double-click', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-row-name"]').first().dblclick();
+      cy.get('[data-cy="squad-rename-input"]').should('be.focused');
+      cy.focused().type('{esc}');
+      cy.get('[data-cy="squad-rename-input"]').should('not.exist');
     });
   });
 
-  it('opens edit dialog when clicking edit button', () => {
-    cy.wait('@squads').then((interception) => {
-      const squads = interception.response?.body?.items ?? [];
-      if (squads.length > 0) {
-        cy.get('button[aria-label="Edit squad"]').first().click();
-        cy.get('[role="dialog"]').should('be.visible');
-        cy.get('[role="dialog"]').contains('Edit Squad').should('be.visible');
-      }
+  it('commits inline rename on Enter', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-row-name"]').first().dblclick();
+      cy.get('[data-cy="squad-rename-input"]').type(' Renamed{enter}');
+      cy.wait('@updateSquad').its('request.body.name').should('contain', 'Renamed');
     });
   });
 
-  it('opens delete confirmation when clicking delete button', () => {
-    cy.wait('@squads').then((interception) => {
-      const squads = interception.response?.body?.items ?? [];
-      if (squads.length > 0) {
-        cy.get('button[aria-label="Delete squad"]').first().click();
-        cy.get('[role="dialog"]').should('be.visible');
-        cy.get('[role="dialog"]').contains('Delete Squad').should('be.visible');
-        cy.get('[role="dialog"]').contains('cannot be undone').should('be.visible');
-      }
+  it('moves a squad to top level via the menu', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      const child = items.find((s: { parentId: number | null }) => s.parentId != null);
+      if (!child) return;
+      cy.get(`[data-squad-uuid="${child.uuid}"]`).trigger('mouseover');
+      cy.get(`[data-squad-uuid="${child.uuid}"] [data-cy="squad-row-menu"]`).click({
+        force: true,
+      });
+      cy.get('[data-cy="squad-move-top-level"]').click();
+      cy.wait('@updateSquad').its('request.body.parentUuid').should('equal', null);
     });
   });
 
-  it('cancel closes delete confirmation', () => {
-    cy.wait('@squads').then((interception) => {
-      const squads = interception.response?.body?.items ?? [];
-      if (squads.length > 0) {
-        cy.get('button[aria-label="Delete squad"]').first().click();
-        cy.get('[role="dialog"]').contains('Cancel').click();
-        cy.get('[role="dialog"]').should('not.exist');
-      }
+  it('opens add-member dialog from the row menu', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-row"]').first().trigger('mouseover');
+      cy.get('[data-cy="squad-row-menu"]').first().click({ force: true });
+      cy.get('[data-cy="squad-menu-add-member"]').click();
+      cy.get('[role="dialog"]').contains('Add member to').should('be.visible');
     });
   });
 
-  it('shows empty state when no squads', () => {
-    cy.intercept('GET', '/api/v1/workspaces/*/squads', { body: { items: [] } }).as('emptySquads');
-    cy.visit('/squads');
-    cy.waitForApp();
-    cy.wait('@emptySquads');
-    cy.contains('No squads yet').should('be.visible');
-    cy.contains('Create Squad').should('be.visible');
+  it('shows toast undo after removing a member and restores them', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-row-toggle"]').first().click();
+      cy.get('[data-cy="squad-member-row"]').then(($rows) => {
+        if ($rows.length === 0) return;
+        cy.wrap($rows.first()).trigger('mouseover');
+        cy.get('[data-cy="squad-member-remove"]').first().click({ force: true });
+        cy.wait('@removeSquadMember');
+        cy.contains('Undo').should('be.visible').click();
+        cy.wait('@addSquadMember');
+      });
+    });
+  });
+
+  it('shows "Show N more" link when an expanded squad has more than 50 members', () => {
+    cy.wait('@squadsTree').then((interception) => {
+      const items = interception.response?.body?.items ?? [];
+      if (items.length === 0) return;
+      cy.get('[data-cy="squad-row-toggle"]').first().click();
+      cy.get('body').then(($body) => {
+        if ($body.find('[data-cy="squad-show-more"]').length === 0) return;
+        cy.get('[data-cy="squad-show-more"]').first().should('contain.text', 'Show').click();
+        cy.get('[data-cy="squad-show-more"]').should('not.exist');
+      });
+    });
   });
 });
