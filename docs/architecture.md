@@ -17,7 +17,7 @@ Live technical spec. Historical phase logs and the endpoint catalog have been re
 
 - **Package manager**: npm workspaces
 - **Database**: PostgreSQL (single dialect, dev → prod).
-- **Deployment**: Railway (free tier)
+- **Deployment**: Acme staging — AWS ECS Fargate (api) + S3/CloudFront (web) + a shared staging Postgres (Postgres). See `docs/deployment/staging.md`.
 
 ---
 

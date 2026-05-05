@@ -11,7 +11,7 @@ auto-scheduling, HR module, and a swappable design system.
 [![Commits](https://img.shields.io/badge/commits-668%2B-7c3aed)](https://github.com/bassamZakaria/flow/commits/main)
 [![License](https://img.shields.io/badge/license-Internal-64748b)](#)
 
-[**Roadmap**](./ROADMAP.md) · [**Architecture**](./docs/architecture.md) · [**Deploy**](./docs/deploy-railway.md) · [**Issues**](https://github.com/bassamZakaria/flow/issues)
+[**Roadmap**](./ROADMAP.md) · [**Architecture**](./docs/architecture.md) · [**Deploy**](./docs/deployment/staging.md) · [**Issues**](https://github.com/bassamZakaria/flow/issues)
 
 </div>
 
@@ -109,7 +109,7 @@ flow/
 │   └── cypress/e2e/              # 59 E2E suites
 ├── docs/
 │   ├── architecture.md           # technical spec
-│   ├── deploy-railway.md         # production deployment guide
+│   ├── deployment/staging.md    # staging deployment runbook
 │   └── superpowers/
 │       ├── specs/                # design specs + plans (per task)
 │       └── meetings/             # meeting minutes (decision log)
@@ -160,7 +160,7 @@ flow/
 - **Concurrently** for `npm run dev`.
 - **Cypress** for E2E.
 - **Docker Compose** for local Postgres.
-- **Railway** as the deploy target (api + web + Postgres).
+- **AWS ECS + S3/CloudFront** as the staging deploy target (api on Fargate, web on S3+CloudFront, Postgres on a shared staging Postgres).
 
 ---
 
@@ -529,6 +529,6 @@ Flow ships a set of project-scoped [Claude Code](https://docs.claude.com/en/docs
 
 **See where we're going →** [**ROADMAP.md**](./ROADMAP.md)
 **Read the technical spec →** [**docs/architecture.md**](./docs/architecture.md)
-**Deploy →** [**docs/deploy-railway.md**](./docs/deploy-railway.md)
+**Deploy →** [**docs/deployment/staging.md**](./docs/deployment/staging.md)
 
 </div>
