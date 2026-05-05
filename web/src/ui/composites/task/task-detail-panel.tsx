@@ -55,12 +55,8 @@ import { ActivitySection } from './activity-section';
 import { Markdown } from '../shared/markdown';
 import { RichTextEditor } from '../shared/rich-text-editor';
 import { PhaseSection } from './phase-section';
-import { LifecycleFlowChart } from './lifecycle-flow-chart';
 import { MarkDeployedDialog } from './mark-deployed-dialog';
 import { DetailSection } from './detail-section';
-
-type LifecycleView = 'list' | 'canvas';
-const LIFECYCLE_VIEW_KEY = 'flow.task-lifecycle-view';
 
 interface Props {
   task: Task | null;
@@ -145,16 +141,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
     if (typeof window === 'undefined') return;
     window.localStorage.setItem('flow.taskDetailLayout', layout);
   }, [layout]);
-  const [lifecycleView, setLifecycleView] = useState<LifecycleView>(() => {
-    if (typeof window === 'undefined') return 'canvas';
-    const stored = window.localStorage.getItem(LIFECYCLE_VIEW_KEY);
-    return stored === 'list' ? 'list' : 'canvas';
-  });
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    window.localStorage.setItem(LIFECYCLE_VIEW_KEY, lifecycleView);
-  }, [lifecycleView]);
-
   const originalDescription = task?.description ?? '';
   const hasUnsavedDescription = editingDesc && descDraft !== originalDescription;
   const location = useLocation();
@@ -237,40 +223,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             Lifecycle
           </span>
           <div className="flex items-center gap-2">
-            <div
-              className="inline-flex overflow-hidden rounded-md border border-slate-200 dark:border-slate-700"
-              role="tablist"
-              aria-label="Lifecycle view"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={lifecycleView === 'canvas'}
-                data-cy="lifecycle-view-canvas"
-                onClick={() => setLifecycleView('canvas')}
-                className={`px-2 py-1 text-tiny font-medium transition-colors ${
-                  lifecycleView === 'canvas'
-                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-                    : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
-                }`}
-              >
-                Canvas
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={lifecycleView === 'list'}
-                data-cy="lifecycle-view-list"
-                onClick={() => setLifecycleView('list')}
-                className={`border-l border-slate-200 px-2 py-1 text-tiny font-medium transition-colors dark:border-slate-700 ${
-                  lifecycleView === 'list'
-                    ? 'bg-brand-50 text-brand-700 dark:bg-brand-900/30 dark:text-brand-300'
-                    : 'text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800'
-                }`}
-              >
-                List
-              </button>
-            </div>
             <span className="text-xs text-slate-400">
               {doneSteps}/{totalSteps} steps
             </span>
@@ -285,9 +237,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             )}
           </div>
         </div>
-        {lifecycleView === 'canvas' ? (
-          <LifecycleFlowChart lifecycle={lifecycle} workflowTree={workflowTree} />
-        ) : (
         <div className="space-y-2">
           {lifecycle.phases.map((phase) => {
             const phaseInfo = phaseByUuid[phase.phaseUuid];
@@ -344,7 +293,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
             );
           })}
         </div>
-        )}
       </div>
     ) : null;
 
@@ -766,6 +714,11 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
     // Hide on the current row (whether started or not — see Start button instead)
     // and on the terminal step (only reachable via Mark Deployed).
     if (isCurrent || isTerminalStep) return null;
+    const explicit = workflowTree?.connections.find(
+      (c) => c.fromStepUuid === currentStepUuid && c.toStepUuid === step.workflowStepUuid,
+    );
+    const defaultLabel = isDone || isSkipped ? 'Reopen' : 'Go here';
+    const label = explicit?.label ?? defaultLabel;
     if (!enforced) {
       return (
         <button
@@ -773,15 +726,11 @@ function LifecycleStepRow({ step, taskUuid, stepName, isPendingStep, isTerminalS
           disabled={transition.isPending}
           className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs text-brand-600 hover:bg-brand-50 disabled:cursor-not-allowed disabled:text-slate-400 disabled:hover:bg-transparent dark:text-brand-400 dark:hover:bg-brand-900/30 dark:disabled:text-slate-500"
         >
-          {isDone || isSkipped ? 'Reopen' : 'Go here'}
+          {label}
         </button>
       );
     }
     if (reachable.has(step.workflowStepUuid)) {
-      const explicit = workflowTree?.connections.find(
-        (c) => c.fromStepUuid === currentStepUuid && c.toStepUuid === step.workflowStepUuid,
-      );
-      const label = explicit?.label ?? (isDone || isSkipped ? 'Reopen' : 'Go here');
       return (
         <button
           onClick={() => onGoTo(step.workflowStepUuid)}
