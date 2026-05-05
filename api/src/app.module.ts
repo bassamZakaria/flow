@@ -39,6 +39,7 @@ import { AuditModule } from '@/apps/audit/audit.module';
 import { AuditInterceptor } from '@/apps/audit/audit-interceptor';
 import { WorkflowsModule } from '@/apps/workflows/workflows.module';
 import { ReportsModule } from '@/apps/reports/reports.module';
+import { DailyPlannerModule } from '@/apps/daily-planner/daily-planner.module';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
 import { SystemAdminGuard } from '@/apps/auth/system-admin.guard';
@@ -85,6 +86,7 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     AuditModule,
     WorkflowsModule,
     ReportsModule,
+    DailyPlannerModule,
     SeederModule,
   ],
   providers: [

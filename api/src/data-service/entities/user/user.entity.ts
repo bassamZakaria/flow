@@ -27,6 +27,11 @@ export class User extends BaseDeletableEntity {
   @Column({ type: 'varchar', length: 32, nullable: true })
   externalSource?: string | null;
 
+  // IANA timezone string used to anchor "today" for the daily planner and
+  // any user-local rollups. Default 'UTC' until the user picks one.
+  @Column({ type: 'varchar', length: 64, default: 'UTC' })
+  timezone!: string;
+
   get fullName(): string {
     return `${this.firstName} ${this.lastName}`.trim();
   }

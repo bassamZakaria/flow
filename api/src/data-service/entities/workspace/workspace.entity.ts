@@ -33,4 +33,10 @@ export class Workspace extends BaseDeletableEntity {
 
   @Column({ type: 'varchar', length: 32, nullable: true })
   externalSource?: string | null;
+
+  // Used by the daily planner to compute "available minutes today" when the
+  // user has no per-member working-hours override (per-member override is
+  // future work).
+  @Column({ name: 'default_workday_minutes', type: 'int', default: 480 })
+  defaultWorkdayMinutes!: number;
 }

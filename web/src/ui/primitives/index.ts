@@ -17,6 +17,7 @@ export { Dialog, DialogFieldLabel } from './dialog';
 export { EmptyState, InlineEmpty } from './empty-state';
 export { Input, Textarea, Select } from './input';
 export { Menu, MenuItem, MenuSeparator } from './menu';
+export { NumberInput } from './number-input';
 export { Pagination } from './pagination';
 export { SideSheet } from './side-sheet';
 export {

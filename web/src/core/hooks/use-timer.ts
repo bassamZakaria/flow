@@ -27,6 +27,9 @@ function invalidateTimerRelatedCaches(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: ['time-entries'], refetchType: 'all' });
   void qc.invalidateQueries({ queryKey: ['timesheet-weekly'], refetchType: 'all' });
   void qc.invalidateQueries({ queryKey: ['timesheets'], refetchType: 'all' });
+  // Today / daily planner: the actual-minutes column rolls up from time_entry,
+  // so without this invalidation the planner row goes stale on stop.
+  void qc.invalidateQueries({ queryKey: ['daily-plan'], refetchType: 'all' });
 }
 
 export function useStartTimer() {
