@@ -2,7 +2,6 @@ import { useEffect, useState, lazy, Suspense } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
 import { useProject } from '@/core/hooks/use-projects';
-import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { TaskMindMap } from '@/ui/composites/mindmap/task-mindmap';
 const TaskDetailPanel = lazy(() => import('@/ui/composites/task/task-detail-panel').then(m => ({ default: m.TaskDetailPanel })));
@@ -15,7 +14,7 @@ export function MindMapPage() {
   const { projectUuid } = useParams<{ projectUuid: string }>();
   const { data: project } = useProject(projectUuid);
   const { data: tasksData, isLoading } = useTasksForProject(projectUuid, { pageSize: 100 });
-  const tasks = useMeFilter(tasksData?.items ?? []);
+  const tasks = tasksData?.items ?? [];
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 

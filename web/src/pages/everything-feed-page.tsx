@@ -11,7 +11,6 @@ import { useBulkSelection } from '@/core/hooks/use-bulk-selection';
 import { useTaskFeedKeyboard } from '@/core/hooks/use-task-feed-keyboard';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { usePresetCountsForWorkspace } from '@/core/hooks/use-preset-counts';
-import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import {
   useCreateWorkspaceView,
@@ -96,10 +95,11 @@ export function EverythingFeedPage() {
       priority: filters.priority || undefined,
       type: filters.type || undefined,
       phase: filters.phase || undefined,
+      assigneeUuid: filters.assignee || undefined,
       sort: localConfig.sort.field || undefined,
       order: localConfig.sort.order || undefined,
     }),
-    [debouncedSearch, filters.status, filters.priority, filters.type, filters.phase, localConfig.sort.field, localConfig.sort.order],
+    [debouncedSearch, filters.status, filters.priority, filters.type, filters.phase, filters.assignee, localConfig.sort.field, localConfig.sort.order],
   );
 
   const finalListParams = useMemo(() => {
@@ -108,7 +108,7 @@ export function EverythingFeedPage() {
   }, [presetDef, baseListParams, user?.uuid, todayIso]);
 
   const { data: tasksData, isLoading } = useTasksForWorkspace(workspaceUuid, finalListParams);
-  const tasks = useMeFilter(tasksData?.items ?? []);
+  const tasks = tasksData?.items ?? [];
 
   const { data: presetCounts } = usePresetCountsForWorkspace(workspaceUuid);
 

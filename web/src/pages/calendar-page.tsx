@@ -3,7 +3,6 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
-import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
@@ -200,8 +199,9 @@ export function CalendarPage() {
     priority: filters.priority || undefined,
     type: filters.type || undefined,
     phase: filters.phase || undefined,
+    assigneeUuid: filters.assignee || undefined,
   });
-  const tasks = useMeFilter(tasksData?.items ?? []);
+  const tasks = tasksData?.items ?? [];
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);

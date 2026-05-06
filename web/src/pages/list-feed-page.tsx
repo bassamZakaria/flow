@@ -21,7 +21,6 @@ import {
   useUpdateView,
   useViewsForProject,
 } from '@/core/hooks/use-views';
-import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useTaskNavigation } from '@/core/hooks/use-task-navigation';
 
@@ -96,11 +95,12 @@ export function ListFeedPage() {
       priority: filters.priority || undefined,
       type: filters.type || undefined,
       phase: filters.phase || undefined,
+      assigneeUuid: filters.assignee || undefined,
       sort: localConfig.sort.field || undefined,
       order: localConfig.sort.order || undefined,
       topLevelOnly: debouncedSearch ? undefined : true,
     }),
-    [debouncedSearch, filters.status, filters.priority, filters.type, filters.phase, localConfig.sort.field, localConfig.sort.order],
+    [debouncedSearch, filters.status, filters.priority, filters.type, filters.phase, filters.assignee, localConfig.sort.field, localConfig.sort.order],
   );
 
   const finalListParams = useMemo(() => {
@@ -121,11 +121,10 @@ export function ListFeedPage() {
   );
 
   const rawTasks = tasksData?.items ?? [];
-  const sortedTasks = useMemo(
+  const tasks = useMemo(
     () => sortTasksBy(rawTasks, localConfig.sort.field, localConfig.sort.order),
     [rawTasks, localConfig.sort.field, localConfig.sort.order],
   );
-  const tasks = useMeFilter(sortedTasks);
 
   const updateTask = useUpdateTask();
   const [pendingByUuid, setPendingByUuid] = useState<Record<string, 'priority' | 'dueDate' | null>>({});

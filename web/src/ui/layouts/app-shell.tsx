@@ -13,14 +13,12 @@ import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
 import { NotificationInbox } from '@/ui/composites/shared/notification-inbox';
 import { HeaderTimer } from '@/ui/composites/shared/header-timer';
 import { Avatar, PageSpinner } from '@/ui/primitives';
-import { useMeMode } from '@/core/hooks/use-me-mode';
 
 export function AppShell() {
   const { theme, toggle, highContrast, toggleHighContrast } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuth();
-  const [meMode, setMeMode] = useMeMode();
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showQuickCreate, setShowQuickCreate] = useState(false);
@@ -212,23 +210,6 @@ export function AppShell() {
             </button>
           </div>
           <div className="flex items-center gap-1">
-            {/* Me-mode stays in the bar — it's a frequent toggle while triaging. */}
-            <button
-              onClick={() => setMeMode(!meMode)}
-              data-cy="me-mode-toggle"
-              data-pressed={meMode}
-              className={`hidden items-center gap-1 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium transition-colors md:inline-flex ${
-                meMode
-                  ? 'bg-brand-500/10 text-brand-600 dark:text-brand-400'
-                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
-              }`}
-              title={meMode ? 'Showing only your tasks — click to show all' : 'Show only my tasks'}
-              aria-label={meMode ? 'Disable me mode' : 'Enable me mode'}
-              aria-pressed={meMode}
-            >
-              <Icon name="UserCircle" size="sm" />
-              Me
-            </button>
             <HeaderTimer />
             <NotificationInbox />
 

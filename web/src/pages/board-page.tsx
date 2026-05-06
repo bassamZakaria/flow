@@ -4,7 +4,6 @@ import { Icon } from '@/ui/atoms';
 import { useProject } from '@/core/hooks/use-projects';
 import { useBoardsForProject, useBoard } from '@/core/hooks/use-boards';
 import { useTasksForProject } from '@/core/hooks/use-tasks';
-import { useMeFilter } from '@/core/hooks/use-me-filter';
 import { useRecents } from '@/core/hooks/use-recents';
 import { useDebounce } from '@/core/hooks/use-debounce';
 import { useActiveView, useCreateView, useUpdateView, useViewsForProject } from '@/core/hooks/use-views';
@@ -73,8 +72,9 @@ export function BoardPage() {
     priority: localConfig.filters.priority || undefined,
     type: localConfig.filters.type || undefined,
     phase: localConfig.filters.phase || undefined,
+    assigneeUuid: localConfig.filters.assignee || undefined,
   });
-  const tasks = useMeFilter(tasksData?.items ?? []);
+  const tasks = tasksData?.items ?? [];
 
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showCreate, setShowCreate] = useState(false);
