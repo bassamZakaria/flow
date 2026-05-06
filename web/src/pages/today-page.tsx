@@ -26,7 +26,14 @@ export function TodayPage() {
   const wsUuid = workspace?.uuid;
 
   const planQuery = useDailyPlanToday(wsUuid);
-  const tasksQuery = useTasksForWorkspace(wsUuid, { assigneeUuid: user?.uuid, pageSize: 100 });
+  const [taskQuery, setTaskQuery] = useState('');
+  // Search runs server-side via `q` so any task across the workspace is reachable —
+  // not only those assigned to me. pageSize is generous so the dialog can still
+  // show recent matches without a query.
+  const tasksQuery = useTasksForWorkspace(wsUuid, {
+    pageSize: 50,
+    ...(taskQuery.trim() ? { q: taskQuery.trim() } : {}),
+  });
   const runningTimer = useRunningTimer(user?.uuid);
 
   const addItem = useAddPlanItem(wsUuid);
@@ -132,7 +139,7 @@ export function TodayPage() {
           action={
             <Button onClick={() => setAddOpen(true)} variant="primary" size="sm" autoFocus>
               <Icon name="Plus" size="sm" aria-hidden />
-              Add from My Tasks
+              Add a task
             </Button>
           }
         />
@@ -164,10 +171,15 @@ export function TodayPage() {
 
       <AddFromMyTasksDialog
         open={addOpen}
-        onClose={() => setAddOpen(false)}
+        onClose={() => {
+          setAddOpen(false);
+          setTaskQuery('');
+        }}
         tasks={tasksQuery.data?.items ?? []}
-        loading={tasksQuery.isLoading}
+        loading={tasksQuery.isLoading || tasksQuery.isFetching}
         alreadyOnPlan={alreadyOnPlan}
+        query={taskQuery}
+        onQueryChange={setTaskQuery}
         onAdd={handleAdd}
       />
     </div>

@@ -1,21 +1,24 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Icon } from '@/ui/atoms';
 import { Button, Dialog, EmptyState, Input, Skeleton } from '@/ui/primitives';
 import type { Task } from '@/core/types/domain';
 
-interface AddFromMyTasksDialogProps {
+interface AddTaskDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Workspace tasks already filtered server-side by the page's `q` query. */
   tasks: Task[];
   loading: boolean;
   alreadyOnPlan: Set<string>;
+  query: string;
+  onQueryChange: (next: string) => void;
   onAdd: (task: Task) => void;
 }
 
 /**
- * Picker dialog opened from /today's "Add from My Tasks" empty-state /
- * primary action. Filters my-assigned tasks not yet on the plan, with a
- * search input and a single-click add button per row.
+ * Picker dialog opened from /today's "Add a task" action. Searches across
+ * every task in the current workspace (server-side via the `q` param), not
+ * only the requester's assigned tasks. Excludes tasks already on the plan.
  */
 export function AddFromMyTasksDialog({
   open,
@@ -23,26 +26,22 @@ export function AddFromMyTasksDialog({
   tasks,
   loading,
   alreadyOnPlan,
+  query,
+  onQueryChange,
   onAdd,
-}: AddFromMyTasksDialogProps) {
-  const [query, setQuery] = useState('');
-
+}: AddTaskDialogProps) {
   const candidates = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return tasks
-      .filter((t) => !alreadyOnPlan.has(t.uuid))
-      .filter((t) => (q ? t.title.toLowerCase().includes(q) : true))
-      .slice(0, 100);
-  }, [tasks, alreadyOnPlan, query]);
+    return tasks.filter((t) => !alreadyOnPlan.has(t.uuid)).slice(0, 100);
+  }, [tasks, alreadyOnPlan]);
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add to today" size="md">
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add a task to today" size="md">
       <div className="flex flex-col gap-3">
         <Input
-          aria-label="Search tasks"
-          placeholder="Search your tasks…"
+          aria-label="Search tasks across the workspace"
+          placeholder="Search any task in this workspace…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => onQueryChange(e.target.value)}
           autoFocus
         />
         {loading ? (
@@ -54,8 +53,12 @@ export function AddFromMyTasksDialog({
         ) : candidates.length === 0 ? (
           <EmptyState
             icon="ListTodo"
-            title="No tasks to add"
-            description="Either you've added them all, or your search didn't match."
+            title="No matches"
+            description={
+              query.trim()
+                ? 'Try different keywords, or pick a recent task by clearing the search.'
+                : "No tasks left to add — you've already pulled the recent ones onto today."
+            }
           />
         ) : (
           <ul className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto">
