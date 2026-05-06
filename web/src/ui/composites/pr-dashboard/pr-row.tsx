@@ -1,0 +1,90 @@
+import { Avatar, Badge, Card } from '@/ui/primitives';
+import { Icon, type IconName } from '@/ui/atoms';
+import { CategorizedPr, PrCategory } from '@/core/types/github';
+import { tokens } from '@/ui/tokens';
+
+interface PrRowProps {
+  item: CategorizedPr;
+}
+
+interface CategoryStyle {
+  label: string;
+  icon: IconName;
+  tone: string;
+}
+
+const CATEGORY_STYLE: Record<PrCategory, CategoryStyle> = {
+  draft: { label: 'Draft', icon: 'FileEdit', tone: tokens.tone.neutral },
+  ready: { label: 'Ready', icon: 'CircleDot', tone: tokens.tone.success },
+  changes_requested: { label: 'Changes requested', icon: 'AlertCircle', tone: tokens.tone.warning },
+  approved: { label: 'Approved', icon: 'CheckCircle2', tone: tokens.tone.info },
+};
+
+function relativeTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  const diffMs = Date.now() - then;
+  const minutes = Math.round(diffMs / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  const months = Math.round(days / 30);
+  return `${months}mo ago`;
+}
+
+export function PrRow({ item }: PrRowProps) {
+  const { pr, category, repo } = item;
+  const style = CATEGORY_STYLE[category];
+
+  return (
+    <Card className="flex items-center gap-3 px-4 py-3 hover:border-slate-300 dark:hover:border-slate-600">
+      <Avatar
+        src={pr.user?.avatar_url}
+        name={pr.user?.login ?? 'unknown'}
+        size="sm"
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{repo}</span>
+          <span className="text-xs text-slate-400 dark:text-slate-500">#{pr.number}</span>
+        </div>
+        <a
+          href={pr.html_url}
+          target="_blank"
+          rel="noreferrer"
+          className="block truncate text-sm font-medium text-slate-900 hover:text-brand-600 hover:underline dark:text-slate-100 dark:hover:text-brand-300"
+        >
+          {pr.title}
+        </a>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1">
+            <Icon name="GitBranch" size="xs" />
+            {pr.head.ref}
+          </span>
+          <span>{relativeTime(pr.updated_at)}</span>
+          {pr.user && <span>by @{pr.user.login}</span>}
+          {pr.comments > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Icon name="MessageSquare" size="xs" />
+              {pr.comments}
+            </span>
+          )}
+          {pr.requested_reviewers.length > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <Icon name="UserCheck" size="xs" />
+              {pr.requested_reviewers.length} requested
+            </span>
+          )}
+        </div>
+      </div>
+      <Badge tone={style.tone} dot>
+        <span className="inline-flex items-center gap-1">
+          <Icon name={style.icon} size="xs" />
+          {style.label}
+        </span>
+      </Badge>
+    </Card>
+  );
+}

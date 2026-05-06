@@ -25,6 +25,7 @@ const StandupPage = lazy(() => import('@/pages/standup-page').then(m => ({ defau
 const TodayPage = lazy(() => import('@/pages/today-page').then(m => ({ default: m.TodayPage })));
 const ImportPage = lazy(() => import('@/pages/import-page').then(m => ({ default: m.ImportPage })));
 const ReportsPage = lazy(() => import('@/pages/reports-page').then(m => ({ default: m.ReportsPage })));
+const PullRequestsPage = lazy(() => import('@/pages/pull-requests-page').then(m => ({ default: m.PullRequestsPage })));
 const SquadsPage = lazy(() => import('@/pages/squads-page').then(m => ({ default: m.SquadsPage })));
 const ProfilePage = lazy(() => import('@/pages/profile-page').then(m => ({ default: m.ProfilePage })));
 const MembersPage = lazy(() => import('@/pages/members-page').then(m => ({ default: m.MembersPage })));
@@ -127,6 +128,7 @@ export function App() {
         <Route path="/workload" element={<ErrorBoundary><WorkloadPage /></ErrorBoundary>} />
         <Route path="/standup" element={<ErrorBoundary><StandupPage /></ErrorBoundary>} />
         <Route path="/today" element={<ErrorBoundary><TodayPage /></ErrorBoundary>} />
+        <Route path="/pull-requests" element={<ErrorBoundary><PullRequestsPage /></ErrorBoundary>} />
         <Route path="/members" element={<ErrorBoundary><MembersPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/permissions" element={<ErrorBoundary><WorkspaceSettingsPermissionsPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/audit-log" element={<ErrorBoundary><WorkspaceSettingsAuditLogPage /></ErrorBoundary>} />

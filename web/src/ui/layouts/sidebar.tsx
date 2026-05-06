@@ -39,6 +39,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/timesheets', label: 'Timesheets',    icon: 'Clock' },
       { to: '/workflows',  label: 'Workflows',     icon: 'Workflow', requiresWorkflowsView: true },
       { to: '/reports',    label: 'Reports',       icon: 'BarChart3' },
+      { to: '/pull-requests', label: 'Pull Requests', icon: 'GitPullRequest' },
       { to: '/inbox',      label: 'Inbox',         icon: 'Inbox' },
     ],
   },
