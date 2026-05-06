@@ -448,15 +448,13 @@ function TaskDetailPanelWithNav({
   onClose,
   onSelect,
 }: TaskDetailPanelWithNavProps) {
-  const { navigate, currentIndex, total } = useTaskNavigation(tasks, selected?.uuid);
+  const { navigate } = useTaskNavigation(tasks, selected?.uuid);
   const handleNavigate = (direction: 'prev' | 'next') => {
     const targetUuid = navigate(direction);
     if (!targetUuid) return;
     const t = tasks.find((x) => x.uuid === targetUuid);
     if (t) onSelect(t);
   };
-  const navHint =
-    selected && currentIndex >= 0 ? `${currentIndex + 1} of ${total}` : undefined;
   return (
     <Suspense fallback={null}>
       <TaskDetailPanel
@@ -468,7 +466,6 @@ function TaskDetailPanelWithNav({
           if (!v) onClose();
         }}
         onNavigate={tasks.length > 1 ? handleNavigate : undefined}
-        navHint={navHint}
       />
     </Suspense>
   );

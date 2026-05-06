@@ -66,11 +66,9 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** Step to the previous/next task in the parent's filtered+sorted view. */
   onNavigate?: (direction: 'prev' | 'next') => void;
-  /** Position indicator like "12 of 60" — rendered in the header. */
-  navHint?: string;
 }
 
-export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open, onOpenChange, onNavigate, navHint }: Props) {
+export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open, onOpenChange, onNavigate }: Props) {
   // Subscribe to the live single-task cache so mutations reflect in the panel
   // without a hard refresh. The parent passes in a snapshot (taskProp) from
   // its list query — we use that as the initial paint and prefer the live
@@ -304,16 +302,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
       onOpenChange={onOpenChange}
       onNavigate={onNavigate}
       width={1400}
-      headerRight={
-        navHint ? (
-          <span
-            className="hidden whitespace-nowrap rounded px-2 py-0.5 text-tiny font-medium text-slate-500 ring-1 ring-inset ring-slate-200 sm:inline-block dark:text-slate-400 dark:ring-slate-700"
-            title="Use j/k or ↑/↓ to navigate"
-          >
-            {navHint}
-          </span>
-        ) : null
-      }
       title={
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
