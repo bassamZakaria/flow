@@ -130,7 +130,9 @@ describe('Audit log', () => {
     const email = 'accept-me@external.test';
     const r = await invitations.create(workspaceUuid, 0, [email]);
     expect(r[0].status).toBe('created');
-    const user = await users.create({ email, firstName: 'Acc', lastName: 'Ept' });
+    // The invite already created a stub User row; reuse it instead of creating a duplicate.
+    const user = (await users.findByEmail(email))!;
+    expect(user).not.toBeNull();
 
     // Same bridge the production login flow uses.
     await invitations.autoAcceptPendingForUser(user);

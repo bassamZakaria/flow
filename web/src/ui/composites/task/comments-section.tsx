@@ -3,7 +3,8 @@ import { Icon } from '@/ui/atoms';
 import { useComments, useAddComment, useRemoveComment } from '@/core/hooks/use-tasks';
 import { useUsers } from '@/core/hooks/use-users';
 import { useReactions } from '@/core/hooks/use-reactions';
-import { Avatar, Button } from '@/ui/primitives';
+import { Avatar, Badge, Button } from '@/ui/primitives';
+import { displayUserName, displayUserInitials } from '@/core/utils/display';
 import { MentionInput } from '../shared/mention-input';
 import { renderCommentBody } from '../shared/render-comment-body';
 import clsx from 'clsx';
@@ -97,7 +98,7 @@ export function CommentsSection({ taskUuid }: Props) {
   const removeComment = useRemoveComment();
   const { data: usersData } = useUsers();
   const firstUser = (usersData?.items ?? [])[0];
-  const currentUserName = firstUser ? `${firstUser.firstName} ${firstUser.lastName}` : 'You';
+  const currentUserName = firstUser ? displayUserName(firstUser) : 'You';
 
   const [draft, setDraft] = useState('');
 
@@ -121,7 +122,13 @@ export function CommentsSection({ taskUuid }: Props) {
       {/* Add comment form */}
       <form onSubmit={handleSubmit} className="flex items-start gap-3">
         {firstUser && (
-          <Avatar name={`${firstUser.firstName} ${firstUser.lastName}`} size="sm" className="mt-1 shrink-0" />
+          <Avatar
+            name={`${firstUser.firstName} ${firstUser.lastName}`}
+            size="sm"
+            className="mt-1 shrink-0"
+            invited={!!firstUser.invitedAt}
+            initials={displayUserInitials(firstUser)}
+          />
         )}
         <div className="min-w-0 flex-1 space-y-2">
           <MentionInput
@@ -147,20 +154,30 @@ export function CommentsSection({ taskUuid }: Props) {
       {sorted.length > 0 ? (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {sorted.map((comment) => {
-            const authorName = comment.author
-              ? `${comment.author.firstName} ${comment.author.lastName}`
-              : 'Unknown';
+            const author = comment.author ?? null;
+            const authorName = author ? displayUserName(author) : 'Unknown';
             return (
               <li
                 key={comment.uuid}
                 className="group flex gap-3 py-3 first:pt-0"
               >
-                <Avatar name={authorName} size="sm" className="mt-0.5 shrink-0" />
+                <Avatar
+                  name={authorName}
+                  size="sm"
+                  className="mt-0.5 shrink-0"
+                  invited={!!author?.invitedAt}
+                  initials={author ? displayUserInitials(author) : undefined}
+                />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2">
                     <span className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
                       {authorName}
                     </span>
+                    {author?.invitedAt && (
+                      <Badge tone="bg-slate-100 text-slate-500 dark:bg-slate-700/60 dark:text-slate-400" className="shrink-0">
+                        Invited
+                      </Badge>
+                    )}
                     <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
                       {timeAgo(comment.createdAt)}
                     </span>

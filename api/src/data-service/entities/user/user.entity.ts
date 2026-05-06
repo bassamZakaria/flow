@@ -19,6 +19,10 @@ export class User extends BaseDeletableEntity {
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 
+  @Index('idx_user_invited_at', { where: 'invited_at IS NOT NULL' })
+  @Column({ name: 'invited_at', type: 'timestamp', nullable: true })
+  invitedAt?: Date | null;
+
   // ClickUp import bookkeeping
   @Index()
   @Column({ type: 'varchar', length: 64, nullable: true })

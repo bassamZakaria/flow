@@ -10,13 +10,15 @@ import {
   Skeleton,
   EmptyState,
   Avatar,
+  Badge,
   Menu,
   MenuItem,
 } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms/icon';
+import { displayUserName, displayUserInitials } from '@/core/utils/display';
 import { useCreateTask } from '@/core/hooks/use-tasks';
-import { useUsers } from '@/core/hooks/use-users';
 import { useSpaces } from '@/core/hooks/use-spaces';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useAuth } from '@/core/hooks/use-auth';
@@ -36,11 +38,6 @@ interface Props {
 }
 
 type StepFormEntry = { assigneeUuid?: string; estimatedHours?: number };
-
-function userLabel(u: { firstName?: string; lastName?: string; email: string }) {
-  const name = `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim();
-  return name || u.email;
-}
 
 export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpenChange }: Props) {
   const [title, setTitle] = useState('');
@@ -63,8 +60,8 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
   const assignmentQuery = useProjectWorkflowAssignment(projectUuid, !!projectUuid);
   const versionUuid = assignmentQuery.data?.workflowVersion?.uuid;
   const treeQuery = useWorkflowVersionTree(versionUuid, !!versionUuid);
-  const { data: usersData } = useUsers();
-  const workspaceUsers = usersData?.items ?? [];
+  const { data: members } = useWorkspaceMembers(workspaceUuid);
+  const workspaceUsers = (members ?? []).map((m) => m.user);
   const { user: currentUser } = useAuth();
 
   const spaceIdByUuid = useMemo(() => {
@@ -523,10 +520,21 @@ function AssigneePicker({ value, users, ariaLabel, invalid, onChange }: Assignee
     >
       {selected ? (
         <>
-          <Avatar size="sm" name={userLabel(selected)} src={selected.avatarUrl ?? null} />
+          <Avatar
+            size="sm"
+            name={`${selected.firstName} ${selected.lastName}`}
+            src={selected.avatarUrl ?? null}
+            invited={!!selected.invitedAt}
+            initials={displayUserInitials(selected)}
+          />
           <span className="min-w-0 flex-1 truncate text-slate-800 dark:text-slate-100">
-            {userLabel(selected)}
+            {displayUserName(selected)}
           </span>
+          {selected.invitedAt && (
+            <Badge tone="bg-slate-100 text-slate-500 dark:bg-slate-700/60 dark:text-slate-400" className="shrink-0">
+              Invited
+            </Badge>
+          )}
         </>
       ) : (
         <>
@@ -552,8 +560,19 @@ function AssigneePicker({ value, users, ariaLabel, invalid, onChange }: Assignee
       {users.map((u) => (
         <MenuItem key={u.uuid} onClick={() => onChange(u.uuid)}>
           <span className="flex min-w-0 items-center gap-2">
-            <Avatar size="sm" name={userLabel(u)} src={u.avatarUrl ?? null} />
-            <span className="min-w-0 flex-1 truncate">{userLabel(u)}</span>
+            <Avatar
+              size="sm"
+              name={`${u.firstName} ${u.lastName}`}
+              src={u.avatarUrl ?? null}
+              invited={!!u.invitedAt}
+              initials={displayUserInitials(u)}
+            />
+            <span className="min-w-0 flex-1 truncate">{displayUserName(u)}</span>
+            {u.invitedAt && (
+              <Badge tone="bg-slate-100 text-slate-500 dark:bg-slate-700/60 dark:text-slate-400" className="shrink-0">
+                Invited
+              </Badge>
+            )}
           </span>
         </MenuItem>
       ))}

@@ -18,6 +18,7 @@ import {
 import { PermissionKey } from '@/core/types/permission';
 import { WorkspaceMember } from '@/core/types/domain';
 import { humanizeStatus } from '@/core/utils/formatters';
+import { displayUserName, displayUserInitials } from '@/core/utils/display';
 import { InviteMembersDialog } from '@/ui/members/invite-members-dialog';
 
 const ROLE_COLORS: Record<string, string> = {
@@ -153,10 +154,19 @@ export function MembersPage() {
                   name={`${member.user.firstName} ${member.user.lastName}`}
                   src={member.user.avatarUrl}
                   size="md"
+                  invited={!!member.user.invitedAt}
+                  initials={displayUserInitials(member.user)}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium text-slate-900 dark:text-white">
-                    {member.user.firstName} {member.user.lastName}
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                      {displayUserName(member.user)}
+                    </span>
+                    {member.user.invitedAt && (
+                      <Badge tone="bg-slate-100 text-slate-500 dark:bg-slate-700/60 dark:text-slate-400" className="shrink-0">
+                        Invited
+                      </Badge>
+                    )}
                   </div>
                   <div className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {member.user.email}

@@ -47,6 +47,7 @@ export interface User {
   lastName: string;
   avatarUrl?: string | null;
   isActive: boolean;
+  invitedAt?: string | null;
 }
 
 export interface Workspace {

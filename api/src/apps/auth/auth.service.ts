@@ -76,10 +76,19 @@ export class AuthService {
     this.assertDomainAllowed(email);
 
     const existing = await this.findUserByEmail(email);
-    const user = existing ?? (await this.createGoogleUser(payload));
-    if (existing && payload.picture && existing.avatarUrl !== payload.picture) {
-      await this.usersService.update(existing.uuid, { avatarUrl: payload.picture });
-      existing.avatarUrl = payload.picture;
+    let user;
+    if (existing && existing.invitedAt) {
+      user = await this.usersService.claimInvitedStub(existing.uuid, {
+        firstName: payload.given_name || email.split('@')[0],
+        lastName: payload.family_name || '',
+        avatarUrl: payload.picture ?? null,
+      });
+    } else {
+      user = existing ?? (await this.createGoogleUser(payload));
+      if (existing && payload.picture && existing.avatarUrl !== payload.picture) {
+        await this.usersService.update(existing.uuid, { avatarUrl: payload.picture });
+        existing.avatarUrl = payload.picture;
+      }
     }
 
     await this.applyLoginSideEffects(user as unknown as User);

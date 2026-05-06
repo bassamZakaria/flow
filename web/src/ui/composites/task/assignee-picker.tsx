@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/ui/atoms';
 import type { User } from '@/core/types/domain';
-import { Avatar } from '@/ui/primitives';
+import { Avatar, Badge } from '@/ui/primitives';
+import { displayUserName, displayUserInitials } from '@/core/utils/display';
 
 interface Props {
   users: User[];
@@ -127,7 +128,13 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
             className="group grid rounded-full ring-2 ring-white transition-transform hover:z-10 hover:-translate-y-0.5 dark:ring-slate-800"
           >
             <span className="col-start-1 row-start-1">
-              <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+              <Avatar
+                name={`${u.firstName} ${u.lastName}`}
+                src={u.avatarUrl}
+                size="sm"
+                invited={!!u.invitedAt}
+                initials={displayUserInitials(u)}
+              />
             </span>
             <span className="col-start-1 row-start-1 hidden h-3 w-3 -translate-y-0.5 translate-x-0.5 items-center justify-center justify-self-end self-start rounded-full bg-red-500 text-white group-hover:flex">
               <Icon name="X" size={8} strokeWidth={3} />
@@ -183,16 +190,27 @@ export function AssigneePicker({ users, assignees, onChange, me }: Props) {
                     onClick={() => toggle(u.uuid)}
                     className="flex w-full items-center gap-2.5 px-2.5 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-700/60"
                   >
-                    <Avatar name={`${u.firstName} ${u.lastName}`} src={u.avatarUrl} size="sm" />
+                    <Avatar
+                      name={`${u.firstName} ${u.lastName}`}
+                      src={u.avatarUrl}
+                      size="sm"
+                      invited={!!u.invitedAt}
+                      initials={displayUserInitials(u)}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-slate-900 dark:text-white">
-                          {u.firstName} {u.lastName}
+                          {displayUserName(u)}
                         </span>
                         {isMe && (
                           <span className="shrink-0 rounded bg-slate-100 px-1 py-px text-2xs font-medium uppercase text-slate-500 dark:bg-slate-700 dark:text-slate-300">
                             Me
                           </span>
+                        )}
+                        {u.invitedAt && (
+                          <Badge tone="bg-slate-100 text-slate-500 dark:bg-slate-700/60 dark:text-slate-400" className="shrink-0">
+                            Invited
+                          </Badge>
                         )}
                       </div>
                       <div className="truncate text-xs text-slate-500 dark:text-slate-400">

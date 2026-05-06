@@ -17,6 +17,8 @@ import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 import { seedDefaultWorkflow } from '@/apps/workflows/default-workflow.seed';
+import { WorkspaceInvitation } from '@/data-service/entities/workspace/workspace-invitation.entity';
+import { InvitationStatus } from '@/apps/invitations/invitation-status.enum';
 
 function slugify(input: string): string {
   return input
@@ -32,6 +34,8 @@ export class WorkspacesService {
     @InjectRepository(Workspace) private readonly workspaceRepo: Repository<Workspace>,
     @InjectRepository(WorkspaceMember) private readonly memberRepo: Repository<WorkspaceMember>,
     @InjectRepository(Space) private readonly spaceRepo: Repository<Space>,
+    @InjectRepository(WorkspaceInvitation)
+    private readonly invitationRepo: Repository<WorkspaceInvitation>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly usersService: UsersService,
     private readonly activityService: ActivityService,
@@ -252,6 +256,10 @@ export class WorkspacesService {
       ExceptionUtility.forbidden('Cannot remove the workspace owner');
     }
     await this.memberRepo.remove(member!);
+    await this.invitationRepo.update(
+      { workspaceId: ws.id, email: user.email.toLowerCase(), status: InvitationStatus.Pending },
+      { status: InvitationStatus.Revoked },
+    );
     await this.audit.log({
       action: AuditAction.MemberRemoved,
       workspaceUuid: ws.uuid,

@@ -2,6 +2,7 @@ import { Avatar, Badge, Tooltip } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
 import { tokens } from '@/ui/tokens';
 import { SquadMember, SquadRole } from '@/core/types/domain';
+import { displayUserName, displayUserInitials } from '@/core/utils/display';
 
 interface Props {
   member: SquadMember;
@@ -28,11 +29,20 @@ export function SquadMemberRow({ member, depthIndent, onEdit, onRemove }: Props)
         name={`${member.user.firstName} ${member.user.lastName}`}
         src={member.user.avatarUrl}
         size="sm"
+        invited={!!member.user.invitedAt}
+        initials={displayUserInitials(member.user)}
       />
 
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm text-slate-900 dark:text-white">
-          {member.user.firstName} {member.user.lastName}
+        <div className="flex items-center gap-1.5">
+          <span className="truncate text-sm text-slate-900 dark:text-white">
+            {displayUserName(member.user)}
+          </span>
+          {member.user.invitedAt && (
+            <Badge tone="bg-slate-100 text-slate-500 dark:bg-slate-700/60 dark:text-slate-400" className="shrink-0">
+              Invited
+            </Badge>
+          )}
         </div>
         <div className="truncate text-xs text-slate-400 dark:text-slate-500">
           {member.user.email}

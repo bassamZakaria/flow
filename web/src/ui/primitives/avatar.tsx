@@ -5,6 +5,10 @@ interface AvatarProps {
   src?: string | null;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  /** When true, render a dashed border to mark "not yet active" (invited stub). */
+  invited?: boolean;
+  /** Two-letter override for initials (used when name is empty, e.g. invited stubs). */
+  initials?: string;
 }
 
 const sizes = {
@@ -13,22 +17,29 @@ const sizes = {
   lg: 'h-10 w-10 text-sm',
 };
 
-export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
-  const initials = name
-    ? name
-        .split(' ')
-        .map((s) => s[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase()
-    : '?';
+export function Avatar({ name, src, size = 'md', className, invited, initials }: AvatarProps) {
+  const computed = initials
+    ? initials
+    : name
+        ? name
+            .split(' ')
+            .map((s) => s[0])
+            .filter(Boolean)
+            .slice(0, 2)
+            .join('')
+            .toUpperCase()
+        : '?';
+
+  const invitedRing = invited
+    ? 'border-2 border-dashed border-slate-300 dark:border-slate-600'
+    : '';
 
   if (src) {
     return (
       <img
         src={src}
         alt={name ?? ''}
-        className={clsx(sizes[size], 'rounded-full object-cover', className)}
+        className={clsx(sizes[size], 'rounded-full object-cover', invitedRing, className)}
       />
     );
   }
@@ -37,11 +48,15 @@ export function Avatar({ name, src, size = 'md', className }: AvatarProps) {
     <div
       className={clsx(
         sizes[size],
-        'flex items-center justify-center rounded-full bg-brand-100 font-semibold text-brand-700',
+        'flex items-center justify-center rounded-full font-semibold',
+        invited
+          ? 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'
+          : 'bg-brand-100 text-brand-700',
+        invitedRing,
         className,
       )}
     >
-      {initials}
+      {computed}
     </div>
   );
 }

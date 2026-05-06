@@ -1149,8 +1149,9 @@ function LifecycleStepAssigneePicker({
   onChange: (assigneeUuids: string[]) => void;
   disabled?: boolean;
 }) {
-  const { data: usersData } = useUsers();
-  const users = usersData?.items ?? [];
+  const { workspace } = useCurrentWorkspace();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const users = (wsMembers ?? []).map((m) => m.user);
   const assignees = step.assignees ?? [];
 
   return (

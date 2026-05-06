@@ -60,10 +60,10 @@ export class InvitationsService {
     for (const rawEmail of emails) {
       const email = rawEmail.trim().toLowerCase();
       try {
-        const existingUser = await this.users.findOne({ where: { email } });
-        if (existingUser) {
+        let user = await this.users.findOne({ where: { email } });
+        if (user) {
           const membership = await this.members.findOne({
-            where: { workspaceId: ws.id, userId: existingUser.id },
+            where: { workspaceId: ws.id, userId: user.id },
           });
           if (membership) {
             results.push({ email, status: 'skipped-already-member' });
@@ -74,6 +74,21 @@ export class InvitationsService {
         const pending = await this.invites.findOne({
           where: { workspaceId: ws.id, email, status: InvitationStatus.Pending },
         });
+
+        if (!user) {
+          user = await this.users.save(
+            this.users.create({
+              email,
+              firstName: '',
+              lastName: '',
+              isActive: true,
+              invitedAt: new Date(),
+            }),
+          );
+        }
+
+        await this.attachMembership(ws.id, user.id, role);
+
         if (pending) {
           results.push({ email, status: 'skipped-duplicate', invitation: pending });
           continue;
@@ -123,6 +138,14 @@ export class InvitationsService {
     }
     invitation.status = InvitationStatus.Revoked;
     await this.invites.save(invitation);
+
+    const stub = await this.users.findOne({
+      where: { email: invitation.email.toLowerCase() },
+    });
+    if (stub && stub.invitedAt) {
+      await this.members.delete({ workspaceId: ws.id, userId: stub.id });
+    }
+
     await this.audit.log({
       action: AuditAction.InvitationRevoked,
       workspaceUuid: ws.uuid,

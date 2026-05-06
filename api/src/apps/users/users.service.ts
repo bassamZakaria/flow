@@ -69,6 +69,19 @@ export class UsersService {
     return this.userRepo.save(user);
   }
 
+  async claimInvitedStub(
+    uuid: string,
+    payload: { firstName: string; lastName: string; avatarUrl?: string | null },
+  ): Promise<User> {
+    const user = await this.findByUuid(uuid);
+    if (user.invitedAt == null) return user;
+    user.invitedAt = null;
+    if (payload.firstName) user.firstName = payload.firstName;
+    if (payload.lastName) user.lastName = payload.lastName;
+    if (payload.avatarUrl !== undefined) user.avatarUrl = payload.avatarUrl ?? null;
+    return this.userRepo.save(user);
+  }
+
   async remove(uuid: string): Promise<void> {
     const user = await this.findByUuid(uuid);
     await this.userRepo.softRemove(user);
