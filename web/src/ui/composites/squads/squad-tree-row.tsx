@@ -73,6 +73,9 @@ export function SquadTreeRow(props: Props) {
   const leadCount = members.filter((m) => m.role === SquadRole.Lead).length;
   const avatars = members.slice(0, 4);
   const extra = Math.max(0, members.length - avatars.length);
+  // Total count comes from the tree query (server-aggregated) so it's accurate
+  // even when the squad is collapsed and we haven't fetched the member list.
+  const totalCount = isOpen ? members.length : squad.memberCount;
 
   return (
     <>
@@ -148,9 +151,9 @@ export function SquadTreeRow(props: Props) {
 
         <span
           className="shrink-0 text-xs tabular-nums text-slate-400 dark:text-slate-500"
-          aria-label={`${members.length} member${members.length === 1 ? '' : 's'}`}
+          aria-label={`${totalCount} member${totalCount === 1 ? '' : 's'}`}
         >
-          {members.length}
+          {totalCount}
         </span>
 
         <div className="flex shrink-0 items-center" aria-hidden>
