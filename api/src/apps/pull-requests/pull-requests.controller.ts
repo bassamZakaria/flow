@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, RawBodyRequest, Req, UnauthorizedException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Throttle } from '@nestjs/throttler';
 import { PullRequestsService, GitHubPrPayload } from './pull-requests.service';
 import { AttachPullRequestDto } from './dtos/pr.dto';
 import { Public } from '@/apps/auth/jwt-auth.guard';
@@ -32,7 +31,6 @@ export class PullRequestsController {
   }
 
   @Public()
-  @Throttle({ auth: { limit: 60, ttl: 60_000 } })
   @Post('webhooks/github')
   @HttpCode(200)
   async githubWebhook(
