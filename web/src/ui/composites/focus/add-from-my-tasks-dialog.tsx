@@ -16,7 +16,7 @@ interface AddTaskDialogProps {
 }
 
 /**
- * Picker dialog opened from /today's "Add a task" action. Searches across
+ * Picker dialog opened from Focus's "Add a task" action. Searches across
  * every task in the current workspace (server-side via the `q` param), not
  * only the requester's assigned tasks. Excludes tasks already on the plan.
  */
@@ -35,7 +35,7 @@ export function AddFromMyTasksDialog({
   }, [tasks, alreadyOnPlan]);
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add a task to today" size="md">
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Add a task to Focus" size="md">
       <div className="flex flex-col gap-3">
         <Input
           aria-label="Search tasks across the workspace"
@@ -57,7 +57,7 @@ export function AddFromMyTasksDialog({
             description={
               query.trim()
                 ? 'Try different keywords, or pick a recent task by clearing the search.'
-                : "No tasks left to add — you've already pulled the recent ones onto today."
+                : "No tasks left to add — you've already pulled the recent ones onto Focus."
             }
           />
         ) : (
@@ -73,7 +73,7 @@ export function AddFromMyTasksDialog({
                   variant="secondary"
                   className="shrink-0"
                   onClick={() => onAdd(t)}
-                  aria-label={`Add ${t.title} to today`}
+                  aria-label={`Add ${t.title} to Focus`}
                 >
                   <Icon name="Plus" size="sm" aria-hidden />
                   Add

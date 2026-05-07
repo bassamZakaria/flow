@@ -27,6 +27,11 @@ export interface TodayPayload {
   userTz: string;
   committedAt: string | null;
   totalPlannedMinutes: number;
+  // Total planned minutes snapshotted at commit. NULL before commit.
+  committedTotalPlannedMinutes: number | null;
+  // current totalPlannedMinutes - committedTotalPlannedMinutes.
+  // NULL before commit so the UI can hide the chip.
+  plannedDeltaMinutes: number | null;
   workdayMinutes: number;
   items: Array<{
     uuid: string;
@@ -114,12 +119,16 @@ export class DailyPlannerService {
       actualByTask.set(a.taskId, { minutes: Number(a.minutes), running: a.running });
     }
 
+    const committedTotal = plan.committedTotalPlannedMinutes ?? null;
     return {
       uuid: plan.uuid,
       planDate: plan.planDate,
       userTz: plan.userTz,
       committedAt: plan.committedAt ? plan.committedAt.toISOString() : null,
       totalPlannedMinutes: plan.totalPlannedMinutes,
+      committedTotalPlannedMinutes: committedTotal,
+      plannedDeltaMinutes:
+        committedTotal == null ? null : plan.totalPlannedMinutes - committedTotal,
       workdayMinutes: workspace!.defaultWorkdayMinutes,
       items: items.map((i) => {
         const estimated = i.task?.estimatedTotalMinutes ?? 0;
@@ -289,6 +298,10 @@ export class DailyPlannerService {
       }
       if (!plan.committedAt) {
         plan.committedAt = new Date();
+        // Snapshot the planned minutes at commit time. The value is append-only —
+        // never overwritten — so the fit strip can show "delta from commit"
+        // without consulting the revision log.
+        plan.committedTotalPlannedMinutes = plan.totalPlannedMinutes;
         await manager.save(DailyPlan, plan);
       }
       // No revision row on the commit itself — the snapshot is the commit.

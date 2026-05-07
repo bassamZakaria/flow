@@ -14,9 +14,9 @@ import {
 } from '@dnd-kit/sortable';
 import type { DragEndEvent } from '@dnd-kit/core';
 import type { DailyPlanItemDto, DailyPlanItemStatus } from '@/core/types/daily-plan';
-import { TodayRow } from './today-row';
+import { FocusRow } from './focus-row';
 
-export interface TodayListProps {
+export interface FocusListProps {
   items: DailyPlanItemDto[];
   onReorder: (orderedUuids: string[]) => void;
   onPlannedMinutesChange: (itemUuid: string, next: number) => void;
@@ -27,7 +27,7 @@ export interface TodayListProps {
   onRemove: (item: DailyPlanItemDto) => void;
 }
 
-export function TodayList({
+export function FocusList({
   items,
   onReorder,
   onPlannedMinutesChange,
@@ -36,7 +36,7 @@ export function TodayList({
   onTogglePrivate,
   onChangeStatus,
   onRemove,
-}: TodayListProps) {
+}: FocusListProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -63,9 +63,9 @@ export function TodayList({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className="flex flex-col gap-2" aria-label="Today's plan">
+        <ul className="flex flex-col gap-2" aria-label="Focus plan">
           {items.map((item, idx) => (
-            <TodayRow
+            <FocusRow
               key={item.uuid}
               item={item}
               isFirst={idx === 0}

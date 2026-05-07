@@ -5,7 +5,7 @@ import { Icon } from '@/ui/atoms';
 import { Badge, Button, Menu, MenuItem, MenuSeparator, NumberInput } from '@/ui/primitives';
 import type { DailyPlanItemDto, DailyPlanItemStatus } from '@/core/types/daily-plan';
 
-export interface TodayRowProps {
+export interface FocusRowProps {
   item: DailyPlanItemDto;
   isFirst: boolean;
   isLast: boolean;
@@ -26,7 +26,7 @@ const STATUS_LABEL: Record<DailyPlanItemStatus, string> = {
   dropped: 'Removed',
 };
 
-export function TodayRow({
+export function FocusRow({
   item,
   isFirst,
   isLast,
@@ -38,7 +38,7 @@ export function TodayRow({
   onMoveUp,
   onMoveDown,
   onRemove,
-}: TodayRowProps) {
+}: FocusRowProps) {
   const sortable = useSortable({ id: item.uuid });
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(sortable.transform),

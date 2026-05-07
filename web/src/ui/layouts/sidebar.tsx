@@ -33,8 +33,8 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Workspace',
     iconName: 'LayoutDashboard',
     items: [
+      { to: '/focus',      label: 'Focus',         icon: 'Target' },
       { to: '/dashboard',  label: 'Dashboard',     icon: 'LayoutDashboard' },
-      { to: '/today',      label: 'Today',         icon: 'CalendarDays' },
       { to: '/standup',    label: 'Daily Standup', icon: 'CalendarClock' },
       { to: '/timesheets', label: 'Timesheets',    icon: 'Clock' },
       { to: '/workflows',  label: 'Workflows',     icon: 'Workflow', requiresWorkflowsView: true },

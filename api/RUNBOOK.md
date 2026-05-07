@@ -4,9 +4,10 @@ This file collects symptom → likely-cause → fix steps for production
 incidents. New features that introduce schedulers, periodic jobs, or
 critical paths add a section here in their initial PR.
 
-## Today / Daily planner
+## Focus / Daily planner
 
-The `/today` surface is backed by:
+The `/focus` surface (formerly `/today`, redirected for one release window)
+is backed by:
 
 - Tables: `daily_plan`, `daily_plan_item`, `daily_plan_revision`.
 - Schedulers (`api/src/apps/daily-planner/daily-planner.scheduler.ts`):
@@ -17,7 +18,7 @@ The `/today` surface is backed by:
     `eta_accuracy_pct` per plan from `time_entry`. Per-user transaction;
     partial failure leaves a known-clean tail. Same advisory-lock pattern.
 
-### Symptom: members report empty `/today` page in the morning
+### Symptom: members report empty `/focus` page in the morning
 
 Most likely cause: 05:00 cron didn't fire (api restart at 04:58, advisory
 lock stuck after a crash, or scaled to >1 replica without lock contention

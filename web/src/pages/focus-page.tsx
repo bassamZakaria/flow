@@ -14,13 +14,13 @@ import {
   useUpdatePlanItem,
 } from '@/core/hooks/use-daily-plan';
 import { useStartTimer, useStopTimer, useRunningTimer } from '@/core/hooks/use-timer';
-import { TodayList } from '@/ui/composites/today/today-list';
-import { TodayEtaStrip } from '@/ui/composites/today/today-eta-strip';
-import { AddFromMyTasksDialog } from '@/ui/composites/today/add-from-my-tasks-dialog';
+import { FocusList } from '@/ui/composites/focus/focus-list';
+import { FocusFitStrip } from '@/ui/composites/focus/focus-fit-strip';
+import { AddFromMyTasksDialog } from '@/ui/composites/focus/add-from-my-tasks-dialog';
 import type { DailyPlanItemDto, DailyPlanItemStatus } from '@/core/types/daily-plan';
 import type { Task } from '@/core/types/domain';
 
-export function TodayPage() {
+export function FocusPage() {
   const { user } = useAuth();
   const { workspace } = useCurrentWorkspace();
   const wsUuid = workspace?.uuid;
@@ -66,6 +66,12 @@ export function TodayPage() {
 
   const handleStart = (item: DailyPlanItemDto) => {
     if (!item.taskUuid) return;
+    // Auto-commit on first play once the day has items. Replaces the old
+    // explicit "Start the day" ceremony — the spec opt-out moves to a
+    // future preference.
+    if (!plan?.committedAt && items.length > 0) {
+      commitPlan.mutate();
+    }
     startTimer.mutate({ taskUuid: item.taskUuid, userUuid: user.uuid });
   };
   const handleStop = (_item: DailyPlanItemDto) => {
@@ -87,7 +93,7 @@ export function TodayPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       <PageHeader
-        breadcrumbs={[{ label: 'Today' }]}
+        breadcrumbs={[{ label: 'Focus' }]}
         subtitle={
           <span className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
             <Icon name="CalendarDays" size={13} aria-hidden />
@@ -105,17 +111,6 @@ export function TodayPage() {
               <Icon name="Plus" size="sm" aria-hidden />
               Add task
             </Button>
-            {!plan?.committedAt && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => commitPlan.mutate()}
-                disabled={commitPlan.isPending || items.length === 0}
-                className="whitespace-nowrap"
-              >
-                Start the day
-              </Button>
-            )}
             {plan?.committedAt && (
               <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
                 <Icon name="Check" size="sm" aria-hidden /> Day started
@@ -134,8 +129,8 @@ export function TodayPage() {
       ) : items.length === 0 ? (
         <EmptyState
           icon="ListTodo"
-          title="Nothing on today yet"
-          description="Pick the tasks you'll actually work on, type planned minutes per row, and Start the day."
+          title="Nothing on Focus yet"
+          description="Pick the tasks you'll actually work on, type planned minutes per row, then press play to start the day."
           action={
             <Button onClick={() => setAddOpen(true)} variant="primary" size="sm" autoFocus>
               <Icon name="Plus" size="sm" aria-hidden />
@@ -145,12 +140,14 @@ export function TodayPage() {
         />
       ) : (
         <>
-          <TodayEtaStrip
+          <FocusFitStrip
             totalPlannedMinutes={plan?.totalPlannedMinutes ?? 0}
             workdayMinutes={plan?.workdayMinutes ?? 480}
             actualMinutesSoFar={totalActuals}
+            committedAt={plan?.committedAt ?? null}
+            plannedDeltaMinutes={plan?.plannedDeltaMinutes ?? null}
           />
-          <TodayList
+          <FocusList
             items={items}
             onReorder={handleReorder}
             onPlannedMinutesChange={handlePlannedMinutes}
@@ -165,7 +162,7 @@ export function TodayPage() {
 
       {planQuery.isError && (
         <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-          Couldn't load today. Retry shortly.
+          Couldn't load Focus. Retry shortly.
         </p>
       )}
 

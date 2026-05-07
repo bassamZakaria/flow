@@ -21,6 +21,8 @@ export interface DailyPlanToday {
   userTz: string;
   committedAt: string | null;
   totalPlannedMinutes: number;
+  committedTotalPlannedMinutes: number | null;
+  plannedDeltaMinutes: number | null;
   workdayMinutes: number;
   items: DailyPlanItemDto[];
 }

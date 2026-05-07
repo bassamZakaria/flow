@@ -35,6 +35,12 @@ export class DailyPlan extends BaseUuidEntity {
   @Column({ name: 'total_planned_minutes', type: 'int', default: 0 })
   totalPlannedMinutes!: number;
 
+  // Snapshot of total_planned_minutes at the moment "Start the day" fires.
+  // NULL before commit. Append-only — never updated after commit. Lets the
+  // Focus fit strip show "delta from commit" without relying on revisions.
+  @Column({ name: 'committed_total_planned_minutes', type: 'int', nullable: true })
+  committedTotalPlannedMinutes?: number | null;
+
   @Column({ name: 'actual_minutes', type: 'int', nullable: true })
   actualMinutes?: number | null;
 

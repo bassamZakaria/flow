@@ -19,6 +19,7 @@ export { Input, Textarea, Select } from './input';
 export { Menu, MenuItem, MenuSeparator } from './menu';
 export { NumberInput } from './number-input';
 export { Pagination } from './pagination';
+export { ProgressBar } from './progress-bar';
 export { SideSheet } from './side-sheet';
 export {
   Skeleton,

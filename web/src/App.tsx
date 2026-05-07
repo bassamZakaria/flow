@@ -22,7 +22,7 @@ const TimesheetsPage = lazy(() => import('@/pages/timesheets-page').then(m => ({
 const DemosPage = lazy(() => import('@/pages/demos-page').then(m => ({ default: m.DemosPage })));
 const WorkloadPage = lazy(() => import('@/pages/workload-page').then(m => ({ default: m.WorkloadPage })));
 const StandupPage = lazy(() => import('@/pages/standup-page').then(m => ({ default: m.StandupPage })));
-const TodayPage = lazy(() => import('@/pages/today-page').then(m => ({ default: m.TodayPage })));
+const FocusPage = lazy(() => import('@/pages/focus-page').then(m => ({ default: m.FocusPage })));
 const ImportPage = lazy(() => import('@/pages/import-page').then(m => ({ default: m.ImportPage })));
 const ReportsPage = lazy(() => import('@/pages/reports-page').then(m => ({ default: m.ReportsPage })));
 const PullRequestsPage = lazy(() => import('@/pages/pull-requests-page').then(m => ({ default: m.PullRequestsPage })));
@@ -69,8 +69,8 @@ function NotFoundPage() {
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4">
       <div className="text-6xl font-bold text-slate-200 dark:text-slate-700">404</div>
       <p className="text-sm text-slate-500 dark:text-slate-400">Page not found</p>
-      <Link to="/dashboard">
-        <Button variant="secondary" size="sm">Back to Dashboard</Button>
+      <Link to="/focus">
+        <Button variant="secondary" size="sm">Back to Focus</Button>
       </Link>
     </div>
   );
@@ -100,7 +100,7 @@ export function App() {
     <Routes>
       <Route path="/invite/:token" element={<AcceptInvitationPage />} />
       <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/dashboard" replace />} />
+        <Route index element={<Navigate to="/focus" replace />} />
         <Route path="/dashboard" element={<ErrorBoundary><DashboardPage /></ErrorBoundary>} />
         <Route path="/inbox" element={<ErrorBoundary><InboxPage /></ErrorBoundary>} />
         <Route path="/search" element={<ErrorBoundary><SearchPage /></ErrorBoundary>} />
@@ -127,7 +127,10 @@ export function App() {
         <Route path="/squads" element={<ErrorBoundary><SquadsPage /></ErrorBoundary>} />
         <Route path="/workload" element={<ErrorBoundary><WorkloadPage /></ErrorBoundary>} />
         <Route path="/standup" element={<ErrorBoundary><StandupPage /></ErrorBoundary>} />
-        <Route path="/today" element={<ErrorBoundary><TodayPage /></ErrorBoundary>} />
+        <Route path="/focus" element={<ErrorBoundary><FocusPage /></ErrorBoundary>} />
+        {/* Deprecation redirect — preserves bookmarks during the rename window.
+            Removed one release after Focus ships. */}
+        <Route path="/today" element={<Navigate to="/focus" replace />} />
         <Route path="/pull-requests" element={<ErrorBoundary><PullRequestsPage /></ErrorBoundary>} />
         <Route path="/members" element={<ErrorBoundary><MembersPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/permissions" element={<ErrorBoundary><WorkspaceSettingsPermissionsPage /></ErrorBoundary>} />
