@@ -17,6 +17,7 @@ export enum AuditAction {
   MemberRemoved = 'member.removed',
   MemberRoleChanged = 'member.roleChanged',
   MemberAutoAdmitted = 'member.autoAdmitted',
+  MemberGithubLinkChanged = 'member.githubLinkChanged',
   WorkspaceSettingsUpdated = 'workspace.settingsUpdated',
 
   // Permissions

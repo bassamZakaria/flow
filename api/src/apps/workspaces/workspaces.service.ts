@@ -267,4 +267,40 @@ export class WorkspacesService {
       resourceUuid: user.uuid,
     });
   }
+
+  // ---------- GitHub linking ----------
+
+  /**
+   * Set or clear the GitHub login for a member of `workspaceUuid`. Admin-gated
+   * at the controller. Stored case-insensitively (lowercased) on the User.
+   */
+  async setMemberGithubLogin(
+    workspaceUuid: string,
+    userUuid: string,
+    rawLogin: string | null,
+  ): Promise<User> {
+    const ws = await this.findByUuid(workspaceUuid);
+    const user = await this.usersService.findByUuid(userUuid);
+    const member = await this.memberRepo.findOne({
+      where: { workspaceId: ws.id, userId: user.id },
+    });
+    if (!member) ExceptionUtility.notFound('Member', userUuid);
+    const oldLogin = user.githubLogin ?? null;
+    await this.usersService.applyGithubLogin(user, rawLogin);
+    const saved = await this.dataSource.manager.save(User, user);
+    if (oldLogin !== (saved.githubLogin ?? null)) {
+      await this.audit.log({
+        action: AuditAction.MemberGithubLinkChanged,
+        workspaceUuid: ws.uuid,
+        resourceType: 'Member',
+        resourceUuid: user.uuid,
+        metadata: {
+          oldValue: oldLogin,
+          newValue: saved.githubLogin ?? null,
+        },
+      });
+    }
+    return saved;
+  }
+
 }

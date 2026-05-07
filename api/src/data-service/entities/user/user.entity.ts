@@ -36,6 +36,12 @@ export class User extends BaseDeletableEntity {
   @Column({ type: 'varchar', length: 64, default: 'UTC' })
   timezone!: string;
 
+  // GitHub login (lowercased on write). Links a Flow user to PR authors,
+  // reviewers, and webhook events. Case-insensitively unique via partial
+  // index on LOWER(github_login).
+  @Column({ name: 'github_login', type: 'varchar', length: 100, nullable: true })
+  githubLogin?: string | null;
+
   get fullName(): string {
     return `${this.firstName} ${this.lastName}`.trim();
   }

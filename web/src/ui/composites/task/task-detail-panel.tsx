@@ -920,7 +920,19 @@ function PullRequestsSection({ taskUuid }: { taskUuid: string }) {
                 {pr.title || `${pr.repo}#${pr.number}`}
               </a>
               <span className="shrink-0 text-xs text-slate-400">#{pr.number}</span>
-              {pr.author && <span className="shrink-0 text-xs text-slate-400">@{pr.author}</span>}
+              {pr.authorMember ? (
+                <span
+                  className="shrink-0 truncate text-xs text-slate-600 dark:text-slate-300"
+                  title={`@${pr.author}`}
+                >
+                  by{' '}
+                  <span className="font-medium">
+                    {pr.authorMember.firstName} {pr.authorMember.lastName}
+                  </span>
+                </span>
+              ) : pr.author ? (
+                <span className="shrink-0 text-xs text-slate-400">@{pr.author}</span>
+              ) : null}
               <Badge tone={
                 pr.status === 'MERGED' ? 'bg-purple-100 text-purple-700' :
                 pr.status === 'CLOSED' ? 'bg-red-100 text-red-700' :

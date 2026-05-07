@@ -27,7 +27,13 @@ export function ProfilePage() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
-  const [touched, setTouched] = useState<{ firstName?: boolean; lastName?: boolean; avatarUrl?: boolean }>({});
+  const [githubLogin, setGithubLogin] = useState('');
+  const [touched, setTouched] = useState<{
+    firstName?: boolean;
+    lastName?: boolean;
+    avatarUrl?: boolean;
+    githubLogin?: boolean;
+  }>({});
 
   const firstNameError = touched.firstName && !firstName.trim() ? 'First name is required' : undefined;
   const lastNameError = touched.lastName && !lastName.trim() ? 'Last name is required' : undefined;
@@ -40,7 +46,14 @@ export function ProfilePage() {
       return 'Avatar URL is not a valid URL';
     }
   })();
-  const formInvalid = !firstName.trim() || !lastName.trim() || !!avatarUrlError;
+  const githubLoginError = (() => {
+    if (!touched.githubLogin || !githubLogin) return undefined;
+    return /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(githubLogin)
+      ? undefined
+      : 'GitHub usernames are alphanumeric with single hyphens (max 39 chars)';
+  })();
+  const formInvalid =
+    !firstName.trim() || !lastName.trim() || !!avatarUrlError || !!githubLoginError;
 
   // Preferences stored in localStorage only. The `user` entity does not currently expose
   // columns for theme/density/date-format/notifications, so these do not sync across
@@ -56,6 +69,7 @@ export function ProfilePage() {
     setLastName(currentUser.lastName);
     setEmail(currentUser.email);
     setAvatarUrl(currentUser.avatarUrl ?? '');
+    setGithubLogin(currentUser.githubLogin ?? '');
   }, [currentUser?.uuid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const updateUser = useMutation({
@@ -65,6 +79,7 @@ export function ProfilePage() {
         firstName,
         lastName,
         avatarUrl: avatarUrl || undefined,
+        githubLogin: githubLogin.trim() || null,
       });
     },
     onSuccess: () => {
@@ -168,11 +183,29 @@ export function ProfilePage() {
                 helperText={!avatarUrlError ? 'Optional. Paste an https:// link to an image.' : undefined}
               />
             </div>
+            <div>
+              <label htmlFor="profile-github-login" className="mb-1 block text-xs font-medium uppercase text-slate-500 dark:text-slate-400">
+                GitHub username
+              </label>
+              <Input
+                id="profile-github-login"
+                value={githubLogin}
+                onChange={(e) => setGithubLogin(e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, githubLogin: true }))}
+                placeholder="octocat"
+                error={githubLoginError}
+                helperText={
+                  !githubLoginError
+                    ? 'Optional. Links your Flow profile to your GitHub PRs and reviews.'
+                    : undefined
+                }
+              />
+            </div>
             <div className="flex justify-end">
               <Button
                 size="sm"
                 onClick={() => {
-                  setTouched({ firstName: true, lastName: true, avatarUrl: true });
+                  setTouched({ firstName: true, lastName: true, avatarUrl: true, githubLogin: true });
                   if (formInvalid) return;
                   updateUser.mutate();
                 }}

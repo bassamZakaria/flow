@@ -1,5 +1,5 @@
 import { apiClient } from '@/core/api/client';
-import { Workspace, WorkspaceMember } from '@/core/types/domain';
+import { User, Workspace, WorkspaceMember } from '@/core/types/domain';
 import { Paginated } from '@/core/types/api';
 
 export const workspacesApi = {
@@ -17,4 +17,15 @@ export const workspacesApi = {
     apiClient.patch<WorkspaceMember>(`/workspaces/${workspaceUuid}/members/${userUuid}`, body),
   removeMember: (workspaceUuid: string, userUuid: string) =>
     apiClient.delete<void>(`/workspaces/${workspaceUuid}/members/${userUuid}`),
+
+  // GitHub linking
+  setMemberGithubLogin: (
+    workspaceUuid: string,
+    userUuid: string,
+    body: { githubLogin: string | null },
+  ) =>
+    apiClient.patch<User>(
+      `/workspaces/${workspaceUuid}/members/${userUuid}/github-login`,
+      body,
+    ),
 };

@@ -48,6 +48,7 @@ export interface User {
   avatarUrl?: string | null;
   isActive: boolean;
   invitedAt?: string | null;
+  githubLogin?: string | null;
 }
 
 export interface Workspace {
@@ -298,6 +299,14 @@ export function formatRecurrence(rec: TaskRecurrence | null): string {
 }
 
 
+export interface MatchedAuthor {
+  uuid: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  avatarUrl: string | null;
+}
+
 export interface TaskPullRequest {
   id: number;
   uuid: string;
@@ -309,6 +318,7 @@ export interface TaskPullRequest {
   status: 'OPEN' | 'MERGED' | 'CLOSED';
   author?: string | null;
   mergedAt?: string | null;
+  authorMember?: MatchedAuthor | null;
 }
 
 export type TaskRelationshipKind = 'RELATES_TO' | 'DUPLICATES';

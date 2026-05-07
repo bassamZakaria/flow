@@ -4,6 +4,7 @@ import { Avatar, Badge, Card } from '@/ui/primitives';
 import { Icon, type IconName } from '@/ui/atoms';
 import { CategorizedPr, PrCategory } from '@/core/types/github';
 import { tokens } from '@/ui/tokens';
+import type { User } from '@/core/types/domain';
 import type { PrPriority } from '@/core/utils/pr-meta-store';
 import { PrPriorityChip } from './pr-priority-chip';
 import type { LinkedTaskSummary } from '@/core/api/endpoints/pull-requests.api';
@@ -17,6 +18,9 @@ interface PrRowProps {
   /** Tasks already linked to this PR in the user's workspace. */
   linkedTasks?: LinkedTaskSummary[];
   onLinkClick: () => void;
+  /** Lower-cased GitHub login → matched Flow member. When omitted the row
+   *  falls back to rendering the raw `@author` from GitHub. */
+  githubMemberMap?: Map<string, User>;
 }
 
 interface CategoryStyle {
@@ -53,10 +57,21 @@ export function PrRow({
   onPriorityChange,
   linkedTasks,
   onLinkClick,
+  githubMemberMap,
 }: PrRowProps) {
   const { pr, category, repo } = item;
   const style = CATEGORY_STYLE[category];
   const sortableId = `${repo}#${pr.number}`;
+
+  const matched =
+    pr.user?.login && githubMemberMap
+      ? githubMemberMap.get(pr.user.login.toLowerCase())
+      : undefined;
+
+  const avatarSrc = matched?.avatarUrl ?? pr.user?.avatar_url;
+  const avatarName = matched
+    ? `${matched.firstName} ${matched.lastName}`.trim()
+    : pr.user?.login ?? 'unknown';
 
   const {
     attributes,
@@ -91,11 +106,7 @@ export function PrRow({
             <Icon name="GripVertical" size="sm" />
           </button>
         )}
-        <Avatar
-          src={pr.user?.avatar_url}
-          name={pr.user?.login ?? 'unknown'}
-          size="sm"
-        />
+        <Avatar src={avatarSrc} name={avatarName} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 dark:text-slate-400 shrink-0">{repo}</span>
@@ -136,7 +147,25 @@ export function PrRow({
               {pr.head.ref}
             </span>
             <span>{relativeTime(pr.updated_at)}</span>
-            {pr.user && <span>by @{pr.user.login}</span>}
+            {pr.user && (
+              <span
+                className={
+                  matched
+                    ? 'inline-flex items-center gap-1 text-slate-700 dark:text-slate-300'
+                    : undefined
+                }
+                title={matched ? `@${pr.user.login}` : undefined}
+              >
+                by{' '}
+                {matched ? (
+                  <span className="font-medium">
+                    {matched.firstName} {matched.lastName}
+                  </span>
+                ) : (
+                  <>@{pr.user.login}</>
+                )}
+              </span>
+            )}
             {pr.comments > 0 && (
               <span className="inline-flex items-center gap-1">
                 <Icon name="MessageSquare" size="xs" />

@@ -68,3 +68,25 @@ export function useRemoveWorkspaceMember() {
     onError: (err) => error((err as Error).message),
   });
 }
+
+export function useSetMemberGithubLogin() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: ({
+      workspaceUuid,
+      userUuid,
+      githubLogin,
+    }: {
+      workspaceUuid: string;
+      userUuid: string;
+      githubLogin: string | null;
+    }) =>
+      workspacesApi.setMemberGithubLogin(workspaceUuid, userUuid, { githubLogin }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['workspace-members'], refetchType: 'all' });
+      success('GitHub link updated');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}

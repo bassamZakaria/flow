@@ -58,6 +58,15 @@ export class UsersService {
       .getOne();
   }
 
+  /** Case-insensitive GitHub login lookup. Returns null when no member has claimed it. */
+  async findByGithubLogin(login: string): Promise<User | null> {
+    if (!login) return null;
+    return this.userRepo
+      .createQueryBuilder('u')
+      .where('LOWER(u.github_login) = :login', { login: login.toLowerCase() })
+      .getOne();
+  }
+
   async findByUuids(uuids: string[]): Promise<User[]> {
     if (uuids.length === 0) return [];
     return this.userRepo.createQueryBuilder('u').whereInIds([]).orWhere('u.uuid IN (:...uuids)', { uuids }).getMany();
@@ -65,8 +74,32 @@ export class UsersService {
 
   async update(uuid: string, dto: UpdateUserDto): Promise<User> {
     const user = await this.findByUuid(uuid);
-    Object.assign(user, dto);
+    if (Object.prototype.hasOwnProperty.call(dto, 'githubLogin')) {
+      await this.applyGithubLogin(user, dto.githubLogin ?? null);
+    }
+    const { githubLogin: _gh, ...rest } = dto;
+    Object.assign(user, rest);
     return this.userRepo.save(user);
+  }
+
+  /**
+   * Set or clear `user.githubLogin`. Stored lowercased so the partial unique
+   * index on `LOWER(github_login)` is reliable. Throws conflict if another
+   * member already claimed the same login.
+   */
+  async applyGithubLogin(user: User, raw: string | null): Promise<void> {
+    if (raw == null || raw === '') {
+      user.githubLogin = null;
+      return;
+    }
+    const normalized = raw.trim().toLowerCase();
+    const owner = await this.findByGithubLogin(normalized);
+    if (owner && owner.id !== user.id) {
+      ExceptionUtility.conflict(
+        `GitHub login '${normalized}' is already linked to another member`,
+      );
+    }
+    user.githubLogin = normalized;
   }
 
   async claimInvitedStub(

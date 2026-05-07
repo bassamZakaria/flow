@@ -12,6 +12,11 @@ import { Button, EmptyState, SkeletonCard, Spinner } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { usePrDashboard } from '@/core/hooks/use-pr-dashboard';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useAuth } from '@/core/hooks/use-auth';
+import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
+import { PermissionKey } from '@/core/types/permission';
 import { usePrLookups } from '@/core/hooks/use-pull-requests';
 import {
   loadPrDashboardSettings,
@@ -34,6 +39,7 @@ import { SummaryCards } from '@/ui/composites/pr-dashboard/summary-cards';
 import { FilterBar } from '@/ui/composites/pr-dashboard/filter-bar';
 import { PrRow } from '@/ui/composites/pr-dashboard/pr-row';
 import { SettingsDialog } from '@/ui/composites/pr-dashboard/settings-dialog';
+import { MapAuthorsDialog } from '@/ui/composites/pr-dashboard/map-authors-dialog';
 import {
   OrganizeBar,
   type GroupByMode,
@@ -42,6 +48,7 @@ import {
 import { PrGroup } from '@/ui/composites/pr-dashboard/pr-group';
 import { LinkTaskDialog } from '@/ui/composites/pr-dashboard/link-task-dialog';
 import { CategorizedPr } from '@/core/types/github';
+import type { User } from '@/core/types/domain';
 
 function formatLastUpdated(ts: number | undefined): string {
   if (!ts) return '';
@@ -57,6 +64,7 @@ function formatLastUpdated(ts: number | undefined): string {
 export function PullRequestsPage() {
   const [settings, setSettings] = useState<PrDashboardSettings>(() => loadPrDashboardSettings());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mapAuthorsOpen, setMapAuthorsOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState<PrCategory | 'all'>('all');
   const [search, setSearch] = useState('');
   const [authorFilter, setAuthorFilter] = useState('');
@@ -80,6 +88,26 @@ export function PullRequestsPage() {
     settings.token,
     settings.entries,
   );
+
+  const { workspace } = useCurrentWorkspace();
+  const { user: authUser } = useAuth();
+  const { data: workspaceMembers } = useWorkspaceMembers(workspace?.uuid);
+  const myMember = useMemo(
+    () => (workspaceMembers ?? []).find((m) => m.user.uuid === authUser?.uuid),
+    [workspaceMembers, authUser?.uuid],
+  );
+  const { can } = useWorkspacePermissions(workspace?.uuid, myMember?.role);
+  const canMapAuthors = can(PermissionKey.MembersChangeRole);
+
+  const githubMemberMap = useMemo(() => {
+    const map = new Map<string, User>();
+    for (const m of workspaceMembers ?? []) {
+      if (m.user.githubLogin) {
+        map.set(m.user.githubLogin.toLowerCase(), m.user);
+      }
+    }
+    return map;
+  }, [workspaceMembers]);
 
   // Bulk-fetch reverse-lookup results so each row can render its linked-task
   // chips. Disabled when the dashboard is empty so we don't fire pointless
@@ -341,6 +369,7 @@ export function PullRequestsPage() {
               onPriorityChange={(next) => setPriority(item, next)}
               linkedTasks={linkedMap.get(prKey(item.repo, item.pr.number))}
               onLinkClick={() => setLinkTarget(item)}
+              githubMemberMap={githubMemberMap}
             />
           ))}
         </div>
@@ -361,6 +390,7 @@ export function PullRequestsPage() {
               onPriorityChange={setPriority}
               getLinkedTasks={(item) => linkedMap.get(prKey(item.repo, item.pr.number))}
               onLinkClick={(item) => setLinkTarget(item)}
+              githubMemberMap={githubMemberMap}
             />
           ))}
         </div>
@@ -406,6 +436,15 @@ export function PullRequestsPage() {
             >
               {isFetching ? <Spinner size="sm" /> : <Icon name="RefreshCw" size="sm" />}
               Refresh
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setMapAuthorsOpen(true)}
+              disabled={!enabled || !workspace}
+              title={!workspace ? 'Pick a workspace first' : 'Map GitHub authors to Flow members'}
+            >
+              <Icon name="Users" size="sm" /> Map authors
             </Button>
             <Button
               variant="secondary"
@@ -460,6 +499,16 @@ export function PullRequestsPage() {
         initial={settings}
         onSave={handleSaveSettings}
       />
+      {workspace && (
+        <MapAuthorsDialog
+          open={mapAuthorsOpen}
+          onOpenChange={setMapAuthorsOpen}
+          prs={data?.prs ?? []}
+          members={workspaceMembers ?? []}
+          workspaceUuid={workspace.uuid}
+          canEdit={canMapAuthors}
+        />
+      )}
       <LinkTaskDialog
         open={linkTarget !== null}
         onOpenChange={(o) => {

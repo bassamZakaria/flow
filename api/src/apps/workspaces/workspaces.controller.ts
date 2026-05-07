@@ -6,6 +6,7 @@ import { WorkspacesService } from './workspaces.service';
 import { CreateWorkspaceDto } from './dtos/create-workspace.dto';
 import { UpdateWorkspaceDto } from './dtos/update-workspace.dto';
 import { AddMemberDto, UpdateMemberRoleDto } from './dtos/add-member.dto';
+import { SetMemberGithubLoginDto } from './dtos/github-author.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
 import { MinRole } from '@/apps/auth/workspace-scope.guard';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
@@ -95,5 +96,17 @@ export class WorkspacesController {
   async removeMember(@Param('uuid') uuid: string, @Param('userUuid') userUuid: string) {
     await this.workspacesService.removeMember(uuid, userUuid);
     return null;
+  }
+
+  // ---------- GitHub linking ----------
+  @Patch(':uuid/members/:userUuid/github-login')
+  @MinRole(WorkspaceRole.Admin)
+  @RequirePermission(PermissionKey.MembersChangeRole)
+  setMemberGithubLogin(
+    @Param('uuid') uuid: string,
+    @Param('userUuid') userUuid: string,
+    @Body() dto: SetMemberGithubLoginDto,
+  ) {
+    return this.workspacesService.setMemberGithubLogin(uuid, userUuid, dto.githubLogin);
   }
 }

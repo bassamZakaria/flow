@@ -6,6 +6,7 @@ import { tokens } from '@/ui/tokens';
 import type { PrPriority } from '@/core/utils/pr-meta-store';
 import type { LinkedTaskSummary } from '@/core/api/endpoints/pull-requests.api';
 import { PrRow } from './pr-row';
+import type { User } from '@/core/types/domain';
 
 export interface PrGroupProps {
   id: string;
@@ -24,6 +25,7 @@ export interface PrGroupProps {
   onPriorityChange: (item: CategorizedPr, next: PrPriority) => void;
   getLinkedTasks: (item: CategorizedPr) => LinkedTaskSummary[] | undefined;
   onLinkClick: (item: CategorizedPr) => void;
+  githubMemberMap?: Map<string, User>;
 }
 
 const COUNT_TONE: Record<PrCategory, string> = {
@@ -70,6 +72,7 @@ export function PrGroup({
   onPriorityChange,
   getLinkedTasks,
   onLinkClick,
+  githubMemberMap,
 }: PrGroupProps) {
   const c = counts(items);
   const orderedKeys: PrCategory[] = ['draft', 'ready', 'changes_requested', 'approved'];
@@ -89,6 +92,7 @@ export function PrGroup({
           onPriorityChange={(next) => onPriorityChange(item, next)}
           linkedTasks={getLinkedTasks(item)}
           onLinkClick={() => onLinkClick(item)}
+          githubMemberMap={githubMemberMap}
         />
       ))}
     </div>

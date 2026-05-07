@@ -4,8 +4,19 @@ import { DataSource, Repository } from 'typeorm';
 import { TaskPullRequest, PullRequestStatus } from '@/data-service/entities/task/task-pull-request.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { User } from '@/data-service/entities/user/user.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { LinkedTaskSummary } from './dtos/pr.dto';
+
+export interface MatchedAuthor {
+  uuid: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  avatarUrl: string | null;
+}
+
+export type TaskPullRequestWithMember = TaskPullRequest & { authorMember: MatchedAuthor | null };
 
 export interface ParsedPrUrl {
   repo: string;
@@ -35,13 +46,57 @@ export class PullRequestsService {
     @InjectRepository(TaskPullRequest) private readonly prRepo: Repository<TaskPullRequest>,
     @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
     @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
+    @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
-  async listForTask(taskUuid: string): Promise<TaskPullRequest[]> {
+  async listForTask(taskUuid: string): Promise<TaskPullRequestWithMember[]> {
     const task = await this.taskRepo.findOne({ where: { uuid: taskUuid } });
     if (!task) ExceptionUtility.notFound('Task', taskUuid);
-    return this.prRepo.find({ where: { taskId: task!.id }, order: { createdAt: 'DESC' } });
+    const prs = await this.prRepo.find({
+      where: { taskId: task!.id },
+      order: { createdAt: 'DESC' },
+    });
+    return this.attachMatchedMembers(prs);
+  }
+
+  /**
+   * Resolve `pr.author` (a GitHub login) to a Flow user via `user.github_login`.
+   * Returns each PR with `authorMember` — null when no member has claimed the
+   * login. Compared case-insensitively on both sides.
+   */
+  async attachMatchedMembers(prs: TaskPullRequest[]): Promise<TaskPullRequestWithMember[]> {
+    const logins = Array.from(
+      new Set(
+        prs
+          .map((p) => p.author?.toLowerCase())
+          .filter((v): v is string => !!v && v.length > 0),
+      ),
+    );
+    if (logins.length === 0) {
+      return prs.map((p) => Object.assign(p, { authorMember: null as MatchedAuthor | null }));
+    }
+    const matches = await this.userRepo
+      .createQueryBuilder('u')
+      .where('LOWER(u.github_login) IN (:...logins)', { logins })
+      .getMany();
+    const byLogin = new Map<string, MatchedAuthor>();
+    for (const u of matches) {
+      if (u.githubLogin) {
+        byLogin.set(u.githubLogin.toLowerCase(), {
+          uuid: u.uuid,
+          firstName: u.firstName,
+          lastName: u.lastName,
+          email: u.email,
+          avatarUrl: u.avatarUrl ?? null,
+        });
+      }
+    }
+    return prs.map((p) =>
+      Object.assign(p, {
+        authorMember: p.author ? byLogin.get(p.author.toLowerCase()) ?? null : null,
+      }),
+    );
   }
 
   async addToTask(taskUuid: string, url: string): Promise<TaskPullRequest> {
