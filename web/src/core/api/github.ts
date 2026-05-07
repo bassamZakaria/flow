@@ -1,4 +1,4 @@
-import { GithubPullRequest, GithubReview, RepoPullData } from '@/core/types/github';
+import { GithubPullRequest, GithubReview, OrgRepoSummary, RepoPullData } from '@/core/types/github';
 
 const GITHUB_API = 'https://api.github.com';
 
@@ -39,25 +39,26 @@ export async function fetchOpenPulls(repo: string, token: string): Promise<Githu
   );
 }
 
-interface OrgRepoSummary {
-  full_name: string;
-  archived: boolean;
-  disabled: boolean;
-}
-
-export async function fetchOrgRepos(org: string, token: string): Promise<string[]> {
-  const collected: string[] = [];
+export async function fetchOrgReposDetailed(org: string, token: string): Promise<OrgRepoSummary[]> {
+  const collected: OrgRepoSummary[] = [];
   for (let page = 1; page <= 10; page++) {
     const batch = await ghFetch<OrgRepoSummary[]>(
       `/orgs/${org}/repos?per_page=100&page=${page}&sort=pushed&direction=desc`,
       token,
     );
-    for (const r of batch) {
-      if (!r.archived && !r.disabled) collected.push(r.full_name);
-    }
+    collected.push(...batch);
     if (batch.length < 100) break;
   }
   return collected;
+}
+
+/**
+ * Used by the dashboard hook to expand a stored org-entry into its repo list.
+ * Skips archived/disabled repos so they don't pollute the open-PR view.
+ */
+export async function fetchOrgRepos(org: string, token: string): Promise<string[]> {
+  const detailed = await fetchOrgReposDetailed(org, token);
+  return detailed.filter((r) => !r.archived && !r.disabled).map((r) => r.full_name);
 }
 
 export async function fetchReviews(repo: string, prNumber: number, token: string): Promise<GithubReview[]> {

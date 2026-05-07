@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button, Dialog, DialogFieldLabel, Input, Chip } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
 import {
   isOrgEntry,
+  isRepoEntry,
   isValidEntry,
   normalizeEntry,
   PrDashboardSettings,
 } from '@/core/utils/pr-dashboard-settings';
+import { OrgRepoPicker } from './org-repo-picker';
 
 interface SettingsDialogProps {
   open: boolean;
@@ -15,26 +17,52 @@ interface SettingsDialogProps {
   onSave: (next: PrDashboardSettings) => void;
 }
 
+type View = { kind: 'main' } | { kind: 'pick'; org: string };
+
 export function SettingsDialog({ open, onOpenChange, initial, onSave }: SettingsDialogProps) {
   const [token, setToken] = useState(initial.token);
   const [entries, setEntries] = useState<string[]>(initial.entries);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<View>({ kind: 'main' });
 
-  const addEntry = () => {
+  const existingRepoSet = useMemo(() => new Set(entries.filter(isRepoEntry)), [entries]);
+
+  const handleAddClick = () => {
     const value = normalizeEntry(draft);
     if (!isValidEntry(value)) {
-      setError('Use `org` for a whole organization or `owner/repo` for a single repository.');
+      setError('Type `org` to pick repos from a whole organization, or `owner/repo` for a single repository.');
       return;
     }
     if (entries.includes(value)) {
       setError('That entry is already in the list.');
       return;
     }
+    if (isOrgEntry(value)) {
+      setView({ kind: 'pick', org: value });
+      setError(null);
+      return;
+    }
     setEntries((prev) => [...prev, value]);
     setDraft('');
     setError(null);
   };
+
+  const handlePickerConfirm = (selected: string[]) => {
+    if (selected.length > 0) {
+      setEntries((prev) => {
+        const merged = [...prev];
+        for (const repo of selected) {
+          if (!merged.includes(repo)) merged.push(repo);
+        }
+        return merged;
+      });
+    }
+    setDraft('');
+    setView({ kind: 'main' });
+  };
+
+  const handlePickerCancel = () => setView({ kind: 'main' });
 
   const removeEntry = (entry: string) => setEntries((prev) => prev.filter((e) => e !== entry));
 
@@ -43,79 +71,94 @@ export function SettingsDialog({ open, onOpenChange, initial, onSave }: Settings
     onOpenChange(false);
   };
 
+  const dialogTitle = view.kind === 'pick' ? `Choose repos in ${view.org}` : 'PR dashboard settings';
+
+  const dialogFooter =
+    view.kind === 'main' ? (
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button onClick={handleSave}>Save</Button>
+      </div>
+    ) : null;
+
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title="PR dashboard settings"
+      title={dialogTitle}
       size="lg"
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={handleSave}>Save</Button>
-        </div>
-      }
+      footer={dialogFooter}
     >
-      <div className="space-y-5">
-        <div>
-          <DialogFieldLabel>GitHub personal access token</DialogFieldLabel>
-          <Input
-            type="password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder="ghp_… or github_pat_…"
-            autoComplete="off"
-            spellCheck={false}
-            helperText="Stored in your browser's localStorage. Required for private repos and orgs (scopes: repo:read, read:org). Public repos work without it."
-          />
-        </div>
-
-        <div>
-          <DialogFieldLabel>Organizations and repositories</DialogFieldLabel>
-          <div className="flex gap-2">
+      {view.kind === 'pick' ? (
+        <OrgRepoPicker
+          org={view.org}
+          token={token.trim()}
+          existingRepos={existingRepoSet}
+          onCancel={handlePickerCancel}
+          onConfirm={handlePickerConfirm}
+        />
+      ) : (
+        <div className="space-y-5">
+          <div>
+            <DialogFieldLabel>GitHub personal access token</DialogFieldLabel>
             <Input
-              value={draft}
-              onChange={(e) => { setDraft(e.target.value); setError(null); }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addEntry();
-                }
-              }}
-              placeholder="acme-org  or  acme-org/mobile"
-              aria-label="Add organization or repository"
-              error={error ?? undefined}
+              type="password"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder="ghp_… or github_pat_…"
+              autoComplete="off"
+              spellCheck={false}
+              helperText="Stored in your browser's localStorage. Required for private repos and orgs (scopes: repo:read, read:org). Public repos work without it."
             />
-            <Button variant="secondary" onClick={addEntry} type="button">
-              <Icon name="Plus" size="sm" /> Add
-            </Button>
           </div>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Add a whole organization (e.g. <code>acme-org</code>) to track every non-archived repo it owns,
-            or a specific repo as <code>owner/repo</code>. Cross-org is fine.
-          </p>
-          {entries.length === 0 ? (
-            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">No entries yet.</p>
-          ) : (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {entries.map((entry) => {
-                const isOrg = isOrgEntry(entry);
-                return (
-                  <Chip
-                    key={entry}
-                    tone={isOrg ? 'info' : 'brand'}
-                    iconLeft={isOrg ? 'Building2' : 'GitBranch'}
-                    iconRight="X"
-                    onClick={() => removeEntry(entry)}
-                  >
-                    {isOrg ? `${entry} (org)` : entry}
-                  </Chip>
-                );
-              })}
+
+          <div>
+            <DialogFieldLabel>Organizations and repositories</DialogFieldLabel>
+            <div className="flex gap-2">
+              <Input
+                value={draft}
+                onChange={(e) => { setDraft(e.target.value); setError(null); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddClick();
+                  }
+                }}
+                placeholder="acme-org  or  acme-org/mobile"
+                aria-label="Add organization or repository"
+                error={error ?? undefined}
+              />
+              <Button variant="secondary" onClick={handleAddClick} type="button">
+                <Icon name="Plus" size="sm" /> Add
+              </Button>
             </div>
-          )}
+            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              Type an org (e.g. <code>acme-org</code>) to browse and pick which repos to include,
+              or a specific repo as <code>owner/repo</code>.
+            </p>
+            {entries.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">No entries yet.</p>
+            ) : (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {entries.map((entry) => {
+                  const isOrg = isOrgEntry(entry);
+                  return (
+                    <Chip
+                      key={entry}
+                      tone={isOrg ? 'info' : 'brand'}
+                      iconLeft={isOrg ? 'Building2' : 'GitBranch'}
+                      iconRight="X"
+                      onClick={() => removeEntry(entry)}
+                    >
+                      {isOrg ? `${entry} (whole org)` : entry}
+                    </Chip>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </Dialog>
   );
 }

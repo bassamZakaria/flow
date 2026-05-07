@@ -45,6 +45,16 @@ export interface GithubReview {
   submitted_at: string | null;
 }
 
+export interface OrgRepoSummary {
+  full_name: string;
+  name: string;
+  private: boolean;
+  archived: boolean;
+  disabled: boolean;
+  pushed_at: string;
+  description: string | null;
+}
+
 export interface RepoPullData {
   repo: string;
   pulls: GithubPullRequest[];
