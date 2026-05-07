@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { dailyPlanApi } from '@/core/api/endpoints/daily-plan.api';
-import type { DailyPlanItemStatus, DailyPlanToday } from '@/core/types/daily-plan';
+import type { DailyPlanItemStatus, DailyPlanPrLinks, DailyPlanToday } from '@/core/types/daily-plan';
 import { useToast } from '@/core/toast/toast-context';
 
 const PLAN_KEY = ['daily-plan'] as const;
@@ -9,6 +9,17 @@ export function useDailyPlanToday(workspaceUuid: string | undefined) {
   return useQuery<DailyPlanToday>({
     queryKey: [...PLAN_KEY, 'today', workspaceUuid],
     queryFn: () => dailyPlanApi.today(workspaceUuid!),
+    enabled: !!workspaceUuid,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useDailyPlanPrLinks(workspaceUuid: string | undefined) {
+  return useQuery<DailyPlanPrLinks>({
+    queryKey: [...PLAN_KEY, 'today', 'pr-links', workspaceUuid],
+    queryFn: () => dailyPlanApi.todayPrLinks(workspaceUuid!),
     enabled: !!workspaceUuid,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,

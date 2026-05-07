@@ -1,9 +1,12 @@
 import { apiClient } from '@/core/api/client';
-import type { DailyPlanItemStatus, DailyPlanToday } from '@/core/types/daily-plan';
+import type { DailyPlanItemStatus, DailyPlanPrLinks, DailyPlanToday } from '@/core/types/daily-plan';
 
 export const dailyPlanApi = {
   today: (workspaceUuid: string, date?: string) =>
     apiClient.get<DailyPlanToday>('/daily-plans/today', { workspaceUuid, ...(date ? { date } : {}) }),
+
+  todayPrLinks: (workspaceUuid: string) =>
+    apiClient.get<DailyPlanPrLinks>('/daily-plans/today/pr-links', { workspaceUuid }),
 
   addItem: (
     workspaceUuid: string,

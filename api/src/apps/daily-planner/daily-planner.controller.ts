@@ -27,6 +27,17 @@ export class DailyPlannerController {
     return this.service.getToday(user!.sub, query.workspaceUuid, query.date);
   }
 
+  // GET /api/daily-plans/today/pr-links?workspaceUuid=...
+  @Get('today/pr-links')
+  todayPrLinks(
+    @Query('workspaceUuid') workspaceUuid: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    if (!user) ExceptionUtility.forbidden('Not authenticated');
+    if (!workspaceUuid) ExceptionUtility.badRequest('workspaceUuid is required');
+    return this.service.getPrLinksForToday(user!.sub, workspaceUuid);
+  }
+
   @Post('items')
   addItem(
     @Query('workspaceUuid') workspaceUuid: string,

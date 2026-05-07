@@ -151,6 +151,42 @@ export class DailyPlannerService {
     };
   }
 
+  async getPrLinksForToday(
+    userUuid: string,
+    workspaceUuid: string,
+  ): Promise<{ linksByTaskUuid: Record<string, string[]> }> {
+    const user = await this.userRepo.findOne({ where: { uuid: userUuid } });
+    if (!user) ExceptionUtility.notFound('User', userUuid);
+    const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
+    if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
+
+    const planDate = this.todayInUserTz(user!.timezone);
+    const plan = await this.planRepo.findOne({
+      where: { userId: user!.id, planDate, workspaceId: workspace!.id },
+    });
+    if (!plan) return { linksByTaskUuid: {} };
+
+    const items = await this.itemRepo.find({ where: { planId: plan.id } });
+    const taskIds = items.map((i) => i.taskId).filter((t): t is number => !!t);
+    if (taskIds.length === 0) return { linksByTaskUuid: {} };
+
+    const rows = await this.dataSource
+      .createQueryBuilder()
+      .select('t.uuid', 'taskUuid')
+      .addSelect('p.url', 'url')
+      .from('task_pull_request', 'p')
+      .innerJoin('task', 't', 't.id = p.task_id')
+      .where('p.task_id IN (:...ids)', { ids: taskIds })
+      .getRawMany<{ taskUuid: string; url: string }>();
+
+    const linksByTaskUuid: Record<string, string[]> = {};
+    for (const row of rows) {
+      if (!linksByTaskUuid[row.taskUuid]) linksByTaskUuid[row.taskUuid] = [];
+      linksByTaskUuid[row.taskUuid].push(row.url);
+    }
+    return { linksByTaskUuid };
+  }
+
   // ---------------------------------------------------------------------------
   // Mutations — each appends a daily_plan_revision row when the plan is committed.
   // ---------------------------------------------------------------------------

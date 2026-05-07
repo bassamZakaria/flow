@@ -82,4 +82,8 @@ export async function fetchRepoPullData(repo: string, token: string): Promise<Re
   }
 }
 
+export async function fetchAuthenticatedUser(token: string): Promise<{ login: string }> {
+  return ghFetch<{ login: string }>(`/user`, token);
+}
+
 export { GithubError };

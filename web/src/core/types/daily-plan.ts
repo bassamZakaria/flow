@@ -1,5 +1,9 @@
 export type DailyPlanItemStatus = 'planned' | 'done' | 'carried' | 'dropped';
 
+export interface DailyPlanPrLinks {
+  linksByTaskUuid: Record<string, string[]>;
+}
+
 export interface DailyPlanItemDto {
   uuid: string;
   taskUuid: string | null;
