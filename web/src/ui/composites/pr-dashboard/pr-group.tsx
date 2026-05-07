@@ -1,7 +1,10 @@
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Icon } from '@/ui/atoms';
 import { Badge } from '@/ui/primitives';
 import { CategorizedPr, PrCategory } from '@/core/types/github';
 import { tokens } from '@/ui/tokens';
+import type { PrPriority } from '@/core/utils/pr-meta-store';
+import type { LinkedTaskSummary } from '@/core/api/endpoints/pull-requests.api';
 import { PrRow } from './pr-row';
 
 export interface PrGroupProps {
@@ -14,6 +17,13 @@ export interface PrGroupProps {
   onToggle: (id: string) => void;
   /** When kind === 'org', how many distinct repos contributed PRs. */
   repoCount?: number;
+  /** When true, rows render a drag handle and the group hosts a
+   *  SortableContext for them. */
+  draggable?: boolean;
+  getPriority: (item: CategorizedPr) => PrPriority;
+  onPriorityChange: (item: CategorizedPr, next: PrPriority) => void;
+  getLinkedTasks: (item: CategorizedPr) => LinkedTaskSummary[] | undefined;
+  onLinkClick: (item: CategorizedPr) => void;
 }
 
 const COUNT_TONE: Record<PrCategory, string> = {
@@ -43,9 +53,46 @@ function counts(items: CategorizedPr[]): Record<PrCategory, number> {
   return acc;
 }
 
-export function PrGroup({ id, label, kind, items, collapsed, onToggle, repoCount }: PrGroupProps) {
+function rowId(item: CategorizedPr): string {
+  return `${item.repo}#${item.pr.number}`;
+}
+
+export function PrGroup({
+  id,
+  label,
+  kind,
+  items,
+  collapsed,
+  onToggle,
+  repoCount,
+  draggable = false,
+  getPriority,
+  onPriorityChange,
+  getLinkedTasks,
+  onLinkClick,
+}: PrGroupProps) {
   const c = counts(items);
   const orderedKeys: PrCategory[] = ['draft', 'ready', 'changes_requested', 'approved'];
+  const sortableIds = items.map(rowId);
+
+  const body = (
+    <div
+      id={`pr-group-body-${id}`}
+      className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-700"
+    >
+      {items.map((item) => (
+        <PrRow
+          key={rowId(item)}
+          item={item}
+          draggable={draggable}
+          priority={getPriority(item)}
+          onPriorityChange={(next) => onPriorityChange(item, next)}
+          linkedTasks={getLinkedTasks(item)}
+          onLinkClick={() => onLinkClick(item)}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <section className="rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800/40">
@@ -90,14 +137,13 @@ export function PrGroup({ id, label, kind, items, collapsed, onToggle, repoCount
         </div>
       </button>
       {!collapsed && (
-        <div
-          id={`pr-group-body-${id}`}
-          className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-700"
-        >
-          {items.map((item) => (
-            <PrRow key={`${item.repo}#${item.pr.number}`} item={item} />
-          ))}
-        </div>
+        draggable ? (
+          <SortableContext items={sortableIds} strategy={verticalListSortingStrategy}>
+            {body}
+          </SortableContext>
+        ) : (
+          body
+        )
       )}
     </section>
   );

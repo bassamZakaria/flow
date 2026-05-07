@@ -5,6 +5,7 @@ import { TaskPullRequest, PullRequestStatus } from '@/data-service/entities/task
 import { Task } from '@/data-service/entities/task/task.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { LinkedTaskSummary } from './dtos/pr.dto';
 
 export interface ParsedPrUrl {
   repo: string;
@@ -64,6 +65,62 @@ export class PullRequestsService {
         status: PullRequestStatus.Open,
       }),
     );
+  }
+
+  async lookupTasksForPr(
+    repo: string,
+    number: number,
+    workspaceId?: number,
+  ): Promise<LinkedTaskSummary[]> {
+    const qb = this.prRepo
+      .createQueryBuilder('pr')
+      .innerJoin(Task, 'task', 'task.id = pr.task_id')
+      .innerJoin(Project, 'project', 'project.id = task.project_id')
+      .where('pr.repo = :repo', { repo })
+      .andWhere('pr.number = :number', { number })
+      .andWhere('task.deleted_at IS NULL');
+    if (typeof workspaceId === 'number') {
+      qb.andWhere('project.workspace_id = :workspaceId', { workspaceId });
+    }
+    const rows = await qb
+      .select([
+        'task.uuid AS task_uuid',
+        'task.title AS task_title',
+        'task.task_number AS task_number',
+        'task.type AS task_type',
+        'task.overall_status AS task_overall_status',
+        'task.priority AS task_priority',
+        'project.uuid AS project_uuid',
+        'project.key AS project_key',
+      ])
+      .orderBy('pr.created_at', 'DESC')
+      .getRawMany<{
+        task_uuid: string;
+        task_title: string;
+        task_number: number;
+        task_type: string;
+        task_overall_status: string;
+        task_priority: string;
+        project_uuid: string;
+        project_key: string;
+      }>();
+    const seen = new Set<string>();
+    const out: LinkedTaskSummary[] = [];
+    for (const r of rows) {
+      if (seen.has(r.task_uuid)) continue;
+      seen.add(r.task_uuid);
+      out.push({
+        uuid: r.task_uuid,
+        title: r.task_title,
+        taskNumber: r.task_number,
+        type: r.task_type,
+        overallStatus: r.task_overall_status,
+        priority: r.task_priority,
+        projectUuid: r.project_uuid,
+        projectKey: r.project_key,
+      });
+    }
+    return out;
   }
 
   async removeFromTask(uuid: string): Promise<void> {

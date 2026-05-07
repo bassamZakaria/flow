@@ -1,16 +1,46 @@
 import { useEffect, useMemo, useState } from 'react';
+import {
+  DndContext,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+  type DragEndEvent,
+} from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Button, EmptyState, SkeletonCard, Spinner } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { usePrDashboard } from '@/core/hooks/use-pr-dashboard';
-import { loadPrDashboardSettings, savePrDashboardSettings, PrDashboardSettings } from '@/core/utils/pr-dashboard-settings';
+import { usePrLookups } from '@/core/hooks/use-pull-requests';
+import {
+  loadPrDashboardSettings,
+  savePrDashboardSettings,
+  PrDashboardSettings,
+} from '@/core/utils/pr-dashboard-settings';
+import {
+  PR_PRIORITY_ORDER,
+  type PrMetaMap,
+  type PrPriority,
+  getMetaFor,
+  loadPrMeta,
+  prKey,
+  reorderPr,
+  savePrMeta,
+  setPriorityFor,
+} from '@/core/utils/pr-meta-store';
 import { PrCategory } from '@/core/types/github';
 import { SummaryCards } from '@/ui/composites/pr-dashboard/summary-cards';
 import { FilterBar } from '@/ui/composites/pr-dashboard/filter-bar';
 import { PrRow } from '@/ui/composites/pr-dashboard/pr-row';
 import { SettingsDialog } from '@/ui/composites/pr-dashboard/settings-dialog';
-import { OrganizeBar, type GroupByMode } from '@/ui/composites/pr-dashboard/organize-bar';
+import {
+  OrganizeBar,
+  type GroupByMode,
+  type SortMode,
+} from '@/ui/composites/pr-dashboard/organize-bar';
 import { PrGroup } from '@/ui/composites/pr-dashboard/pr-group';
+import { LinkTaskDialog } from '@/ui/composites/pr-dashboard/link-task-dialog';
 import { CategorizedPr } from '@/core/types/github';
 
 function formatLastUpdated(ts: number | undefined): string {
@@ -32,13 +62,33 @@ export function PullRequestsPage() {
   const [authorFilter, setAuthorFilter] = useState('');
   const [repoFilter, setRepoFilter] = useState<string[]>([]);
   const [groupBy, setGroupBy] = useState<GroupByMode>('repo');
+  const [sortMode, setSortMode] = useState<SortMode>('updated');
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
   const [hideDrafts, setHideDrafts] = useState(false);
+  const [meta, setMeta] = useState<PrMetaMap>(() => loadPrMeta());
+  const [linkTarget, setLinkTarget] = useState<CategorizedPr | null>(null);
+
+  const updateMeta = (updater: (prev: PrMetaMap) => PrMetaMap) => {
+    setMeta((prev) => {
+      const next = updater(prev);
+      savePrMeta(next);
+      return next;
+    });
+  };
 
   const { data, isLoading, isFetching, error, refetch, dataUpdatedAt, enabled } = usePrDashboard(
     settings.token,
     settings.entries,
   );
+
+  // Bulk-fetch reverse-lookup results so each row can render its linked-task
+  // chips. Disabled when the dashboard is empty so we don't fire pointless
+  // requests on first paint.
+  const lookupKeys = useMemo(
+    () => (data?.prs ?? []).map((p) => ({ repo: p.repo, number: p.pr.number })),
+    [data],
+  );
+  const { map: linkedMap } = usePrLookups(lookupKeys, lookupKeys.length > 0);
 
   useEffect(() => {
     if (settings.entries.length === 0 && !settingsOpen) {
@@ -74,6 +124,33 @@ export function PullRequestsPage() {
     });
   }, [data, activeCategory, repoFilter, authorFilter, search, hideDrafts]);
 
+  const sortedPrs = useMemo(() => {
+    const list = [...filteredPrs];
+    if (sortMode === 'priority') {
+      list.sort((a, b) => {
+        const ra = PR_PRIORITY_ORDER[getMetaFor(meta, a.repo, a.pr.number).priority];
+        const rb = PR_PRIORITY_ORDER[getMetaFor(meta, b.repo, b.pr.number).priority];
+        if (ra !== rb) return ra - rb;
+        // Tie-breaker: more recently updated PRs first.
+        return a.pr.updated_at > b.pr.updated_at ? -1 : 1;
+      });
+    } else if (sortMode === 'manual') {
+      list.sort((a, b) => {
+        const ma = getMetaFor(meta, a.repo, a.pr.number).manualOrder;
+        const mb = getMetaFor(meta, b.repo, b.pr.number).manualOrder;
+        // PRs without a manual order fall to the end, ordered by updated_at.
+        if (ma == null && mb == null) {
+          return a.pr.updated_at > b.pr.updated_at ? -1 : 1;
+        }
+        if (ma == null) return 1;
+        if (mb == null) return -1;
+        return ma - mb;
+      });
+    }
+    // Default: list is already sorted by updated_at desc from usePrDashboard.
+    return list;
+  }, [filteredPrs, sortMode, meta]);
+
   const toggleRepo = (repo: string) => {
     setRepoFilter((prev) => {
       if (prev.length === 0) {
@@ -96,7 +173,7 @@ export function PullRequestsPage() {
   const groups: PrGrouping[] = useMemo(() => {
     if (groupBy === 'none') return [];
     const map = new Map<string, { items: CategorizedPr[]; repos: Set<string> }>();
-    for (const item of filteredPrs) {
+    for (const item of sortedPrs) {
       const id = groupBy === 'repo' ? item.repo : (item.repo.split('/')[0] || item.repo);
       const bucket = map.get(id) ?? { items: [], repos: new Set<string>() };
       bucket.items.push(item);
@@ -112,7 +189,7 @@ export function PullRequestsPage() {
         repoCount: groupBy === 'org' ? bucket.repos.size : undefined,
       }))
       .sort((a, b) => (a.items.length === b.items.length ? a.label.localeCompare(b.label) : b.items.length - a.items.length));
-  }, [filteredPrs, groupBy]);
+  }, [sortedPrs, groupBy]);
 
   const toggleGroup = (id: string) => {
     setCollapsedGroups((prev) => {
@@ -142,6 +219,61 @@ export function PullRequestsPage() {
     setHideDrafts(next);
     if (next && activeCategory === 'draft') setActiveCategory('all');
   };
+
+  const getPriority = (item: CategorizedPr): PrPriority =>
+    getMetaFor(meta, item.repo, item.pr.number).priority;
+
+  const setPriority = (item: CategorizedPr, next: PrPriority) => {
+    updateMeta((prev) => setPriorityFor(prev, item.repo, item.pr.number, next));
+  };
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    // The dragged PR's id is `${repo}#${number}`. Resolve repo+number from
+    // sortedPrs since the same id is used for the SortableContext.
+    const activeId = String(active.id);
+    const overId = String(over.id);
+
+    // Find the group that the drag happened within so reordering a single
+    // group doesn't reshuffle the rest of the list.
+    const findGroupItems = (): CategorizedPr[] | null => {
+      if (groupBy === 'none') return sortedPrs;
+      for (const g of groups) {
+        if (g.items.some((it) => `${it.repo}#${it.pr.number}` === activeId)) {
+          return g.items;
+        }
+      }
+      return null;
+    };
+    const groupItems = findGroupItems();
+    if (!groupItems) return;
+
+    const fromIdx = groupItems.findIndex((it) => `${it.repo}#${it.pr.number}` === activeId);
+    const toIdx = groupItems.findIndex((it) => `${it.repo}#${it.pr.number}` === overId);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+
+    const draggedItem = groupItems[fromIdx];
+    const withoutDragged = groupItems.filter((_, i) => i !== fromIdx);
+    const neighbours = withoutDragged.map((it) => ({
+      repo: it.repo,
+      number: it.pr.number,
+      manualOrder: getMetaFor(meta, it.repo, it.pr.number).manualOrder,
+    }));
+    updateMeta((prev) =>
+      reorderPr(prev, draggedItem.repo, draggedItem.pr.number, neighbours, toIdx),
+    );
+    if (sortMode !== 'manual') {
+      // Switch to manual sort so the user immediately sees their drag take
+      // effect (otherwise the list re-snaps to updated_at order).
+      setSortMode('manual');
+    }
+  };
+
+  const dndDraggable = sortMode === 'manual';
 
   const renderBody = () => {
     if (!enabled) {
@@ -186,7 +318,7 @@ export function PullRequestsPage() {
         />
       );
     }
-    if (filteredPrs.length === 0) {
+    if (sortedPrs.length === 0) {
       return (
         <EmptyState
           icon="Filter"
@@ -196,30 +328,60 @@ export function PullRequestsPage() {
         />
       );
     }
-    if (groupBy === 'none') {
-      return (
+
+    const flatBody =
+      groupBy === 'none' ? (
         <div className="space-y-2">
-          {filteredPrs.map((item) => (
-            <PrRow key={`${item.repo}#${item.pr.number}`} item={item} />
+          {sortedPrs.map((item) => (
+            <PrRow
+              key={`${item.repo}#${item.pr.number}`}
+              item={item}
+              draggable={dndDraggable}
+              priority={getPriority(item)}
+              onPriorityChange={(next) => setPriority(item, next)}
+              linkedTasks={linkedMap.get(prKey(item.repo, item.pr.number))}
+              onLinkClick={() => setLinkTarget(item)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {groups.map((g) => (
+            <PrGroup
+              key={g.id}
+              id={g.id}
+              label={g.label}
+              kind={g.kind}
+              items={g.items}
+              collapsed={collapsedGroups.has(g.id)}
+              onToggle={toggleGroup}
+              repoCount={g.repoCount}
+              draggable={dndDraggable}
+              getPriority={getPriority}
+              onPriorityChange={setPriority}
+              getLinkedTasks={(item) => linkedMap.get(prKey(item.repo, item.pr.number))}
+              onLinkClick={(item) => setLinkTarget(item)}
+            />
           ))}
         </div>
       );
+
+    if (!dndDraggable) return flatBody;
+
+    // Manual sort: wrap the body in a single DndContext. Each group already
+    // hosts its own SortableContext, and the flat-mode body needs one too.
+    if (groupBy === 'none') {
+      const ids = sortedPrs.map((p) => `${p.repo}#${p.pr.number}`);
+      return (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableFlatBody ids={ids}>{flatBody}</SortableFlatBody>
+        </DndContext>
+      );
     }
     return (
-      <div className="space-y-3">
-        {groups.map((g) => (
-          <PrGroup
-            key={g.id}
-            id={g.id}
-            label={g.label}
-            kind={g.kind}
-            items={g.items}
-            collapsed={collapsedGroups.has(g.id)}
-            onToggle={toggleGroup}
-            repoCount={g.repoCount}
-          />
-        ))}
-      </div>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        {flatBody}
+      </DndContext>
     );
   };
 
@@ -282,6 +444,8 @@ export function PullRequestsPage() {
             <OrganizeBar
               groupBy={groupBy}
               onGroupByChange={setGroupBy}
+              sort={sortMode}
+              onSortChange={setSortMode}
               groupCount={groups.length}
               onExpandAll={expandAll}
               onCollapseAll={collapseAll}
@@ -296,6 +460,27 @@ export function PullRequestsPage() {
         initial={settings}
         onSave={handleSaveSettings}
       />
+      <LinkTaskDialog
+        open={linkTarget !== null}
+        onOpenChange={(o) => {
+          if (!o) setLinkTarget(null);
+        }}
+        pr={linkTarget}
+      />
     </div>
+  );
+}
+
+function SortableFlatBody({
+  ids,
+  children,
+}: {
+  ids: string[];
+  children: React.ReactNode;
+}) {
+  return (
+    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      {children}
+    </SortableContext>
   );
 }

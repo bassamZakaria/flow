@@ -35,13 +35,27 @@ interface Props {
   projectUuid?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Pre-fill the task title (e.g. when creating a task from a PR). */
+  initialTitle?: string;
+  /** Pre-fill the description (e.g. PR body or URL). */
+  initialDescription?: string;
+  /** Fired with the newly-created task. Lets callers chain follow-up
+   *  actions like attaching a PR URL after creation. */
+  onCreated?: (task: { uuid: string; title: string }) => void | Promise<void>;
 }
 
 type StepFormEntry = { assigneeUuid?: string; estimatedHours?: number };
 
-export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpenChange }: Props) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+export function CreateTaskDialog({
+  projectUuid: initialProjectUuid,
+  open,
+  onOpenChange,
+  initialTitle,
+  initialDescription,
+  onCreated,
+}: Props) {
+  const [title, setTitle] = useState(initialTitle ?? '');
+  const [description, setDescription] = useState(initialDescription ?? '');
   const [type, setType] = useState('TASK');
   const [priority, setPriority] = useState<TaskPriority>(TaskPriority.None);
   const [spaceUuid, setSpaceUuid] = useState('');
@@ -146,9 +160,17 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
     workflowErrored ||
     (planRequired && planSteps.length > 0 && incompleteCount === 0);
 
+  // Re-seed form values when the dialog re-opens with fresh prefill props
+  // (e.g. a different PR's title arriving from PullRequestsPage).
+  useEffect(() => {
+    if (!open) return;
+    setTitle(initialTitle ?? '');
+    setDescription(initialDescription ?? '');
+  }, [open, initialTitle, initialDescription]);
+
   function resetForm() {
-    setTitle('');
-    setDescription('');
+    setTitle(initialTitle ?? '');
+    setDescription(initialDescription ?? '');
     setType('TASK');
     setPriority(TaskPriority.None);
     setSpaceUuid('');
@@ -190,7 +212,7 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
           : {}),
       }));
 
-    await createTask.mutateAsync({
+    const created = await createTask.mutateAsync({
       projectUuid,
       title: title.trim(),
       description: description.trim() || undefined,
@@ -198,6 +220,13 @@ export function CreateTaskDialog({ projectUuid: initialProjectUuid, open, onOpen
       priority,
       ...(lifecycleSteps.length ? { lifecycleSteps } : {}),
     });
+    if (onCreated) {
+      try {
+        await onCreated({ uuid: created.uuid, title: created.title });
+      } catch {
+        // Surfaced via the caller's toast pipeline; nothing to do here.
+      }
+    }
     resetForm();
     onOpenChange(false);
   }

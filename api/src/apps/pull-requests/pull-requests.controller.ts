@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, RawBodyRequest, Req, UnauthorizedException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, RawBodyRequest, Req, UnauthorizedException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PullRequestsService, GitHubPrPayload } from './pull-requests.service';
-import { AttachPullRequestDto } from './dtos/pr.dto';
+import { AttachPullRequestDto, LookupPullRequestDto } from './dtos/pr.dto';
 import { Public } from '@/apps/auth/jwt-auth.guard';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { getEnv } from '@/environments';
 import { NodeEnv } from '@/environments';
 import { createHmac, timingSafeEqual } from 'crypto';
@@ -21,6 +22,14 @@ export class PullRequestsController {
   @Post('tasks/:taskUuid/pull-requests')
   add(@Param('taskUuid') taskUuid: string, @Body() body: AttachPullRequestDto) {
     return this.prService.addToTask(taskUuid, body.url);
+  }
+
+  @Get('pull-requests/lookup')
+  lookup(
+    @Query() dto: LookupPullRequestDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.prService.lookupTasksForPr(dto.repo, dto.number, user?.workspaceId);
   }
 
   @Delete('pull-requests/:uuid')
