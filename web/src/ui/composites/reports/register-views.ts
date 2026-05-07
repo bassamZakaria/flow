@@ -14,5 +14,10 @@ import { SeriesView } from './views/series-view';
 registerReportView('daily-dwell', DailyDwellView);
 registerReportView('created-vs-resolved', SeriesView);
 registerReportView('throughput', SeriesView);
+registerReportView('lead-time', SeriesView);
+registerReportView('bug-trends', SeriesView);
+registerReportView('pr-throughput', SeriesView);
+registerReportView('cumulative-flow', SeriesView);
+registerReportView('burnup', SeriesView);
 
 export {};
