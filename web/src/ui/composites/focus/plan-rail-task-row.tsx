@@ -20,8 +20,8 @@ export function PlanRailTaskRow({ task }: PlanRailTaskRowProps) {
       style={{ transform: CSS.Translate.toString(transform) }}
       {...attributes}
       {...listeners}
-      aria-roledescription="draggable"
-      aria-label={`Drag task ${task.title} to today`}
+      aria-roledescription="sortable"
+      aria-label={`Drag task ${task.title} to Focus`}
       className={clsx(
         'flex cursor-grab items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-sm shadow-sm transition-colors',
         'hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-slate-600',

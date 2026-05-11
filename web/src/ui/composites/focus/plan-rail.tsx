@@ -86,16 +86,15 @@ export function PlanRail({
               </div>
             ) : tasksError ? (
               <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-                Couldn't load tasks.
+                Couldn't load tasks. Retry shortly.
               </p>
             ) : visibleTasks.length === 0 ? (
               <EmptyState
                 icon="ListTodo"
-                title="No tasks to plan"
-                description="All caught up."
+                title="No open tasks assigned to you"
               />
             ) : (
-              <ul className="flex flex-col gap-1.5">
+              <ul aria-label="Tasks available to add" className="flex flex-col gap-1.5">
                 {visibleTasks.map((t) => (
                   <PlanRailTaskRow key={t.uuid} task={t} />
                 ))}
@@ -113,7 +112,7 @@ export function PlanRail({
           aria-expanded={prsOpen}
         >
           <Icon name={prsOpen ? 'ChevronDown' : 'ChevronRight'} size="sm" />
-          My PRs
+          My pull requests
           <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
             {visiblePrs.length}
           </span>
@@ -124,10 +123,10 @@ export function PlanRail({
               <EmptyState
                 icon="GitPullRequest"
                 title="Connect GitHub"
-                description="Add a GitHub token and at least one repo or org on the PR dashboard."
+                description="See your pull requests on Focus once you add a token and pick a repo or org."
                 action={
                   <Button size="sm" variant="secondary" onClick={onConnectGithubClick}>
-                    Open PR settings
+                    Set up GitHub
                   </Button>
                 }
               />
@@ -138,12 +137,15 @@ export function PlanRail({
               </div>
             ) : prsError ? (
               <p className="text-sm text-red-600 dark:text-red-400" role="alert">
-                Couldn't load PRs.
+                Couldn't load pull requests. Retry shortly.
               </p>
             ) : visiblePrs.length === 0 ? (
-              <EmptyState icon="CheckCircle2" title="No PRs need your attention" />
+              <EmptyState
+                icon="CheckCircle2"
+                title="No open pull requests — you're all caught up."
+              />
             ) : (
-              <ul className="flex flex-col gap-1.5">
+              <ul aria-label="Pull requests available to add" className="flex flex-col gap-1.5">
                 {visiblePrs.map((p) => (
                   <PlanRailPrRow
                     key={p.pr.html_url}

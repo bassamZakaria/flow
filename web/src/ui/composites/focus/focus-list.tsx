@@ -38,8 +38,10 @@ export function FocusList({
       ref={setNodeRef}
       className={clsx(
         'rounded-md p-1 transition-colors',
+        // ring-2 + a tint background gives 3:1 non-text contrast in both modes
+        // (WCAG 1.4.11) — outline alone was a 1px line that didn't meet contrast.
         isOver &&
-          'bg-brand-500/5 outline outline-2 outline-dashed outline-brand-300/60 dark:outline-brand-500/40',
+          'bg-brand-50 ring-2 ring-brand-400 dark:bg-brand-500/10 dark:ring-brand-500',
       )}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>

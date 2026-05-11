@@ -50,6 +50,10 @@ export function usePrDashboard(token: string, entries: string[]) {
     enabled,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
+    // The hook fans out to GitHub per repo. Once /focus mounts the rail,
+    // it stays in the DOM all day; refetching on every window focus is a
+    // free thrash on a multi-org workspace.
+    refetchOnWindowFocus: false,
     queryFn: async (): Promise<{ byRepo: RepoPullData[]; orgErrors: Array<{ repo: string; error: string }>; resolvedOrgs: number }> => {
       const { repos, orgErrors, resolvedOrgs } = await resolveEntries(entries, token);
       const byRepo = await Promise.all(repos.map((repo) => fetchRepoPullData(repo, token)));

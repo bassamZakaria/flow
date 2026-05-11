@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   DndContext,
@@ -10,7 +10,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates, arrayMove } from '@dnd-kit/sortable';
-import { Icon } from '@/ui/atoms';
+import { Icon, VisuallyHidden } from '@/ui/atoms';
 import { Button, EmptyState, PageSpinner, Skeleton } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { useAuth } from '@/core/hooks/use-auth';
@@ -57,10 +57,16 @@ export function FocusPage() {
   const planQuery = useDailyPlanToday(wsUuid);
   const prLinksQuery = useDailyPlanPrLinks(wsUuid);
   const [taskQuery, setTaskQuery] = useState('');
-  const tasksQuery = useTasksForWorkspace(wsUuid, {
-    pageSize: 50,
-    ...(taskQuery.trim() ? { q: taskQuery.trim() } : {}),
-  });
+  const tasksQuery = useTasksForWorkspace(
+    wsUuid,
+    {
+      pageSize: 50,
+      ...(taskQuery.trim() ? { q: taskQuery.trim() } : {}),
+    },
+    // Rail is always-mounted on /focus. Without a staleTime, every focus event
+    // re-fires the 5-query workspace task pipeline.
+    { staleTime: 30_000 },
+  );
   const runningTimer = useRunningTimer(user?.uuid);
 
   const addItem = useAddPlanItem(wsUuid);
@@ -81,10 +87,48 @@ export function FocusPage() {
   const [pendingPr, setPendingPr] = useState<PendingPrChooser | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [linkErrorMessage, setLinkErrorMessage] = useState<string | null>(null);
+  const [liveMessage, setLiveMessage] = useState('');
+  const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+
+  const announce = useCallback((message: string) => {
+    setLiveMessage(message);
+    if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
+    liveTimerRef.current = setTimeout(() => setLiveMessage(''), 1500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
+    };
+  }, []);
+
+  const dndAnnouncements = useMemo(
+    () => ({
+      onDragStart({ active }: { active: { id: string | number } }) {
+        const id = String(active.id);
+        if (id.startsWith('task:')) return 'Picked up task. Use arrow keys to move, Space to drop, Escape to cancel.';
+        if (id.startsWith('pr:')) return 'Picked up pull request. Use arrow keys to move, Space to drop, Escape to cancel.';
+        return 'Picked up plan item. Use arrow keys to reorder, Space to drop.';
+      },
+      onDragOver({ over }: { over: { id: string | number } | null }) {
+        if (!over) return undefined;
+        return String(over.id) === FOCUS_LIST_DROPPABLE_ID
+          ? 'Over Focus list. Release to add.'
+          : undefined;
+      },
+      onDragEnd({ over }: { over: { id: string | number } | null }) {
+        return over ? 'Dropped.' : 'Drag cancelled.';
+      },
+      onDragCancel() {
+        return 'Drag cancelled.';
+      },
+    }),
+    [],
   );
 
   const plan = planQuery.data;
@@ -153,22 +197,41 @@ export function FocusPage() {
       if (!data) return;
 
       if (data.kind === 'task') {
-        addItem.mutate({ taskUuid: data.taskUuid });
-        return;
-      }
-      if (data.linkedTaskUuid) {
         try {
-          await addItem.mutateAsync({ taskUuid: data.linkedTaskUuid });
-          toast.success(`Added "${data.prTitle}" (PR #${data.prNumber})`);
+          const result = await addItem.mutateAsync({ taskUuid: data.taskUuid });
+          const newItem = result.items[result.items.length - 1];
+          announce(`Added ${data.taskTitle} to Focus`);
+          toast.success(`Added "${data.taskTitle}" to Focus`, {
+            label: 'Undo',
+            onClick: () => removeItem.mutate(newItem.uuid),
+          });
         } catch {
           // mutation onError already toasts
         }
         return;
       }
-      setPendingPr({ prUrl: data.prUrl, prTitle: data.prTitle, prNumber: data.prNumber });
-      setLinkErrorMessage(null);
+      if (data.linkedTaskUuid) {
+        try {
+          const result = await addItem.mutateAsync({ taskUuid: data.linkedTaskUuid });
+          const newItem = result.items[result.items.length - 1];
+          announce(`Added ${data.prTitle} to Focus`);
+          toast.success(`Added "${data.prTitle}" to Focus · PR #${data.prNumber}`, {
+            label: 'Undo',
+            onClick: () => removeItem.mutate(newItem.uuid),
+          });
+        } catch {
+          // mutation onError already toasts
+        }
+        return;
+      }
+      // Defer modal open one frame so dnd-kit's overlay teardown completes
+      // before React renders the dialog — prevents a visual snap on PR drops.
+      requestAnimationFrame(() => {
+        setPendingPr({ prUrl: data.prUrl, prTitle: data.prTitle, prNumber: data.prNumber });
+        setLinkErrorMessage(null);
+      });
     },
-    [items, reorderPlan, addItem, toast],
+    [items, reorderPlan, addItem, removeItem, toast, announce],
   );
 
   if (!workspace || !user) return <PageSpinner label="Loading workspace…" />;
@@ -244,9 +307,17 @@ export function FocusPage() {
   const prSettingsConfigured = prSettings.entries.length > 0 && !!prSettings.token;
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-      <div className="mx-auto flex w-full max-w-6xl gap-6 lg:items-start">
-        <div className="hidden lg:block">
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={handleDragEnd}
+      accessibility={{ announcements: dndAnnouncements }}
+    >
+      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
+        {liveMessage}
+      </VisuallyHidden>
+      <div className="mx-auto flex w-full max-w-6xl gap-6 xl:items-start">
+        <div className="hidden xl:block">
           <PlanRail
             tasks={railTasks}
             prs={myPrs}
@@ -279,7 +350,7 @@ export function FocusPage() {
                   variant="secondary"
                   size="sm"
                   onClick={() => setAddOpen(true)}
-                  className="whitespace-nowrap lg:hidden"
+                  className="whitespace-nowrap xl:hidden"
                 >
                   <Icon name="Plus" size="sm" aria-hidden />
                   Add task

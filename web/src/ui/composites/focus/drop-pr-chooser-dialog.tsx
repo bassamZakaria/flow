@@ -46,7 +46,7 @@ export function DropPrChooserDialog({
     <Dialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
-      title={`Plan PR #${prNumber}`}
+      title={`Add PR #${prNumber} to Focus`}
       size="md"
     >
       <div className="flex flex-col gap-3">

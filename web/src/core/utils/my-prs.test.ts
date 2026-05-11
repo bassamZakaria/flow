@@ -1,14 +1,26 @@
 import { describe, it, expect } from 'vitest';
 import { isMyPr } from './my-prs';
-import type { CategorizedPr } from '@/core/types/github';
+import type { CategorizedPr, GithubReview, GithubReviewState } from '@/core/types/github';
 
 interface PrOverrides {
   reviewers?: string[];
   author?: string;
   draft?: boolean;
+  reviews?: Array<{ login: string; state: GithubReviewState }>;
 }
 
-function pr({ reviewers = [], author = 'someone-else', draft = false }: PrOverrides = {}): CategorizedPr {
+function pr({
+  reviewers = [],
+  author = 'someone-else',
+  draft = false,
+  reviews = [],
+}: PrOverrides = {}): CategorizedPr {
+  const ghReviews: GithubReview[] = reviews.map((r, i) => ({
+    id: i + 1,
+    user: { login: r.login, avatar_url: '', html_url: '' },
+    state: r.state,
+    submitted_at: null,
+  }));
   return {
     pr: {
       id: 1,
@@ -27,7 +39,7 @@ function pr({ reviewers = [], author = 'someone-else', draft = false }: PrOverri
       head: { ref: 'feat' },
       comments: 0,
     },
-    reviews: [],
+    reviews: ghReviews,
     category: 'ready',
     repo: 'o/r',
   };
@@ -55,5 +67,71 @@ describe('isMyPr', () => {
   });
   it('returns false when neither author nor reviewer matches', () => {
     expect(isMyPr(pr({ author: 'a', reviewers: ['b', 'c'] }), 'me')).toBe(false);
+  });
+  it('excludes review-requested PRs I have already approved', () => {
+    expect(
+      isMyPr(
+        pr({
+          author: 'someone-else',
+          reviewers: ['me'],
+          reviews: [{ login: 'me', state: 'APPROVED' }],
+        }),
+        'me',
+      ),
+    ).toBe(false);
+  });
+  it('still surfaces review-requested PRs where I previously requested changes', () => {
+    expect(
+      isMyPr(
+        pr({
+          author: 'someone-else',
+          reviewers: ['me'],
+          reviews: [{ login: 'me', state: 'CHANGES_REQUESTED' }],
+        }),
+        'me',
+      ),
+    ).toBe(true);
+  });
+  it('ignores my COMMENTED reviews when deciding latest authoritative state', () => {
+    expect(
+      isMyPr(
+        pr({
+          author: 'someone-else',
+          reviewers: ['me'],
+          reviews: [
+            { login: 'me', state: 'APPROVED' },
+            { login: 'me', state: 'COMMENTED' },
+          ],
+        }),
+        'me',
+      ),
+    ).toBe(false);
+  });
+  it('uses the latest authoritative review when there are multiple', () => {
+    expect(
+      isMyPr(
+        pr({
+          author: 'someone-else',
+          reviewers: ['me'],
+          reviews: [
+            { login: 'me', state: 'APPROVED' },
+            { login: 'me', state: 'CHANGES_REQUESTED' },
+          ],
+        }),
+        'me',
+      ),
+    ).toBe(true);
+  });
+  it('does not consider reviews left by other people as approval-by-me', () => {
+    expect(
+      isMyPr(
+        pr({
+          author: 'someone-else',
+          reviewers: ['me'],
+          reviews: [{ login: 'someone-other', state: 'APPROVED' }],
+        }),
+        'me',
+      ),
+    ).toBe(true);
   });
 });

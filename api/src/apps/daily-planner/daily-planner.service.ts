@@ -197,8 +197,14 @@ export class DailyPlannerService {
     dto: AddPlanItemDto,
   ): Promise<TodayPayload> {
     const { plan, manager } = await this.beginPlanMutation(userUuid, workspaceUuid);
-    const task = await manager.findOne(Task, { where: { uuid: dto.taskUuid } });
+    const task = await manager.findOne(Task, {
+      where: { uuid: dto.taskUuid },
+      relations: { project: true },
+    });
     if (!task) ExceptionUtility.notFound('Task', dto.taskUuid);
+    if (task!.project?.workspaceId !== plan.workspaceId) {
+      ExceptionUtility.forbidden('Task does not belong to this workspace');
+    }
 
     const existing = await manager.findOne(DailyPlanItem, {
       where: { planId: plan.id, taskId: task!.id },
