@@ -121,3 +121,17 @@ export enum ActivityAction {
   Deployed = 'DEPLOYED',
   LifecycleReset = 'LIFECYCLE_RESET',
 }
+
+// ------------------ ClickUp live sync ------------------
+
+export enum ClickupSyncRunStatus {
+  Running = 'RUNNING',
+  Completed = 'COMPLETED',
+  Failed = 'FAILED',
+}
+
+export enum ClickupConflictResolution {
+  Open = 'OPEN',
+  KeptFlow = 'KEPT_FLOW',
+  TookClickup = 'TOOK_CLICKUP',
+}

@@ -260,6 +260,7 @@ Workflows are versioned, immutable on publish, and per-project pinnable.
 | `squads` | Squads with members; separate from workspace roles. |
 | `demos` | `demo_session` + `demo_session_task`; "Conclude demo" bulk action; `/demos` history. |
 | `import` | ClickUp import (CSV/JSON), idempotent upsert by `external_id`. |
+| `clickup-sync` | ClickUp live sync: workspace API token, list-to-project mappings with status overrides, manual incremental sync runs, snapshot-based conflict review. |
 | `feature-flags` | Read-only flag query for the frontend gate. |
 | `mail` | Gmail API via Workspace service account + domain-wide delegation. SMTP fallback was dropped on 2026-05-01. |
 | `hr` | Vacation requests + Google Calendar sync. |
@@ -307,6 +308,7 @@ Workflows are versioned, immutable on publish, and per-project pinnable.
 | `/profile` | `ProfilePage` | User profile editor. |
 | `/workspace/settings/permissions` | Permissions matrix | Role × permission grid. |
 | `/workspace/settings/audit-log` | Audit log | Filterable, exportable. |
+| `/workspace/settings/clickup` | ClickUp sync | Connect token, map lists, run syncs, resolve conflicts. |
 | `/import` | `ImportPage` | ClickUp import upload. |
 | `/demos` | `DemosPage` | Demo session history + per-task outcomes. |
 | `/hr/requests` | HR requests | Vacation request submit / approve. |

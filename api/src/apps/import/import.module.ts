@@ -8,6 +8,6 @@ import { TasksModule } from '../tasks/tasks.module';
   imports: [TasksModule],
   controllers: [ImportController],
   providers: [ImportService, ClickUpMapperService],
-  exports: [ImportService],
+  exports: [ImportService, ClickUpMapperService],
 })
 export class ImportModule {}

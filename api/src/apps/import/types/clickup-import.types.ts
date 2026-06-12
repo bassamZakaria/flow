@@ -40,6 +40,10 @@ export interface ClickUpImportTask {
   creatorId?: string;
   dueDate?: string;
   startDate?: string;
+  // Live-sync extras (file imports never set these)
+  overallStatus?: string;
+  assigneeId?: string;
+  estimatedTotalMinutes?: number;
 }
 
 export interface ClickUpImportComment {

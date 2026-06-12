@@ -217,7 +217,7 @@ export class ClickUpMapperService {
     return saved.id;
   }
 
-  private async upsertProject(
+  async upsertProject(
     manager: EntityManager,
     p: ClickUpImportProject,
     workspaceMap: Map<string, number>,
@@ -294,7 +294,7 @@ export class ClickUpMapperService {
     return savedProject.id;
   }
 
-  private async upsertTask(
+  async upsertTask(
     manager: EntityManager,
     t: ClickUpImportTask,
     projectMap: Map<string, number>,
@@ -350,10 +350,12 @@ export class ClickUpMapperService {
       type: (t.type as TaskType) ?? TaskType.Task,
       priority: (t.priority as TaskPriority) ?? TaskPriority.None,
       creatorId: t.creatorId ? userMap.get(t.creatorId) ?? null : null,
+      assigneeId: t.assigneeId ? userMap.get(t.assigneeId) ?? null : null,
       dueDate: t.dueDate ? new Date(t.dueDate) : null,
       startDate: t.startDate ? new Date(t.startDate) : null,
+      estimatedTotalMinutes: t.estimatedTotalMinutes ?? 0,
       position: 1000,
-      overallStatus: TaskOverallStatus.Todo,
+      overallStatus: (t.overallStatus as TaskOverallStatus) ?? TaskOverallStatus.Todo,
       externalSource: SRC,
       externalId: t.id,
     });

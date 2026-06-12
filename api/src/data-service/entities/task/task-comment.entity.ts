@@ -22,4 +22,11 @@ export class TaskComment extends BaseDeletableEntity {
 
   @Column({ type: 'text' })
   content!: string;
+
+  @Index()
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  externalId?: string | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  externalSource?: string | null;
 }

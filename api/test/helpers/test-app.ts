@@ -1,5 +1,5 @@
-import { Test } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { Test, TestingModuleBuilder } from '@nestjs/testing';
+import { INestApplication, ModuleMetadata, ValidationPipe } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ClsModule } from 'nestjs-cls';
@@ -44,7 +44,14 @@ import { DailyPlannerModule } from '@/apps/daily-planner/daily-planner.module';
 import { ReportsModule } from '@/apps/reports/reports.module';
 import { DemosModule } from '@/apps/demos/demos.module';
 
-export async function createTestApp(): Promise<INestApplication> {
+export interface CreateTestAppOptions {
+  /** Extra feature modules to mount beyond the default set. */
+  extraImports?: ModuleMetadata['imports'];
+  /** Hook to override providers (stub external clients) before compile. */
+  overrides?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+}
+
+export async function createTestApp(options: CreateTestAppOptions = {}): Promise<INestApplication> {
   // Always provide a strong test JWT secret — env validator requires ≥32 chars.
   if (!process.env.AUTH_JWT_SECRET) {
     process.env.AUTH_JWT_SECRET = 'test-jwt-secret-please-do-not-use-in-prod-32+chars';
@@ -59,7 +66,7 @@ export async function createTestApp(): Promise<INestApplication> {
   process.env.AUTH_ALLOWED_DOMAIN = existingDomains.join(',');
   __resetEnvCacheForTests();
 
-  const moduleRef = await Test.createTestingModule({
+  const builder = Test.createTestingModule({
     imports: [
       ClsModule.forRoot(clsConfig),
       TypeOrmModule.forRootAsync({
@@ -107,6 +114,7 @@ export async function createTestApp(): Promise<INestApplication> {
       DailyPlannerModule,
       ReportsModule,
       DemosModule,
+      ...(options.extraImports ?? []),
     ],
     providers: [
       {
@@ -124,7 +132,9 @@ export async function createTestApp(): Promise<INestApplication> {
       { provide: APP_GUARD, useClass: JwtAuthGuard },
       { provide: APP_GUARD, useClass: WorkspaceScopeGuard },
     ],
-  }).compile();
+  });
+
+  const moduleRef = await (options.overrides ? options.overrides(builder) : builder).compile();
 
   const app = moduleRef.createNestApplication({
     logger: process.env.TEST_LOG ? ['log', 'warn', 'error', 'debug', 'verbose'] : false,

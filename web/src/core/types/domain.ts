@@ -523,3 +523,5 @@ export interface ConcludeDemoInput {
 }
 
 export * from './view';
+
+export * from './clickup-sync';
