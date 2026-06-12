@@ -7,7 +7,7 @@ import { tokens } from '@/ui/tokens';
 import type { User } from '@/core/types/domain';
 import type { PrPriority } from '@/core/utils/pr-meta-store';
 import { PrPriorityChip } from './pr-priority-chip';
-import type { LinkedTaskSummary } from '@/core/api/endpoints/pull-requests.api';
+import type { LinkedTaskSummary } from '@/core/types/pull-requests';
 
 interface PrRowProps {
   item: CategorizedPr;

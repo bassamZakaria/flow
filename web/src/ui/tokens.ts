@@ -111,6 +111,16 @@ export const graphColors = {
   },
 } as const;
 
+/** Ordered palette for multi-series charts (reports SeriesView, dashboards). */
+export const chartPalette = [
+  '#2563eb', // blue-600
+  '#16a34a', // green-600
+  '#dc2626', // red-600
+  '#9333ea', // purple-600
+  '#ea580c', // orange-600
+  '#0891b2', // cyan-600
+] as const;
+
 /**
  * User-pickable highlight (background) colors for the rich-text editor.
  * Pastel palette so dark text stays legible. Hand-picked from Tailwind 100-tier.

@@ -134,20 +134,29 @@ describe('SavedViews', () => {
   });
 
   it('update changes name', async () => {
-    const { project } = await seedProject('svup');
+    const { user, project } = await seedProject('svup');
     const view = await savedViews.create(project.uuid, { name: 'N', viewType: 'list' });
-    const updated = await savedViews.update(view.uuid, { name: 'Renamed' });
+    const updated = await savedViews.update(view.uuid, { name: 'Renamed' }, user.uuid, 'OWNER');
     expect(updated.name).toBe('Renamed');
   });
 
+  it('update of a shared view is forbidden without owner/admin role', async () => {
+    const { project } = await seedProject('svupforbid');
+    const member = await users.create({ email: ue('svupforbid-member'), firstName: 'M', lastName: 'U' });
+    const view = await savedViews.create(project.uuid, { name: 'N', viewType: 'list' });
+    await expect(
+      savedViews.update(view.uuid, { name: 'Hijacked' }, member.uuid, 'MEMBER'),
+    ).rejects.toThrow(/your own saved views/i);
+  });
+
   it('update viewType preserves filters/sort/groupBy but strips columns', async () => {
-    const { project } = await seedProject('svtype');
+    const { user, project } = await seedProject('svtype');
     const view = await savedViews.create(project.uuid, {
       name: 'X',
       viewType: 'list',
       config: { ...BASE_CONFIG, columns: ['title', 'status'] },
     });
-    const updated = await savedViews.update(view.uuid, { viewType: 'board' });
+    const updated = await savedViews.update(view.uuid, { viewType: 'board' }, user.uuid, 'OWNER');
     expect(updated.viewType).toBe('board');
     expect(JSON.parse(updated.config).columns).toBeUndefined();
     expect(JSON.parse(updated.config).filters).toEqual({});
@@ -176,10 +185,10 @@ describe('SavedViews', () => {
   });
 
   it('removing default promotes next pinned view to default', async () => {
-    const { project } = await seedProject('svpromote');
+    const { user, project } = await seedProject('svpromote');
     const def = await savedViews.create(project.uuid, { name: 'Def', viewType: 'list', isDefault: true });
     const next = await savedViews.create(project.uuid, { name: 'Next', viewType: 'list' });
-    await savedViews.remove(def.uuid);
+    await savedViews.remove(def.uuid, user.uuid, 'OWNER');
     const reloaded = await savedViews.findByUuid(next.uuid);
     expect(reloaded.isDefault).toBe(true);
   });

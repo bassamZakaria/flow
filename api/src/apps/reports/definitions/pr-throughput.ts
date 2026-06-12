@@ -3,6 +3,7 @@ import {
   DateRangeParams,
   GRANULARITY_FRAGMENT,
   GranularityParams,
+  sqlTruncFor,
 } from './shared/param-fragments';
 import type { ReportDefinition, ReportResult, ReportSeriesPoint } from './types';
 
@@ -40,7 +41,7 @@ export const prThroughputDefinition: ReportDefinition<PrThroughputParams> = {
 
   async run(params, ctx): Promise<ReportResult> {
     const granularity = params.granularity ?? 'week';
-    const trunc = truncFor(granularity);
+    const trunc = sqlTruncFor(granularity);
     const from = params.dateRange.from;
     const to = params.dateRange.to;
     const repos = params.repos ?? [];
@@ -131,17 +132,6 @@ export const prThroughputDefinition: ReportDefinition<PrThroughputParams> = {
 
 function sum(points: ReportSeriesPoint[]): number {
   return points.reduce((s, p) => s + p.y, 0);
-}
-
-function truncFor(g: GranularityParams): string {
-  switch (g) {
-    case 'week':
-      return 'week';
-    case 'month':
-      return 'month';
-    default:
-      return 'day';
-  }
 }
 
 function toIsoDate(d: Date | string): string {

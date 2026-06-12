@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { getEnv } from '@/environments';
 
 @Injectable()
 export class HealthService {
   private readonly startedAt = Date.now();
-  private readonly version = process.env.npm_package_version ?? '0.1.0';
+  private readonly version = getEnv().APP_VERSION;
 
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 

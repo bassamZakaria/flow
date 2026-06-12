@@ -12,7 +12,21 @@ import { Request } from 'express';
 @ApiTags('pull-requests')
 @Controller()
 export class PullRequestsController {
+  // In-memory replay guard. Good enough for the current single-replica staging;
+  // a shared store (Redis/DB) is needed before scaling out.
+  private readonly seenDeliveries = new Map<string, number>();
+
   constructor(private readonly prService: PullRequestsService) {}
+
+  private rememberDelivery(id: string): boolean {
+    const now = Date.now();
+    for (const [k, t] of this.seenDeliveries) {
+      if (now - t > 10 * 60_000) this.seenDeliveries.delete(k);
+    }
+    if (this.seenDeliveries.has(id)) return false;
+    this.seenDeliveries.set(id, now);
+    return true;
+  }
 
   @Get('tasks/:taskUuid/pull-requests')
   list(@Param('taskUuid') taskUuid: string) {
@@ -45,6 +59,7 @@ export class PullRequestsController {
   async githubWebhook(
     @Headers('x-hub-signature-256') signature: string | undefined,
     @Headers('x-github-event') event: string | undefined,
+    @Headers('x-github-delivery') deliveryId: string | undefined,
     @Req() req: RawBodyRequest<Request>,
     @Body() body: GitHubPrPayload,
   ) {
@@ -69,10 +84,21 @@ export class PullRequestsController {
       }
     }
 
+    if (deliveryId && !this.rememberDelivery(deliveryId)) {
+      return { skipped: true, reason: 'duplicate delivery' };
+    }
+
     if (event !== 'pull_request') {
       return { skipped: true, reason: `event=${event}` };
     }
 
-    return this.prService.handleGitHubWebhook(body);
+    try {
+      return await this.prService.handleGitHubWebhook(body);
+    } catch (err) {
+      // Forget the delivery id on failure so a GitHub redelivery (same GUID)
+      // is processed instead of being skipped as a duplicate.
+      if (deliveryId) this.seenDeliveries.delete(deliveryId);
+      throw err;
+    }
   }
 }

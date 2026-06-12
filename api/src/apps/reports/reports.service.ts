@@ -59,11 +59,14 @@ export class ReportsService {
     const userId = userUuid ? (await this.usersService.findByUuid(userUuid)).id : null;
 
     const start = Date.now();
-    const result = await definition.run(params, {
-      workspaceId: workspace.id,
-      workspaceUuid: workspace.uuid,
-      userId,
-      dataSource: this.dataSource,
+    const result = await this.dataSource.transaction(async (manager) => {
+      await manager.query(`SET LOCAL statement_timeout = '15s'`);
+      return definition.run(params, {
+        workspaceId: workspace.id,
+        workspaceUuid: workspace.uuid,
+        userId,
+        dataSource: manager,
+      });
     });
     const durationMs = Date.now() - start;
     return {

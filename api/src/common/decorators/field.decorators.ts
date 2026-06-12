@@ -221,11 +221,18 @@ export function EnumField<T extends object>(
   return applyDecorators(...decorators);
 }
 
+interface UUIDFieldOptions extends CommonOptions {
+  arrayMinSize?: number;
+  arrayMaxSize?: number;
+}
+
 export function UUIDField(
-  options: BaseApiOptions & CommonOptions = {},
+  options: BaseApiOptions & UUIDFieldOptions = {},
 ): PropertyDecorator {
   const decorators: PropertyDecorator[] = [IsUUID('4', { each: options.each })];
   if (options.each) decorators.push(IsArray());
+  if (typeof options.arrayMinSize === 'number') decorators.push(ArrayMinSize(options.arrayMinSize));
+  if (typeof options.arrayMaxSize === 'number') decorators.push(ArrayMaxSize(options.arrayMaxSize));
   if (options.optional) decorators.push(IsOptional({ each: options.each }));
   if (options.swagger !== false) {
     decorators.push(

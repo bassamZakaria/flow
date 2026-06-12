@@ -16,6 +16,7 @@ export function buildTypeOrmOptions(): TypeOrmModuleOptions & DataSourceOptions 
     url: env.DATABASE_URL,
     synchronize: env.DATABASE_SYNC,
     logging: env.DATABASE_LOGGING,
+    maxQueryExecutionTime: 10_000,
     namingStrategy: new SnakeNamingStrategy(),
     entities: [__dirname + '/../data-service/entities/**/*.entity.{ts,js}'],
     migrations: [__dirname + '/../database/migrations/*.{ts,js}'],

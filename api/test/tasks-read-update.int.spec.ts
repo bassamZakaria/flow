@@ -11,6 +11,7 @@ import {
   TaskType,
 } from '@/common/enums/domain.enums';
 import { DataSource } from 'typeorm';
+import { Task } from '@/data-service/entities/task/task.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 
@@ -205,13 +206,9 @@ describe('Tasks — Preset counts', () => {
       .toISOString()
       .slice(0, 10);
 
-    const a = await tasks.create({ projectUuid: project.uuid, title: 'My open A' });
-    await tasks.update(a.uuid, { assigneeUuid: user.uuid } as any);
-    const b = await tasks.create({ projectUuid: project.uuid, title: 'Overdue mine' });
-    await tasks.update(b.uuid, {
-      assigneeUuid: user.uuid,
-      dueDate: overdueDate,
-    } as any);
+    await tasks.create({ projectUuid: project.uuid, title: 'My open A', assigneeUuid: user.uuid });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'Overdue mine', assigneeUuid: user.uuid });
+    await tasks.update(b.uuid, { dueDate: overdueDate } as any);
     await tasks.create({ projectUuid: project.uuid, title: 'Free, not mine' });
 
     const counts = await tasks.presetCountsForProject(project.uuid, user.uuid);
@@ -249,10 +246,8 @@ describe('Tasks — Preset counts', () => {
     const p2 = await projects.create({
       workspaceUuid: ws.uuid, spaceUuid: space.uuid, name: 'P2', key: `PCB${counter}`,
     });
-    const a = await tasks.create({ projectUuid: p1.uuid, title: 'mine 1' });
-    const b = await tasks.create({ projectUuid: p2.uuid, title: 'mine 2' });
-    await tasks.update(a.uuid, { assigneeUuid: user.uuid } as any);
-    await tasks.update(b.uuid, { assigneeUuid: user.uuid } as any);
+    await tasks.create({ projectUuid: p1.uuid, title: 'mine 1', assigneeUuid: user.uuid });
+    await tasks.create({ projectUuid: p2.uuid, title: 'mine 2', assigneeUuid: user.uuid });
 
     const counts = await tasks.presetCountsForWorkspace(ws.uuid, user.uuid);
     expect(counts.myOpen).toBeGreaterThanOrEqual(2);
@@ -327,6 +322,34 @@ describe('Tasks — Bulk move + permanent delete', () => {
     await tasks.bulkMove({ uuids: [child.uuid], parentTaskUuid: null });
     const refetched = await tasks.findHydrated(child.uuid);
     expect((refetched as { parentTaskId?: number | null }).parentTaskId ?? null).toBeNull();
+  });
+
+  it('bulkUpdate rolls back earlier writes when a later task in the batch fails', async () => {
+    const { project } = await seedProject('bua');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    // Patch is valid for A (reparent under B) but B cannot be its own parent,
+    // so the second iteration fails after A has already been written.
+    await expect(
+      tasks.bulkUpdate({
+        uuids: [a.uuid, b.uuid],
+        patch: { title: 'patched', parentTaskUuid: b.uuid },
+      }),
+    ).rejects.toThrow(/own parent/i);
+    const aRow = await ds.getRepository(Task).findOneOrFail({ where: { uuid: a.uuid } });
+    expect(aRow.title).toBe('A');
+    expect(aRow.parentTaskId ?? null).toBeNull();
+  });
+
+  it('bulkMove rolls back earlier reparents when a later task in the batch fails', async () => {
+    const { project } = await seedProject('bma');
+    const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
+    const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
+    await expect(
+      tasks.bulkMove({ uuids: [a.uuid, b.uuid], parentTaskUuid: b.uuid }),
+    ).rejects.toThrow(/own parent/i);
+    const aRow = await ds.getRepository(Task).findOneOrFail({ where: { uuid: a.uuid } });
+    expect(aRow.parentTaskId ?? null).toBeNull();
   });
 
   it('removePermanently hard-deletes a soft-deleted task; row cannot be restored', async () => {

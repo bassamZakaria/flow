@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { DemosService } from './demos.service';
 import { CreateDemoSessionDto } from './dtos/request-dtos/create-demo-session.dto';
 import { ListDemoSessionsDto } from './dtos/request-dtos/list-demo-sessions.dto';
@@ -15,8 +16,8 @@ export class DemosController {
   }
 
   @Get()
-  list(@Query() dto: ListDemoSessionsDto) {
-    return this.demosService.list(dto);
+  list(@Query() dto: ListDemoSessionsDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.demosService.list(dto, user?.sub);
   }
 
   @Get(':uuid')

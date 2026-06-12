@@ -69,11 +69,13 @@ export class RemindersService {
   }
 
   /**
-   * Fires every due reminder whose `firedAt` is still null. Sends a per-user
-   * TASK_REMINDER notification, marks `firedAt = now`. Idempotent — later
-   * ticks skip already-fired rows.
+   * Fires due reminders whose `firedAt` is still null, at most 500 per pass.
+   * Each row is claimed with an atomic conditional UPDATE before notifying, so
+   * concurrent replicas never double-fire: whoever flips `firedAt` first wins
+   * and the loser skips the row. If the notification dispatch fails, the claim
+   * is released so the next tick retries.
    *
-   * Intended to be called by the scheduler; returns the count fired for tests.
+   * Intended to be called by the scheduler; returns the claimed+notified count.
    */
   async firePending(now: Date = new Date()): Promise<number> {
     const due = await this.repo.find({
@@ -82,10 +84,19 @@ export class RemindersService {
         firedAt: IsNull() as unknown as Date | null,
       } as FindOptionsWhere<Reminder>,
       relations: { task: true },
+      order: { triggerAt: 'ASC' },
+      take: 500,
     });
     if (due.length === 0) return 0;
 
+    let fired = 0;
     for (const r of due) {
+      // Atomic claim — loses the race cleanly when another replica got here first.
+      const claimed = (await this.repo.manager.query(
+        `UPDATE reminder SET fired_at = $1 WHERE id = $2 AND fired_at IS NULL RETURNING id`,
+        [now, r.id],
+      )) as Array<{ id: number }>;
+      if (claimed.length === 0) continue;
       try {
         await this.notifications.notifyMany([r.userId], 'TASK_REMINDER', {
           entityType: 'task',
@@ -94,12 +105,20 @@ export class RemindersService {
           projectId: r.task?.projectId ?? null,
           payload: { note: r.note, taskTitle: r.task?.title ?? null, reminderUuid: r.uuid },
         });
-        r.firedAt = now;
-        await this.repo.save(r);
+        fired += 1;
       } catch (err) {
         this.logger.error(`failed to fire reminder ${r.uuid}`, err as Error);
+        // Un-claim so the next tick retries the notification.
+        try {
+          await this.repo.manager.query(`UPDATE reminder SET fired_at = NULL WHERE id = $1`, [r.id]);
+        } catch (unclaimErr) {
+          this.logger.error(
+            `failed to un-claim reminder ${r.uuid} — row stays claimed without a notification`,
+            unclaimErr as Error,
+          );
+        }
       }
     }
-    return due.length;
+    return fired;
   }
 }

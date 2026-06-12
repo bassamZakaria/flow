@@ -49,6 +49,13 @@ const stubDefinition: ReportDefinition = {
 
 describe('ReportsService', () => {
   let service: ReportsService;
+  const managerQuery = jest.fn();
+  const dataSourceMock = {
+    manager: {},
+    transaction: jest.fn(async (cb: (manager: unknown) => unknown) =>
+      cb({ query: managerQuery }),
+    ),
+  };
 
   beforeAll(() => {
     REPORT_DEFINITIONS.push(stubDefinition);
@@ -60,11 +67,13 @@ describe('ReportsService', () => {
   });
 
   beforeEach(async () => {
+    managerQuery.mockClear();
+    dataSourceMock.transaction.mockClear();
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ReportsService,
         { provide: getRepositoryToken(SavedReport), useValue: mockRepo() },
-        { provide: getDataSourceToken(), useValue: { manager: {} } },
+        { provide: getDataSourceToken(), useValue: dataSourceMock },
         { provide: WorkspacesService, useValue: mockService() },
         { provide: UsersService, useValue: mockService({ findByUuid: jest.fn().mockResolvedValue({ id: 7, uuid: 'user-uuid' }) }) },
       ],
@@ -96,6 +105,12 @@ describe('ReportsService', () => {
       expect(result.params).toEqual({ threshold: 24 });
       expect(result.meta?.durationMs).toBeGreaterThanOrEqual(0);
       expect(typeof result.generatedAt).toBe('string');
+    });
+
+    it('runs inside a transaction with a statement timeout', async () => {
+      await service.run('ws-uuid', 'test-report', undefined);
+      expect(dataSourceMock.transaction).toHaveBeenCalledTimes(1);
+      expect(managerQuery).toHaveBeenCalledWith(`SET LOCAL statement_timeout = '15s'`);
     });
   });
 

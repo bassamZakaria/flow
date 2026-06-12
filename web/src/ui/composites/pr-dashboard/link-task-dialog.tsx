@@ -8,7 +8,6 @@ import {
   Spinner,
 } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
-import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useAddPullRequest } from '@/core/hooks/use-pull-requests';
 import { useToast } from '@/core/toast/toast-context';
 import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
@@ -21,9 +20,12 @@ interface LinkTaskDialogProps {
    *  prefill the title/description when the user falls back to creating
    *  a brand new task. */
   pr: CategorizedPr | null;
+  /** Searches tasks for the given query — injected so this composite stays
+   *  free of API imports. */
+  searchTasks: (query: string) => Promise<SearchResultRow[]>;
 }
 
-interface SearchResultRow {
+export interface SearchResultRow {
   uuid: string;
   title: string;
   taskNumber: number;
@@ -36,7 +38,7 @@ interface SearchResultRow {
 
 const DEBOUNCE_MS = 250;
 
-export function LinkTaskDialog({ open, onOpenChange, pr }: LinkTaskDialogProps) {
+export function LinkTaskDialog({ open, onOpenChange, pr, searchTasks }: LinkTaskDialogProps) {
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [results, setResults] = useState<SearchResultRow[]>([]);
@@ -67,11 +69,10 @@ export function LinkTaskDialog({ open, onOpenChange, pr }: LinkTaskDialogProps) 
     }
     let cancelled = false;
     setSearching(true);
-    tasksApi
-      .globalSearch(debounced)
-      .then((r) => {
+    searchTasks(debounced)
+      .then((rows) => {
         if (cancelled) return;
-        setResults(r.tasks);
+        setResults(rows);
       })
       .catch(() => {
         if (cancelled) return;
@@ -84,7 +85,7 @@ export function LinkTaskDialog({ open, onOpenChange, pr }: LinkTaskDialogProps) 
     return () => {
       cancelled = true;
     };
-  }, [debounced]);
+  }, [debounced, searchTasks]);
 
   const prefill = useMemo(() => {
     if (!pr) return { title: '', description: '' };

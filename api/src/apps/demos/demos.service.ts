@@ -182,14 +182,18 @@ export class DemosService {
     return this.toDetailDto(session!, session!.project, session!.concludedBy ?? null, taskDtos);
   }
 
-  async list(dto: ListDemoSessionsDto): Promise<PagedDemoSessionsDto> {
+  async list(dto: ListDemoSessionsDto, callerUuid?: string): Promise<PagedDemoSessionsDto> {
+    if (callerUuid) await this.assertMembership(callerUuid, dto.workspaceUuid);
+
     const page = dto.page ?? 1;
     const pageSize = dto.pageSize ?? 20;
 
     const qb = this.sessionRepo
       .createQueryBuilder('s')
       .leftJoinAndSelect('s.project', 'project')
-      .leftJoinAndSelect('s.concludedBy', 'concludedBy');
+      .leftJoinAndSelect('s.concludedBy', 'concludedBy')
+      .innerJoin('project.workspace', 'workspace')
+      .andWhere('workspace.uuid = :wu', { wu: dto.workspaceUuid });
 
     if (dto.projectUuid) qb.andWhere('project.uuid = :pu', { pu: dto.projectUuid });
     if (dto.concludedByUuid) qb.andWhere('concludedBy.uuid = :cu', { cu: dto.concludedByUuid });
@@ -266,6 +270,27 @@ export class DemosService {
       await manager.delete(DemoSessionTask, { demoSessionId: session!.id });
       await manager.delete(DemoSession, { id: session!.id });
     });
+  }
+
+  // Defense-in-depth: the WorkspaceScopeGuard already enforces membership for
+  // the list route via the workspaceUuid query param, but a future route change
+  // could silently drop that. Keep the same assertion in the service layer.
+  // Skipped when no caller is provided (internal calls / unit tests).
+  private async assertMembership(callerUuid: string, workspaceUuid: string): Promise<void> {
+    const user = await this.userRepo.findOne({ where: { uuid: callerUuid } });
+    if (!user) ExceptionUtility.forbidden('Not a member of this workspace');
+
+    const workspaceRows = (await this.dataSource.query(
+      `SELECT id FROM workspace WHERE uuid = $1 LIMIT 1`,
+      [workspaceUuid],
+    )) as Array<{ id: number }>;
+    if (workspaceRows.length === 0) ExceptionUtility.forbidden('Not a member of this workspace');
+
+    const rows = await this.dataSource.query(
+      `SELECT 1 FROM workspace_member WHERE user_id = $1 AND workspace_id = $2 LIMIT 1`,
+      [user!.id, workspaceRows[0].id],
+    );
+    if (rows.length === 0) ExceptionUtility.forbidden('Not a member of this workspace');
   }
 
   private computeDurations(overrides: Array<number | null>, total: number): number[] {

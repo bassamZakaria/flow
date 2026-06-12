@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { demosApi, type ListDemosFilters } from '@/core/api/endpoints/demos.api';
 import type { ConcludeDemoInput } from '@/core/types/domain';
+import { useCurrentWorkspace } from './use-current-workspace';
 
 export function useDemoSessions(filters: ListDemosFilters = {}) {
+  const { workspace } = useCurrentWorkspace();
   return useQuery({
-    queryKey: ['demos', filters],
-    queryFn: () => demosApi.list(filters),
+    queryKey: ['demos', workspace?.uuid, filters],
+    queryFn: () => demosApi.list(workspace!.uuid, filters),
+    enabled: !!workspace?.uuid,
   });
 }
 

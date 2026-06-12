@@ -6,6 +6,7 @@ import {
   GranularityParams,
   SCOPE_FRAGMENT,
   ScopeParams,
+  sqlTruncFor,
 } from './shared/param-fragments';
 import type { ReportDefinition, ReportResult, ReportSeriesPoint } from './types';
 
@@ -40,7 +41,7 @@ export const burnupDefinition: ReportDefinition<BurnupParams> = {
 
   async run(params, ctx): Promise<ReportResult> {
     const granularity = params.granularity ?? 'day';
-    const trunc = truncFor(granularity);
+    const trunc = sqlTruncFor(granularity);
     const from = params.dateRange.from;
     const to = params.dateRange.to;
     const spaceUuids = params.scope?.spaceUuids ?? [];
@@ -114,17 +115,6 @@ function cumulative(rows: Array<{ bucket: Date; count: number }>): ReportSeriesP
     running += Number(r.count);
     return { x: toIsoDate(r.bucket), y: running };
   });
-}
-
-function truncFor(g: GranularityParams): string {
-  switch (g) {
-    case 'week':
-      return 'week';
-    case 'month':
-      return 'month';
-    default:
-      return 'day';
-  }
 }
 
 function toIsoDate(d: Date | string): string {

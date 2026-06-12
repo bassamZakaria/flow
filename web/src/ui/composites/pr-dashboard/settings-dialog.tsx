@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Button, Dialog, DialogFieldLabel, Input, Chip } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
 import {
@@ -8,6 +8,7 @@ import {
   normalizeEntry,
   PrDashboardSettings,
 } from '@/core/utils/pr-dashboard-settings';
+import type { OrgRepoSummary } from '@/core/types/github';
 import { OrgRepoPicker } from './org-repo-picker';
 
 interface SettingsDialogProps {
@@ -15,11 +16,13 @@ interface SettingsDialogProps {
   onOpenChange: (open: boolean) => void;
   initial: PrDashboardSettings;
   onSave: (next: PrDashboardSettings) => void;
+  /** Fetches an org's repos with the given token — provided by the page. */
+  loadRepos: (org: string, token: string) => Promise<OrgRepoSummary[]>;
 }
 
 type View = { kind: 'main' } | { kind: 'pick'; org: string };
 
-export function SettingsDialog({ open, onOpenChange, initial, onSave }: SettingsDialogProps) {
+export function SettingsDialog({ open, onOpenChange, initial, onSave, loadRepos }: SettingsDialogProps) {
   const [token, setToken] = useState(initial.token);
   const [entries, setEntries] = useState<string[]>(initial.entries);
   const [draft, setDraft] = useState('');
@@ -64,6 +67,12 @@ export function SettingsDialog({ open, onOpenChange, initial, onSave }: Settings
 
   const handlePickerCancel = () => setView({ kind: 'main' });
 
+  // Bind the dialog's draft token (it may be newer than the saved settings).
+  const handleLoadRepos = useCallback(
+    (org: string) => loadRepos(org, token.trim()),
+    [loadRepos, token],
+  );
+
   const removeEntry = (entry: string) => setEntries((prev) => prev.filter((e) => e !== entry));
 
   const handleSave = () => {
@@ -92,7 +101,7 @@ export function SettingsDialog({ open, onOpenChange, initial, onSave }: Settings
       {view.kind === 'pick' ? (
         <OrgRepoPicker
           org={view.org}
-          token={token.trim()}
+          loadRepos={handleLoadRepos}
           existingRepos={existingRepoSet}
           onCancel={handlePickerCancel}
           onConfirm={handlePickerConfirm}

@@ -1,4 +1,4 @@
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 
 export type ReportShape = 'table' | 'series' | 'kanban' | 'summary';
 
@@ -42,7 +42,7 @@ export interface ReportContext {
   workspaceId: number;
   workspaceUuid: string;
   userId: number | null;
-  dataSource: DataSource;
+  dataSource: DataSource | EntityManager;
 }
 
 export type ReportCategory = 'flow' | 'cycle' | 'people' | 'delivery';

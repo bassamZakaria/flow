@@ -1,13 +1,12 @@
 import { useMemo } from 'react';
 import { Card, EmptyState } from '@/ui/primitives';
 import { Stack } from '@/ui/atoms';
+import { chartPalette } from '@/ui/tokens';
 import type { ReportResult, ReportSeries } from '@/core/types/reports';
 
 interface SeriesViewProps {
   result: ReportResult;
 }
-
-const SERIES_COLORS = ['#2563eb', '#16a34a', '#dc2626', '#9333ea', '#ea580c', '#0891b2'];
 
 export function SeriesView({ result }: SeriesViewProps) {
   const series = result.series ?? [];
@@ -111,7 +110,7 @@ export function SeriesView({ result }: SeriesViewProps) {
                 key={p.name}
                 d={p.d}
                 fill="none"
-                stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
+                stroke={chartPalette[i % chartPalette.length]}
                 strokeWidth={2}
               />
             ))}
@@ -122,7 +121,7 @@ export function SeriesView({ result }: SeriesViewProps) {
             <span key={s.name} className="inline-flex items-center gap-1.5">
               <span
                 className="inline-block h-2 w-2 shrink-0 rounded-full"
-                style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }}
+                style={{ background: chartPalette[i % chartPalette.length] }}
               />
               <span className="text-slate-700 dark:text-slate-200">{s.name}</span>
             </span>

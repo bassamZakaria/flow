@@ -99,6 +99,10 @@ export class Environment {
   LOG_LEVEL: string = 'info';
 
   @IsString()
+  @IsOptional()
+  APP_VERSION: string = process.env.npm_package_version ?? '0.1.0';
+
+  @IsString()
   CORS_ORIGIN: string = 'http://localhost:5173';
 
   @IsString()
@@ -189,6 +193,7 @@ export function getEnv(): Environment {
     SEED_FORCE_RESET:
       process.env.SEED_FORCE_RESET !== undefined ? toBool(process.env.SEED_FORCE_RESET) : undefined,
     LOG_LEVEL: process.env.LOG_LEVEL,
+    APP_VERSION: process.env.APP_VERSION,
     CORS_ORIGIN: process.env.CORS_ORIGIN,
     UPLOAD_DIR: process.env.UPLOAD_DIR,
     MAX_UPLOAD_MB: process.env.MAX_UPLOAD_MB ? Number(process.env.MAX_UPLOAD_MB) : undefined,

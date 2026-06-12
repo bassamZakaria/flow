@@ -1,16 +1,8 @@
 import { apiClient } from '../client';
 import { TaskPullRequest } from '@/core/types/domain';
+import type { LinkedTaskSummary } from '@/core/types/pull-requests';
 
-export interface LinkedTaskSummary {
-  uuid: string;
-  title: string;
-  taskNumber: number;
-  projectKey: string;
-  projectUuid: string;
-  type: string;
-  overallStatus: string;
-  priority: string;
-}
+export type { LinkedTaskSummary } from '@/core/types/pull-requests';
 
 export const pullRequestsApi = {
   list: (taskUuid: string) =>

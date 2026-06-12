@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import clsx from 'clsx';
 import { Icon } from '@/ui/atoms';
 import { Badge, Button, Menu, MenuItem, MenuSeparator, NumberInput } from '@/ui/primitives';
+import { tokens } from '@/ui/tokens';
 import type { DailyPlanItemDto, DailyPlanItemStatus } from '@/core/types/daily-plan';
 
 export interface FocusRowProps {
@@ -87,11 +88,7 @@ export function FocusRow({
         </div>
         {item.status !== 'planned' && (
           <Badge
-            tone={
-              item.status === 'done'
-                ? 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-500/10'
-                : 'text-slate-700 bg-slate-100 dark:text-slate-300 dark:bg-slate-700/40'
-            }
+            tone={item.status === 'done' ? tokens.tone.success : tokens.tone.neutral}
             className="self-start"
           >
             {STATUS_LABEL[item.status]}

@@ -51,7 +51,8 @@ export const recentActivityDefinition: ReportDefinition<RecentActivityParams> = 
       dateRange: DATE_RANGE_FRAGMENT,
       scope: SCOPE_FRAGMENT,
       actorUuids: { type: 'array', items: { type: 'string', format: 'uuid' }, default: [] },
-      actions: { type: 'array', items: { type: 'string' }, default: [] },
+      actions: { type: 'array', items: { enum: Object.values(ActivityAction) }, default: [] },
+      // No entity-type enum exists; values stay parameterized, never interpolated.
       entityTypes: { type: 'array', items: { type: 'string' }, default: [] },
     },
   },

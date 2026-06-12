@@ -6,6 +6,7 @@ import {
   GranularityParams,
   SCOPE_FRAGMENT,
   ScopeParams,
+  sqlTruncFor,
 } from './shared/param-fragments';
 import type { ReportDefinition, ReportResult, ReportSeriesPoint } from './types';
 
@@ -47,7 +48,7 @@ export const bugTrendsDefinition: ReportDefinition<BugTrendsParams> = {
 
   async run(params, ctx): Promise<ReportResult> {
     const granularity = params.granularity ?? 'week';
-    const trunc = truncFor(granularity);
+    const trunc = sqlTruncFor(granularity);
     const from = params.dateRange.from;
     const to = params.dateRange.to;
     const spaceUuids = params.scope?.spaceUuids ?? [];
@@ -129,17 +130,6 @@ export const bugTrendsDefinition: ReportDefinition<BugTrendsParams> = {
     };
   },
 };
-
-function truncFor(g: GranularityParams): string {
-  switch (g) {
-    case 'week':
-      return 'week';
-    case 'month':
-      return 'month';
-    default:
-      return 'day';
-  }
-}
 
 function toIsoDate(d: Date | string): string {
   return new Date(d).toISOString().slice(0, 10);

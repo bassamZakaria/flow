@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { DailyPlan } from '@/data-service/entities/daily-planner/daily-plan.entity';
 import {
   DailyPlanItem,
@@ -73,6 +73,7 @@ export class DailyPlannerService {
     if (!user) ExceptionUtility.notFound('User', userUuid);
     const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
     if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
+    await this.assertMembership(user!.id, workspace!.id);
 
     const planDate = dateOverride ?? this.todayInUserTz(user!.timezone);
 
@@ -159,6 +160,7 @@ export class DailyPlannerService {
     if (!user) ExceptionUtility.notFound('User', userUuid);
     const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
     if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
+    await this.assertMembership(user!.id, workspace!.id);
 
     const planDate = this.todayInUserTz(user!.timezone);
     const plan = await this.planRepo.findOne({
@@ -368,13 +370,20 @@ export class DailyPlannerService {
     }
     try {
       const users = await this.userRepo.find({ where: { isActive: true } });
+      const ownedWorkspaces = users.length
+        ? await this.workspaceRepo.find({ where: { ownerId: In(users.map((u) => u.id)) } })
+        : [];
+      const workspaceByOwner = new Map<number, Workspace>();
+      for (const ws of ownedWorkspaces) {
+        if (!workspaceByOwner.has(ws.ownerId)) workspaceByOwner.set(ws.ownerId, ws);
+      }
       let created = 0;
       let skipped = 0;
       for (const u of users) {
         const today = this.todayInUserTz(u.timezone);
         // Pick an arbitrary workspace for the user — multi-workspace seeding is future
         // work; v1 picks the user's owned workspace if any, else skip.
-        const ws = await this.workspaceRepo.findOne({ where: { ownerId: u.id } });
+        const ws = workspaceByOwner.get(u.id);
         if (!ws) {
           skipped++;
           continue;
@@ -408,9 +417,14 @@ export class DailyPlannerService {
       // per-item from time_entry, set plan.actual_minutes, and compute
       // eta_accuracy_pct. Per-user transaction so partial failure leaves a
       // known-clean tail; the next run picks up where we stopped.
-      const candidatePlans = await this.planRepo.find({
-        where: { rollupAlgoVersion: ROLLUP_ALGO_VERSION },
-      });
+      // plan_date == today_in_user_tz can only fall within ±1 day of UTC today,
+      // so bound the fetch instead of loading the whole table.
+      const utcToday = new Date().toISOString().slice(0, 10);
+      const candidatePlans = await this.planRepo
+        .createQueryBuilder('p')
+        .where('p.rollup_algo_version = :v', { v: ROLLUP_ALGO_VERSION })
+        .andWhere(`p.plan_date BETWEEN (:today::date - 1) AND (:today::date + 1)`, { today: utcToday })
+        .getMany();
       let updated = 0;
 
       for (const plan of candidatePlans) {
@@ -459,6 +473,17 @@ export class DailyPlannerService {
   // Helpers
   // ---------------------------------------------------------------------------
 
+  // Defense-in-depth: the WorkspaceScopeGuard already enforces membership for
+  // these routes via the workspaceUuid query param, but a future route change
+  // could silently drop that. Keep the same assertion in the service layer.
+  private async assertMembership(userId: number, workspaceId: number): Promise<void> {
+    const rows = await this.dataSource.query(
+      `SELECT 1 FROM workspace_member WHERE user_id = $1 AND workspace_id = $2 LIMIT 1`,
+      [userId, workspaceId],
+    );
+    if (rows.length === 0) ExceptionUtility.forbidden('Not a member of this workspace');
+  }
+
   private async beginPlanMutation(
     userUuid: string,
     workspaceUuid: string,
@@ -467,6 +492,7 @@ export class DailyPlannerService {
     if (!user) ExceptionUtility.notFound('User', userUuid);
     const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
     if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
+    await this.assertMembership(user!.id, workspace!.id);
 
     const planDate = this.todayInUserTz(user!.timezone);
     let plan = await this.planRepo.findOne({

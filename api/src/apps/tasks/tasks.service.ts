@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
+import { Brackets, DataSource, EntityManager, FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
 import { TaskAttachment } from '@/data-service/entities/task/task-attachment.entity';
@@ -816,7 +816,7 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Update / delete
   // -----------------------------------------------------------------------
-  async update(uuid: string, dto: UpdateTaskDto): Promise<Task> {
+  async update(uuid: string, dto: UpdateTaskDto, outerManager?: EntityManager): Promise<Task> {
     const task = await this.findByUuid(uuid);
     if (
       (dto as any).assigneeUuid !== undefined ||
@@ -834,7 +834,7 @@ export class TasksService {
     const prevAssigneeId = task.assigneeId ?? null;
     const prevOverallStatus = task.overallStatus;
     const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
-    const saved = await this.dataSource.transaction(async (manager) => {
+    const applyUpdate = async (manager: EntityManager) => {
       if (dto.boardColumnUuid !== undefined) {
         const col = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
         if (!col) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
@@ -897,9 +897,15 @@ export class TasksService {
       }
 
       return saved;
-    });
+    };
+    const saved = outerManager
+      ? await applyUpdate(outerManager)
+      : await this.dataSource.transaction(applyUpdate);
 
-    // Notifications (post-commit so notification rows are never orphaned):
+    // Notifications: dispatched outside the per-task transaction. Standalone
+    // mode has committed by here; in bulk mode the outer transaction is still
+    // open, so notification/activity rows for earlier tasks survive a later
+    // rollback — accepted for this internal tool (DB-insert-only side effects).
     //   - Assignee flipped to a new non-null user → ASSIGNED_TO_ME.
     //   - overallStatus changed → STATUS_CHANGED_ON_WATCHED to each watcher.
     // actorId is currently unknown at this layer; the controller doesn't
@@ -1022,9 +1028,10 @@ export class TasksService {
     });
   }
 
-  async remove(uuid: string): Promise<void> {
+  async remove(uuid: string, outerManager?: EntityManager): Promise<void> {
     const task = await this.findByUuid(uuid);
-    await this.taskRepo.softRemove(task);
+    const repo = outerManager ? outerManager.getRepository(Task) : this.taskRepo;
+    await repo.softRemove(task);
     // PR8: record soft-deletes in the activity log.
     await this.activityService.log({
       entityType: 'task',
@@ -1253,8 +1260,8 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Move (fractional position)
   // -----------------------------------------------------------------------
-  async move(uuid: string, dto: MoveTaskDto): Promise<Task> {
-    return this.dataSource.transaction(async (manager) => {
+  async move(uuid: string, dto: MoveTaskDto, outerManager?: EntityManager): Promise<Task> {
+    const applyMove = async (manager: EntityManager) => {
       const task = await manager.findOne(Task, { where: { uuid } });
       if (!task) ExceptionUtility.notFound('Task', uuid);
 
@@ -1335,37 +1342,52 @@ export class TasksService {
       }
 
       return saved;
-    });
+    };
+    return outerManager ? applyMove(outerManager) : this.dataSource.transaction(applyMove);
+  }
+
+  // Bulk operations run in a single transaction: a failure on any task rolls
+  // back every earlier write in the batch. Tasks are processed in input order.
+  private async findForBulk(manager: EntityManager, uuids: string[]): Promise<Task[]> {
+    const found = await manager.find(Task, { where: { uuid: In(uuids) } });
+    const order = new Map(uuids.map((u, i) => [u, i]));
+    return found.sort((a, b) => (order.get(a.uuid) ?? 0) - (order.get(b.uuid) ?? 0));
   }
 
   async bulkUpdate(dto: BulkUpdateTasksDto): Promise<number> {
     if (dto.uuids.length === 0) return 0;
-    const tasks = await this.taskRepo.find({ where: { uuid: In(dto.uuids) } });
-    for (const task of tasks) {
-      await this.update(task.uuid, dto.patch);
-    }
-    return tasks.length;
+    return this.dataSource.transaction(async (manager) => {
+      const tasks = await this.findForBulk(manager, dto.uuids);
+      for (const task of tasks) {
+        await this.update(task.uuid, dto.patch, manager);
+      }
+      return tasks.length;
+    });
   }
 
   async bulkRemove(uuids: string[]): Promise<number> {
     if (uuids.length === 0) return 0;
-    const tasks = await this.taskRepo.find({ where: { uuid: In(uuids) } });
-    for (const task of tasks) {
-      // Reuse per-row remove so soft-delete + activity log stay consistent.
-      await this.remove(task.uuid);
-    }
-    return tasks.length;
+    return this.dataSource.transaction(async (manager) => {
+      const tasks = await this.findForBulk(manager, uuids);
+      for (const task of tasks) {
+        // Reuse per-row remove so soft-delete + activity log stay consistent.
+        await this.remove(task.uuid, manager);
+      }
+      return tasks.length;
+    });
   }
 
   async bulkMove(dto: BulkMoveTasksDto): Promise<number> {
     if (dto.uuids.length === 0) return 0;
-    const tasks = await this.taskRepo.find({ where: { uuid: In(dto.uuids) } });
-    for (const task of tasks) {
-      // Reuse the single-task move which handles reparent + position + cycle
-      // guard + activity log atomically.
-      await this.move(task.uuid, { parentTaskUuid: dto.parentTaskUuid ?? null });
-    }
-    return tasks.length;
+    return this.dataSource.transaction(async (manager) => {
+      const tasks = await this.findForBulk(manager, dto.uuids);
+      for (const task of tasks) {
+        // Reuse the single-task move which handles reparent + position + cycle
+        // guard + activity log.
+        await this.move(task.uuid, { parentTaskUuid: dto.parentTaskUuid ?? null }, manager);
+      }
+      return tasks.length;
+    });
   }
 
   async removePermanently(uuid: string): Promise<void> {

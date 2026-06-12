@@ -6,6 +6,7 @@ import {
   GranularityParams,
   SCOPE_FRAGMENT,
   ScopeParams,
+  sqlTruncFor,
 } from './shared/param-fragments';
 import type { ReportDefinition, ReportResult, ReportSeriesPoint } from './types';
 
@@ -47,7 +48,7 @@ export const cumulativeFlowDefinition: ReportDefinition<CumulativeFlowParams> = 
 
   async run(params, ctx): Promise<ReportResult> {
     const granularity = params.granularity ?? 'day';
-    const trunc = truncFor(granularity);
+    const trunc = sqlTruncFor(granularity);
     const from = params.dateRange.from;
     const to = params.dateRange.to;
     const spaceUuids = params.scope?.spaceUuids ?? [];
@@ -60,21 +61,30 @@ export const cumulativeFlowDefinition: ReportDefinition<CumulativeFlowParams> = 
     const series = `series_buckets`;
     const seriesExpr = `SELECT generate_series(date_trunc('${trunc}', :from::date), date_trunc('${trunc}', :to::date), '1 ${trunc}'::interval)::date AS bucket`;
 
+    // All t.* predicates live in the join's ON condition — a WHERE on the
+    // left-joined alias would turn it into an inner join and drop empty buckets.
+    const joinConditions = [
+      `t.created_at <= series_buckets.bucket + INTERVAL '1 day'`,
+      't.workspace_id = :workspaceId',
+      't.deleted_at IS NULL',
+    ];
+    if (spaceUuids.length > 0) joinConditions.push('t.s_uuid IN (:...spaceUuids)');
+    if (projectUuids.length > 0) joinConditions.push('t.p_uuid IN (:...projectUuids)');
+
     const qb = ctx.dataSource
       .createQueryBuilder()
       .from(`(${seriesExpr})`, series)
       .leftJoin(
         `(SELECT t.id, t.created_at, COALESCE(t.deployed_at, t.updated_at) AS done_at, t.overall_status, t.deleted_at, p.workspace_id, p.uuid AS p_uuid, s.uuid AS s_uuid FROM task t INNER JOIN project p ON p.id = t.project_id LEFT JOIN space s ON s.id = p.space_id)`,
         't',
-        't.created_at <= series_buckets.bucket + INTERVAL \'1 day\'',
+        joinConditions.join(' AND '),
       )
-      .where('t.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
-      .andWhere('t.deleted_at IS NULL')
+      .setParameter('workspaceId', ctx.workspaceId)
       .setParameter('from', from)
       .setParameter('to', to);
 
-    if (spaceUuids.length > 0) qb.andWhere('t.s_uuid IN (:...spaceUuids)', { spaceUuids });
-    if (projectUuids.length > 0) qb.andWhere('t.p_uuid IN (:...projectUuids)', { projectUuids });
+    if (spaceUuids.length > 0) qb.setParameter('spaceUuids', spaceUuids);
+    if (projectUuids.length > 0) qb.setParameter('projectUuids', projectUuids);
 
     qb.select('series_buckets.bucket', 'bucket')
       .addSelect(
@@ -149,17 +159,6 @@ export const cumulativeFlowDefinition: ReportDefinition<CumulativeFlowParams> = 
     };
   },
 };
-
-function truncFor(g: GranularityParams): string {
-  switch (g) {
-    case 'week':
-      return 'week';
-    case 'month':
-      return 'month';
-    default:
-      return 'day';
-  }
-}
 
 function toIsoDate(d: Date | string): string {
   return new Date(d).toISOString().slice(0, 10);

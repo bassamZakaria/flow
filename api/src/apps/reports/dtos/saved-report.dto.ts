@@ -1,5 +1,4 @@
-import { IsObject, IsOptional } from 'class-validator';
-import { StringField } from '@/common/decorators/field.decorators';
+import { ObjectField, StringField } from '@/common/decorators/field.decorators';
 
 export class CreateSavedReportDto {
   @StringField({ maxLength: 64 })
@@ -8,8 +7,7 @@ export class CreateSavedReportDto {
   @StringField({ maxLength: 200 })
   name!: string;
 
-  @IsObject()
-  @IsOptional()
+  @ObjectField({ optional: true })
   params?: Record<string, unknown>;
 }
 
@@ -17,7 +15,6 @@ export class UpdateSavedReportDto {
   @StringField({ optional: true, maxLength: 200 })
   name?: string;
 
-  @IsObject()
-  @IsOptional()
+  @ObjectField({ optional: true })
   params?: Record<string, unknown>;
 }

@@ -19,6 +19,9 @@ import { stubAllApis, PROJECT } from '../support/mock-data';
 
 const GLOBAL_ROUTES = [
   { name: 'Dashboard', path: '/dashboard' },
+  { name: 'Focus', path: '/focus' },
+  { name: 'Pull Requests', path: '/pull-requests' },
+  { name: 'Reports', path: '/reports' },
   { name: 'Spaces', path: '/spaces' },
   { name: 'Timesheets', path: '/timesheets' },
   { name: 'Squads', path: '/squads' },
@@ -42,6 +45,19 @@ describe('Smoke — every top-level route renders without error', () => {
   beforeEach(() => {
     stubAllApis();
 
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const dailyPlanResponse = {
+      uuid: null,
+      planDate: todayDate,
+      userTz: 'UTC',
+      committedAt: null,
+      totalPlannedMinutes: 0,
+      committedTotalPlannedMinutes: null,
+      plannedDeltaMinutes: null,
+      workdayMinutes: 480,
+      items: [],
+    };
+
     // HR + integrations endpoints aren't part of stubAllApis — give them safe
     // empty responses so the HR pages render a normal empty state.
     cy.intercept('GET', '/api/v1/hr/vacation-requests', {
@@ -53,6 +69,24 @@ describe('Smoke — every top-level route renders without error', () => {
     cy.intercept('GET', '/api/v1/hr/vacation-requests/calendar*', { body: [] }).as('vacationCalendar');
     cy.intercept('GET', '/api/v1/hr/vacation-requests/out-today', { body: [] }).as('vacationOutToday');
     cy.intercept('GET', '/api/v1/hr/vacation-requests/upcoming*', { body: [] }).as('vacationUpcoming');
+
+    // Focus + Reports endpoints aren't part of stubAllApis — give them safe
+    // empty responses so both pages render their normal empty states. The PR
+    // dashboard needs no API stubs: with no GitHub settings in localStorage
+    // it renders its "Connect GitHub" setup state.
+    cy.intercept('GET', '/api/v1/daily-plans/today', { body: dailyPlanResponse }).as('dailyPlanTodayBare');
+    cy.intercept('GET', '/api/v1/daily-plans/today?*', { body: dailyPlanResponse }).as('dailyPlanToday');
+    cy.intercept('GET', '/api/v1/daily-plans/today/pr-links', {
+      body: { linksByTaskUuid: {} },
+    }).as('dailyPlanPrLinksBare');
+    cy.intercept('GET', '/api/v1/daily-plans/today/pr-links?*', {
+      body: { linksByTaskUuid: {} },
+    }).as('dailyPlanPrLinks');
+    cy.intercept('GET', '/api/v1/workspaces/*/tasks*', {
+      body: { items: [], meta: { total: 0 } },
+    }).as('workspaceTasks');
+    cy.intercept('GET', '/api/v1/reports/definitions', { body: [] }).as('reportDefinitions');
+    cy.intercept('GET', '/api/v1/workspaces/*/reports/saved', { body: [] }).as('savedReports');
   });
 
   function assertHealthy(routeName: string): void {

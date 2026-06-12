@@ -8,6 +8,7 @@ import {
   GranularityParams,
   SCOPE_FRAGMENT,
   ScopeParams,
+  sqlTruncFor,
 } from './shared/param-fragments';
 import type { ReportDefinition, ReportResult, ReportSeries, ReportSeriesPoint } from './types';
 
@@ -51,7 +52,7 @@ export const throughputDefinition: ReportDefinition<ThroughputParams> = {
 
   async run(params, ctx): Promise<ReportResult> {
     const granularity = params.granularity ?? 'week';
-    const trunc = truncFor(granularity);
+    const trunc = sqlTruncFor(granularity);
     const from = params.dateRange.from;
     const to = params.dateRange.to;
     const spaceUuids = params.scope?.spaceUuids ?? [];
@@ -152,17 +153,6 @@ function buildSeries(
     map.set(key, arr);
   }
   return Array.from(map.entries()).map(([name, points]) => ({ name, points }));
-}
-
-function truncFor(g: GranularityParams): string {
-  switch (g) {
-    case 'week':
-      return 'week';
-    case 'month':
-      return 'month';
-    default:
-      return 'day';
-  }
 }
 
 function toIsoDate(d: Date | string): string {

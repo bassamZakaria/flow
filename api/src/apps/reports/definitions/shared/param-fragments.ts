@@ -58,3 +58,19 @@ export type PriorityFilterParams = Array<'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW' | 
 export type DateRangeParams = { from: string; to: string };
 
 export type GranularityParams = 'day' | 'week' | 'month';
+
+const SQL_TRUNC: Record<GranularityParams, 'day' | 'week' | 'month'> = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+};
+
+/**
+ * Whitelist mapping for values interpolated into date_trunc()/interval SQL.
+ * Throws instead of defaulting: a fallthrough here would silently accept an
+ * unvalidated value at the one place it must never be accepted.
+ */
+export function sqlTruncFor(g: GranularityParams): 'day' | 'week' | 'month' {
+  if (!Object.hasOwn(SQL_TRUNC, g)) throw new Error(`Invalid granularity: ${String(g)}`);
+  return SQL_TRUNC[g];
+}

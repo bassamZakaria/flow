@@ -84,6 +84,7 @@ describe('Activity', () => {
 
     const result = await activity.list({
       entityType: 'TEST',
+      workspaceId: ws.id,
       page: 1,
       pageSize: 20,
       skip: 0,
@@ -93,26 +94,38 @@ describe('Activity', () => {
   });
 
   it('filters activity by actor uuid', async () => {
-    const { user } = await seedWorkspaceProject('actactor');
+    const { user, ws } = await seedWorkspaceProject('actactor');
     await activity.log({
       entityType: 'USER_SCOPED',
       entityId: 1,
       action: ActivityAction.Updated,
       actorId: user.id,
+      workspaceId: ws.id,
     });
     const result = await activity.list({
       actorUuid: user.uuid,
+      workspaceId: ws.id,
       page: 1,
       pageSize: 20,
       skip: 0,
       take: 20,
     });
+    expect(result.items.length).toBeGreaterThan(0);
     expect(result.items.every((i) => i.actor?.uuid === user.uuid)).toBe(true);
   });
 
   it('returns empty list when nothing matches the filter', async () => {
+    const { user, ws } = await seedWorkspaceProject('actnone');
+    await activity.log({
+      entityType: 'EXISTS_HERE',
+      entityId: 1,
+      action: ActivityAction.Created,
+      actorId: user.id,
+      workspaceId: ws.id,
+    });
     const result = await activity.list({
       entityType: 'NONE_EVER',
+      workspaceId: ws.id,
       page: 1,
       pageSize: 20,
       skip: 0,

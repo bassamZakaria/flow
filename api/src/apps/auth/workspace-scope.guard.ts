@@ -63,6 +63,8 @@ type RouteKind =
   | 'list'
   | 'time-entry'
   | 'saved-view'
+  | 'saved-report'
+  | 'demo-session'
   | 'workflow'
   | 'workflow-version'
   | 'pull-request'
@@ -295,13 +297,23 @@ export class WorkspaceScopeGuard implements CanActivate {
     // Resolve every present input. They must all agree on the same workspace_id;
     // otherwise the route is being asked to authorize against workspace A while
     // operating on workspace B's data (confused-deputy).
-    const resolved: number[] = [];
-    for (const a of attempts) {
-      if (a.uuid) {
-        const id = await this.lookup(a.kind!, a.uuid);
-        if (id !== null) resolved.push(id);
-      }
+    let resolved = await this.resolveAttempts(attempts);
+
+    // Query params are consulted only as a fallback for routes with no path/body
+    // workspace anchor (daily-plans, demo-sessions list). When the path or body
+    // already anchored the workspace, query params like projectUuid are mere
+    // filters and must not compete with the authoritative anchor.
+    // Contract: routes whose operative workspace comes from query params must
+    // ALSO assert membership in their service layer (the guard defers to
+    // path/body anchors when present).
+    if (resolved.length === 0) {
+      const query = (req.query ?? {}) as Record<string, string | undefined>;
+      resolved = await this.resolveAttempts([
+        { kind: 'workspace', uuid: query.workspaceUuid },
+        { kind: 'project', uuid: query.projectUuid },
+      ]);
     }
+
     if (resolved.length > 0) {
       const first = resolved[0];
       if (resolved.some((id) => id !== first)) {
@@ -324,6 +336,19 @@ export class WorkspaceScopeGuard implements CanActivate {
 
     // Could not tie the route to any workspace. Treat as unscoped — guard allows.
     return null;
+  }
+
+  private async resolveAttempts(
+    attempts: Array<{ kind: RouteKind; uuid?: string }>,
+  ): Promise<number[]> {
+    const resolved: number[] = [];
+    for (const a of attempts) {
+      if (a.uuid) {
+        const id = await this.lookup(a.kind!, a.uuid);
+        if (id !== null) resolved.push(id);
+      }
+    }
+    return resolved;
   }
 
   private inferKindFromPath(path: string): RouteKind {
@@ -351,6 +376,9 @@ export class WorkspaceScopeGuard implements CanActivate {
         case 'lists': return 'list';
         case 'time-entries': return 'time-entry';
         case 'saved-views': return 'saved-view';
+        case 'views': return 'saved-view'; // saved-views controller mounts at views/:uuid
+        case 'saved': return 'saved-report'; // /reports/saved/:uuid (reports controller mount)
+        case 'demo-sessions': return 'demo-session';
         case 'workflows': return 'workflow';
         case 'workflow-versions': return 'workflow-version';
         case 'pull-requests': return 'pull-request';
@@ -452,6 +480,12 @@ export class WorkspaceScopeGuard implements CanActivate {
         WHERE e.uuid = $1 LIMIT 1
       `,
       'saved-view': 'SELECT workspace_id FROM saved_view WHERE uuid = $1 LIMIT 1',
+      'saved-report': 'SELECT workspace_id FROM saved_report WHERE uuid = $1 LIMIT 1',
+      'demo-session': `
+        SELECT p.workspace_id AS workspace_id
+        FROM demo_session d JOIN project p ON p.id = d.project_id
+        WHERE d.uuid = $1 LIMIT 1
+      `,
       'pull-request': `
         SELECT p.workspace_id AS workspace_id
         FROM task_pull_request pr

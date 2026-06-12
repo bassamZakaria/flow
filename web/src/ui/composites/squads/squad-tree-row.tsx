@@ -141,7 +141,7 @@ export function SquadTreeRow(props: Props) {
 
         {leadCount > 0 && (
           <span
-            className="flex shrink-0 items-center gap-0.5 text-xs text-amber-500"
+            className="flex shrink-0 items-center gap-0.5 text-xs text-amber-500 dark:text-amber-400"
             aria-label={`${leadCount} lead${leadCount === 1 ? '' : 's'}`}
           >
             <Icon name="Crown" size="sm" />
@@ -197,7 +197,7 @@ export function SquadTreeRow(props: Props) {
         <div role="group" data-cy="squad-row-children">
           {isLoadingMembers && (
             <div
-              className="px-3 py-2 text-xs text-slate-400"
+              className="px-3 py-2 text-xs text-slate-400 dark:text-slate-500"
               style={{ paddingLeft: indentPx + 48 }}
             >
               Loading members…

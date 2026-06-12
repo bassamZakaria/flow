@@ -192,8 +192,8 @@ export function GanttPage() {
             </span>
             <span className="flex items-center gap-1">
               <svg width="20" height="10" aria-hidden="true">
-                <line x1="0" y1="5" x2="16" y2="5" stroke="#94a3b8" strokeWidth="1.5" />
-                <polygon points="16,2 20,5 16,8" fill="#94a3b8" />
+                <line x1="0" y1="5" x2="16" y2="5" stroke={graphColors.edgeExplicit} strokeWidth="1.5" />
+                <polygon points="16,2 20,5 16,8" fill={graphColors.edgeExplicit} />
               </svg>
               Dependency
             </span>

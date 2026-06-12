@@ -5,6 +5,9 @@ import {
 } from '@/common/decorators/field.decorators';
 
 export class ListDemoSessionsDto {
+  @UUIDField()
+  workspaceUuid!: string;
+
   @UUIDField({ optional: true })
   projectUuid?: string;
 

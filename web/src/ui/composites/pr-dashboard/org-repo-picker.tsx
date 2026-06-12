@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button, Checkbox, Input, Spinner } from '@/ui/primitives';
 import { Icon } from '@/ui/atoms';
-import { fetchOrgReposDetailed } from '@/core/api/github';
 import { OrgRepoSummary } from '@/core/types/github';
 
 interface OrgRepoPickerProps {
   org: string;
-  token: string;
+  /** Fetches the org's repos — injected so this composite stays free of API imports. */
+  loadRepos: (org: string) => Promise<OrgRepoSummary[]>;
   /** Repos already in the entries list — shown as disabled "already added". */
   existingRepos: Set<string>;
   onCancel: () => void;
@@ -24,7 +24,7 @@ function relativeTime(iso: string): string {
   return `${years}y ago`;
 }
 
-export function OrgRepoPicker({ org, token, existingRepos, onCancel, onConfirm }: OrgRepoPickerProps) {
+export function OrgRepoPicker({ org, loadRepos, existingRepos, onCancel, onConfirm }: OrgRepoPickerProps) {
   const [repos, setRepos] = useState<OrgRepoSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -34,7 +34,7 @@ export function OrgRepoPicker({ org, token, existingRepos, onCancel, onConfirm }
     let cancelled = false;
     setRepos(null);
     setError(null);
-    fetchOrgReposDetailed(org, token)
+    loadRepos(org)
       .then((list) => {
         if (cancelled) return;
         setRepos(list);
@@ -54,7 +54,7 @@ export function OrgRepoPicker({ org, token, existingRepos, onCancel, onConfirm }
     return () => {
       cancelled = true;
     };
-  }, [org, token, existingRepos]);
+  }, [org, loadRepos, existingRepos]);
 
   const filtered = useMemo(() => {
     if (!repos) return [];

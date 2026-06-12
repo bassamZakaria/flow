@@ -18,6 +18,8 @@ import { useAuth } from '@/core/hooks/use-auth';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
 import { PermissionKey } from '@/core/types/permission';
 import { usePrLookups } from '@/core/hooks/use-pull-requests';
+import { fetchOrgReposDetailed } from '@/core/api/github';
+import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import {
   loadPrDashboardSettings,
   savePrDashboardSettings,
@@ -50,6 +52,10 @@ import { LinkTaskDialog } from '@/ui/composites/pr-dashboard/link-task-dialog';
 import { CategorizedPr } from '@/core/types/github';
 import type { User } from '@/core/types/domain';
 
+// Module-level so the dialog's search effect sees a stable identity.
+const searchTasksForLink = (query: string) =>
+  tasksApi.globalSearch(query).then((r) => r.tasks);
+
 function formatLastUpdated(ts: number | undefined): string {
   if (!ts) return '';
   const seconds = Math.round((Date.now() - ts) / 1000);
@@ -75,6 +81,19 @@ export function PullRequestsPage() {
   const [hideDrafts, setHideDrafts] = useState(false);
   const [meta, setMeta] = useState<PrMetaMap>(() => loadPrMeta());
   const [linkTarget, setLinkTarget] = useState<CategorizedPr | null>(null);
+  const [flatLimit, setFlatLimit] = useState(50);
+
+  // Single key capturing every filter input — resets both the flat-mode
+  // limit and each group's show-more limit when filtering changes.
+  const filterKey = useMemo(
+    () =>
+      [search, authorFilter, repoFilter.join(','), hideDrafts, activeCategory, groupBy].join('|'),
+    [search, authorFilter, repoFilter, hideDrafts, activeCategory, groupBy],
+  );
+
+  useEffect(() => {
+    setFlatLimit(50);
+  }, [filterKey]);
 
   const updateMeta = (updater: (prev: PrMetaMap) => PrMetaMap) => {
     setMeta((prev) => {
@@ -357,10 +376,13 @@ export function PullRequestsPage() {
       );
     }
 
+    const visibleFlat = sortedPrs.slice(0, flatLimit);
+    const flatRemaining = sortedPrs.length - visibleFlat.length;
+
     const flatBody =
       groupBy === 'none' ? (
         <div className="space-y-2">
-          {sortedPrs.map((item) => (
+          {visibleFlat.map((item) => (
             <PrRow
               key={`${item.repo}#${item.pr.number}`}
               item={item}
@@ -372,6 +394,18 @@ export function PullRequestsPage() {
               githubMemberMap={githubMemberMap}
             />
           ))}
+          {flatRemaining > 0 && (
+            <div className="flex justify-center pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setFlatLimit((l) => l + 50)}
+                aria-label={`Show more pull requests (${flatRemaining} remaining)`}
+              >
+                Show more ({flatRemaining} remaining)
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -391,6 +425,7 @@ export function PullRequestsPage() {
               getLinkedTasks={(item) => linkedMap.get(prKey(item.repo, item.pr.number))}
               onLinkClick={(item) => setLinkTarget(item)}
               githubMemberMap={githubMemberMap}
+              filterKey={filterKey}
             />
           ))}
         </div>
@@ -401,7 +436,7 @@ export function PullRequestsPage() {
     // Manual sort: wrap the body in a single DndContext. Each group already
     // hosts its own SortableContext, and the flat-mode body needs one too.
     if (groupBy === 'none') {
-      const ids = sortedPrs.map((p) => `${p.repo}#${p.pr.number}`);
+      const ids = visibleFlat.map((p) => `${p.repo}#${p.pr.number}`);
       return (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableFlatBody ids={ids}>{flatBody}</SortableFlatBody>
@@ -498,6 +533,7 @@ export function PullRequestsPage() {
         onOpenChange={setSettingsOpen}
         initial={settings}
         onSave={handleSaveSettings}
+        loadRepos={fetchOrgReposDetailed}
       />
       {workspace && (
         <MapAuthorsDialog
@@ -515,6 +551,7 @@ export function PullRequestsPage() {
           if (!o) setLinkTarget(null);
         }}
         pr={linkTarget}
+        searchTasks={searchTasksForLink}
       />
     </div>
   );

@@ -1,10 +1,11 @@
+import { useEffect, useState } from 'react';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Icon } from '@/ui/atoms';
-import { Badge } from '@/ui/primitives';
+import { Badge, Button } from '@/ui/primitives';
 import { CategorizedPr, PrCategory } from '@/core/types/github';
 import { tokens } from '@/ui/tokens';
 import type { PrPriority } from '@/core/utils/pr-meta-store';
-import type { LinkedTaskSummary } from '@/core/api/endpoints/pull-requests.api';
+import type { LinkedTaskSummary } from '@/core/types/pull-requests';
 import { PrRow } from './pr-row';
 import type { User } from '@/core/types/domain';
 
@@ -26,6 +27,9 @@ export interface PrGroupProps {
   getLinkedTasks: (item: CategorizedPr) => LinkedTaskSummary[] | undefined;
   onLinkClick: (item: CategorizedPr) => void;
   githubMemberMap?: Map<string, User>;
+  /** Changes whenever the page-level filters change — resets the per-group
+   *  show-more limit, mirroring flat mode. */
+  filterKey?: string;
 }
 
 const COUNT_TONE: Record<PrCategory, string> = {
@@ -73,17 +77,26 @@ export function PrGroup({
   getLinkedTasks,
   onLinkClick,
   githubMemberMap,
+  filterKey,
 }: PrGroupProps) {
+  const [limit, setLimit] = useState(50);
+
+  useEffect(() => {
+    setLimit(50);
+  }, [filterKey]);
+
   const c = counts(items);
   const orderedKeys: PrCategory[] = ['draft', 'ready', 'changes_requested', 'approved'];
-  const sortableIds = items.map(rowId);
+  const visibleItems = items.slice(0, limit);
+  const remaining = items.length - visibleItems.length;
+  const sortableIds = visibleItems.map(rowId);
 
   const body = (
     <div
       id={`pr-group-body-${id}`}
       className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-700"
     >
-      {items.map((item) => (
+      {visibleItems.map((item) => (
         <PrRow
           key={rowId(item)}
           item={item}
@@ -95,6 +108,18 @@ export function PrGroup({
           githubMemberMap={githubMemberMap}
         />
       ))}
+      {remaining > 0 && (
+        <div className="flex justify-center pt-1">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setLimit((l) => l + 50)}
+            aria-label={`Show more pull requests in ${label} (${remaining} remaining)`}
+          >
+            Show more ({remaining} remaining)
+          </Button>
+        </div>
+      )}
     </div>
   );
 
@@ -110,7 +135,7 @@ export function PrGroup({
         <Icon
           name={collapsed ? 'ChevronRight' : 'ChevronDown'}
           size="sm"
-          className="text-slate-400"
+          className="text-slate-400 dark:text-slate-500"
         />
         <Icon
           name={kind === 'org' ? 'Building2' : 'GitBranch'}

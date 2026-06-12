@@ -41,6 +41,8 @@ import { AuditInterceptor } from '@/apps/audit/audit-interceptor';
 import { ScheduleModule } from '@nestjs/schedule';
 import { WorkflowsModule } from '@/apps/workflows/workflows.module';
 import { DailyPlannerModule } from '@/apps/daily-planner/daily-planner.module';
+import { ReportsModule } from '@/apps/reports/reports.module';
+import { DemosModule } from '@/apps/demos/demos.module';
 
 export async function createTestApp(): Promise<INestApplication> {
   // Always provide a strong test JWT secret — env validator requires ≥32 chars.
@@ -103,6 +105,8 @@ export async function createTestApp(): Promise<INestApplication> {
       AuditModule,
       WorkflowsModule,
       DailyPlannerModule,
+      ReportsModule,
+      DemosModule,
     ],
     providers: [
       {

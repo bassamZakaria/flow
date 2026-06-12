@@ -93,7 +93,7 @@ export const standupDigestDefinition: ReportDefinition<StandupDigestParams> = {
         `SUM(CASE WHEN t.overall_status NOT IN ('${TaskOverallStatus.Done}', '${TaskOverallStatus.Cancelled}') THEN 1 ELSE 0 END)::int`,
         'totalOpen',
       )
-      .groupBy('assignee')
+      .groupBy(`TRIM(CONCAT(u.first_name, ' ', u.last_name))`)
       .addGroupBy('u.uuid')
       .orderBy('"totalOpen"', 'DESC')
       .limit(500);

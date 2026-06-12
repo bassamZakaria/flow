@@ -7,8 +7,8 @@ export class CreateSavedReportTable1777680000000 implements MigrationInterface {
     await queryRunner.query(`
       CREATE TABLE IF NOT EXISTS "saved_report" (
         "id" SERIAL PRIMARY KEY,
-        "createdAt" timestamp NOT NULL DEFAULT now(),
-        "updatedAt" timestamp NOT NULL DEFAULT now(),
+        "created_at" timestamp NOT NULL DEFAULT now(),
+        "updated_at" timestamp NOT NULL DEFAULT now(),
         "uuid" varchar(36) NOT NULL,
         "workspace_id" int NOT NULL REFERENCES "workspace"("id") ON DELETE CASCADE,
         "owner_id" int NULL REFERENCES "user"("id") ON DELETE SET NULL,

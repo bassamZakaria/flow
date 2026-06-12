@@ -89,6 +89,8 @@ async function bootstrap() {
     }
   }
 
+  app.enableShutdownHooks();
+
   await app.listen(env.PORT);
   logger.log(`Flow API listening on http://localhost:${env.PORT}${env.API_PREFIX}`);
   if (env.SWAGGER_ENABLED) {

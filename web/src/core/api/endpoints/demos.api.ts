@@ -25,8 +25,11 @@ export const demosApi = {
   conclude(input: ConcludeDemoInput): Promise<DemoSessionDetail> {
     return apiClient.post<DemoSessionDetail>('/demo-sessions', input);
   },
-  list(filters: ListDemosFilters = {}): Promise<PagedDemos> {
-    return apiClient.get<PagedDemos>('/demo-sessions', filters as Record<string, unknown>);
+  list(workspaceUuid: string, filters: ListDemosFilters = {}): Promise<PagedDemos> {
+    return apiClient.get<PagedDemos>('/demo-sessions', {
+      workspaceUuid,
+      ...filters,
+    } as Record<string, unknown>);
   },
   getOne(uuid: string): Promise<DemoSessionDetail> {
     return apiClient.get<DemoSessionDetail>(`/demo-sessions/${uuid}`);

@@ -174,7 +174,7 @@ export class ListTasksDto extends PaginationDto {
 }
 
 export class BulkUpdateTasksDto {
-  @UUIDField({ each: true })
+  @UUIDField({ each: true, arrayMaxSize: 500 })
   uuids!: string[];
 
   patch!: UpdateTaskDto;
@@ -235,12 +235,12 @@ export class CreateRelationshipDto {
 }
 
 export class BulkRemoveTasksDto {
-  @UUIDField({ each: true })
+  @UUIDField({ each: true, arrayMaxSize: 500 })
   uuids!: string[];
 }
 
 export class BulkMoveTasksDto {
-  @UUIDField({ each: true })
+  @UUIDField({ each: true, arrayMaxSize: 500 })
   uuids!: string[];
 
   /** New parent task UUID, or explicit null to promote all to top level. */
