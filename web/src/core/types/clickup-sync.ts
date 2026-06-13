@@ -48,6 +48,8 @@ export interface ClickupSyncRunStats {
   conflicts: number;
   cancelled: number;
   comments: number;
+  timeEntries: number;
+  usersProvisioned: number;
   unmatchedAssignees: number;
   errors: Array<{ clickupTaskId?: string; message: string }>;
 }

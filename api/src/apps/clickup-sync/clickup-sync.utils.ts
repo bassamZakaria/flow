@@ -1,6 +1,12 @@
-import { TaskOverallStatus, TaskPriority } from '@/common/enums/domain.enums';
+import { TaskOverallStatus, TaskPriority, TaskType } from '@/common/enums/domain.enums';
 import type { ClickupSyncSnapshot } from '@/data-service/entities/clickup-sync/clickup-sync-state.entity';
 import type { ClickupFieldDiff } from '@/data-service/entities/clickup-sync/clickup-sync-conflict.entity';
+import type { CuCustomField } from './clickup-api.client';
+
+export interface FlowCustomField {
+  name: string;
+  value: string;
+}
 
 const TYPE_MAP: Record<string, TaskOverallStatus> = {
   open: TaskOverallStatus.Todo,
@@ -59,4 +65,90 @@ export function diffSnapshots(a: ClickupSyncSnapshot, b: ClickupSyncSnapshot): C
     if (av !== bv) diffs.push({ field, flowValue: av, clickupValue: bv });
   }
   return diffs;
+}
+
+/** Collapse ClickUp's empty-ish description fields to null so they don't create phantom diffs. */
+export function normalizeDescription(value: string | null | undefined): string | null {
+  const trimmed = (value ?? '').trim();
+  return trimmed.length ? trimmed : null;
+}
+
+/**
+ * Map a ClickUp task to Flow's fixed task type. Flow only has EPIC/TASK/BUG, so:
+ * a task that is a parent of other synced tasks → EPIC; a "[bug]"/"bug" name → BUG; else TASK.
+ */
+export function deriveTaskType(
+  cu: { id: string; name: string },
+  parentIds: Set<string>,
+): TaskType {
+  if (parentIds.has(cu.id)) return TaskType.Epic;
+  if (/\bbug\b/i.test(cu.name)) return TaskType.Bug;
+  return TaskType.Task;
+}
+
+function isEmpty(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    value === '' ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+/** Render a single ClickUp custom field's value as a display string, or null if empty. */
+export function formatCustomFieldValue(field: CuCustomField): string | null {
+  if (isEmpty(field.value)) return null;
+  const value = field.value;
+  const options = field.type_config?.options ?? [];
+  const optionLabel = (opt: { name?: string; label?: string }) => opt.name ?? opt.label ?? '';
+
+  switch (field.type) {
+    case 'drop_down': {
+      // value is the option's orderindex (number) or its id (string).
+      const opt =
+        options.find((o) => o.id === String(value)) ??
+        options.find((o) => o.orderindex === Number(value));
+      return opt ? optionLabel(opt) || null : String(value);
+    }
+    case 'labels':
+    case 'multi_select': {
+      const ids = (Array.isArray(value) ? value : [value]).map(String);
+      const labels = ids
+        .map((id) => {
+          const opt = options.find((o) => o.id === id);
+          return opt ? optionLabel(opt) : id;
+        })
+        .filter(Boolean);
+      return labels.length ? labels.join(', ') : null;
+    }
+    case 'date': {
+      const d = msToDate(value as string | number);
+      return d ? d.toISOString().slice(0, 10) : null;
+    }
+    case 'checkbox':
+      return value === true || value === 'true' ? 'Yes' : 'No';
+    case 'users': {
+      const arr = Array.isArray(value) ? value : [value];
+      const names = arr
+        .map((u) => (typeof u === 'object' && u ? (u as { username?: string; email?: string }).username ?? (u as { email?: string }).email : String(u)))
+        .filter(Boolean);
+      return names.length ? names.join(', ') : null;
+    }
+    case 'currency':
+    case 'number':
+      return String(value);
+    default:
+      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+  }
+}
+
+/** Map all of a task's custom fields to Flow's compact display shape, dropping empties. */
+export function mapClickupCustomFields(fields: CuCustomField[] | undefined): FlowCustomField[] {
+  if (!fields?.length) return [];
+  const out: FlowCustomField[] = [];
+  for (const field of fields) {
+    const value = formatCustomFieldValue(field);
+    if (value !== null) out.push({ name: field.name, value });
+  }
+  return out;
 }

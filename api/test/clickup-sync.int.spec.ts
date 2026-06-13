@@ -11,11 +11,14 @@ import {
   CuComment,
   CuList,
   CuTask,
+  CuTimeEntry,
 } from '@/apps/clickup-sync/clickup-api.client';
 import { ClickupApiError } from '@/apps/clickup-sync/clickup-api.client';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
+import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
+import { User } from '@/data-service/entities/user/user.entity';
 import { ClickupSyncRun } from '@/data-service/entities/clickup-sync/clickup-sync-run.entity';
 import { ClickupSyncConflict } from '@/data-service/entities/clickup-sync/clickup-sync-conflict.entity';
 import {
@@ -23,6 +26,7 @@ import {
   ClickupSyncRunStatus,
   TaskOverallStatus,
   TaskPriority,
+  TaskType,
 } from '@/common/enums/domain.enums';
 
 class FakeClickupApi {
@@ -30,10 +34,14 @@ class FakeClickupApi {
   lists: Record<string, CuList> = {};
   tasks: Record<string, CuTask[]> = {};
   comments: Record<string, CuComment[]> = {};
+  timeEntries: Record<string, CuTimeEntry[]> = {};
 
   async getAuthorizedTeams(token: string) {
     if (token === 'bad-token') throw new ClickupApiError('401', 401);
     return this.teams;
+  }
+  async getTaskTimeEntries(_t: string, _team: string, taskId: string) {
+    return this.timeEntries[taskId] ?? [];
   }
   async getSpaces() {
     return [{ id: 's1', name: 'Space' }];
@@ -320,5 +328,140 @@ describe('ClickUp live sync (integration)', () => {
     );
     await expect(runner.triggerSync(workspaceId)).rejects.toThrow('already running');
     await runs.remove(stuck);
+  });
+});
+
+describe('ClickUp sync — field fidelity (integration)', () => {
+  let app: INestApplication;
+  let ds: DataSource;
+  let fake: FakeClickupApi;
+  let sync: ClickupSyncService;
+  let runner: ClickupSyncRunnerService;
+  let workspaceId: number;
+
+  async function runSync(): Promise<ClickupSyncRun> {
+    return runner.triggerSync(workspaceId, { wait: true });
+  }
+
+  beforeAll(async () => {
+    fake = new FakeClickupApi();
+    app = await createTestApp({
+      extraImports: [ClickupSyncModule],
+      overrides: (b) => b.overrideProvider(ClickupApiClient).useValue(fake),
+    });
+    ds = app.get(DataSource);
+    sync = app.get(ClickupSyncService);
+    runner = app.get(ClickupSyncRunnerService);
+
+    const users = app.get(UsersService);
+    const workspaces = app.get(WorkspacesService);
+    const owner = await users.create({
+      email: 'fidelity-owner@test.local',
+      firstName: 'Fi',
+      lastName: 'Owner',
+    });
+    const ws = await workspaces.create({
+      name: 'Fidelity WS',
+      ownerUuid: owner.uuid,
+    } as Parameters<WorkspacesService['create']>[0]);
+    workspaceId = (await ds.getRepository(Workspace).findOneByOrFail({ uuid: ws.uuid })).id;
+
+    fake.lists.F1 = { id: 'F1', name: 'Globex', statuses: LIST.statuses };
+    await sync.saveIntegration(workspaceId, 'good-token');
+    await sync.createMapping(workspaceId, { clickupListId: 'F1', clickupListName: 'Globex' });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('provisions non-Flow users, sets creator, type, description and custom fields', async () => {
+    fake.tasks.F1 = [
+      cuTask({
+        id: 'f-parent',
+        name: 'Globex Website Translation',
+        description: '  Localize the marketing site  ',
+        creator: { id: 900, email: 'creator@globex.test', username: 'Cathy Creator' },
+        assignees: [{ id: 901, email: 'sam@globex.test', username: 'Sam Rivera' }],
+        custom_fields: [
+          { id: 'c1', name: 'Stage', type: 'drop_down', value: 1, type_config: { options: [{ id: 'o0', name: 'Spec', orderindex: 0 }, { id: 'o1', name: 'Build', orderindex: 1 }] } },
+          { id: 'c2', name: 'Effort', type: 'number', value: 8 },
+          { id: 'c3', name: 'Empty', type: 'short_text', value: '' },
+        ],
+      }),
+      cuTask({ id: 'f-design', name: '[Design] Globex Website Translation', parent: 'f-parent' }),
+      cuTask({ id: 'f-bug', name: 'RTL layout bug', parent: 'f-parent' }),
+    ];
+
+    const run = await runSync();
+    expect(run.status).toBe(ClickupSyncRunStatus.Completed);
+    expect(run.stats?.created).toBe(3);
+    expect(run.stats?.usersProvisioned).toBe(2);
+    expect(run.stats?.errors).toEqual([]);
+
+    const tasks = ds.getRepository(Task);
+    const parent = await tasks.findOneByOrFail({ externalSource: 'clickup', externalId: 'f-parent' });
+    expect(parent.description).toBe('Localize the marketing site'); // trimmed
+    expect(parent.type).toBe(TaskType.Epic); // has children
+    expect(parent.assigneeId).not.toBeNull();
+    expect(parent.creatorId).not.toBeNull();
+    expect(parent.externalCustomFields).toEqual([
+      { name: 'Stage', value: 'Build' },
+      { name: 'Effort', value: '8' },
+    ]);
+
+    const design = await tasks.findOneByOrFail({ externalSource: 'clickup', externalId: 'f-design' });
+    expect(design.type).toBe(TaskType.Task);
+    const bug = await tasks.findOneByOrFail({ externalSource: 'clickup', externalId: 'f-bug' });
+    expect(bug.type).toBe(TaskType.Bug);
+
+    // Provisioned users are inactive stubs tagged to clickup.
+    const creator = await ds.getRepository(User).findOneByOrFail({ email: 'creator@globex.test' });
+    expect(creator.isActive).toBe(false);
+    expect(creator.externalSource).toBe('clickup');
+  });
+
+  it('imports time entries and dedupes them on re-sync', async () => {
+    fake.timeEntries['f-design'] = [
+      { id: 'te-1', user: { id: 901, email: 'sam@globex.test' }, start: '1717200000000', end: '1717205400000', duration: '5400000', description: 'Design work' },
+    ];
+    const future = String(Date.now() + 60_000);
+    fake.tasks.F1 = fake.tasks.F1.map((t) => (t.id === 'f-design' ? { ...t, date_updated: future } : t));
+
+    let run = await runSync();
+    expect(run.stats?.timeEntries).toBe(1);
+
+    const design = await ds
+      .getRepository(Task)
+      .findOneByOrFail({ externalSource: 'clickup', externalId: 'f-design' });
+    const entries = await ds.getRepository(TimeEntry).findBy({ taskId: design.id });
+    expect(entries).toHaveLength(1);
+    expect(entries[0].durationMinutes).toBe(90);
+
+    // Re-sync: same entry id → no duplicate.
+    fake.tasks.F1 = fake.tasks.F1.map((t) =>
+      t.id === 'f-design' ? { ...t, date_updated: String(Date.now() + 120_000) } : t,
+    );
+    run = await runSync();
+    expect(run.stats?.timeEntries).toBe(0);
+    expect(await ds.getRepository(TimeEntry).countBy({ taskId: design.id })).toBe(1);
+  });
+
+  it('refreshes custom fields even when no snapshot field changed', async () => {
+    const future = String(Date.now() + 180_000);
+    fake.tasks.F1 = fake.tasks.F1.map((t) =>
+      t.id === 'f-parent'
+        ? {
+            ...t,
+            date_updated: future,
+            custom_fields: [{ id: 'c1', name: 'Stage', type: 'drop_down', value: 0, type_config: { options: [{ id: 'o0', name: 'Spec', orderindex: 0 }, { id: 'o1', name: 'Build', orderindex: 1 }] } }],
+          }
+        : t,
+    );
+    await runSync();
+    const parent = await ds
+      .getRepository(Task)
+      .findOneByOrFail({ externalSource: 'clickup', externalId: 'f-parent' });
+    expect(parent.externalCustomFields).toEqual([{ name: 'Stage', value: 'Spec' }]);
   });
 });

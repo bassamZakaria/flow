@@ -14,6 +14,7 @@ import {
 import { ClickupSyncConflict } from '@/data-service/entities/clickup-sync/clickup-sync-conflict.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
+import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import {
   ActivityAction,
@@ -25,13 +26,16 @@ import {
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '@/apps/activity/activity.service';
 import { ClickUpMapperService } from '@/apps/import/clickup-mapper.service';
-import { ClickupApiClient, ClickupApiError, CuTask } from './clickup-api.client';
+import { ClickupApiClient, ClickupApiError, CuAssignee, CuTask } from './clickup-api.client';
 import {
+  deriveTaskType,
   diffSnapshots,
+  mapClickupCustomFields,
   mapClickupPriority,
   mapClickupStatus,
   msToDate,
   msToMinutes,
+  normalizeDescription,
 } from './clickup-sync.utils';
 import { ClickupSyncService } from './clickup-sync.service';
 
@@ -54,6 +58,8 @@ function emptyStats(): ClickupSyncRunStats {
     conflicts: 0,
     cancelled: 0,
     comments: 0,
+    timeEntries: 0,
+    usersProvisioned: 0,
     unmatchedAssignees: 0,
     errors: [],
   };
@@ -78,6 +84,8 @@ export class ClickupSyncRunnerService {
     private readonly taskRepo: Repository<Task>,
     @InjectRepository(TaskComment)
     private readonly commentRepo: Repository<TaskComment>,
+    @InjectRepository(TimeEntry)
+    private readonly timeEntryRepo: Repository<TimeEntry>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     private readonly api: ClickupApiClient,
@@ -274,21 +282,26 @@ export class ClickupSyncRunnerService {
       integration.lastSyncAt ?? undefined,
     );
 
-    // Match assignees by email (lowercased both sides).
-    const emails = new Set<string>();
+    // Provision Flow users for every ClickUp person referenced (assignees +
+    // creators), so nothing is silently dropped for non-Flow members.
+    const people = new Map<string, CuAssignee>();
     for (const cu of cuTasks) {
-      for (const a of cu.assignees ?? []) {
-        if (a.email) emails.add(a.email.toLowerCase());
+      for (const a of [...(cu.assignees ?? []), cu.creator]) {
+        if (a?.email) people.set(a.email.toLowerCase(), a);
       }
     }
-    const usersByEmail = await this.loadUsersByEmail([...emails]);
+    const usersByEmail = await this.provisionUsersByEmail([...people.values()], stats);
+
+    // Which tasks are parents of other synced tasks → drives EPIC typing.
+    const parentIds = new Set<string>();
+    for (const cu of cuTasks) if (cu.parent) parentIds.add(cu.parent);
 
     const touched: CuTask[] = [];
     for (const cu of cuTasks) {
       try {
         await this.syncOneTask(cu, mapping, usersByEmail, stats);
-        // Any re-fetched task may carry new comments (a comment bumps
-        // date_updated without changing synced fields).
+        // Re-fetched tasks may carry new comments, time entries, or custom-field
+        // changes that don't move a snapshot field — refresh those for every one.
         touched.push(cu);
       } catch (err) {
         stats.errors.push({ clickupTaskId: cu.id, message: (err as Error).message });
@@ -308,16 +321,99 @@ export class ClickupSyncRunnerService {
       }
     }
 
-    // Comments for created/updated tasks, deduped by external comment id.
+    // Non-conflicting extras for each fetched task: task type, custom fields,
+    // comments, time entries. These aren't snapshot fields so they always refresh.
     for (const cu of touched) {
       try {
+        await this.applyTaskExtras(cu, parentIds);
         stats.comments += await this.syncComments(token, cu.id);
+        stats.timeEntries += await this.syncTimeEntries(
+          token,
+          integration.clickupTeamId,
+          cu.id,
+          usersByEmail,
+          stats,
+        );
       } catch (err) {
-        stats.errors.push({ clickupTaskId: cu.id, message: `comments: ${(err as Error).message}` });
+        stats.errors.push({ clickupTaskId: cu.id, message: `extras: ${(err as Error).message}` });
       }
     }
 
     await this.sweepDeleted(token, mapping, stats);
+  }
+
+  /** Apply non-snapshot metadata (type, custom fields) to an already-synced task. */
+  private async applyTaskExtras(cu: CuTask, parentIds: Set<string>): Promise<void> {
+    const task = await this.taskRepo.findOne({
+      where: { externalSource: SRC, externalId: cu.id },
+    });
+    if (!task) return;
+    const type = deriveTaskType(cu, parentIds);
+    const customFields = mapClickupCustomFields(cu.custom_fields);
+    const nextCustom = customFields.length ? customFields : null;
+    if (task.type === type && JSON.stringify(task.externalCustomFields ?? null) === JSON.stringify(nextCustom)) {
+      return;
+    }
+    task.type = type;
+    task.externalCustomFields = nextCustom;
+    await this.taskRepo.save(task);
+  }
+
+  /** Import a task's ClickUp time entries as Flow TimeEntry rows, deduped by external id. */
+  private async syncTimeEntries(
+    token: string,
+    teamId: string,
+    clickupTaskId: string,
+    usersByEmail: Map<string, User>,
+    stats: ClickupSyncRunStats,
+  ): Promise<number> {
+    const task = await this.taskRepo.findOne({
+      where: { externalSource: SRC, externalId: clickupTaskId },
+    });
+    if (!task) return 0;
+    const entries = await this.api.getTaskTimeEntries(token, teamId, clickupTaskId);
+    if (!entries.length) return 0;
+
+    // Time entries can reference people not on the task itself — provision them too.
+    const entryPeople = entries
+      .map((e) => e.user)
+      .filter((u): u is NonNullable<typeof u> => Boolean(u?.email));
+    const users = entryPeople.length
+      ? await this.provisionUsersByEmail(entryPeople, stats)
+      : new Map<string, User>();
+
+    const existing = await this.timeEntryRepo.find({
+      where: { taskId: task.id, externalSource: SRC },
+      select: { externalId: true },
+    });
+    const known = new Set(existing.map((e) => e.externalId));
+
+    let inserted = 0;
+    for (const entry of entries) {
+      if (known.has(entry.id)) continue;
+      const durationMs = Number(entry.duration ?? 0);
+      if (!Number.isFinite(durationMs) || durationMs <= 0) continue; // skip running/invalid timers
+      const start = msToDate(entry.start);
+      if (!start) continue;
+      const email = entry.user?.email?.toLowerCase();
+      const userId = email ? users.get(email)?.id ?? usersByEmail.get(email)?.id ?? null : null;
+      if (!userId) continue; // TimeEntry.userId is required
+      await this.timeEntryRepo.save(
+        this.timeEntryRepo.create({
+          taskId: task.id,
+          userId,
+          description: entry.description ?? null,
+          startTime: start,
+          endTime: msToDate(entry.end),
+          durationMinutes: Math.max(1, Math.round(durationMs / 60000)),
+          isManual: true,
+          externalSource: SRC,
+          externalId: entry.id,
+        }),
+      );
+      inserted++;
+    }
+    return inserted;
   }
 
   private async syncOneTask(
@@ -327,9 +423,12 @@ export class ClickupSyncRunnerService {
     stats: ClickupSyncRunStats,
   ): Promise<'created' | 'updated' | 'skipped' | 'conflict'> {
     const matchedUser = this.matchAssignee(cu, usersByEmail, stats);
+    const creatorUser = cu.creator?.email
+      ? usersByEmail.get(cu.creator.email.toLowerCase()) ?? null
+      : null;
     const incoming: ClickupSyncSnapshot = {
       title: cu.name,
-      description: cu.description ?? null,
+      description: normalizeDescription(cu.description ?? cu.text_content),
       overallStatus: mapClickupStatus(cu.status, mapping.statusOverrides),
       priority: mapClickupPriority(cu.priority?.priority),
       startDate: msToDate(cu.start_date)?.toISOString() ?? null,
@@ -344,6 +443,9 @@ export class ClickupSyncRunnerService {
     });
 
     if (!task) {
+      const userMap = new Map<string, number>();
+      if (matchedUser) userMap.set(`flow-a-${matchedUser.id}`, matchedUser.id);
+      if (creatorUser) userMap.set(`flow-c-${creatorUser.id}`, creatorUser.id);
       const taskId = await this.dataSource.transaction((manager) =>
         this.mapper.upsertTask(
           manager,
@@ -351,16 +453,17 @@ export class ClickupSyncRunnerService {
             id: cu.id,
             projectId: mapping.clickupListId,
             title: cu.name,
-            description: cu.description ?? undefined,
+            description: incoming.description ?? undefined,
             priority: incoming.priority as 'URGENT' | 'HIGH' | 'MEDIUM' | 'LOW' | 'NONE',
             overallStatus: incoming.overallStatus,
-            assigneeId: matchedUser ? `flow-${matchedUser.id}` : undefined,
+            assigneeId: matchedUser ? `flow-a-${matchedUser.id}` : undefined,
+            creatorId: creatorUser ? `flow-c-${creatorUser.id}` : undefined,
             estimatedTotalMinutes: incoming.estimatedTotalMinutes,
             dueDate: incoming.dueDate ?? undefined,
             startDate: incoming.startDate ?? undefined,
           },
           new Map([[mapping.clickupListId, mapping.projectId]]),
-          matchedUser ? new Map([[`flow-${matchedUser.id}`, matchedUser.id]]) : new Map(),
+          userMap,
           {
             counts: {
               users: { created: 0, updated: 0 },
@@ -536,6 +639,38 @@ export class ClickupSyncRunnerService {
     if (!emails.length) return new Map();
     const users = await this.userRepo.find({ where: { email: In(emails) } });
     return new Map(users.map((u) => [u.email.toLowerCase(), u]));
+  }
+
+  /**
+   * Resolve ClickUp people to Flow users by email, creating inactive stub users
+   * (mirrors the file importer) for anyone not already in Flow — so assignees and
+   * creators are never silently dropped.
+   */
+  private async provisionUsersByEmail(
+    people: CuAssignee[],
+    stats: ClickupSyncRunStats,
+  ): Promise<Map<string, User>> {
+    const byEmail = new Map<string, CuAssignee>();
+    for (const p of people) if (p.email) byEmail.set(p.email.toLowerCase(), p);
+    const map = await this.loadUsersByEmail([...byEmail.keys()]);
+
+    for (const [email, person] of byEmail) {
+      if (map.has(email)) continue;
+      const username = person.username?.trim();
+      const created = await this.userRepo.save(
+        this.userRepo.create({
+          email,
+          firstName: username || email.split('@')[0],
+          lastName: '',
+          isActive: false,
+          externalSource: SRC,
+          externalId: String(person.id),
+        }),
+      );
+      map.set(email, created);
+      stats.usersProvisioned++;
+    }
+    return map;
   }
 
   private async buildFlowSnapshot(task: Task): Promise<ClickupSyncSnapshot> {

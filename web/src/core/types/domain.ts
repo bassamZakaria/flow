@@ -242,6 +242,8 @@ export interface Task {
   estimatedTotalMinutes: number;
   actualTotalMinutes?: number;
   userActualMinutes?: number;
+  // Read-only fields imported from an external source (e.g. ClickUp custom fields).
+  externalCustomFields?: Array<{ name: string; value: string }> | null;
   position: number;
   dueDate?: string | null;
   originalDueDate?: string | null;

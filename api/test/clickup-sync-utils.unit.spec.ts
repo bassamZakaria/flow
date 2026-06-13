@@ -1,11 +1,14 @@
 import {
+  deriveTaskType,
   diffSnapshots,
+  formatCustomFieldValue,
+  mapClickupCustomFields,
   mapClickupPriority,
   mapClickupStatus,
   msToDate,
   msToMinutes,
 } from '@/apps/clickup-sync/clickup-sync.utils';
-import { TaskOverallStatus, TaskPriority } from '@/common/enums/domain.enums';
+import { TaskOverallStatus, TaskPriority, TaskType } from '@/common/enums/domain.enums';
 
 describe('clickup-sync utils', () => {
   it('auto-maps by clickup status type', () => {
@@ -70,5 +73,67 @@ describe('clickup-sync utils', () => {
     };
     const b = { ...a, description: undefined as unknown as string | null };
     expect(diffSnapshots(a, b)).toEqual([]);
+  });
+
+  describe('deriveTaskType', () => {
+    it('marks a task with children as EPIC', () => {
+      expect(deriveTaskType({ id: 'p', name: 'Parent' }, new Set(['p']))).toBe(TaskType.Epic);
+    });
+    it('detects bugs by name', () => {
+      expect(deriveTaskType({ id: 'b', name: 'Login bug on iOS' }, new Set())).toBe(TaskType.Bug);
+      expect(deriveTaskType({ id: 'b', name: 'Fix [Bug] crash' }, new Set())).toBe(TaskType.Bug);
+    });
+    it('defaults to TASK', () => {
+      expect(deriveTaskType({ id: 't', name: 'Write docs' }, new Set())).toBe(TaskType.Task);
+    });
+    it('EPIC wins over bug-name when it has children', () => {
+      expect(deriveTaskType({ id: 'p', name: 'Bug triage' }, new Set(['p']))).toBe(TaskType.Epic);
+    });
+  });
+
+  describe('formatCustomFieldValue', () => {
+    it('formats a drop_down by option name', () => {
+      expect(
+        formatCustomFieldValue({
+          id: '1',
+          name: 'Stage',
+          type: 'drop_down',
+          value: 1,
+          type_config: { options: [{ id: 'a', name: 'Alpha', orderindex: 0 }, { id: 'b', name: 'Beta', orderindex: 1 }] },
+        }),
+      ).toBe('Beta');
+    });
+    it('formats labels (multi-select) joined', () => {
+      expect(
+        formatCustomFieldValue({
+          id: '2',
+          name: 'Tags',
+          type: 'labels',
+          value: ['x', 'y'],
+          type_config: { options: [{ id: 'x', label: 'X' }, { id: 'y', label: 'Y' }, { id: 'z', label: 'Z' }] },
+        }),
+      ).toBe('X, Y');
+    });
+    it('formats a date from ms epoch', () => {
+      expect(formatCustomFieldValue({ id: '3', name: 'Go live', type: 'date', value: '1717200000000' }))
+        .toBe('2024-06-01');
+    });
+    it('formats checkbox and number and text', () => {
+      expect(formatCustomFieldValue({ id: '4', name: 'Done?', type: 'checkbox', value: 'true' })).toBe('Yes');
+      expect(formatCustomFieldValue({ id: '5', name: 'Count', type: 'number', value: 42 })).toBe('42');
+      expect(formatCustomFieldValue({ id: '6', name: 'Note', type: 'short_text', value: 'hi' })).toBe('hi');
+    });
+    it('returns null for empty values', () => {
+      expect(formatCustomFieldValue({ id: '7', name: 'Empty', type: 'short_text', value: '' })).toBeNull();
+      expect(formatCustomFieldValue({ id: '8', name: 'None', type: 'number', value: undefined })).toBeNull();
+    });
+  });
+
+  it('mapClickupCustomFields keeps only fields with values', () => {
+    const out = mapClickupCustomFields([
+      { id: '1', name: 'Stage', type: 'short_text', value: 'Design' },
+      { id: '2', name: 'Empty', type: 'short_text', value: '' },
+    ]);
+    expect(out).toEqual([{ name: 'Stage', value: 'Design' }]);
   });
 });

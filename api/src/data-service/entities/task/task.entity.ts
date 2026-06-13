@@ -125,6 +125,11 @@ export class Task extends BaseDeletableEntity {
   @Column({ type: 'varchar', length: 32, nullable: true })
   externalSource?: string | null;
 
+  // Read-only fields imported from an external source (e.g. ClickUp custom fields).
+  // Compact display shape: [{ name, value }]. Not editable in Flow.
+  @Column({ name: 'external_custom_fields', type: 'jsonb', nullable: true })
+  externalCustomFields?: Array<{ name: string; value: string }> | null;
+
   // Recurrence rule — serialized JSON. When set and task transitions to DONE,
   // a clone is spawned with the next scheduled due date.
   //   { freq: 'DAILY' | 'WEEKLY' | 'MONTHLY', interval: number }

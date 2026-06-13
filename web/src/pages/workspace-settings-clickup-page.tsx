@@ -476,7 +476,7 @@ function runSummary(run: ClickupSyncRun): string {
   if (run.status === 'RUNNING') return 'Running…';
   const s = run.stats;
   if (!s) return 'Completed';
-  return `${s.created} created · ${s.updated} updated · ${s.conflicts} conflicts · ${s.cancelled} cancelled · ${s.errors.length} errors`;
+  return `${s.created} created · ${s.updated} updated · ${s.conflicts} conflicts · ${s.cancelled} cancelled · ${s.comments} comments · ${s.timeEntries} time entries · ${s.errors.length} errors`;
 }
 
 function SyncCard({ workspaceUuid }: { workspaceUuid: string }) {

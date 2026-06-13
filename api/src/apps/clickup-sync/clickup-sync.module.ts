@@ -8,6 +8,7 @@ import { ClickupSyncConflict } from '@/data-service/entities/clickup-sync/clicku
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
+import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { ImportModule } from '@/apps/import/import.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
@@ -27,6 +28,7 @@ import { ClickupApiClient } from './clickup-api.client';
       Project,
       Task,
       TaskComment,
+      TimeEntry,
       User,
     ]),
     ImportModule,

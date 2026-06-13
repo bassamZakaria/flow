@@ -603,6 +603,9 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           <ChecklistSection taskUuid={task.uuid} />
           <AttachmentsSection taskUuid={task.uuid} />
           <RemindersSection taskUuid={task.uuid} />
+          {task.externalCustomFields && task.externalCustomFields.length > 0 && (
+            <ExternalCustomFieldsSection fields={task.externalCustomFields} />
+          )}
         </div>
 
         {/* ── Comments / Activity ── */}
@@ -1079,6 +1082,21 @@ function SubtaskSection({ task, projectKey, projectUuid }: { task: Task; project
           ))}
         </ul>
       )}
+    </DetailSection>
+  );
+}
+
+function ExternalCustomFieldsSection({ fields }: { fields: Array<{ name: string; value: string }> }) {
+  return (
+    <DetailSection icon="Tag" title="ClickUp fields" count={fields.length}>
+      <dl className="space-y-1.5">
+        {fields.map((f) => (
+          <div key={f.name} className="flex flex-wrap items-baseline gap-2 text-xs">
+            <dt className="shrink-0 font-medium text-slate-500 dark:text-slate-400">{f.name}</dt>
+            <dd className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-300">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
     </DetailSection>
   );
 }

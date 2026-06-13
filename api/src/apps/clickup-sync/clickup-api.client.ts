@@ -40,17 +40,29 @@ export interface CuAssignee {
   username?: string;
 }
 
+export interface CuCustomField {
+  id: string;
+  name: string;
+  type: string;
+  value?: unknown;
+  type_config?: { options?: Array<{ id: string; name?: string; label?: string; orderindex?: number }> };
+}
+
 export interface CuTask {
   id: string;
   name: string;
   description?: string | null;
+  text_content?: string | null;
   status?: CuStatus;
   priority?: { priority: string } | null;
   assignees?: CuAssignee[];
+  creator?: CuAssignee | null;
   parent?: string | null;
+  custom_item_id?: number | null;
   start_date?: string | null;
   due_date?: string | null;
   time_estimate?: number | null;
+  custom_fields?: CuCustomField[];
   archived?: boolean;
   date_updated?: string;
 }
@@ -60,6 +72,16 @@ export interface CuComment {
   comment_text: string;
   user?: { email?: string };
   date?: string;
+}
+
+export interface CuTimeEntry {
+  id: string;
+  task?: { id: string };
+  user?: { id: number; email?: string; username?: string };
+  start?: string;
+  end?: string | null;
+  duration?: string; // ms (may be negative for running timers)
+  description?: string;
 }
 
 @Injectable()
@@ -162,5 +184,15 @@ export class ClickupApiClient {
   async getTaskComments(token: string, taskId: string): Promise<CuComment[]> {
     return (await this.request<{ comments: CuComment[] }>(token, `/task/${taskId}/comment`))
       .comments;
+  }
+
+  /** Time entries logged against a task (ClickUp scopes time entries per team). */
+  async getTaskTimeEntries(token: string, teamId: string, taskId: string): Promise<CuTimeEntry[]> {
+    const data = await this.request<{ data: CuTimeEntry[] }>(
+      token,
+      `/team/${teamId}/time_entries`,
+      { task_id: taskId },
+    );
+    return data.data ?? [];
   }
 }
