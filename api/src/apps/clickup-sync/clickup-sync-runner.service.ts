@@ -325,7 +325,7 @@ export class ClickupSyncRunnerService {
     // comments, time entries. These aren't snapshot fields so they always refresh.
     for (const cu of touched) {
       try {
-        await this.applyTaskExtras(cu, parentIds);
+        await this.applyTaskExtras(cu, parentIds, usersByEmail);
         stats.comments += await this.syncComments(token, cu.id);
         stats.timeEntries += await this.syncTimeEntries(
           token,
@@ -342,8 +342,12 @@ export class ClickupSyncRunnerService {
     await this.sweepDeleted(token, mapping, stats);
   }
 
-  /** Apply non-snapshot metadata (type, custom fields) to an already-synced task. */
-  private async applyTaskExtras(cu: CuTask, parentIds: Set<string>): Promise<void> {
+  /** Apply non-snapshot metadata (type, custom fields, co-assignees) to an already-synced task. */
+  private async applyTaskExtras(
+    cu: CuTask,
+    parentIds: Set<string>,
+    usersByEmail: Map<string, User>,
+  ): Promise<void> {
     const task = await this.taskRepo.findOne({
       where: { externalSource: SRC, externalId: cu.id },
     });
@@ -351,11 +355,22 @@ export class ClickupSyncRunnerService {
     const type = deriveTaskType(cu, parentIds);
     const customFields = mapClickupCustomFields(cu.custom_fields);
     const nextCustom = customFields.length ? customFields : null;
-    if (task.type === type && JSON.stringify(task.externalCustomFields ?? null) === JSON.stringify(nextCustom)) {
+
+    // ClickUp tasks can have several assignees; Flow keeps a primary (assigneeId,
+    // snapshot-tracked) plus the full set in allAssigneeIds.
+    const allIds = this.matchAssignees(cu, usersByEmail).map((u) => String(u.id));
+    const nextAll = allIds.length ? allIds : null;
+
+    if (
+      task.type === type &&
+      JSON.stringify(task.externalCustomFields ?? null) === JSON.stringify(nextCustom) &&
+      JSON.stringify(task.allAssigneeIds ?? null) === JSON.stringify(nextAll)
+    ) {
       return;
     }
     task.type = type;
     task.externalCustomFields = nextCustom;
+    task.allAssigneeIds = nextAll;
     await this.taskRepo.save(task);
   }
 
@@ -633,6 +648,20 @@ export class ClickupSyncRunnerService {
     }
     stats.unmatchedAssignees++;
     return null;
+  }
+
+  /** All ClickUp assignees that resolve to a Flow user, in ClickUp order, deduped. */
+  private matchAssignees(cu: CuTask, usersByEmail: Map<string, User>): User[] {
+    const seen = new Set<number>();
+    const users: User[] = [];
+    for (const a of cu.assignees ?? []) {
+      const user = a.email ? usersByEmail.get(a.email.toLowerCase()) : undefined;
+      if (user && !seen.has(user.id)) {
+        seen.add(user.id);
+        users.push(user);
+      }
+    }
+    return users;
   }
 
   private async loadUsersByEmail(emails: string[]): Promise<Map<string, User>> {

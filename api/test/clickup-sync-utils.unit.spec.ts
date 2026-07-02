@@ -127,6 +127,18 @@ describe('clickup-sync utils', () => {
       expect(formatCustomFieldValue({ id: '7', name: 'Empty', type: 'short_text', value: '' })).toBeNull();
       expect(formatCustomFieldValue({ id: '8', name: 'None', type: 'number', value: undefined })).toBeNull();
     });
+
+    it('unwraps formula fields and never emits [object Object]', () => {
+      expect(
+        formatCustomFieldValue({ id: '9', name: 'Diff', type: 'formula', value: { value: '3', calculation_state: 'ready' } }),
+      ).toBe('3');
+      expect(formatCustomFieldValue({ id: '10', name: 'Diff', type: 'formula', value: 5 })).toBe('5');
+      expect(formatCustomFieldValue({ id: '11', name: 'Diff', type: 'formula', value: { value: null } })).toBeNull();
+      expect(formatCustomFieldValue({ id: '12', name: 'Diff', type: 'formula', value: {} })).toBeNull();
+      expect(
+        formatCustomFieldValue({ id: '13', name: 'Weird', type: 'unknown_type', value: { value: 'inner' } }),
+      ).toBe('inner');
+    });
   });
 
   it('mapClickupCustomFields keeps only fields with values', () => {

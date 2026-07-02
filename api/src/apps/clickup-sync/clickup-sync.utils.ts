@@ -98,7 +98,24 @@ function isEmpty(value: unknown): boolean {
 /** Render a single ClickUp custom field's value as a display string, or null if empty. */
 export function formatCustomFieldValue(field: CuCustomField): string | null {
   if (isEmpty(field.value)) return null;
-  const value = field.value;
+  // Formula (and some computed) fields wrap the result: { value, calculation_state }.
+  // Unwrap to the inner value so we never render raw "[object Object]".
+  let value = field.value;
+  if (
+    field.type !== 'users' &&
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    'value' in (value as Record<string, unknown>)
+  ) {
+    value = (value as { value: unknown }).value;
+    if (isEmpty(value)) return null;
+  }
+  // Any residual non-array object (e.g. an empty `{}` or an unrecognised shape)
+  // can't be rendered as text — drop it rather than emit "[object Object]".
+  if (field.type !== 'users' && typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    return null;
+  }
   const options = field.type_config?.options ?? [];
   const optionLabel = (opt: { name?: string; label?: string }) => opt.name ?? opt.label ?? '';
 
@@ -136,9 +153,12 @@ export function formatCustomFieldValue(field: CuCustomField): string | null {
     }
     case 'currency':
     case 'number':
+    case 'formula':
       return String(value);
     default:
-      return typeof value === 'object' ? JSON.stringify(value) : String(value);
+      // Already unwrapped above; only primitive-ish values remain. Guard against
+      // any residual object so we never surface "[object Object]".
+      return typeof value === 'object' ? null : String(value);
   }
 }
 

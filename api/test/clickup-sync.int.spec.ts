@@ -464,4 +464,36 @@ describe('ClickUp sync — field fidelity (integration)', () => {
       .findOneByOrFail({ externalSource: 'clickup', externalId: 'f-parent' });
     expect(parent.externalCustomFields).toEqual([{ name: 'Stage', value: 'Spec' }]);
   });
+
+  it('keeps all ClickUp assignees in allAssigneeIds (primary + co-assignees)', async () => {
+    fake.tasks.F1 = [
+      ...fake.tasks.F1,
+      cuTask({
+        id: 'f-multi',
+        name: 'Globex ERP Meeting',
+        date_updated: String(Date.now() + 240_000),
+        assignees: [
+          { id: 950, email: 'lead@globex.test', username: 'Team Lead' },
+          { id: 951, email: 'eng@globex.test', username: 'Engineer' },
+          { id: 952, email: 'pm@globex.test', username: 'Product' },
+        ],
+      }),
+    ];
+    const run = await runSync();
+    expect(run.stats?.created).toBe(1);
+
+    const userRepo = ds.getRepository(User);
+    const task = await ds
+      .getRepository(Task)
+      .findOneByOrFail({ externalSource: 'clickup', externalId: 'f-multi' });
+
+    const lead = await userRepo.findOneByOrFail({ email: 'lead@globex.test' });
+    const eng = await userRepo.findOneByOrFail({ email: 'eng@globex.test' });
+    const pm = await userRepo.findOneByOrFail({ email: 'pm@globex.test' });
+
+    expect(task.assigneeId).toBe(lead.id); // primary = first ClickUp assignee
+    expect((task.allAssigneeIds ?? []).map(Number).sort()).toEqual(
+      [lead.id, eng.id, pm.id].sort(),
+    );
+  });
 });
