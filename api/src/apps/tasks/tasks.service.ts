@@ -102,9 +102,7 @@ export class TasksService {
       // Resolve target board column (either explicit or first col of default board)
       let columnId: number | null = null;
       if (dto.boardColumnUuid) {
-        const col = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
-        if (!col) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
-        columnId = col!.id;
+        columnId = await this.resolveColumnInProject(manager, dto.boardColumnUuid, project.id);
       } else if (project.defaultBoardId) {
         const firstCol = await manager.findOne(BoardColumn, {
           where: { boardId: project.defaultBoardId },
@@ -130,9 +128,7 @@ export class TasksService {
       // Resolve project list if specified
       let projectListId: number | null = null;
       if (dto.projectListUuid) {
-        // ProjectList imported at top of file
-        const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
-        if (list) projectListId = list.id;
+        projectListId = await this.resolveListInProject(manager, dto.projectListUuid, project.id);
       }
 
       const taskType = dto.type ?? TaskType.Task;
@@ -836,9 +832,7 @@ export class TasksService {
     const changes: Array<{ field: string; oldValue: unknown; newValue: unknown }> = [];
     const applyUpdate = async (manager: EntityManager) => {
       if (dto.boardColumnUuid !== undefined) {
-        const col = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
-        if (!col) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
-        task.boardColumnId = col!.id;
+        task.boardColumnId = await this.resolveColumnInProject(manager, dto.boardColumnUuid, task.projectId);
       }
       if (dto.title !== undefined) task.title = dto.title;
       if (dto.description !== undefined) task.description = dto.description;
@@ -859,8 +853,9 @@ export class TasksService {
         task.startDate = dto.startDate;
       }
       if (dto.projectListUuid !== undefined) {
-        const list = await manager.findOne(ProjectList, { where: { uuid: dto.projectListUuid } });
-        task.projectListId = list?.id ?? null;
+        task.projectListId = dto.projectListUuid
+          ? await this.resolveListInProject(manager, dto.projectListUuid, task.projectId)
+          : null;
       }
       if (dto.parentTaskUuid !== undefined) {
         if (dto.parentTaskUuid === null || dto.parentTaskUuid === '') {
@@ -1298,9 +1293,7 @@ export class TasksService {
 
       // Board column is optional; default to the task's current column.
       if (dto.boardColumnUuid) {
-        const column = await manager.findOne(BoardColumn, { where: { uuid: dto.boardColumnUuid } });
-        if (!column) ExceptionUtility.notFound('BoardColumn', dto.boardColumnUuid);
-        task!.boardColumnId = column!.id;
+        task!.boardColumnId = await this.resolveColumnInProject(manager, dto.boardColumnUuid, task!.projectId);
       }
 
       const beforeTask = dto.beforeUuid
@@ -1413,6 +1406,42 @@ export class TasksService {
       }
       cursor = await manager.findOne(Task, { where: { id: cursor.parentTaskId } });
     }
+  }
+
+  /**
+   * Resolve a board column and assert it belongs to `projectId`. The
+   * WorkspaceScopeGuard cannot anchor on boardColumnUuid, so without this a
+   * member could point their task at another workspace's column (a dangling
+   * cross-project pointer). Returns the column id.
+   */
+  private async resolveColumnInProject(
+    manager: EntityManager,
+    columnUuid: string,
+    projectId: number,
+  ): Promise<number> {
+    const col = await manager.findOne(BoardColumn, {
+      where: { uuid: columnUuid },
+      relations: { board: true },
+    });
+    if (!col) ExceptionUtility.notFound('BoardColumn', columnUuid);
+    if (col!.board?.projectId !== projectId) {
+      ExceptionUtility.forbidden("Board column must belong to the task's project");
+    }
+    return col!.id;
+  }
+
+  /** Resolve a project list and assert it belongs to `projectId`. */
+  private async resolveListInProject(
+    manager: EntityManager,
+    listUuid: string,
+    projectId: number,
+  ): Promise<number> {
+    const list = await manager.findOne(ProjectList, { where: { uuid: listUuid } });
+    if (!list) ExceptionUtility.notFound('ProjectList', listUuid);
+    if (list!.projectId !== projectId) {
+      ExceptionUtility.forbidden("List must belong to the task's project");
+    }
+    return list!.id;
   }
 
   async bulkUpdate(dto: BulkUpdateTasksDto, callerUuid?: string): Promise<number> {
