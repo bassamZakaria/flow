@@ -65,13 +65,17 @@ export class TimeTrackingService {
     });
   }
 
-  async stopTimer(uuid: string): Promise<TimeEntry> {
+  async stopTimer(uuid: string, callerUuid?: string): Promise<TimeEntry> {
     // PR5: wrap the concurrency guard + write in one transaction so two
     // concurrent stopTimer calls can't both observe endTime === null and
     // each set it.
     return this.dataSource.transaction(async (manager) => {
-      const entry = await manager.findOne(TimeEntry, { where: { uuid } });
+      const entry = await manager.findOne(TimeEntry, { where: { uuid }, relations: { user: true } });
       if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
+      // Only the entry's owner may stop it (update/remove already enforce this).
+      if (callerUuid && entry!.user && entry!.user.uuid !== callerUuid) {
+        ExceptionUtility.forbidden('You can only stop your own timer');
+      }
       if (entry!.endTime) ExceptionUtility.conflict('Timer is already stopped');
       entry!.endTime = new Date();
       entry!.durationMinutes = Math.max(

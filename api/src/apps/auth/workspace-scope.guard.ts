@@ -14,7 +14,6 @@ import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
-import { auditContext } from '@/apps/audit/audit-context';
 import { JwtPayload } from './jwt.util';
 import { REQUIRE_PERMISSION_KEY } from './require-permission.decorator';
 
@@ -139,16 +138,19 @@ export class WorkspaceScopeGuard implements CanActivate {
       }
     }
 
-    (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceId = workspaceId;
-    (req as unknown as { workspaceId?: number; workspaceRole?: string }).workspaceRole = row.role;
-
-    // Attach workspace context to the AsyncLocalStorage store so services
-    // that emit audit events don't need to thread workspaceUuid through calls.
-    const ctx = auditContext.getStore();
-    if (ctx) {
-      ctx.workspaceId = workspaceId;
-      ctx.workspaceUuid = await this.resolveWorkspaceUuid(workspaceId);
-    }
+    // Stash the resolved workspace on the request. Guards run BEFORE
+    // interceptors in Nest, so the AuditInterceptor's ALS store does not exist
+    // yet here — writing to it would be a no-op. Instead the interceptor reads
+    // these request fields when it creates the store, so audit rows carry the
+    // workspace context.
+    const reqCtx = req as unknown as {
+      workspaceId?: number;
+      workspaceRole?: string;
+      workspaceUuid?: string | null;
+    };
+    reqCtx.workspaceId = workspaceId;
+    reqCtx.workspaceRole = row.role;
+    reqCtx.workspaceUuid = await this.resolveWorkspaceUuid(workspaceId);
 
     await this.checkAllowlist(req, row.role as WorkspaceRole);
 

@@ -208,6 +208,11 @@ export class WorkspacesService {
       where: { workspaceId: ws.id, userId: user.id },
     });
     if (existing) ExceptionUtility.conflict('User is already a member of this workspace');
+    // Ownership is granted only at workspace creation. Adding a member as OWNER
+    // would let an admin mint co-owners and escalate above themselves.
+    if (dto.role === WorkspaceRole.Owner) {
+      ExceptionUtility.forbidden('Cannot add a member as OWNER');
+    }
     const saved = await this.memberRepo.save(
       this.memberRepo.create({ workspaceId: ws.id, userId: user.id, role: dto.role }),
     );
@@ -232,6 +237,15 @@ export class WorkspacesService {
       where: { workspaceId: ws.id, userId: user.id },
     });
     if (!member) ExceptionUtility.notFound('Member', userUuid);
+    // Never promote to OWNER, and never demote the sitting owner — otherwise an
+    // admin could seize ownership or lock the owner out. Ownership transfer is a
+    // deliberate, separate owner-only operation (not this endpoint).
+    if (dto.role === WorkspaceRole.Owner) {
+      ExceptionUtility.forbidden('Cannot promote a member to OWNER');
+    }
+    if (member!.role === WorkspaceRole.Owner) {
+      ExceptionUtility.forbidden("The workspace owner's role cannot be changed");
+    }
     const oldRole = member!.role;
     member!.role = dto.role;
     const saved = await this.memberRepo.save(member!);

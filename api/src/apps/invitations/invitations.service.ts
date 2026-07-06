@@ -52,6 +52,12 @@ export class InvitationsService {
     const ws = await this.workspaces.findOne({ where: { uuid: workspaceUuid } });
     if (!ws) ExceptionUtility.notFound('Workspace', workspaceUuid);
 
+    // An invitation must never grant OWNER — otherwise an admin (who can invite)
+    // could mint a co-owner and escalate above their own role.
+    if (role === WorkspaceRole.Owner) {
+      ExceptionUtility.forbidden('Cannot invite a member as OWNER');
+    }
+
     const inviter = inviterUserId
       ? await this.users.findOne({ where: { id: inviterUserId } })
       : null;

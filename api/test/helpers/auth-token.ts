@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { UsersService } from '@/apps/users/users.service';
 import { signJwt } from '@/apps/auth/jwt.util';
 import { getEnv } from '@/environments';
@@ -22,7 +23,7 @@ export interface MintTestTokenResult {
 export async function mintTestToken(
   app: INestApplication,
   email: string,
-  opts: { firstName?: string; lastName?: string } = {},
+  opts: { firstName?: string; lastName?: string; systemAdmin?: boolean } = {},
 ): Promise<MintTestTokenResult> {
   const users = app.get(UsersService);
   const normalized = email.trim().toLowerCase();
@@ -42,6 +43,12 @@ export async function mintTestToken(
       firstName: opts.firstName ?? local,
       lastName: opts.lastName ?? '',
     });
+  }
+
+  if (opts.systemAdmin) {
+    await app
+      .get(DataSource)
+      .query('UPDATE "user" SET is_system_admin = true WHERE id = $1', [user.id]);
   }
 
   const secret = getEnv().AUTH_JWT_SECRET;

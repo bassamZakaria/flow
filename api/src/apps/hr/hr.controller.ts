@@ -68,14 +68,23 @@ export class HrController {
 
   @Post(':uuid/approve')
   @SystemAdmin()
-  approve(@Param('uuid') uuid: string, @Body() dto: DecideVacationDto) {
-    return this.hrService.approve(uuid, dto);
+  approve(
+    @Param('uuid') uuid: string,
+    @Body() dto: DecideVacationDto,
+    @CurrentUser() me?: AuthenticatedUser,
+  ) {
+    // Decider is the authenticated approver, never a client-supplied deciderUuid.
+    return this.hrService.approve(uuid, { ...dto, deciderUuid: me?.sub ?? dto.deciderUuid });
   }
 
   @Post(':uuid/reject')
   @SystemAdmin()
-  reject(@Param('uuid') uuid: string, @Body() dto: DecideVacationDto) {
-    return this.hrService.reject(uuid, dto);
+  reject(
+    @Param('uuid') uuid: string,
+    @Body() dto: DecideVacationDto,
+    @CurrentUser() me?: AuthenticatedUser,
+  ) {
+    return this.hrService.reject(uuid, { ...dto, deciderUuid: me?.sub ?? dto.deciderUuid });
   }
 
   @Delete(':uuid')

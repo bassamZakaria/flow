@@ -5,7 +5,6 @@ import { DataSource } from 'typeorm';
 import { Request } from 'express';
 import { JwtPayload } from './jwt.util';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
-import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 export const SYSTEM_ADMIN_KEY = 'systemAdminRequired';
 
@@ -35,13 +34,13 @@ export class SystemAdminGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request & { user?: JwtPayload }>();
     if (!req.user?.sub) ExceptionUtility.unauthorized('Authentication required');
 
+    // Gate on the real platform-admin flag, NOT on holding Owner/Admin in some
+    // workspace (which any user can self-provision by creating a workspace).
     const rows = (await this.dataSource.query(
-      `SELECT 1 FROM workspace_member m
-         JOIN "user" u ON u.id = m.user_id
-        WHERE u.uuid = $1 AND m.role IN ($2, $3) LIMIT 1`,
-      [req.user.sub, WorkspaceRole.Owner, WorkspaceRole.Admin],
-    )) as Array<unknown>;
-    if (rows.length === 0) ExceptionUtility.forbidden('System admin role required');
+      `SELECT is_system_admin FROM "user" WHERE uuid = $1 LIMIT 1`,
+      [req.user.sub],
+    )) as Array<{ is_system_admin: boolean }>;
+    if (!rows[0]?.is_system_admin) ExceptionUtility.forbidden('System admin role required');
 
     return true;
   }

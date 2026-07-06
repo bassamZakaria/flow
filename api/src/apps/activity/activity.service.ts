@@ -22,13 +22,25 @@ export class ActivityService {
   constructor(@InjectRepository(ActivityLog) private readonly logRepo: Repository<ActivityLog>) {}
 
   async log(input: LogActivityInput): Promise<ActivityLog> {
+    // The workspace feed filters on workspace_id, so every row needs one.
+    // Callers usually have a projectId in scope but not the workspaceId — derive
+    // it here so task/lifecycle events actually appear in the feed instead of
+    // persisting with a NULL workspace_id and vanishing.
+    let workspaceId = input.workspaceId ?? null;
+    if (workspaceId == null && input.projectId != null) {
+      const rows = (await this.logRepo.manager.query(
+        'SELECT workspace_id FROM project WHERE id = $1 LIMIT 1',
+        [input.projectId],
+      )) as Array<{ workspace_id: number | null }>;
+      workspaceId = rows[0]?.workspace_id ?? null;
+    }
     return this.logRepo.save(
       this.logRepo.create({
         entityType: input.entityType,
         entityId: input.entityId,
         action: input.action,
         actorId: input.actorId ?? null,
-        workspaceId: input.workspaceId ?? null,
+        workspaceId,
         projectId: input.projectId ?? null,
         oldValue: input.oldValue !== undefined ? JSON.stringify(input.oldValue) : null,
         newValue: input.newValue !== undefined ? JSON.stringify(input.newValue) : null,

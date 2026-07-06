@@ -19,6 +19,12 @@ export class User extends BaseDeletableEntity {
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 
+  // Platform-wide administrator (global user CRUD via @SystemAdmin routes).
+  // Set deliberately per user — NOT derived from workspace roles, so holding
+  // Owner/Admin in some workspace does not grant global admin.
+  @Column({ name: 'is_system_admin', type: 'boolean', default: false })
+  isSystemAdmin!: boolean;
+
   @Index('idx_user_invited_at', { where: 'invited_at IS NOT NULL' })
   @Column({ name: 'invited_at', type: 'timestamp', nullable: true })
   invitedAt?: Date | null;

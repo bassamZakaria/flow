@@ -273,6 +273,7 @@ export class TaskLifecycleService {
     await this.activityService.log({
       entityType: 'task',
       entityId: task.id,
+      projectId: task.projectId,
       action: opts.override ? ActivityAction.LifecycleTransitionOverride : ActivityAction.LifecycleTransition,
       actorId: actorId ?? null,
       metadata: {
@@ -376,6 +377,7 @@ export class TaskLifecycleService {
         await this.activityService.log({
           entityType: 'task',
           entityId: task.id,
+          projectId: task.projectId,
           action: ActivityAction.Deployed,
           actorId,
           metadata: { stepUuid: step.uuid, stepName: step.name },
@@ -662,6 +664,7 @@ export class TaskLifecycleService {
     await this.activityService.log({
       entityType: 'task',
       entityId: task.id,
+      projectId: task.projectId,
       action: ActivityAction.Deployed,
       actorId: actorId ?? null,
       newValue: input.version,
@@ -715,6 +718,7 @@ export class TaskLifecycleService {
     await this.activityService.log({
       entityType: 'task_lifecycle_step',
       entityId: saved.id,
+      projectId: task!.projectId,
       action: ActivityAction.Updated,
       actorId: actorId ?? null,
       oldValue: { status: LifecycleStepStatus.Todo },
@@ -739,6 +743,7 @@ export class TaskLifecycleService {
     await this.activityService.log({
       entityType: 'task',
       entityId: task.id,
+      projectId: task.projectId,
       action: ActivityAction.Updated,
       actorId: actorId ?? null,
       oldValue: String(previousAttempt),

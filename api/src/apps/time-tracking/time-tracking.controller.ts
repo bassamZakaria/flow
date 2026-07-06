@@ -19,18 +19,20 @@ export class TimeTrackingController {
   constructor(private readonly timeTrackingService: TimeTrackingService) {}
 
   @Post('start')
-  start(@Body() dto: StartTimerDto) {
-    return this.timeTrackingService.startTimer(dto);
+  start(@Body() dto: StartTimerDto, @CurrentUser() user?: AuthenticatedUser) {
+    // Timer belongs to the authenticated caller, never a client-supplied userUuid
+    // (would let a member log time as someone else).
+    return this.timeTrackingService.startTimer({ ...dto, userUuid: user?.sub ?? dto.userUuid });
   }
 
   @Post(':uuid/stop')
-  stop(@Param('uuid') uuid: string) {
-    return this.timeTrackingService.stopTimer(uuid);
+  stop(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.timeTrackingService.stopTimer(uuid, user?.sub);
   }
 
   @Post()
-  createManual(@Body() dto: CreateManualEntryDto) {
-    return this.timeTrackingService.createManual(dto);
+  createManual(@Body() dto: CreateManualEntryDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.timeTrackingService.createManual({ ...dto, userUuid: user?.sub ?? dto.userUuid });
   }
 
   @Patch(':uuid')

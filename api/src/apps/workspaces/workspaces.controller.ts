@@ -8,7 +8,7 @@ import { UpdateWorkspaceDto } from './dtos/update-workspace.dto';
 import { AddMemberDto, UpdateMemberRoleDto } from './dtos/add-member.dto';
 import { SetMemberGithubLoginDto } from './dtos/github-author.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
-import { MinRole } from '@/apps/auth/workspace-scope.guard';
+import { MinRole, SkipWorkspaceScope } from '@/apps/auth/workspace-scope.guard';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
@@ -23,11 +23,12 @@ export class WorkspacesController {
   ) {}
 
   @Post()
-  create(@Body() dto: CreateWorkspaceDto) {
+  @SkipWorkspaceScope()
+  create(@Body() dto: CreateWorkspaceDto, @CurrentUser() user?: AuthenticatedUser) {
     // Creating a workspace is the one entry point that pre-dates any workspace
-    // membership — scope guard is effectively bypassed because the route has
-    // no :workspaceUuid to resolve from.
-    return this.workspacesService.create(dto);
+    // membership, so it is explicitly exempt from the scope guard. The owner is
+    // the authenticated caller — never a client-supplied ownerUuid.
+    return this.workspacesService.create({ ...dto, ownerUuid: user?.sub ?? dto.ownerUuid });
   }
 
   @Get()

@@ -105,8 +105,10 @@ export class TasksController {
 
   @Post('tasks')
   @RequirePermission(PermissionKey.TasksCreate)
-  create(@Body() dto: CreateTaskDto) {
-    return this.tasksService.create(dto);
+  create(@Body() dto: CreateTaskDto, @CurrentUser() user?: AuthenticatedUser) {
+    // Actor is the authenticated caller — never trust a client-supplied
+    // creatorUuid (would let a member forge tasks as someone else).
+    return this.tasksService.create({ ...dto, creatorUuid: user?.sub ?? dto.creatorUuid });
   }
 
   // Bulk routes MUST precede the `tasks/:uuid` routes below: Nest matches in
@@ -274,8 +276,13 @@ export class TasksController {
 
   @Post('tasks/:uuid/comments')
   @RequirePermission(PermissionKey.CommentsWrite)
-  addComment(@Param('uuid') uuid: string, @Body() dto: CreateCommentDto) {
-    return this.tasksService.addComment(uuid, dto);
+  addComment(
+    @Param('uuid') uuid: string,
+    @Body() dto: CreateCommentDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    // Author is the authenticated caller, never a client-supplied authorUuid.
+    return this.tasksService.addComment(uuid, { ...dto, authorUuid: user?.sub ?? dto.authorUuid });
   }
 
   @Patch('comments/:uuid')

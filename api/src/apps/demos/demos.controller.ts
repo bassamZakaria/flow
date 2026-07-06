@@ -11,8 +11,9 @@ export class DemosController {
   constructor(private readonly demosService: DemosService) {}
 
   @Post()
-  conclude(@Body() dto: CreateDemoSessionDto) {
-    return this.demosService.concludeSession(dto);
+  conclude(@Body() dto: CreateDemoSessionDto, @CurrentUser() user?: AuthenticatedUser) {
+    // Actor is the authenticated caller, never a client-supplied concludedByUuid.
+    return this.demosService.concludeSession({ ...dto, concludedByUuid: user?.sub ?? dto.concludedByUuid });
   }
 
   @Get()
