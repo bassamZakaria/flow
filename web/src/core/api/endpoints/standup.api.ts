@@ -21,6 +21,8 @@ export const standupApi = {
       `/workspaces/${workspaceUuid}/standup/history/batch?days=${days}`,
     ),
 
-  report: (uuid: string) =>
-    apiClient.get<{ parsed: StandupData }>(`/standup/reports/${uuid}`),
+  report: (workspaceUuid: string, uuid: string) =>
+    apiClient.get<{ parsed: StandupData }>(
+      `/workspaces/${workspaceUuid}/standup/reports/${uuid}`,
+    ),
 };

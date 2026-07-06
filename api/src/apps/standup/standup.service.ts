@@ -514,8 +514,12 @@ export class StandupService {
     });
   }
 
-  async getReport(uuid: string): Promise<StandupReport & { parsed: StandupData }> {
-    const report = await this.reportRepo.findOne({ where: { uuid } });
+  async getReport(workspaceUuid: string, uuid: string): Promise<StandupReport & { parsed: StandupData }> {
+    const workspace = await this.workspaceRepo.findOne({ where: { uuid: workspaceUuid } });
+    if (!workspace) ExceptionUtility.notFound('Workspace', workspaceUuid);
+    // Scope the lookup to the caller's workspace (the :workspaceUuid route is
+    // membership-checked by the guard) so a foreign report uuid can't be read.
+    const report = await this.reportRepo.findOne({ where: { uuid, workspaceId: workspace!.id } });
     if (!report) ExceptionUtility.notFound('StandupReport', uuid);
     return Object.assign(report!, { parsed: JSON.parse(report!.content) });
   }

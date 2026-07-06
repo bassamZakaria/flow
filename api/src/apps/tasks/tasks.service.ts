@@ -1349,6 +1349,37 @@ export class TasksService {
   }
 
   /**
+   * Bulk routes carry a `uuids[]` body, so the WorkspaceScopeGuard cannot anchor
+   * them to a workspace — enforce membership here instead. Rejects the batch if
+   * any task lives in a workspace the caller is not a member of, closing the hole
+   * where any authenticated user could mutate arbitrary tasks by uuid.
+   * `callerUuid` is optional so service-level callers (tests) can opt out.
+   */
+  private async assertBulkWorkspaceAccess(
+    manager: EntityManager,
+    tasks: Task[],
+    callerUuid: string | undefined,
+  ): Promise<void> {
+    if (!callerUuid || tasks.length === 0) return;
+    const projectIds = [...new Set(tasks.map((t) => t.projectId))];
+    const foreign = (await manager.query(
+      `SELECT 1
+         FROM project p
+        WHERE p.id = ANY($1)
+          AND NOT EXISTS (
+            SELECT 1 FROM workspace_member wm
+              JOIN "user" u ON u.id = wm.user_id
+             WHERE wm.workspace_id = p.workspace_id AND u.uuid = $2
+          )
+        LIMIT 1`,
+      [projectIds, callerUuid],
+    )) as unknown[];
+    if (foreign.length > 0) {
+      ExceptionUtility.forbidden('One or more tasks belong to a workspace you are not a member of');
+    }
+  }
+
+  /**
    * Reject a reparent that would create a cycle: walk up from the prospective
    * parent and fail if we reach the moving task. Bounded by a depth cap so a
    * pre-existing cycle in the data can't loop forever (it degrades to a clear
@@ -1373,10 +1404,11 @@ export class TasksService {
     }
   }
 
-  async bulkUpdate(dto: BulkUpdateTasksDto): Promise<number> {
+  async bulkUpdate(dto: BulkUpdateTasksDto, callerUuid?: string): Promise<number> {
     if (dto.uuids.length === 0) return 0;
     return this.dataSource.transaction(async (manager) => {
       const tasks = await this.findForBulk(manager, dto.uuids);
+      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid);
       for (const task of tasks) {
         await this.update(task.uuid, dto.patch, manager);
       }
@@ -1384,10 +1416,11 @@ export class TasksService {
     });
   }
 
-  async bulkRemove(uuids: string[]): Promise<number> {
+  async bulkRemove(uuids: string[], callerUuid?: string): Promise<number> {
     if (uuids.length === 0) return 0;
     return this.dataSource.transaction(async (manager) => {
       const tasks = await this.findForBulk(manager, uuids);
+      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid);
       for (const task of tasks) {
         // Reuse per-row remove so soft-delete + activity log stay consistent.
         await this.remove(task.uuid, manager);
@@ -1396,10 +1429,11 @@ export class TasksService {
     });
   }
 
-  async bulkMove(dto: BulkMoveTasksDto): Promise<number> {
+  async bulkMove(dto: BulkMoveTasksDto, callerUuid?: string): Promise<number> {
     if (dto.uuids.length === 0) return 0;
     return this.dataSource.transaction(async (manager) => {
       const tasks = await this.findForBulk(manager, dto.uuids);
+      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid);
       for (const task of tasks) {
         // Reuse the single-task move which handles reparent + position + cycle
         // guard + activity log.

@@ -60,7 +60,7 @@ export function StandupPage() {
 
   const generateQuery = useStandupGenerate(ws?.uuid, reportDate, !viewingReport);
   const { data: history } = useStandupHistory(ws?.uuid);
-  const { data: savedReport } = useStandupReport(viewingReport);
+  const { data: savedReport } = useStandupReport(ws?.uuid, viewingReport);
   const { data: batchHistory } = useStandupHistoryBatch(ws?.uuid, 14);
 
   const rawReport = viewingReport ? savedReport?.parsed : generateQuery.data;

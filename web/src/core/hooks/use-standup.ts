@@ -35,11 +35,11 @@ export function useStandupHistoryBatch(
   });
 }
 
-export function useStandupReport(reportUuid: string | null) {
+export function useStandupReport(workspaceUuid: string | undefined, reportUuid: string | null) {
   return useQuery({
-    queryKey: ['standup-report', reportUuid],
-    queryFn: () => standupApi.report(reportUuid!),
-    enabled: !!reportUuid,
+    queryKey: ['standup-report', workspaceUuid, reportUuid],
+    queryFn: () => standupApi.report(workspaceUuid!, reportUuid!),
+    enabled: !!workspaceUuid && !!reportUuid,
   });
 }
 

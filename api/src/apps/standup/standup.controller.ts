@@ -39,8 +39,8 @@ export class StandupController {
     return this.standupService.getHistoryBatch(workspaceUuid, n);
   }
 
-  @Get('standup/reports/:uuid')
-  getReport(@Param('uuid') uuid: string) {
-    return this.standupService.getReport(uuid);
+  @Get('workspaces/:workspaceUuid/standup/reports/:uuid')
+  getReport(@Param('workspaceUuid') workspaceUuid: string, @Param('uuid') uuid: string) {
+    return this.standupService.getReport(workspaceUuid, uuid);
   }
 }

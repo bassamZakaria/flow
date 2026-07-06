@@ -294,6 +294,14 @@ export class WorkspaceScopeGuard implements CanActivate {
       { kind: 'folder', uuid: body.folderUuid },
       { kind: 'list', uuid: body.listUuid },
       { kind: 'task', uuid: body.taskUuid },
+      // Confused-deputy guard: a task's dependency / relationship / move target
+      // must live in the same workspace as the primary task, or the "all inputs
+      // must agree" check below rejects the request. Without this, a member of
+      // workspace A could link to (and read back) tasks in workspace B.
+      { kind: 'task', uuid: body.successorUuid },
+      { kind: 'task', uuid: body.targetTaskUuid },
+      { kind: 'task', uuid: body.beforeUuid },
+      { kind: 'task', uuid: body.afterUuid },
     );
 
     // Resolve every present input. They must all agree on the same workspace_id;

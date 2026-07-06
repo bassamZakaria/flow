@@ -115,19 +115,19 @@ export class TasksController {
   // declaration order, so `tasks/:uuid` would otherwise capture "bulk" as the
   // uuid and shadow the bulk delete/move handlers (they'd 404).
   @Post('tasks/bulk')
-  bulk(@Body() dto: BulkUpdateTasksDto) {
-    return this.tasksService.bulkUpdate(dto);
+  bulk(@Body() dto: BulkUpdateTasksDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.bulkUpdate(dto, user?.sub);
   }
 
   @Delete('tasks/bulk')
-  async bulkRemove(@Body() dto: BulkRemoveTasksDto) {
-    const count = await this.tasksService.bulkRemove(dto.uuids);
+  async bulkRemove(@Body() dto: BulkRemoveTasksDto, @CurrentUser() user?: AuthenticatedUser) {
+    const count = await this.tasksService.bulkRemove(dto.uuids, user?.sub);
     return { removed: count };
   }
 
   @Post('tasks/bulk/move')
-  async bulkMove(@Body() dto: BulkMoveTasksDto) {
-    const count = await this.tasksService.bulkMove(dto);
+  async bulkMove(@Body() dto: BulkMoveTasksDto, @CurrentUser() user?: AuthenticatedUser) {
+    const count = await this.tasksService.bulkMove(dto, user?.sub);
     return { moved: count };
   }
 

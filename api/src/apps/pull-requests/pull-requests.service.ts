@@ -202,8 +202,20 @@ export class PullRequestsService {
 
     let linked = 0;
     for (const { projectKey, taskNumber } of taskKeys) {
-      const project = await this.projectRepo.findOne({ where: { key: projectKey } });
-      if (!project) continue;
+      // Project keys are not globally unique (they can repeat across workspaces)
+      // and the webhook payload carries no tenant context, so a bare
+      // findOne-by-key could attach the PR to another workspace's task. Only
+      // auto-link when the key resolves to exactly one project; on ambiguity,
+      // skip and warn rather than guess and cross-link tenants.
+      const projects = await this.projectRepo.find({ where: { key: projectKey } });
+      if (projects.length === 0) continue;
+      if (projects.length > 1) {
+        this.logger.warn(
+          `Webhook: PR #${prNumber} references ambiguous key "${projectKey}" (${projects.length} projects) — skipping to avoid cross-workspace mislink`,
+        );
+        continue;
+      }
+      const project = projects[0];
 
       const task = await this.taskRepo.findOne({
         where: { projectId: project.id, taskNumber },
