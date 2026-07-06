@@ -47,7 +47,15 @@ export class AddCustomWorkflows1777284708920 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE "task" ADD "current_step_id" integer`);
         await queryRunner.query(`ALTER TABLE "task_status_log" ADD "from_workflow_step_id" integer`);
         await queryRunner.query(`ALTER TABLE "task_status_log" ADD "to_workflow_step_id" integer`);
-        await queryRunner.query(`ALTER TABLE "task_lifecycle_step" ADD "workflow_step_id" integer NOT NULL`);
+        // Add nullable first, then set NOT NULL. Adding a NOT NULL column with no
+        // default fails outright on a table that already holds rows. Any pre-existing
+        // lifecycle rows belong to the old fixed-phase model (step_key/phase_type were
+        // just dropped) and have no equivalent workflow_step_id, so clear them before
+        // enforcing NOT NULL. On a fresh migration chain the table is empty and the
+        // DELETE is a no-op.
+        await queryRunner.query(`ALTER TABLE "task_lifecycle_step" ADD "workflow_step_id" integer`);
+        await queryRunner.query(`DELETE FROM "task_lifecycle_step"`);
+        await queryRunner.query(`ALTER TABLE "task_lifecycle_step" ALTER COLUMN "workflow_step_id" SET NOT NULL`);
         await queryRunner.query(`CREATE INDEX "IDX_3ce8c3fd4e1b2143c5a110d925" ON "task" ("workflow_version_id") `);
         await queryRunner.query(`CREATE INDEX "IDX_e400457c0fb2b4bcf86f1716ce" ON "task" ("current_phase_id") `);
         await queryRunner.query(`CREATE INDEX "IDX_0076289b7d5e794758fa5f0ac6" ON "task" ("current_step_id") `);

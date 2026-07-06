@@ -419,6 +419,22 @@ export function useRestoreTask() {
   });
 }
 
+/** Soft-delete a single task (recoverable from the Trash page). */
+export function useDeleteTask() {
+  const qc = useQueryClient();
+  const { success, error } = useToast();
+  return useMutation({
+    mutationFn: (uuid: string) => tasksApi.remove(uuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['tasks'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['trash'], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['subtasks'], refetchType: 'all' });
+      success('Task deleted');
+    },
+    onError: (err) => error((err as Error).message),
+  });
+}
+
 export function useWatchers(taskUuid: string | undefined) {
   return useQuery({
     queryKey: ['watchers', taskUuid],

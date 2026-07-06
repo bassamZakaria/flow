@@ -1,5 +1,9 @@
 import { parse } from 'csv-parse/sync';
-import { ClickUpImportPayload, ClickUpImportTask } from '../types/clickup-import.types';
+import {
+  ClickUpImportPayload,
+  ClickUpImportProject,
+  ClickUpImportTask,
+} from '../types/clickup-import.types';
 
 /**
  * Parse a ClickUp CSV export (tasks only — CSV export is lossy; use JSON
@@ -24,7 +28,9 @@ export class ClickUpCsvParser {
       .filter((r) => r['task id'] && r['task name'])
       .map((r) => ({
         id: r['task id'],
-        projectId: opts.projectId ?? r['list'] ?? 'unknown',
+        // Bound to project.external_id's varchar(64); treat a blank List cell as
+        // the "unknown" bucket (?? alone wouldn't fall through on an empty string).
+        projectId: (opts.projectId ?? (r['list']?.trim() || 'unknown')).slice(0, 64),
         parentId: r['parent id'] || undefined,
         title: r['task name'],
         description: r['description'] || undefined,
@@ -35,7 +41,18 @@ export class ClickUpCsvParser {
         startDate: r['start date'] || undefined,
       }));
 
-    return { tasks };
+    // The CSV has no projects table — synthesize one project per distinct List
+    // (the task's projectId), keyed by that same value so re-imports upsert the
+    // same project. Without this, every task fails "references unknown project".
+    const projects: ClickUpImportProject[] = [
+      ...new Set(tasks.map((t) => t.projectId)),
+    ].map((id) => ({
+      id,
+      workspaceId: '__default__',
+      name: id === 'unknown' ? 'Imported from ClickUp' : id,
+    }));
+
+    return { projects, tasks };
   }
 
   private normalizeType(raw?: string): 'TASK' | 'BUG' | 'EPIC' | undefined {

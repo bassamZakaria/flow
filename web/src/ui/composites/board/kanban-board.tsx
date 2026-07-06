@@ -24,10 +24,11 @@ interface Props {
   board: Board;
   tasks: Task[];
   projectKey: string;
+  projectUuid: string;
   onTaskClick: (task: Task) => void;
 }
 
-export function KanbanBoard({ board, tasks, projectKey, onTaskClick }: Props) {
+export function KanbanBoard({ board, tasks, projectKey, projectUuid, onTaskClick }: Props) {
   const moveTask = useMoveTask();
   const reorderColumns = useReorderColumns(board.uuid);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
@@ -132,6 +133,7 @@ export function KanbanBoard({ board, tasks, projectKey, onTaskClick }: Props) {
               column={col}
               tasks={tasksByColumn.get(col.id) ?? []}
               projectKey={projectKey}
+              projectUuid={projectUuid}
               onTaskClick={onTaskClick}
               isDragOverlay={false}
             />
@@ -140,7 +142,7 @@ export function KanbanBoard({ board, tasks, projectKey, onTaskClick }: Props) {
       </SortableContext>
 
       <DragOverlay>
-        {activeTask && <TaskCard task={activeTask} projectKey={projectKey} />}
+        {activeTask && <TaskCard task={activeTask} projectKey={projectKey} projectUuid={projectUuid} />}
         {activeColumn && (
           <div className="w-72 rounded-md border-2 border-brand-400 bg-slate-50 p-3 opacity-90 shadow-xl dark:bg-slate-800">
             <div className="flex items-center gap-2">

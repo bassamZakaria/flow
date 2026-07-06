@@ -24,6 +24,8 @@ import {
 import { User } from '@/data-service/entities/user/user.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import request from 'supertest';
+import { mintTestToken } from './helpers/auth-token';
 
 let app: INestApplication;
 let users: UsersService;
@@ -537,5 +539,69 @@ describe('Bulk Update', () => {
     });
 
     expect(count).toBe(0);
+  });
+});
+
+// =========================================================================
+// Bulk routes over HTTP — guards against the two regressions that the
+// service-only tests above cannot catch: (C1) `tasks/bulk*` being shadowed by
+// `tasks/:uuid` when declared after it, and (C2) `BulkUpdateTasksDto.patch`
+// being stripped by forbidNonWhitelisted when undecorated.
+// =========================================================================
+describe('Bulk routes over HTTP', () => {
+  let project: Project;
+  let token: string;
+
+  beforeAll(async () => {
+    const seed = await seedProjectWithUser('bulk-http');
+    project = seed.project;
+    token = (await mintTestToken(app, seed.user.email)).token;
+  });
+
+  it('POST /tasks/bulk validates and applies the nested patch (C2)', async () => {
+    const t1 = await tasks.create({ projectUuid: project.uuid, title: 'BH-1' });
+    const t2 = await tasks.create({ projectUuid: project.uuid, title: 'BH-2' });
+
+    const res = await request(app.getHttpServer())
+      .post('/tasks/bulk')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ uuids: [t1.uuid, t2.uuid], patch: { priority: TaskPriority.High } });
+
+    expect(res.status).toBeLessThan(400);
+    const rows = await ds.getRepository(Task).find({ where: [{ id: t1.id }, { id: t2.id }] });
+    for (const t of rows) expect(t.priority).toBe(TaskPriority.High);
+  });
+
+  it('DELETE /tasks/bulk is reachable (not shadowed by tasks/:uuid) (C1)', async () => {
+    const t1 = await tasks.create({ projectUuid: project.uuid, title: 'BH-del-1' });
+    const t2 = await tasks.create({ projectUuid: project.uuid, title: 'BH-del-2' });
+
+    const res = await request(app.getHttpServer())
+      .delete('/tasks/bulk')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ uuids: [t1.uuid, t2.uuid] });
+
+    expect(res.status).toBeLessThan(400);
+    expect(res.body?.data?.removed).toBe(2);
+    const rows = await ds.getRepository(Task).find({
+      where: [{ id: t1.id }, { id: t2.id }],
+      withDeleted: true,
+    });
+    for (const t of rows) expect(t.deletedAt).not.toBeNull();
+  });
+
+  it('POST /tasks/bulk/move is reachable (not shadowed by tasks/:uuid/move) (C1)', async () => {
+    const parent = await tasks.create({ projectUuid: project.uuid, title: 'BH-parent', type: TaskType.Epic });
+    const child = await tasks.create({ projectUuid: project.uuid, title: 'BH-child' });
+
+    const res = await request(app.getHttpServer())
+      .post('/tasks/bulk/move')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ uuids: [child.uuid], parentTaskUuid: parent.uuid });
+
+    expect(res.status).toBeLessThan(400);
+    expect(res.body?.data?.moved).toBe(1);
+    const moved = await ds.getRepository(Task).findOneByOrFail({ id: child.id });
+    expect(moved.parentTaskId).toBe(parent.id);
   });
 });

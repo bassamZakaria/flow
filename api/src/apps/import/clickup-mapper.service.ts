@@ -35,6 +35,53 @@ const SRC = 'clickup';
 export class ClickUpMapperService {
   constructor(private readonly lifecycle: TaskLifecycleService) {}
 
+  private savepointSeq = 0;
+
+  /**
+   * Runs `fn` inside a SAVEPOINT when the manager is in a transaction, so a
+   * failing entity rolls back only its own statements instead of poisoning the
+   * whole import (Postgres aborts every later statement after an error until a
+   * rollback). Outside a transaction it just runs `fn`. This is what makes the
+   * per-entity `errors[]` report truthful — one bad row no longer fails the
+   * rest of the import.
+   */
+  private async withSavepoint<T>(manager: EntityManager, fn: () => Promise<T>): Promise<T> {
+    const qr = manager.queryRunner;
+    if (!qr || !qr.isTransactionActive) return fn();
+    const name = `import_sp_${this.savepointSeq++}`;
+    await qr.query(`SAVEPOINT ${name}`);
+    try {
+      const out = await fn();
+      await qr.query(`RELEASE SAVEPOINT ${name}`);
+      return out;
+    } catch (err) {
+      await qr.query(`ROLLBACK TO SAVEPOINT ${name}`);
+      await qr.query(`RELEASE SAVEPOINT ${name}`);
+      throw err;
+    }
+  }
+
+  /**
+   * Resolve an internal user id from a ClickUp external id: check the in-run
+   * map first, then fall back to an existing DB user carrying that external id.
+   * Never creates users — imports must not mint identities.
+   */
+  private async resolveUserId(
+    manager: EntityManager,
+    externalId: string | undefined | null,
+    userMap: Map<string, number>,
+  ): Promise<number | null> {
+    if (!externalId) return null;
+    const cached = userMap.get(externalId);
+    if (cached != null) return cached;
+    const user = await manager.findOne(User, { where: { externalSource: SRC, externalId } });
+    if (user) {
+      userMap.set(externalId, user.id);
+      return user.id;
+    }
+    return null;
+  }
+
   /**
    * Apply a payload to the database. All operations are upserts keyed by
    * (external_source='clickup', external_id). Runs inside the provided
@@ -71,7 +118,7 @@ export class ClickUpMapperService {
 
     for (const u of payload.users ?? []) {
       try {
-        const id = await this.upsertUser(manager, u, result);
+        const id = await this.withSavepoint(manager, () => this.upsertUser(manager, u, result));
         userMap.set(u.id, id);
       } catch (err) {
         result.errors.push({ entity: 'user', id: u.id, message: (err as Error).message });
@@ -80,7 +127,7 @@ export class ClickUpMapperService {
 
     for (const w of payload.workspaces ?? []) {
       try {
-        const id = await this.upsertWorkspace(manager, w, userMap, result);
+        const id = await this.withSavepoint(manager, () => this.upsertWorkspace(manager, w, userMap, result));
         workspaceMap.set(w.id, id);
       } catch (err) {
         result.errors.push({ entity: 'workspace', id: w.id, message: (err as Error).message });
@@ -89,7 +136,7 @@ export class ClickUpMapperService {
 
     for (const p of payload.projects ?? []) {
       try {
-        const id = await this.upsertProject(manager, p, workspaceMap, result);
+        const id = await this.withSavepoint(manager, () => this.upsertProject(manager, p, workspaceMap, result));
         projectMap.set(p.id, id);
       } catch (err) {
         result.errors.push({ entity: 'project', id: p.id, message: (err as Error).message });
@@ -99,7 +146,7 @@ export class ClickUpMapperService {
     // Tasks first pass (no parent links), second pass to set parents.
     for (const t of payload.tasks ?? []) {
       try {
-        const id = await this.upsertTask(manager, t, projectMap, userMap, result);
+        const id = await this.withSavepoint(manager, () => this.upsertTask(manager, t, projectMap, userMap, result));
         taskMap.set(t.id, id);
       } catch (err) {
         result.errors.push({ entity: 'task', id: t.id, message: (err as Error).message });
@@ -109,17 +156,21 @@ export class ClickUpMapperService {
     // Resolve parent links
     for (const t of payload.tasks ?? []) {
       if (t.parentId && taskMap.has(t.parentId) && taskMap.has(t.id)) {
-        await manager.update(
-          Task,
-          { id: taskMap.get(t.id) },
-          { parentTaskId: taskMap.get(t.parentId)! },
-        );
+        const childId = taskMap.get(t.id)!;
+        const parentId = taskMap.get(t.parentId)!;
+        try {
+          await this.withSavepoint(manager, () =>
+            manager.update(Task, { id: childId }, { parentTaskId: parentId }),
+          );
+        } catch (err) {
+          result.errors.push({ entity: 'task', id: t.id, message: `parent link: ${(err as Error).message}` });
+        }
       }
     }
 
     for (const c of payload.comments ?? []) {
       try {
-        await this.upsertComment(manager, c, taskMap, userMap, result);
+        await this.withSavepoint(manager, () => this.upsertComment(manager, c, taskMap, userMap, result));
       } catch (err) {
         result.errors.push({ entity: 'comment', id: c.id, message: (err as Error).message });
       }
@@ -127,7 +178,7 @@ export class ClickUpMapperService {
 
     for (const e of payload.timeEntries ?? []) {
       try {
-        await this.upsertTimeEntry(manager, e, taskMap, userMap, result);
+        await this.withSavepoint(manager, () => this.upsertTimeEntry(manager, e, taskMap, userMap, result));
       } catch (err) {
         result.errors.push({ entity: 'timeEntry', id: e.id, message: (err as Error).message });
       }
@@ -375,21 +426,28 @@ export class ClickUpMapperService {
     result: ImportResult,
   ): Promise<void> {
     const existing = await manager.findOne(TaskComment, {
-      where: { uuid: c.id }, // we don't store external_id on comments; fall back to content match
+      where: { externalSource: SRC, externalId: c.id },
     });
     const taskId = taskMap.get(c.taskId);
     if (!taskId) throw new Error(`Comment references unknown task ${c.taskId}`);
-    const authorId = c.authorId ? userMap.get(c.authorId) ?? null : null;
+    const authorId = await this.resolveUserId(manager, c.authorId, userMap);
 
     if (existing) {
       existing.content = c.content;
+      if (authorId != null) existing.authorId = authorId;
       await manager.save(TaskComment, existing);
       result.counts.comments.updated++;
       return;
     }
     await manager.save(
       TaskComment,
-      manager.create(TaskComment, { taskId, authorId, content: c.content }),
+      manager.create(TaskComment, {
+        taskId,
+        authorId,
+        content: c.content,
+        externalSource: SRC,
+        externalId: c.id,
+      }),
     );
     result.counts.comments.created++;
   }
@@ -406,8 +464,11 @@ export class ClickUpMapperService {
     });
     const taskId = taskMap.get(e.taskId);
     if (!taskId) throw new Error(`TimeEntry references unknown task ${e.taskId}`);
-    const userId = userMap.get(e.userId);
-    if (!userId) throw new Error(`TimeEntry references unknown user ${e.userId}`);
+    // File imports never carry users[] (identity-mint guard), so fall back to an
+    // existing DB user with this ClickUp external id (e.g. one the live sync
+    // provisioned). Unresolvable entries are skipped and reported, not fatal.
+    const userId = await this.resolveUserId(manager, e.userId, userMap);
+    if (userId == null) throw new Error(`TimeEntry references unknown user ${e.userId} (no matching ClickUp user in this workspace)`);
 
     const startTime = new Date(e.startTime);
     const endTime = e.endTime ? new Date(e.endTime) : null;

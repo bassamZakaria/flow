@@ -38,6 +38,11 @@ export function DashboardPage() {
     enabled: !!workspace,
   });
   const allTasks: Task[] = allTasksResult?.items ?? [];
+  // The list endpoint caps pageSize at 100, so on large workspaces these
+  // widgets aggregate a partial set. Surface that instead of showing silently
+  // wrong totals/percentages.
+  const totalTaskCount = allTasksResult?.meta?.total ?? allTasks.length;
+  const tasksTruncated = totalTaskCount > allTasks.length;
 
   // Prefer the authenticated user; fall back to the first user so dev (auth off) still renders.
   const { data: usersData } = useQuery({
@@ -88,6 +93,11 @@ export function DashboardPage() {
           {/* ================================================================
               Widget Grid
               ================================================================ */}
+          {tasksTruncated && (
+            <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+              Showing metrics for {allTasks.length} of {totalTaskCount} tasks. Totals below are a partial view.
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {/* Row 1 */}
             <StatusChart tasks={allTasks} />
@@ -96,7 +106,7 @@ export function DashboardPage() {
 
             {/* Row 2 */}
             <OverdueTasks tasks={allTasks} projects={projects} />
-            <MyTasks tasks={allTasks} projects={projects} currentUserId={currentUser?.id} />
+            <MyTasks tasks={allTasks} projects={projects} currentUserUuid={currentUser?.uuid} />
             <RecentActivity />
 
             {/* Row 3 — HR */}

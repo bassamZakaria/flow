@@ -9,11 +9,12 @@ interface Props {
   column: BoardColumn;
   tasks: Task[];
   projectKey: string;
+  projectUuid: string;
   onTaskClick: (task: Task) => void;
   isDragOverlay?: boolean;
 }
 
-export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) {
+export function KanbanColumn({ column, tasks, projectKey, projectUuid, onTaskClick }: Props) {
   const {
     attributes,
     listeners,
@@ -104,6 +105,7 @@ export function KanbanColumn({ column, tasks, projectKey, onTaskClick }: Props) 
                 key={t.uuid}
                 task={t}
                 projectKey={projectKey}
+                projectUuid={projectUuid}
                 onClick={() => onTaskClick(t)}
               />
             ))}

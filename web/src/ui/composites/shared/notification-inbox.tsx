@@ -91,7 +91,7 @@ export function NotificationInbox() {
 
   function resolveLink(entry: Notification): string | null {
     if (entry.entityType !== 'task' || !entry.projectUuid || !entry.entityUuid) return null;
-    return `/list/${entry.projectUuid}?taskUuid=${entry.entityUuid}`;
+    return `/list/${entry.projectUuid}?task=${entry.entityUuid}`;
   }
 
   return (

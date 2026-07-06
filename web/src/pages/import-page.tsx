@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '@/ui/atoms';
 import { Card, Button } from '@/ui/primitives';
 import { importApi, ImportResult } from '@/core/api/endpoints/import.api';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { PageHeader } from '@/ui/layouts/page-header';
 
 const MAX_UPLOAD_MB = 25;
@@ -21,6 +22,7 @@ function validateFile(file: File): string | null {
 }
 
 export function ImportPage() {
+  const { workspace } = useCurrentWorkspace();
   const [result, setResult] = useState<ImportResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +32,12 @@ export function ImportPage() {
     // Reset the input so re-selecting the same file after a validation error re-triggers change.
     e.target.value = '';
     if (!file) return;
+
+    if (!workspace) {
+      setError('No workspace selected — pick a workspace before importing.');
+      setResult(null);
+      return;
+    }
 
     const validationError = validateFile(file);
     if (validationError) {
@@ -41,7 +49,7 @@ export function ImportPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await importApi.clickup(file);
+      const res = await importApi.clickup(workspace.uuid, file);
       setResult(res);
     } catch (err) {
       setError((err as Error).message);
@@ -73,9 +81,9 @@ export function ImportPage() {
                 accept=".json,.csv,application/json,text/csv"
                 className="hidden"
                 onChange={handleUpload}
-                disabled={loading}
+                disabled={loading || !workspace}
               />
-              <Button size="sm" disabled={loading}>
+              <Button size="sm" disabled={loading || !workspace}>
                 {loading ? 'Importing…' : 'Choose file'}
               </Button>
             </label>

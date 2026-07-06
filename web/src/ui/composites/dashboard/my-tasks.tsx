@@ -7,7 +7,7 @@ import { statusColor, humanizeStatus } from '@/core/utils/formatters';
 interface MyTasksProps {
   tasks: Task[];
   projects: Project[];
-  currentUserId?: number;
+  currentUserUuid?: string;
 }
 
 const STATUS_ORDER: TaskOverallStatus[] = [
@@ -29,15 +29,15 @@ function getProjectKey(task: Task, projects: Project[]): string {
   return project?.key ?? '???';
 }
 
-export function MyTasks({ tasks, projects, currentUserId }: MyTasksProps) {
+export function MyTasks({ tasks, projects, currentUserUuid }: MyTasksProps) {
   const myTasks = useMemo(() => {
-    if (!currentUserId) return [];
+    if (!currentUserUuid) return [];
     return tasks.filter(
       (t) =>
-        t.assigneeId === currentUserId ||
-        t.assignees?.some((a) => a.id === currentUserId),
+        t.assignee?.uuid === currentUserUuid ||
+        t.assignees?.some((a) => a.uuid === currentUserUuid),
     );
-  }, [tasks, currentUserId]);
+  }, [tasks, currentUserUuid]);
 
   const grouped = useMemo(() => {
     const groups: Record<string, Task[]> = {};
@@ -59,7 +59,7 @@ export function MyTasks({ tasks, projects, currentUserId }: MyTasksProps) {
         )}
       </div>
 
-      {!currentUserId ? (
+      {!currentUserUuid ? (
         <div className="flex h-24 items-center justify-center text-sm text-slate-400 dark:text-slate-500">
           No user available
         </div>

@@ -6,9 +6,12 @@ export interface ImportResult {
 }
 
 export const importApi = {
-  clickup: (file: File) => {
+  clickup: (workspaceUuid: string, file: File) => {
     const form = new FormData();
     form.append('file', file);
-    return apiClient.postForm<ImportResult>('/import/clickup', form);
+    return apiClient.postForm<ImportResult>(
+      `/workspaces/${workspaceUuid}/import/clickup`,
+      form,
+    );
   },
 };

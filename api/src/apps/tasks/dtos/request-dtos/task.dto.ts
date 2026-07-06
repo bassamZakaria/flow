@@ -177,6 +177,7 @@ export class BulkUpdateTasksDto {
   @UUIDField({ each: true, arrayMaxSize: 500 })
   uuids!: string[];
 
+  @NestedField({ type: () => UpdateTaskDto })
   patch!: UpdateTaskDto;
 }
 

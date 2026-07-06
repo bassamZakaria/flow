@@ -230,6 +230,7 @@ export function BoardPage() {
             board={board}
             tasks={tasks}
             projectKey={project.key}
+            projectUuid={project.uuid}
             onTaskClick={openTask}
           />
         )}

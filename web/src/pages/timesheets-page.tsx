@@ -43,6 +43,22 @@ function getMonday(date: Date): Date {
   return d;
 }
 
+/** Local `YYYY-MM-DD` — never toISOString(), which shifts the date to UTC and
+ *  turns a local Monday into Sunday for users east of UTC. */
+function toLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Local `YYYY-MM-DDTHH:mm` for a `<input type="datetime-local">` value. */
+function toLocalDateTimeValue(date: Date): string {
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${toLocalDateKey(date)}T${hh}:${mm}`;
+}
+
 function formatWeekRange(weekStart: string): string {
   const start = new Date(weekStart + 'T00:00:00');
   const end = new Date(start);
@@ -86,7 +102,7 @@ export function TimesheetsPage() {
 
   // Week navigation
   const [weekDate, setWeekDate] = useState(() => getMonday(new Date()));
-  const weekStart = weekDate.toISOString().slice(0, 10);
+  const weekStart = toLocalDateKey(weekDate);
 
   const goToPrevWeek = () => {
     const d = new Date(weekDate);
@@ -719,9 +735,9 @@ function LogTimeDialog({ open, onOpenChange, projects, defaultUserUuid, onSubmit
   const [startTime, setStartTime] = useState<string>(() => {
     const d = new Date();
     d.setMinutes(d.getMinutes() - 60);
-    return d.toISOString().slice(0, 16);
+    return toLocalDateTimeValue(d);
   });
-  const [endTime, setEndTime] = useState<string>(() => new Date().toISOString().slice(0, 16));
+  const [endTime, setEndTime] = useState<string>(() => toLocalDateTimeValue(new Date()));
   const [description, setDescription] = useState<string>('');
 
   // Reset when dialog opens

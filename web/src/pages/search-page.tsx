@@ -84,7 +84,7 @@ export function SearchPage() {
                 {results.tasks.map((t) => (
                   <li key={t.uuid}>
                     <Link
-                      to={`/list/${t.projectUuid}?taskUuid=${t.uuid}`}
+                      to={`/list/${t.projectUuid}?task=${t.uuid}`}
                       className="flex items-center gap-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     >
                       <TaskTypeIcon type={t.type} size={13} />
@@ -128,7 +128,7 @@ export function SearchPage() {
                 {results.comments.map((c) => (
                   <li key={c.uuid}>
                     <Link
-                      to={`/list/${c.projectUuid}?taskUuid=${c.taskUuid}`}
+                      to={`/list/${c.projectUuid}?task=${c.taskUuid}`}
                       className="block py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
                     >
                       <div className="flex items-center gap-2">

@@ -352,6 +352,14 @@ export class WorkflowVersionsService {
     if (!v) ExceptionUtility.notFound('Workflow version not found');
     const wf = await this.workflows.findOne({ where: { id: v!.workflowId } });
     if (!wf || wf.workspaceId !== workspaceId) ExceptionUtility.notFound('Workflow version not found');
+    // Never archive the version the workflow is currently published on — that
+    // would leave currentVersionId pointing at an Archived tree, and new tasks
+    // would initialize from it. Publish a replacement first.
+    if (wf.currentVersionId === v!.id) {
+      ExceptionUtility.badRequest(
+        'Cannot archive the currently published version. Publish a replacement version first.',
+      );
+    }
     v!.status = WorkflowVersionStatus.Archived;
     return this.versions.save(v!);
   }

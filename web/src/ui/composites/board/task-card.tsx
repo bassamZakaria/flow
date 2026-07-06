@@ -7,7 +7,7 @@ import { TaskTypeIcon } from '../shared/task-type-icon';
 import { displayStatus, formatDate, formatTaskNumber, getTaskWarnings } from '@/core/utils/formatters';
 import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
-import { useUpdateTask, useCreateTask, useConvertToEpic } from '@/core/hooks/use-tasks';
+import { useUpdateTask, useCreateTask, useConvertToEpic, useDeleteTask } from '@/core/hooks/use-tasks';
 import { useToast } from '@/ui/composites/shared/toast';
 import { LifecycleChip } from '../task/lifecycle-chip';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
@@ -19,10 +19,11 @@ import { PermissionKey } from '@/core/types/permission';
 interface Props {
   task: Task;
   projectKey: string;
+  projectUuid: string;
   onClick?: () => void;
 }
 
-export function TaskCard({ task, projectKey, onClick }: Props) {
+export function TaskCard({ task, projectKey, projectUuid, onClick }: Props) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.uuid,
     data: { type: 'task', task },
@@ -32,6 +33,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
   const updateTask = useUpdateTask();
   const createTask = useCreateTask();
   const convertToEpic = useConvertToEpic();
+  const deleteTask = useDeleteTask();
   const { success } = useToast();
   const { workspace } = useCurrentWorkspace();
   const { user } = useAuth();
@@ -117,7 +119,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         icon: <Icon name="Copy" size="sm" />,
         divider: task.type === 'EPIC',
         onClick: () => createTask.mutate({
-          projectUuid: String(task.projectId),
+          projectUuid,
           title: `${task.title} (copy)`,
           description: task.description ?? undefined,
           type: task.type,
@@ -130,7 +132,7 @@ export function TaskCard({ task, projectKey, onClick }: Props) {
         divider: true,
         disabled: !canDelete,
         title: !canDelete ? "You don't have permission to do this." : undefined,
-        onClick: () => updateTask.mutate({ uuid: task.uuid, patch: { overallStatus: 'CANCELLED' } as Parameters<typeof updateTask.mutate>[0]['patch'] }),
+        onClick: () => deleteTask.mutate(task.uuid),
       },
     ];
   }

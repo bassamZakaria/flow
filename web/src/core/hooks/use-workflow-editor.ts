@@ -16,12 +16,15 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
   const [draft, setDraft] = useState<WorkflowVersionTree | null>(null);
   const [dirty, setDirty] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  // Only adopt server data when the local draft has no unsaved edits. A
+  // background refetch (e.g. a broad query invalidation elsewhere) must not
+  // clobber in-progress edits in the canvas.
   useEffect(() => {
-    if (tree.data) {
+    if (tree.data && !dirty) {
       setDraft(tree.data);
       setLastSavedAt(Date.now());
     }
-  }, [tree.data]);
+  }, [tree.data, dirty]);
 
   const save = useMutation({
     mutationFn: (next: WorkflowVersionTree) =>
@@ -39,6 +42,17 @@ export function useWorkflowEditor(versionUuid: string | undefined) {
   });
 
   const pendingDraftRef = useRef<WorkflowVersionTree | null>(null);
+
+  // Switching the edited version (e.g. the in-editor version picker) reuses this
+  // hook instance, so drop the previous version's draft state — otherwise the
+  // dirty guard above would keep showing the old version's tree for the new one.
+  useEffect(() => {
+    setDraft(null);
+    setDirty(false);
+    setLastSavedAt(null);
+    pendingDraftRef.current = null;
+  }, [versionUuid]);
+
   useEffect(() => {
     if (!dirty) return;
     const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };

@@ -869,6 +869,7 @@ export class TasksService {
           const parent = await manager.findOne(Task, { where: { uuid: dto.parentTaskUuid } });
           if (!parent) ExceptionUtility.notFound('Parent Task', dto.parentTaskUuid);
           if (parent!.id === task.id) ExceptionUtility.badRequest('A task cannot be its own parent');
+          await this.assertNoParentCycle(manager, task.id, parent!);
           task.parentTaskId = parent!.id;
         }
       }
@@ -1279,14 +1280,7 @@ export class TasksService {
           if (parent!.id === task!.id) {
             ExceptionUtility.badRequest('A task cannot be its own parent');
           }
-          // Walk up from the prospective parent; if we hit the moving task, it's a cycle.
-          let cursor: Task | null = parent!;
-          while (cursor?.parentTaskId) {
-            if (cursor.parentTaskId === task!.id) {
-              ExceptionUtility.badRequest('Cannot nest a task under one of its subtasks');
-            }
-            cursor = await manager.findOne(Task, { where: { id: cursor.parentTaskId } });
-          }
+          await this.assertNoParentCycle(manager, task!.id, parent!);
           task!.parentTaskId = parent!.id;
         }
       }
@@ -1352,6 +1346,31 @@ export class TasksService {
     const found = await manager.find(Task, { where: { uuid: In(uuids) } });
     const order = new Map(uuids.map((u, i) => [u, i]));
     return found.sort((a, b) => (order.get(a.uuid) ?? 0) - (order.get(b.uuid) ?? 0));
+  }
+
+  /**
+   * Reject a reparent that would create a cycle: walk up from the prospective
+   * parent and fail if we reach the moving task. Bounded by a depth cap so a
+   * pre-existing cycle in the data can't loop forever (it degrades to a clear
+   * 400 instead of hanging the request on a held DB connection).
+   */
+  private async assertNoParentCycle(
+    manager: EntityManager,
+    taskId: number,
+    parent: Task,
+  ): Promise<void> {
+    let cursor: Task | null = parent;
+    let depth = 0;
+    const MAX_DEPTH = 1000;
+    while (cursor?.parentTaskId) {
+      if (cursor.parentTaskId === taskId) {
+        ExceptionUtility.badRequest('Cannot nest a task under one of its subtasks');
+      }
+      if (++depth > MAX_DEPTH) {
+        ExceptionUtility.badRequest('Task hierarchy is too deep or contains a cycle');
+      }
+      cursor = await manager.findOne(Task, { where: { id: cursor.parentTaskId } });
+    }
   }
 
   async bulkUpdate(dto: BulkUpdateTasksDto): Promise<number> {

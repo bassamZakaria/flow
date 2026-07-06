@@ -109,6 +109,26 @@ export class TasksController {
     return this.tasksService.create(dto);
   }
 
+  // Bulk routes MUST precede the `tasks/:uuid` routes below: Nest matches in
+  // declaration order, so `tasks/:uuid` would otherwise capture "bulk" as the
+  // uuid and shadow the bulk delete/move handlers (they'd 404).
+  @Post('tasks/bulk')
+  bulk(@Body() dto: BulkUpdateTasksDto) {
+    return this.tasksService.bulkUpdate(dto);
+  }
+
+  @Delete('tasks/bulk')
+  async bulkRemove(@Body() dto: BulkRemoveTasksDto) {
+    const count = await this.tasksService.bulkRemove(dto.uuids);
+    return { removed: count };
+  }
+
+  @Post('tasks/bulk/move')
+  async bulkMove(@Body() dto: BulkMoveTasksDto) {
+    const count = await this.tasksService.bulkMove(dto);
+    return { moved: count };
+  }
+
   @Get('workspaces/:workspaceUuid/search')
   globalSearch(@Query('q') q: string, @CurrentUser() user?: AuthenticatedUser) {
     if (!user?.workspaceId) return { tasks: [], projects: [], comments: [] };
@@ -244,23 +264,6 @@ export class TasksController {
   @RequirePermission(PermissionKey.TasksStatus)
   startLifecycleStep(@Param('uuid') uuid: string) {
     return this.tasksService.startLifecycleStep(uuid);
-  }
-
-  @Post('tasks/bulk')
-  bulk(@Body() dto: BulkUpdateTasksDto) {
-    return this.tasksService.bulkUpdate(dto);
-  }
-
-  @Delete('tasks/bulk')
-  async bulkRemove(@Body() dto: BulkRemoveTasksDto) {
-    const count = await this.tasksService.bulkRemove(dto.uuids);
-    return { removed: count };
-  }
-
-  @Post('tasks/bulk/move')
-  async bulkMove(@Body() dto: BulkMoveTasksDto) {
-    const count = await this.tasksService.bulkMove(dto);
-    return { moved: count };
   }
 
   // ---------- Comments ----------

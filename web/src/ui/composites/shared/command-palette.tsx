@@ -279,7 +279,7 @@ export function CommandPalette({ open, onOpenChange, onQuickCreateTask }: Props)
           title: c.excerpt,
           subtitle: `${c.projectKey}-${c.taskNumber} · ${c.taskTitle}`,
           section: 'comments',
-          onSelect: () => navigate(`/list/${c.projectUuid}?taskUuid=${c.taskUuid}`),
+          onSelect: () => navigate(`/list/${c.projectUuid}?task=${c.taskUuid}`),
         });
       }
 

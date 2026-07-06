@@ -214,6 +214,7 @@ export class WorkflowMigrationService {
       await tx.save(TaskLifecycleStep, newRows);
 
       if (activeMappedToUuid && oldActive) {
+        // Current step was removed → moved to its mapped destination.
         const destStep = targetByUuid.get(activeMappedToUuid)!;
         await tx.save(TaskStatusLog, tx.create(TaskStatusLog, {
           taskId: task!.id,
@@ -223,6 +224,16 @@ export class WorkflowMigrationService {
         }));
         task!.currentStepId = destStep.id;
         task!.currentPhaseId = destStep.workflowPhaseId;
+      } else if (activeStepUuid) {
+        // Current step survives in the target version (same uuid). Its lifecycle
+        // row was deleted and recreated with a NEW id, so we MUST re-point
+        // currentStepId at that new row — otherwise it dangles on the old
+        // version's step and startStep()/enforceConnections break.
+        const survivingStep = targetByUuid.get(activeStepUuid);
+        if (survivingStep) {
+          task!.currentStepId = survivingStep.id;
+          task!.currentPhaseId = survivingStep.workflowPhaseId;
+        }
       }
 
       task!.workflowVersionId = targetVersion!.id;
