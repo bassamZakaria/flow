@@ -1,0 +1,140 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { createTestApp } from './helpers/test-app';
+import { mintTestToken } from './helpers/auth-token';
+import { UsersService } from '@/apps/users/users.service';
+import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
+import { ProjectsService } from '@/apps/projects/projects.service';
+import { SpacesService } from '@/apps/spaces/spaces.service';
+import { TasksService } from '@/apps/tasks/tasks.service';
+import { InvitationsService } from '@/apps/invitations/invitations.service';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
+
+let app: INestApplication;
+let users: UsersService;
+let workspaces: WorkspacesService;
+let projects: ProjectsService;
+let spaces: SpacesService;
+let tasks: TasksService;
+let invitations: InvitationsService;
+let ds: DataSource;
+
+let n = 0;
+const email = (p: string) => `${p}-${++n}@sec.test`;
+
+async function seedWorkspace(prefix: string) {
+  const owner = await users.create({ email: email(prefix), firstName: prefix, lastName: 'Owner' });
+  const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: owner.uuid });
+  const sp = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+  const project = await projects.create({
+    workspaceUuid: ws.uuid,
+    spaceUuid: sp.items[0].uuid,
+    name: `${prefix} P`,
+    key: (prefix.toUpperCase() + n).slice(0, 8),
+  });
+  return { owner, ws, project };
+}
+
+beforeAll(async () => {
+  app = await createTestApp();
+  users = app.get(UsersService);
+  workspaces = app.get(WorkspacesService);
+  projects = app.get(ProjectsService);
+  spaces = app.get(SpacesService);
+  tasks = app.get(TasksService);
+  invitations = app.get(InvitationsService);
+  ds = app.get(DataSource);
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+describe('A5 — @SystemAdmin gates on the real flag, not workspace role', () => {
+  it('a workspace owner without the flag is denied /users', async () => {
+    const { owner } = await seedWorkspace('a5deny');
+    const token = (await mintTestToken(app, owner.email)).token;
+    const res = await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('a user with is_system_admin=true is allowed /users', async () => {
+    const token = (await mintTestToken(app, email('a5allow'), { systemAdmin: true })).token;
+    const res = await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBeLessThan(400);
+  });
+});
+
+describe('A6 / A7 — OWNER cannot be granted via member/invitation APIs', () => {
+  it('updateMemberRole rejects promoting to OWNER', async () => {
+    const { ws, owner } = await seedWorkspace('a6');
+    const member = await users.create({ email: email('a6m'), firstName: 'M', lastName: 'X' });
+    await workspaces.addMember(ws.uuid, { userUuid: member.uuid, role: WorkspaceRole.Member });
+    await expect(
+      workspaces.updateMemberRole(ws.uuid, member.uuid, { role: WorkspaceRole.Owner }),
+    ).rejects.toThrow(/OWNER/i);
+    // and the sitting owner cannot be demoted
+    await expect(
+      workspaces.updateMemberRole(ws.uuid, owner.uuid, { role: WorkspaceRole.Viewer }),
+    ).rejects.toThrow(/owner/i);
+  });
+
+  it('addMember rejects role OWNER', async () => {
+    const { ws } = await seedWorkspace('a6add');
+    const member = await users.create({ email: email('a6a'), firstName: 'M', lastName: 'Y' });
+    await expect(
+      workspaces.addMember(ws.uuid, { userUuid: member.uuid, role: WorkspaceRole.Owner }),
+    ).rejects.toThrow(/OWNER/i);
+  });
+
+  it('invitation create rejects role OWNER', async () => {
+    const { ws, owner } = await seedWorkspace('a7');
+    await expect(
+      invitations.create(ws.uuid, (owner as { id: number }).id, ['x@sec.test'], WorkspaceRole.Owner),
+    ).rejects.toThrow(/OWNER/i);
+  });
+});
+
+describe('A8 — comment author is the authenticated caller, not the body', () => {
+  it('ignores a forged authorUuid and records the JWT user', async () => {
+    const { owner, project } = await seedWorkspace('a8');
+    const victim = await users.create({ email: email('a8victim'), firstName: 'V', lastName: 'Z' });
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'A8 task' });
+    const token = (await mintTestToken(app, owner.email)).token;
+
+    const res = await request(app.getHttpServer())
+      .post(`/tasks/${task.uuid}/comments`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ content: 'hi', authorUuid: victim.uuid });
+    expect(res.status).toBeLessThan(400);
+
+    const saved = await ds.getRepository(TaskComment).findOne({
+      where: { uuid: res.body?.data?.uuid },
+      relations: { author: true },
+    });
+    expect(saved?.author?.uuid).toBe(owner.uuid);
+    expect(saved?.author?.uuid).not.toBe(victim.uuid);
+  });
+});
+
+describe('C3 — bulk task routes enforce workspace membership', () => {
+  it('rejects a bulk update on a task in a workspace the caller is not a member of', async () => {
+    const a = await seedWorkspace('c3a');
+    const b = await seedWorkspace('c3b');
+    const foreignTask = await tasks.create({ projectUuid: b.project.uuid, title: 'B task' });
+    // caller is only a member of workspace A
+    const token = (await mintTestToken(app, a.owner.email)).token;
+
+    const res = await request(app.getHttpServer())
+      .post('/tasks/bulk')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ uuids: [foreignTask.uuid], patch: { priority: 'HIGH' } });
+    expect(res.status).toBe(403);
+  });
+});

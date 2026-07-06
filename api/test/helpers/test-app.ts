@@ -6,6 +6,7 @@ import { ClsModule } from 'nestjs-cls';
 import { assertSafeTestDatabaseUrl } from './test-data-source';
 import { JwtAuthGuard } from '@/apps/auth/jwt-auth.guard';
 import { WorkspaceScopeGuard } from '@/apps/auth/workspace-scope.guard';
+import { SystemAdminGuard } from '@/apps/auth/system-admin.guard';
 import { __resetEnvCacheForTests } from '@/environments';
 
 import { GlobalExceptionFilter } from '@/common/filters/global-exception.filter';
@@ -131,6 +132,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       { provide: APP_INTERCEPTOR, useClass: ResponseInterceptor },
       { provide: APP_GUARD, useClass: JwtAuthGuard },
       { provide: APP_GUARD, useClass: WorkspaceScopeGuard },
+      { provide: APP_GUARD, useClass: SystemAdminGuard },
     ],
   });
 
