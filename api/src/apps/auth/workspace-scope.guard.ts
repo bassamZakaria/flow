@@ -302,7 +302,19 @@ export class WorkspaceScopeGuard implements CanActivate {
       { kind: 'task', uuid: body.targetTaskUuid },
       { kind: 'task', uuid: body.beforeUuid },
       { kind: 'task', uuid: body.afterUuid },
+      { kind: 'task', uuid: body.parentTaskUuid },
     );
+
+    // The generic :uuid path param (e.g. POST /tasks/:uuid/relationships) MUST
+    // participate in the "all must agree" check below — not merely serve as a
+    // last-resort fallback. Otherwise a body target (successorUuid /
+    // targetTaskUuid / parentTaskUuid / …) becomes the SOLE workspace authority,
+    // and the guard authorizes against the attacker's workspace while the
+    // operation touches the victim entity named in the URL.
+    if (params.uuid) {
+      const primaryKind = this.primaryUuidKind(req.path ?? req.url ?? '', params.uuid);
+      if (primaryKind) attempts.push({ kind: primaryKind, uuid: params.uuid });
+    }
 
     // Resolve every present input. They must all agree on the same workspace_id;
     // otherwise the route is being asked to authorize against workspace A while
@@ -332,17 +344,10 @@ export class WorkspaceScopeGuard implements CanActivate {
       return first;
     }
 
-    // Fallback: plain :uuid on controller routes like GET /workspaces/:uuid,
-    // GET /projects/:uuid, GET /tasks/:uuid etc. We use the request path to
-    // figure out what :uuid refers to.
-    const uuid = params.uuid;
-    if (uuid) {
-      const kind = this.inferKindFromPath(req.path ?? req.url ?? '');
-      if (kind) {
-        const id = await this.lookup(kind, uuid);
-        if (id !== null) return id;
-      }
-    }
+    // The generic :uuid (added to `attempts` above via primaryUuidKind) already
+    // covers plain entity routes like GET /tasks/:uuid, so no separate
+    // from-the-end fallback is needed — and that fallback mis-resolved
+    // sub-resource routes (see primaryUuidKind).
 
     // Could not tie the route to any workspace. Treat as unscoped — guard allows.
     return null;
@@ -361,40 +366,59 @@ export class WorkspaceScopeGuard implements CanActivate {
     return resolved;
   }
 
+  /** Map a URL path segment (a collection name) to the entity kind it holds. */
+  private segmentToKind(seg: string): RouteKind {
+    switch (seg) {
+      case 'workspaces': return 'workspace';
+      case 'projects': return 'project';
+      case 'tasks': return 'task';
+      case 'boards': return 'board';
+      case 'columns': return 'column';
+      case 'spaces': return 'space';
+      case 'folders': return 'folder';
+      case 'squads': return 'squad';
+      case 'comments': return 'comment';
+      case 'attachments': return 'attachment';
+      case 'checklists': return 'checklist';
+      case 'checklist-items': return 'checklist-item';
+      case 'dependencies': return 'dependency';
+      case 'relationships': return 'relationship';
+      case 'lifecycle-steps': return 'lifecycle-step';
+      case 'lists': return 'list';
+      case 'time-entries': return 'time-entry';
+      case 'saved-views': return 'saved-view';
+      case 'views': return 'saved-view'; // saved-views controller mounts at views/:uuid
+      case 'saved': return 'saved-report'; // /reports/saved/:uuid (reports controller mount)
+      case 'demo-sessions': return 'demo-session';
+      case 'workflows': return 'workflow';
+      case 'workflow-versions': return 'workflow-version';
+      case 'pull-requests': return 'pull-request';
+      default: return null;
+    }
+  }
+
   private inferKindFromPath(path: string): RouteKind {
-    // Matches the most-specific segment immediately preceding :uuid
     const segments = path.split('/').filter(Boolean);
-    // Find the pair (segment, uuid) where segment is a known entity name
     for (let i = segments.length - 1; i >= 0; i--) {
-      const seg = segments[i];
-      switch (seg) {
-        case 'workspaces': return 'workspace';
-        case 'projects': return 'project';
-        case 'tasks': return 'task';
-        case 'boards': return 'board';
-        case 'columns': return 'column';
-        case 'spaces': return 'space';
-        case 'folders': return 'folder';
-        case 'squads': return 'squad';
-        case 'comments': return 'comment';
-        case 'attachments': return 'attachment';
-        case 'checklists': return 'checklist';
-        case 'checklist-items': return 'checklist-item';
-        case 'dependencies': return 'dependency';
-        case 'relationships': return 'relationship';
-        case 'lifecycle-steps': return 'lifecycle-step';
-        case 'lists': return 'list';
-        case 'time-entries': return 'time-entry';
-        case 'saved-views': return 'saved-view';
-        case 'views': return 'saved-view'; // saved-views controller mounts at views/:uuid
-        case 'saved': return 'saved-report'; // /reports/saved/:uuid (reports controller mount)
-        case 'demo-sessions': return 'demo-session';
-        case 'workflows': return 'workflow';
-        case 'workflow-versions': return 'workflow-version';
-        case 'pull-requests': return 'pull-request';
-      }
+      const kind = this.segmentToKind(segments[i]);
+      if (kind) return kind;
     }
     return null;
+  }
+
+  /**
+   * Resolve the entity kind of the generic `:uuid` param by the collection
+   * segment that immediately PRECEDES its value in the path. This is critical
+   * for sub-resource routes: `/tasks/<uuid>/relationships` names a *task*, but a
+   * from-the-end scan would wrongly pick `relationships`. Getting this wrong lets
+   * a body target (e.g. targetTaskUuid in the caller's own workspace) become the
+   * sole workspace authority while the URL entity belongs to a victim workspace.
+   */
+  private primaryUuidKind(path: string, uuidValue: string): RouteKind {
+    const segments = path.split('/').filter(Boolean);
+    const idx = segments.lastIndexOf(uuidValue);
+    if (idx <= 0) return null;
+    return this.segmentToKind(segments[idx - 1]);
   }
 
   /** Resolve the workspace_id behind a given entity UUID. */

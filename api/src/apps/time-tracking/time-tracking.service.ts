@@ -72,8 +72,10 @@ export class TimeTrackingService {
     return this.dataSource.transaction(async (manager) => {
       const entry = await manager.findOne(TimeEntry, { where: { uuid }, relations: { user: true } });
       if (!entry) ExceptionUtility.notFound('TimeEntry', uuid);
-      // Only the entry's owner may stop it (update/remove already enforce this).
-      if (callerUuid && entry!.user && entry!.user.uuid !== callerUuid) {
+      // Only the entry's owner may stop it (matches update/remove). Use optional
+      // chaining so a null owner (e.g. a soft-deleted user) denies rather than
+      // slips past the check.
+      if (callerUuid && entry!.user?.uuid !== callerUuid) {
         ExceptionUtility.forbidden('You can only stop your own timer');
       }
       if (entry!.endTime) ExceptionUtility.conflict('Timer is already stopped');

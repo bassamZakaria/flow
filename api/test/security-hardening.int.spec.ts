@@ -138,3 +138,40 @@ describe('C3 — bulk task routes enforce workspace membership', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('A10 — confused-deputy: cannot link/reparent across workspaces', () => {
+  it('rejects the real bypass: victim task in the URL, attacker-owned task in the body', async () => {
+    // Attacker owns workspace A (and a task in it). Victim task lives in B, where
+    // the attacker is NOT a member. The old fix resolved only the body target
+    // (attacker's own workspace) and let this through; the guard must now also
+    // resolve the URL task and reject on the workspace conflict.
+    const attacker = await seedWorkspace('a10a');
+    const b = await seedWorkspace('a10b');
+    const attackerTask = await tasks.create({ projectUuid: attacker.project.uuid, title: 'mine' });
+    const victim = await tasks.create({ projectUuid: b.project.uuid, title: 'victim' });
+    const token = (await mintTestToken(app, attacker.owner.email)).token;
+
+    const res = await request(app.getHttpServer())
+      .post(`/tasks/${victim.uuid}/relationships`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ targetTaskUuid: attackerTask.uuid, type: 'RELATED' });
+    expect(res.status).toBe(403);
+  });
+
+  it('rejects reparenting a task under a parent in a different project (same workspace)', async () => {
+    const owner = await users.create({ email: email('a10p'), firstName: 'P', lastName: 'O' });
+    const ws = await workspaces.create({ name: 'a10p WS', ownerUuid: owner.uuid });
+    const sp = await spaces.listForWorkspace(ws.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 });
+    const p1 = await projects.create({ workspaceUuid: ws.uuid, spaceUuid: sp.items[0].uuid, name: 'P1', key: 'AP1' + n });
+    const p2 = await projects.create({ workspaceUuid: ws.uuid, spaceUuid: sp.items[0].uuid, name: 'P2', key: 'AP2' + n });
+    const child = await tasks.create({ projectUuid: p1.uuid, title: 'child' });
+    const foreignParent = await tasks.create({ projectUuid: p2.uuid, title: 'parent-other-project' });
+    const token = (await mintTestToken(app, owner.email)).token;
+
+    const res = await request(app.getHttpServer())
+      .post(`/tasks/${child.uuid}/move`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ parentTaskUuid: foreignParent.uuid });
+    expect(res.status).toBe(403);
+  });
+});

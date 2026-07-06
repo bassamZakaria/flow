@@ -287,9 +287,13 @@ export class InvitationsService {
   }
 
   private async attachMembership(workspaceId: number, userId: number, role: WorkspaceRole): Promise<void> {
+    // Defence in depth for every membership-granting path (fresh invite, accept,
+    // auto-accept, direct add): OWNER is only ever set at workspace creation, so
+    // a stored/legacy OWNER invitation must not mint a second owner on accept.
+    const effectiveRole = role === WorkspaceRole.Owner ? WorkspaceRole.Admin : role;
     const existing = await this.members.findOne({ where: { workspaceId, userId } });
     if (existing) return;
-    await this.members.save(this.members.create({ workspaceId, userId, role }));
+    await this.members.save(this.members.create({ workspaceId, userId, role: effectiveRole }));
   }
 
   private async issue(

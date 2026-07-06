@@ -869,6 +869,12 @@ export class TasksService {
           const parent = await manager.findOne(Task, { where: { uuid: dto.parentTaskUuid } });
           if (!parent) ExceptionUtility.notFound('Parent Task', dto.parentTaskUuid);
           if (parent!.id === task.id) ExceptionUtility.badRequest('A task cannot be its own parent');
+          // A subtask must share its parent's project (hence workspace). Without
+          // this, a bulk/single reparent could inject a task under a parent in
+          // another workspace's project — a cross-tenant hierarchy write.
+          if (parent!.projectId !== task.projectId) {
+            ExceptionUtility.forbidden('A subtask must belong to the same project as its parent');
+          }
           await this.assertNoParentCycle(manager, task.id, parent!);
           task.parentTaskId = parent!.id;
         }
@@ -1279,6 +1285,11 @@ export class TasksService {
           if (!parent) ExceptionUtility.notFound('Parent Task', dto.parentTaskUuid);
           if (parent!.id === task!.id) {
             ExceptionUtility.badRequest('A task cannot be its own parent');
+          }
+          // A subtask must share its parent's project (hence workspace) — blocks
+          // reparenting a task under another workspace's task via move/bulk-move.
+          if (parent!.projectId !== task!.projectId) {
+            ExceptionUtility.forbidden('A subtask must belong to the same project as its parent');
           }
           await this.assertNoParentCycle(manager, task!.id, parent!);
           task!.parentTaskId = parent!.id;
