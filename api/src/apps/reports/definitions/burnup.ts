@@ -54,7 +54,8 @@ export const burnupDefinition: ReportDefinition<BurnupParams> = {
         .innerJoin('project', 'p', 'p.id = t.project_id')
         .leftJoin('space', 's', 's.id = p.space_id')
         .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
-        .andWhere('t.deleted_at IS NULL');
+        .andWhere('t.deleted_at IS NULL')
+        .andWhere('p.deleted_at IS NULL');
       if (spaceUuids.length > 0) qb.andWhere('s.uuid IN (:...spaceUuids)', { spaceUuids });
       if (projectUuids.length > 0) qb.andWhere('p.uuid IN (:...projectUuids)', { projectUuids });
       return qb;

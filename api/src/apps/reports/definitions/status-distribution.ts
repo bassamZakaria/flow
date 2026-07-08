@@ -58,7 +58,8 @@ export const statusDistributionDefinition: ReportDefinition<StatusDistributionPa
       .innerJoin('project', 'p', 'p.id = t.project_id')
       .leftJoin('space', 's', 's.id = p.space_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
-      .andWhere('t.deleted_at IS NULL');
+      .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL');
 
     if (asOf) {
       qb.andWhere(`t.created_at <= (:asOf::date + INTERVAL '1 day')`, { asOf });

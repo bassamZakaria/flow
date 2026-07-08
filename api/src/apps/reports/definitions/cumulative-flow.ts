@@ -75,7 +75,7 @@ export const cumulativeFlowDefinition: ReportDefinition<CumulativeFlowParams> = 
       .createQueryBuilder()
       .from(`(${seriesExpr})`, series)
       .leftJoin(
-        `(SELECT t.id, t.created_at, COALESCE(t.deployed_at, t.updated_at) AS done_at, t.overall_status, t.deleted_at, p.workspace_id, p.uuid AS p_uuid, s.uuid AS s_uuid FROM task t INNER JOIN project p ON p.id = t.project_id LEFT JOIN space s ON s.id = p.space_id)`,
+        `(SELECT t.id, t.created_at, COALESCE(t.deployed_at, t.updated_at) AS done_at, t.overall_status, t.deleted_at, p.workspace_id, p.uuid AS p_uuid, s.uuid AS s_uuid FROM task t INNER JOIN project p ON p.id = t.project_id AND p.deleted_at IS NULL LEFT JOIN space s ON s.id = p.space_id)`,
         't',
         joinConditions.join(' AND '),
       )

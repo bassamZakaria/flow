@@ -135,6 +135,7 @@ export class StandupService {
       .leftJoinAndSelect('t.assignee', 'assignee')
       .addSelect(['p.key', 'p.workspaceId'])
       .where('p.workspace_id = :wid', { wid: workspace!.id })
+      .andWhere('p.deleted_at IS NULL')
       .getMany();
 
     // Time entries for the target day
@@ -147,6 +148,7 @@ export class StandupService {
         from: dayStart.toISOString(),
         to: dayEnd.toISOString(),
       })
+      .andWhere('p.deleted_at IS NULL')
       .getMany();
 
     // Prior-day window used to infer "what I did yesterday" (wraps Sunday -> Friday)
@@ -167,6 +169,7 @@ export class StandupService {
         from: prevStart.toISOString(),
         to: prevEnd.toISOString(),
       })
+      .andWhere('p.deleted_at IS NULL')
       .getMany();
 
     const prevTransitions = await this.statusLogRepo.find({

@@ -63,6 +63,7 @@ export const bugTrendsDefinition: ReportDefinition<BugTrendsParams> = {
         .leftJoin('space', 's', 's.id = p.space_id')
         .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
         .andWhere('t.deleted_at IS NULL')
+        .andWhere('p.deleted_at IS NULL')
         .andWhere('t.type = :bug', { bug: TaskType.Bug });
       if (severities.length > 0) qb.andWhere('t.priority IN (:...severities)', { severities });
       if (spaceUuids.length > 0) qb.andWhere('s.uuid IN (:...spaceUuids)', { spaceUuids });

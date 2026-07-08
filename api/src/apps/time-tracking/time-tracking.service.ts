@@ -168,13 +168,16 @@ export class TimeTrackingService {
       else return { items: [], meta: { page: dto.page, pageSize: dto.pageSize, total: 0 } };
     }
 
-    const [items, total] = await this.entryRepo.findAndCount({
+    const [rows, total] = await this.entryRepo.findAndCount({
       where,
-      relations: { task: true, user: true },
+      relations: { task: { project: true }, user: true },
       order: { startTime: 'DESC' },
       skip: dto.skip,
       take: dto.take,
     });
+
+    // Drop entries whose task belongs to a soft-deleted project; keep entries with no task.
+    const items = rows.filter((e) => !e.task?.project?.deletedAt);
 
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
@@ -218,7 +221,8 @@ export class TimeTrackingService {
     totals: { estimatedMinutes: number; actualMinutes: number; variance: number; variancePercent: number | null };
   }> {
     const taskQb = this.taskRepo.createQueryBuilder('t')
-      .leftJoinAndSelect('t.project', 'p');
+      .leftJoinAndSelect('t.project', 'p')
+      .andWhere('p.deleted_at IS NULL');
 
     if (dto.projectUuid) {
       const project = await this.dataSource.getRepository(Project).findOne({ where: { uuid: dto.projectUuid } });
@@ -341,6 +345,7 @@ export class TimeTrackingService {
       .leftJoinAndSelect('t.project', 'p')
       .leftJoinAndSelect('e.user', 'u')
       .where('e.start_time >= :start', { start: weekStart.toISOString() })
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('e.start_time <= :end', { end: weekEnd.toISOString() })
       .andWhere('e.end_time IS NOT NULL')
       .orderBy('e.start_time', 'ASC');

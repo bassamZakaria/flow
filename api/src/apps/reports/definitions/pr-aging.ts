@@ -72,6 +72,7 @@ export const prAgingDefinition: ReportDefinition<PrAgingParams> = {
       .innerJoin('project', 'p', 'p.id = t.project_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere(`pr.status = 'OPEN'`)
       .andWhere(`pr.created_at < (now() - (:hours::text || ' hours')::interval)`, {
         hours: threshold,

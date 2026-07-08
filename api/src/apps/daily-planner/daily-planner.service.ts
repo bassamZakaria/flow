@@ -92,11 +92,13 @@ export class DailyPlannerService {
       );
     }
 
-    const items = await this.itemRepo.find({
-      where: { planId: plan.id },
-      relations: { task: { project: true } },
-      order: { position: 'ASC' },
-    });
+    const items = (
+      await this.itemRepo.find({
+        where: { planId: plan.id },
+        relations: { task: { project: true } },
+        order: { position: 'ASC' },
+      })
+    ).filter((i) => !i.task?.project?.deletedAt);
 
     // Single query for actual minutes per task today (in user TZ)
     const dayBounds = this.dayBoundsInUserTz(planDate, user!.timezone);

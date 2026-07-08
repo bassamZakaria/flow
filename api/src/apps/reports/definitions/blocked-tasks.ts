@@ -88,6 +88,7 @@ export const blockedTasksDefinition: ReportDefinition<BlockedTasksParams> = {
       .leftJoin('user', 'u', 'u.id = t.assignee_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('t.overall_status NOT IN (:...done)', {
         done: [TaskOverallStatus.Done, TaskOverallStatus.Cancelled],
       })

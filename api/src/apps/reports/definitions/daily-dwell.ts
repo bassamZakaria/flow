@@ -99,6 +99,7 @@ export const dailyDwellDefinition: ReportDefinition<DailyDwellParams> = {
       .leftJoin('user', 'u', 'u.id = t.assignee_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('t.overall_status = :todo', { todo: TaskOverallStatus.Todo })
       .andWhere(`t.created_at < (now() - (:hours::text || ' hours')::interval)`, {
         hours: threshold,

@@ -66,6 +66,7 @@ export const timeTrackedSummaryDefinition: ReportDefinition<TimeTrackedSummaryPa
       .leftJoin('user', 'u', 'u.id = te.user_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('te.duration_minutes IS NOT NULL')
       .andWhere('te.duration_minutes > 0')
       .andWhere('te.start_time >= :from::date', { from })

@@ -63,6 +63,7 @@ export const standupDigestDefinition: ReportDefinition<StandupDigestParams> = {
       .leftJoin('user', 'u', 'u.id = t.assignee_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('t.assignee_id IS NOT NULL');
 
     if (spaceUuids.length > 0) qb.andWhere('s.uuid IN (:...spaceUuids)', { spaceUuids });

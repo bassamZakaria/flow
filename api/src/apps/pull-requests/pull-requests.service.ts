@@ -133,7 +133,8 @@ export class PullRequestsService {
       .innerJoin(Project, 'project', 'project.id = task.project_id')
       .where('pr.repo = :repo', { repo })
       .andWhere('pr.number = :number', { number })
-      .andWhere('task.deleted_at IS NULL');
+      .andWhere('task.deleted_at IS NULL')
+      .andWhere('project.deleted_at IS NULL');
     if (typeof workspaceId === 'number') {
       qb.andWhere('project.workspace_id = :workspaceId', { workspaceId });
     }

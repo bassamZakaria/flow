@@ -59,6 +59,12 @@ export class ProjectsController {
     );
   }
 
+  @Get('workspaces/:workspaceUuid/projects/trash')
+  @MinRole(WorkspaceRole.Admin)
+  listTrash(@Param('workspaceUuid') workspaceUuid: string) {
+    return this.projectsService.listTrash(workspaceUuid);
+  }
+
   @Get('projects/:uuid')
   findOne(@Param('uuid') uuid: string) {
     return this.projectsService.findByUuid(uuid);
@@ -76,6 +82,12 @@ export class ProjectsController {
   async remove(@Param('uuid') uuid: string) {
     await this.projectsService.remove(uuid);
     return null;
+  }
+
+  @Post('projects/:uuid/restore')
+  @MinRole(WorkspaceRole.Admin)
+  restore(@Param('uuid') uuid: string) {
+    return this.projectsService.restore(uuid);
   }
 
   // ---------- Sub-lists ----------

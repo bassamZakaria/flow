@@ -455,7 +455,27 @@ export class ClickupSyncRunnerService {
     const task = await this.taskRepo.findOne({
       where: { externalSource: SRC, externalId: cu.id },
       relations: { assignee: true },
+      // Look through soft-deletes: a task deleted in Flow but still present in
+      // ClickUp must be un-deleted in place, never re-created as a duplicate
+      // externalId row.
+      withDeleted: true,
     });
+
+    if (task?.deletedAt) {
+      // ClickUp wins over a Flow-side delete: restore the row and let the normal
+      // update path below apply ClickUp's current values.
+      await this.taskRepo.recover(task);
+      task.deletedAt = null;
+      await this.activityService.log({
+        entityType: 'task',
+        entityId: task.id,
+        action: ActivityAction.Updated,
+        projectId: task.projectId,
+        oldValue: { deletedAt: 'deleted' },
+        newValue: { deletedAt: null },
+        metadata: { action: 'restored-by-sync' },
+      });
+    }
 
     if (!task) {
       const userMap = new Map<string, number>();

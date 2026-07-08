@@ -89,7 +89,8 @@ export const recentActivityDefinition: ReportDefinition<RecentActivityParams> = 
       .leftJoin('project', 'p', 'p.id = al.project_id')
       .where('al.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('al.created_at >= :from::date', { from })
-      .andWhere(`al.created_at < (:to::date + INTERVAL '1 day')`, { to });
+      .andWhere(`al.created_at < (:to::date + INTERVAL '1 day')`, { to })
+      .andWhere('(p.id IS NULL OR p.deleted_at IS NULL)');
 
     if (projectUuids.length > 0) {
       qb.andWhere('p.uuid IN (:...projectUuids)', { projectUuids });
