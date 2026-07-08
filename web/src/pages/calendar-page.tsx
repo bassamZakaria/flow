@@ -18,6 +18,7 @@ import { ViewChangesBanner } from '@/ui/composites/views/view-changes-banner';
 import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageHeader } from '@/ui/layouts/page-header';
+import { ProjectActionsMenu } from '@/ui/composites/project/project-actions-menu';
 
 const DAYS_OF_WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -358,9 +359,12 @@ export function CalendarPage() {
           </Button>
         }
         primaryAction={
-          <Button size="sm" onClick={() => setShowCreate(true)}>
-            <Icon name="Plus" size="sm" /> New task
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => setShowCreate(true)}>
+              <Icon name="Plus" size="sm" /> New task
+            </Button>
+            <ProjectActionsMenu project={project} />
+          </div>
         }
       />
 

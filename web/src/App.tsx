@@ -23,7 +23,6 @@ const DemosPage = lazy(() => import('@/pages/demos-page').then(m => ({ default: 
 const WorkloadPage = lazy(() => import('@/pages/workload-page').then(m => ({ default: m.WorkloadPage })));
 const StandupPage = lazy(() => import('@/pages/standup-page').then(m => ({ default: m.StandupPage })));
 const FocusPage = lazy(() => import('@/pages/focus-page').then(m => ({ default: m.FocusPage })));
-const ImportPage = lazy(() => import('@/pages/import-page').then(m => ({ default: m.ImportPage })));
 const ReportsPage = lazy(() => import('@/pages/reports-page').then(m => ({ default: m.ReportsPage })));
 const PullRequestsPage = lazy(() => import('@/pages/pull-requests-page').then(m => ({ default: m.PullRequestsPage })));
 const SquadsPage = lazy(() => import('@/pages/squads-page').then(m => ({ default: m.SquadsPage })));
@@ -137,7 +136,6 @@ export function App() {
         <Route path="/workspace/settings/permissions" element={<ErrorBoundary><WorkspaceSettingsPermissionsPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/audit-log" element={<ErrorBoundary><WorkspaceSettingsAuditLogPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/clickup" element={<ErrorBoundary><WorkspaceSettingsClickupPage /></ErrorBoundary>} />
-        <Route path="/import" element={<ErrorBoundary><ImportPage /></ErrorBoundary>} />
         <Route path="/reports" element={<ErrorBoundary><ReportsPage /></ErrorBoundary>} />
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
         <Route path="/hr/requests" element={<ErrorBoundary><HrRequestsPage /></ErrorBoundary>} />

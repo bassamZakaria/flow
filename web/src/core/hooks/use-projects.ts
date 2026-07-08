@@ -26,3 +26,44 @@ export function useCreateProject() {
     },
   });
 }
+
+export function useRenameProject(workspaceUuid: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ uuid, name }: { uuid: string; name: string }) =>
+      projectsApi.update(uuid, { name }),
+    onSuccess: (_, vars) => {
+      void qc.invalidateQueries({ queryKey: ['projects', workspaceUuid], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['project', vars.uuid], refetchType: 'all' });
+    },
+  });
+}
+
+export function useDeleteProject(_workspaceUuid?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (uuid: string) => projectsApi.remove(uuid),
+    // A deleted project removes its tasks from every view, so refetch broadly.
+    onSuccess: () => {
+      void qc.invalidateQueries({ refetchType: 'all' });
+    },
+  });
+}
+
+export function useRestoreProject(_workspaceUuid?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (uuid: string) => projectsApi.restore(uuid),
+    onSuccess: () => {
+      void qc.invalidateQueries({ refetchType: 'all' });
+    },
+  });
+}
+
+export function useDeletedProjects(workspaceUuid: string | undefined) {
+  return useQuery({
+    queryKey: ['projects-trash', workspaceUuid],
+    queryFn: () => projectsApi.listTrash(workspaceUuid!),
+    enabled: !!workspaceUuid,
+  });
+}

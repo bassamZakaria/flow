@@ -216,30 +216,6 @@ describe('Timesheets Page — Full API Coverage', () => {
   });
 });
 
-// ── Import Page ──
-describe('Import Page — Full API Coverage', () => {
-  beforeEach(() => {
-    stubAllApis();
-    cy.visit('/import');
-    cy.get('[data-cy="sidebar"]', { timeout: 15000 }).should('be.visible');
-  });
-
-  it('file upload fires POST /import/clickup and shows results', () => {
-    cy.get('input[type="file"]').selectFile({
-      contents: Cypress.Buffer.from(JSON.stringify({ spaces: [] })),
-      fileName: 'export.json',
-      mimeType: 'application/json',
-    }, { force: true });
-    cy.wait('@importClickup');
-    cy.contains('Import result').should('be.visible');
-    cy.contains('spaces').should('be.visible');
-  });
-
-  it('file input accepts .json and .csv', () => {
-    cy.get('input[type="file"]').should('have.attr', 'accept').and('include', '.json').and('include', '.csv');
-  });
-});
-
 // ── Projects Page — Space/Folder/Project Creation ──
 describe('Projects Page CRUD — Full API Coverage', () => {
   beforeEach(() => {

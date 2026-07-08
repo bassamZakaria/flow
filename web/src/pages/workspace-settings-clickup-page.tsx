@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import {
   useClickupConflicts,
@@ -28,6 +28,7 @@ import {
   Select,
   Skeleton,
   Spinner,
+  Tooltip,
 } from '@/ui/primitives';
 
 const FLOW_STATUSES = ['TODO', 'ACTIVE', 'DONE', 'CANCELLED'] as const;
@@ -161,6 +162,16 @@ function AddMappingDialog({
   const [listId, setListId] = useState('');
   const [target, setTarget] = useState<'new' | 'existing'>('new');
   const [projectUuid, setProjectUuid] = useState('');
+  const [projectName, setProjectName] = useState('');
+  const [projectNameTouched, setProjectNameTouched] = useState(false);
+
+  const baseId = useId();
+  const spaceSelectId = `${baseId}-space`;
+  const folderSelectId = `${baseId}-folder`;
+  const listSelectId = `${baseId}-list`;
+  const projectNameId = `${baseId}-project-name`;
+  const existingProjectId = `${baseId}-existing-project`;
+  const targetLegendId = `${baseId}-target-legend`;
 
   const space = hierarchy?.find((s) => s.id === spaceId);
   const lists = useMemo(() => {
@@ -170,13 +181,63 @@ function AddMappingDialog({
   }, [space, folderId]);
   const selectedList = lists.find((l) => l.id === listId);
 
+  // Seed the project name from the picked list, but never clobber a name the
+  // user has already typed (touched flag).
+  const seedName = (nextListId: string) => {
+    if (projectNameTouched) return;
+    const l = lists.find((x) => x.id === nextListId);
+    setProjectName(l?.name ?? '');
+  };
+
+  const trimmedName = projectName.trim();
+  const nameInvalid = target === 'new' && projectNameTouched && !trimmedName;
+  const noSpaces = !isLoading && (hierarchy ?? []).length === 0;
+  const listsInFolders =
+    Boolean(space) && !folderId && lists.length === 0 && (space?.folders.length ?? 0) > 0;
+
   const reset = () => {
     setSpaceId('');
     setFolderId('');
     setListId('');
     setTarget('new');
     setProjectUuid('');
+    setProjectName('');
+    setProjectNameTouched(false);
   };
+
+  const disabledReason = !selectedList
+    ? 'Select a ClickUp list first'
+    : target === 'existing' && !projectUuid
+      ? 'Choose a project to sync into'
+      : target === 'new' && !trimmedName
+        ? 'Name the new project'
+        : '';
+  const canSubmit = !create.isPending && !disabledReason;
+
+  const submit = () => {
+    if (!selectedList || disabledReason) return;
+    create.mutate(
+      {
+        clickupListId: selectedList.id,
+        clickupListName: selectedList.name,
+        projectUuid: target === 'existing' ? projectUuid : undefined,
+        projectName: target === 'new' ? trimmedName : undefined,
+      },
+      {
+        onSuccess: () => {
+          reset();
+          onOpenChange(false);
+        },
+      },
+    );
+  };
+
+  const addButton = (
+    <Button disabled={!canSubmit} onClick={submit}>
+      {create.isPending ? <Spinner /> : null}
+      Add list
+    </Button>
+  );
 
   return (
     <Dialog
@@ -191,30 +252,13 @@ function AddMappingDialog({
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            disabled={
-              create.isPending || !selectedList || (target === 'existing' && !projectUuid)
-            }
-            onClick={() => {
-              if (!selectedList) return;
-              create.mutate(
-                {
-                  clickupListId: selectedList.id,
-                  clickupListName: selectedList.name,
-                  projectUuid: target === 'existing' ? projectUuid : undefined,
-                },
-                {
-                  onSuccess: () => {
-                    reset();
-                    onOpenChange(false);
-                  },
-                },
-              );
-            }}
-          >
-            {create.isPending ? <Spinner /> : null}
-            Add list
-          </Button>
+          {disabledReason ? (
+            <Tooltip label={disabledReason}>
+              <span className="inline-flex">{addButton}</span>
+            </Tooltip>
+          ) : (
+            addButton
+          )}
         </div>
       }
     >
@@ -222,17 +266,22 @@ function AddMappingDialog({
         <Skeleton className="h-32 w-full" />
       ) : (
         <div className="space-y-4">
+          <p className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            ClickUp is the source of truth — this sync is one-way. Edits made in Flow to a synced
+            task may be overwritten on the next sync.
+          </p>
           <div className="flex flex-wrap gap-2">
             <div className="min-w-0 flex-1">
-              <DialogFieldLabel>Space</DialogFieldLabel>
+              <DialogFieldLabel htmlFor={spaceSelectId}>Space</DialogFieldLabel>
               <Select
+                id={spaceSelectId}
                 value={spaceId}
                 onChange={(e) => {
                   setSpaceId(e.target.value);
                   setFolderId('');
                   setListId('');
+                  seedName('');
                 }}
-                aria-label="ClickUp space"
               >
                 <option value="">Select a space…</option>
                 {(hierarchy ?? []).map((s) => (
@@ -241,17 +290,23 @@ function AddMappingDialog({
                   </option>
                 ))}
               </Select>
+              {noSpaces && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  No spaces found in this ClickUp workspace.
+                </p>
+              )}
             </div>
             <div className="min-w-0 flex-1">
-              <DialogFieldLabel>Folder (optional)</DialogFieldLabel>
+              <DialogFieldLabel htmlFor={folderSelectId}>Folder (optional)</DialogFieldLabel>
               <Select
+                id={folderSelectId}
                 value={folderId}
                 onChange={(e) => {
                   setFolderId(e.target.value);
                   setListId('');
+                  seedName('');
                 }}
                 disabled={!space}
-                aria-label="ClickUp folder"
               >
                 <option value="">No folder</option>
                 {(space?.folders ?? []).map((f) => (
@@ -263,12 +318,15 @@ function AddMappingDialog({
             </div>
           </div>
           <div>
-            <DialogFieldLabel>List</DialogFieldLabel>
+            <DialogFieldLabel htmlFor={listSelectId}>List</DialogFieldLabel>
             <Select
+              id={listSelectId}
               value={listId}
-              onChange={(e) => setListId(e.target.value)}
+              onChange={(e) => {
+                setListId(e.target.value);
+                seedName(e.target.value);
+              }}
               disabled={!space}
-              aria-label="ClickUp list"
             >
               <option value="">Select a list…</option>
               {lists.map((l) => (
@@ -277,9 +335,19 @@ function AddMappingDialog({
                 </option>
               ))}
             </Select>
+            {listsInFolders && (
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                This space keeps its lists inside folders — pick a folder above to see them.
+              </p>
+            )}
           </div>
-          <div className="space-y-2">
-            <DialogFieldLabel>Sync into</DialogFieldLabel>
+          <fieldset className="space-y-2" aria-labelledby={targetLegendId}>
+            <legend
+              id={targetLegendId}
+              className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
+            >
+              Sync into
+            </legend>
             <div className="flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-1.5">
                 <input
@@ -288,7 +356,7 @@ function AddMappingDialog({
                   checked={target === 'new'}
                   onChange={() => setTarget('new')}
                 />
-                New project named after the list
+                New project
               </label>
               <label className="flex items-center gap-1.5">
                 <input
@@ -300,8 +368,27 @@ function AddMappingDialog({
                 Existing project
               </label>
             </div>
+            {target === 'new' && (
+              <div>
+                <DialogFieldLabel htmlFor={projectNameId}>Project name</DialogFieldLabel>
+                <Input
+                  id={projectNameId}
+                  value={projectName}
+                  placeholder={selectedList?.name ?? 'Project name'}
+                  onChange={(e) => {
+                    setProjectName(e.target.value);
+                    setProjectNameTouched(true);
+                  }}
+                  error={nameInvalid ? 'Project name is required.' : undefined}
+                  helperText={
+                    nameInvalid ? undefined : 'Defaults to the list name — rename it if you like.'
+                  }
+                />
+              </div>
+            )}
             {target === 'existing' && (
               <Select
+                id={existingProjectId}
                 value={projectUuid}
                 onChange={(e) => setProjectUuid(e.target.value)}
                 aria-label="Target project"
@@ -314,7 +401,7 @@ function AddMappingDialog({
                 ))}
               </Select>
             )}
-          </div>
+          </fieldset>
           {errorMessage(create.error) && (
             <p className="text-sm text-red-600 dark:text-red-400">{errorMessage(create.error)}</p>
           )}

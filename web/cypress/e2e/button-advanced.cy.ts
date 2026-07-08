@@ -119,22 +119,6 @@ describe('Advanced Page Buttons', () => {
     });
   });
 
-  describe('Import page', () => {
-    beforeEach(() => {
-      cy.visit('/import');
-      cy.waitForApp();
-    });
-
-    it('file upload input exists and accepts files', () => {
-      cy.get('input[type="file"]').should('exist');
-      cy.get('input[type="file"]').should('have.attr', 'accept');
-    });
-
-    it('page renders import instructions', () => {
-      cy.contains('ClickUp').should('be.visible');
-    });
-  });
-
   describe('Workload page', () => {
     beforeEach(() => {
       cy.visit('/workload');

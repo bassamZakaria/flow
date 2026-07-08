@@ -6,9 +6,18 @@ import { Icon } from '@/ui/atoms';
  * metadata labels used on the task-detail property grid so forms and
  * read-only property rows read as the same family.
  */
-export function DialogFieldLabel({ children }: { children: ReactNode }) {
+export function DialogFieldLabel({
+  children,
+  htmlFor,
+}: {
+  children: ReactNode;
+  htmlFor?: string;
+}) {
   return (
-    <label className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+    <label
+      htmlFor={htmlFor}
+      className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400"
+    >
       {children}
     </label>
   );

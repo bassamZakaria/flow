@@ -481,9 +481,6 @@ export function stubAllApis() {
   }).as('generateStandup');
   cy.intercept('GET', '/api/v1/workspaces/*/standup/history', { body: [{ uuid: 'report-1', reportDate: '2026-04-18', generatedAt: '2026-04-18T10:00:00Z', totalMembers: 1, totalMinutesLogged: 300, totalOverdue: 0 }] }).as('standupHistory');
 
-  // Import
-  cy.intercept('POST', '/api/v1/import/clickup', { body: { counts: { spaces: { created: 1, updated: 0 }, tasks: { created: 5, updated: 0 } }, errors: [] } }).as('importClickup');
-
   // Spaces CRUD
   cy.intercept('POST', '/api/v1/workspaces/*/spaces', { body: SPACE }).as('createSpace');
   cy.intercept('PATCH', '/api/v1/spaces/*', { body: SPACE }).as('updateSpace');

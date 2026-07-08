@@ -109,8 +109,6 @@ Cypress.Commands.add('interceptApi', () => {
   cy.intercept('GET', '/api/v1/projects/*/scheduling/gantt').as('ganttData');
   cy.intercept('POST', '/api/v1/workspaces/*/standup/generate').as('generateStandup');
   cy.intercept('GET', '/api/v1/workspaces/*/standup/history').as('standupHistory');
-  // Import
-  cy.intercept('POST', '/api/v1/import/clickup').as('importClickup');
   // Timer
   cy.intercept('POST', '/api/v1/time-entries/start').as('startTimer');
   cy.intercept('POST', '/api/v1/time-entries/*/stop').as('stopTimer');
