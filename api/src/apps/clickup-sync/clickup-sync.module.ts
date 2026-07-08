@@ -10,11 +10,12 @@ import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { User } from '@/data-service/entities/user/user.entity';
-import { ImportModule } from '@/apps/import/import.module';
+import { TasksModule } from '@/apps/tasks/tasks.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
 import { ClickupSyncController } from './clickup-sync.controller';
 import { ClickupSyncService } from './clickup-sync.service';
 import { ClickupSyncRunnerService } from './clickup-sync-runner.service';
+import { ClickupEntityWriterService } from './clickup-entity-writer.service';
 import { ClickupApiClient } from './clickup-api.client';
 
 @Module({
@@ -31,11 +32,16 @@ import { ClickupApiClient } from './clickup-api.client';
       TimeEntry,
       User,
     ]),
-    ImportModule,
+    TasksModule,
     ActivityModule,
   ],
   controllers: [ClickupSyncController],
-  providers: [ClickupSyncService, ClickupSyncRunnerService, ClickupApiClient],
+  providers: [
+    ClickupSyncService,
+    ClickupSyncRunnerService,
+    ClickupEntityWriterService,
+    ClickupApiClient,
+  ],
   exports: [ClickupSyncService, ClickupSyncRunnerService],
 })
 export class ClickupSyncModule {}

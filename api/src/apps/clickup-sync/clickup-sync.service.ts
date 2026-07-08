@@ -6,8 +6,7 @@ import { ClickupListMapping } from '@/data-service/entities/clickup-sync/clickup
 import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { TaskOverallStatus } from '@/common/enums/domain.enums';
-import { ClickUpMapperService } from '@/apps/import/clickup-mapper.service';
-import { ImportResult } from '@/apps/import/types/clickup-import.types';
+import { ClickupEntityWriterService } from './clickup-entity-writer.service';
 import { ClickupApiClient, ClickupApiError, CuList } from './clickup-api.client';
 import { mapClickupStatus } from './clickup-sync.utils';
 
@@ -41,20 +40,6 @@ export interface MappingStatusView {
   overridden: boolean;
 }
 
-function emptyImportResult(): ImportResult {
-  return {
-    counts: {
-      users: { created: 0, updated: 0 },
-      workspaces: { created: 0, updated: 0 },
-      projects: { created: 0, updated: 0 },
-      tasks: { created: 0, updated: 0 },
-      comments: { created: 0, updated: 0 },
-      timeEntries: { created: 0, updated: 0 },
-    },
-    errors: [],
-  };
-}
-
 @Injectable()
 export class ClickupSyncService {
   constructor(
@@ -65,7 +50,7 @@ export class ClickupSyncService {
     @InjectRepository(Project)
     private readonly projectRepo: Repository<Project>,
     private readonly api: ClickupApiClient,
-    private readonly mapper: ClickUpMapperService,
+    private readonly writer: ClickupEntityWriterService,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -180,7 +165,12 @@ export class ClickupSyncService {
 
   async createMapping(
     workspaceId: number,
-    dto: { clickupListId: string; clickupListName: string; projectUuid?: string },
+    dto: {
+      clickupListId: string;
+      clickupListName: string;
+      projectUuid?: string;
+      projectName?: string;
+    },
   ): Promise<MappingView> {
     const integration = await this.requireUsableIntegration(workspaceId);
 
@@ -197,16 +187,19 @@ export class ClickupSyncService {
       if (!project) ExceptionUtility.notFound('Project', dto.projectUuid);
       projectId = project.id;
     } else {
+      // New project: default to the ClickUp list name, but honour a user-supplied
+      // rename. Clamp to the project.name column width (varchar(120)) so an
+      // over-long name surfaces as trimmed data, never a mid-transaction 500.
+      const newProjectName = (dto.projectName?.trim() || dto.clickupListName).slice(0, 120);
       projectId = await this.dataSource.transaction((manager) =>
-        this.mapper.upsertProject(
+        this.writer.upsertProject(
           manager,
           {
             id: `list-${dto.clickupListId}`,
             workspaceId: '__default__',
-            name: dto.clickupListName,
+            name: newProjectName,
           },
           new Map([['__default__', workspaceId]]),
-          emptyImportResult(),
         ),
       );
     }

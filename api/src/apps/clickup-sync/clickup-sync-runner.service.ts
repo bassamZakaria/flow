@@ -25,7 +25,7 @@ import {
 } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '@/apps/activity/activity.service';
-import { ClickUpMapperService } from '@/apps/import/clickup-mapper.service';
+import { ClickupEntityWriterService } from './clickup-entity-writer.service';
 import { ClickupApiClient, ClickupApiError, CuAssignee, CuTask } from './clickup-api.client';
 import {
   deriveTaskType,
@@ -89,7 +89,7 @@ export class ClickupSyncRunnerService {
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     private readonly api: ClickupApiClient,
-    private readonly mapper: ClickUpMapperService,
+    private readonly writer: ClickupEntityWriterService,
     private readonly syncService: ClickupSyncService,
     private readonly activityService: ActivityService,
     private readonly dataSource: DataSource,
@@ -462,7 +462,7 @@ export class ClickupSyncRunnerService {
       if (matchedUser) userMap.set(`flow-a-${matchedUser.id}`, matchedUser.id);
       if (creatorUser) userMap.set(`flow-c-${creatorUser.id}`, creatorUser.id);
       const taskId = await this.dataSource.transaction((manager) =>
-        this.mapper.upsertTask(
+        this.writer.upsertTask(
           manager,
           {
             id: cu.id,
@@ -479,17 +479,6 @@ export class ClickupSyncRunnerService {
           },
           new Map([[mapping.clickupListId, mapping.projectId]]),
           userMap,
-          {
-            counts: {
-              users: { created: 0, updated: 0 },
-              workspaces: { created: 0, updated: 0 },
-              projects: { created: 0, updated: 0 },
-              tasks: { created: 0, updated: 0 },
-              comments: { created: 0, updated: 0 },
-              timeEntries: { created: 0, updated: 0 },
-            },
-            errors: [],
-          },
         ),
       );
       await this.stateRepo.save(
