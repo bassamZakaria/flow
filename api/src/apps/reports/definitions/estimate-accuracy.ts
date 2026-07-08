@@ -91,6 +91,7 @@ export const estimateAccuracyDefinition: ReportDefinition<EstimateAccuracyParams
       )
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('t.overall_status = :done', { done: TaskOverallStatus.Done })
       .andWhere('t.estimated_total_minutes > 0')
       .andWhere('te.actual_minutes IS NOT NULL')

@@ -25,7 +25,7 @@ import {
 } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '@/apps/activity/activity.service';
-import { ClickUpMapperService } from '@/apps/import/clickup-mapper.service';
+import { ClickupEntityWriterService } from './clickup-entity-writer.service';
 import { ClickupApiClient, ClickupApiError, CuAssignee, CuTask } from './clickup-api.client';
 import {
   deriveTaskType,
@@ -89,7 +89,7 @@ export class ClickupSyncRunnerService {
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     private readonly api: ClickupApiClient,
-    private readonly mapper: ClickUpMapperService,
+    private readonly writer: ClickupEntityWriterService,
     private readonly syncService: ClickupSyncService,
     private readonly activityService: ActivityService,
     private readonly dataSource: DataSource,
@@ -455,14 +455,34 @@ export class ClickupSyncRunnerService {
     const task = await this.taskRepo.findOne({
       where: { externalSource: SRC, externalId: cu.id },
       relations: { assignee: true },
+      // Look through soft-deletes: a task deleted in Flow but still present in
+      // ClickUp must be un-deleted in place, never re-created as a duplicate
+      // externalId row.
+      withDeleted: true,
     });
+
+    if (task?.deletedAt) {
+      // ClickUp wins over a Flow-side delete: restore the row and let the normal
+      // update path below apply ClickUp's current values.
+      await this.taskRepo.recover(task);
+      task.deletedAt = null;
+      await this.activityService.log({
+        entityType: 'task',
+        entityId: task.id,
+        action: ActivityAction.Updated,
+        projectId: task.projectId,
+        oldValue: { deletedAt: 'deleted' },
+        newValue: { deletedAt: null },
+        metadata: { action: 'restored-by-sync' },
+      });
+    }
 
     if (!task) {
       const userMap = new Map<string, number>();
       if (matchedUser) userMap.set(`flow-a-${matchedUser.id}`, matchedUser.id);
       if (creatorUser) userMap.set(`flow-c-${creatorUser.id}`, creatorUser.id);
       const taskId = await this.dataSource.transaction((manager) =>
-        this.mapper.upsertTask(
+        this.writer.upsertTask(
           manager,
           {
             id: cu.id,
@@ -479,17 +499,6 @@ export class ClickupSyncRunnerService {
           },
           new Map([[mapping.clickupListId, mapping.projectId]]),
           userMap,
-          {
-            counts: {
-              users: { created: 0, updated: 0 },
-              workspaces: { created: 0, updated: 0 },
-              projects: { created: 0, updated: 0 },
-              tasks: { created: 0, updated: 0 },
-              comments: { created: 0, updated: 0 },
-              timeEntries: { created: 0, updated: 0 },
-            },
-            errors: [],
-          },
         ),
       );
       await this.stateRepo.save(

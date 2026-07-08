@@ -327,7 +327,8 @@ export class TasksService {
       .where(
         'p.workspace_id = (SELECT id FROM workspace WHERE uuid = :wsuuid)',
         { wsuuid: workspaceUuid },
-      );
+      )
+      .andWhere('p.deleted_at IS NULL');
     if (dto.projectUuid) {
       qb.andWhere('p.uuid = :puuid', { puuid: dto.projectUuid });
     }
@@ -364,7 +365,8 @@ export class TasksService {
           .innerJoin('t.project', 'p')
           .where('p.workspace_id = (SELECT id FROM workspace WHERE uuid = :wsuuid)', {
             wsuuid: workspaceUuid,
-          }),
+          })
+          .andWhere('p.deleted_at IS NULL'),
       currentUserUuid,
     );
   }
@@ -616,6 +618,7 @@ export class TasksService {
         }
       }))
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('t.updatedAt', 'DESC')
       .limit(15);
@@ -629,6 +632,7 @@ export class TasksService {
         b.where('p.name LIKE :q', { q: like })
           .orWhere('p.key LIKE :q', { q: like });
       }))
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .limit(5)
       .getRawMany();
@@ -650,6 +654,7 @@ export class TasksService {
       .where('c.content LIKE :q', { q: like })
       .andWhere('c.deleted_at IS NULL')
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('c.created_at', 'DESC')
       .limit(10)

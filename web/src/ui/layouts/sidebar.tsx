@@ -74,7 +74,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Utilities',
     iconName: 'Download',
     items: [
-      { to: '/import', label: 'Import ClickUp', icon: 'Download' },
       { to: '/trash',  label: 'Trash',          icon: 'Trash2' },
     ],
   },

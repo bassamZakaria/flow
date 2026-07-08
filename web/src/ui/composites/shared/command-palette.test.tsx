@@ -59,7 +59,6 @@ describe('CommandPalette — navigation coverage (D-003)', () => {
     ['My Time Off', '/hr/requests'],
     ['Team Calendar', '/hr/calendar'],
     ['Trash', '/trash'],
-    ['Import ClickUp', '/import'],
     ['Profile & Preferences', '/profile'],
   ];
 
@@ -82,11 +81,12 @@ describe('CommandPalette — navigation coverage (D-003)', () => {
 
   it('every navigation entry has a unique id (no accidental duplicates)', () => {
     render(<CommandPalette open={true} onOpenChange={() => {}} />, { wrapper });
-    // One <li>/option per palette item — at least 16 nav + 2 actions = 18 entries.
+    // One <li>/option per palette item — at least 15 nav + 2 actions = 17 entries
+    // (the ClickUp file-import nav entry was removed).
     const options = screen.getAllByRole('option');
     const ids = options.map((el) => el.getAttribute('id'));
     expect(new Set(ids).size).toBe(ids.length);
-    expect(options.length).toBeGreaterThanOrEqual(18);
+    expect(options.length).toBeGreaterThanOrEqual(17);
   });
 
   it('renders a command-palette dialog when open', () => {

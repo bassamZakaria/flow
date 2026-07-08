@@ -101,6 +101,7 @@ export const agingWipDefinition: ReportDefinition<AgingWipParams> = {
       .leftJoin('user', 'u', 'u.id = t.assignee_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('t.overall_status = :active', { active: TaskOverallStatus.Active })
       .andWhere(`t.updated_at < (now() - (:hours::text || ' hours')::interval)`, {
         hours: threshold,

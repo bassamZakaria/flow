@@ -20,6 +20,7 @@ import { Task } from '@/core/types/domain';
 import { EMPTY_VIEW_CONFIG, type ViewConfig } from '@/core/types/view';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { ProjectMigrationBanner } from '@/ui/composites/workflow/project-migration-banner';
+import { ProjectActionsMenu } from '@/ui/composites/project/project-actions-menu';
 import { ProjectWorkflowSettingsDialog } from '@/ui/composites/workflow/project-workflow-settings-dialog';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useAuth } from '@/core/hooks/use-auth';
@@ -194,6 +195,7 @@ export function BoardPage() {
             <Button size="sm" data-cy="new-task-button" onClick={() => setShowCreate(true)}>
               <Icon name="Plus" size="sm" /> New task
             </Button>
+            <ProjectActionsMenu project={project} />
           </div>
         }
       />

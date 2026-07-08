@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, FindOptionsWhere, IsNull, Not, Repository } from 'typeorm';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
@@ -237,7 +237,14 @@ export class ProjectsService {
 
   async remove(uuid: string): Promise<void> {
     const project = await this.findByUuid(uuid);
-    await this.projectRepo.softRemove(project);
+    await this.dataSource.transaction(async (manager) => {
+      // A soft delete doesn't fire the FK CASCADE on clickup_list_mapping, so
+      // remove any ClickUp list mappings pointing at this project explicitly —
+      // otherwise the sync keeps writing into a hidden project. Restore does NOT
+      // recreate the mapping (re-add the list in ClickUp settings if wanted).
+      await manager.query('DELETE FROM clickup_list_mapping WHERE project_id = $1', [project.id]);
+      await manager.softRemove(Project, project);
+    });
     await this.activityService.log({
       entityType: 'project',
       entityId: project.id,
@@ -252,6 +259,42 @@ export class ProjectsService {
       resourceUuid: project.uuid,
       metadata: { name: project.name },
     });
+  }
+
+  /** Soft-deleted projects for a workspace, newest-deleted first (Trash view). */
+  async listTrash(workspaceUuid: string): Promise<Project[]> {
+    const workspace = await this.workspacesService.findByUuid(workspaceUuid);
+    return this.projectRepo.find({
+      where: { workspaceId: workspace.id, deletedAt: Not(IsNull()) } as FindOptionsWhere<Project>,
+      order: { deletedAt: 'DESC' },
+      withDeleted: true,
+    });
+  }
+
+  async restore(uuid: string): Promise<Project> {
+    const project = await this.projectRepo.findOne({ where: { uuid }, withDeleted: true });
+    if (!project) ExceptionUtility.notFound('Project', uuid);
+    if (!project!.deletedAt) ExceptionUtility.badRequest('Project is not deleted');
+    await this.projectRepo.recover(project!);
+    const restored = await this.projectRepo.findOne({ where: { uuid } });
+    if (!restored) ExceptionUtility.notFound('Project', uuid);
+    await this.activityService.log({
+      entityType: 'project',
+      entityId: restored!.id,
+      action: ActivityAction.Updated,
+      projectId: restored!.id,
+      workspaceId: restored!.workspaceId,
+      oldValue: { deletedAt: project!.deletedAt },
+      newValue: { deletedAt: null },
+      metadata: { action: 'restore' },
+    });
+    await this.audit.log({
+      action: AuditAction.ProjectRestored,
+      resourceType: 'Project',
+      resourceUuid: restored!.uuid,
+      metadata: { name: restored!.name },
+    });
+    return restored!;
   }
 
   /**

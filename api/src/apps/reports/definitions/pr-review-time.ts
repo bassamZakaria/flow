@@ -77,6 +77,7 @@ export const prReviewTimeDefinition: ReportDefinition<PrReviewTimeParams> = {
       .innerJoin('project', 'p', 'p.id = t.project_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere(`pr.status = 'MERGED'`)
       .andWhere('pr.merged_at IS NOT NULL')
       .andWhere('pr.merged_at >= :from::date', { from })

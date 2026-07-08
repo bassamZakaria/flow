@@ -2,8 +2,12 @@ import { useState } from 'react';
 import { Icon } from '@/ui/atoms';
 import { usePermanentlyDeleteTask, useRestoreTask, useTrash } from '@/core/hooks/use-tasks';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
-import { useProjectsForWorkspace } from '@/core/hooks/use-projects';
-import { Button, EmptyState, Select, PageSpinner } from '@/ui/primitives';
+import {
+  useProjectsForWorkspace,
+  useDeletedProjects,
+  useRestoreProject,
+} from '@/core/hooks/use-projects';
+import { Button, EmptyState, Select, PageSpinner, Skeleton } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
 import { formatTaskNumber } from '@/core/utils/formatters';
@@ -23,6 +27,9 @@ export function TrashPage() {
   const { data: projectsData, isLoading: projectsLoading } = useProjectsForWorkspace(workspace?.uuid);
   const projects = projectsData?.items ?? [];
   const [projectUuid, setProjectUuid] = useState<string | undefined>(undefined);
+
+  const { data: deletedProjects, isLoading: trashProjectsLoading } = useDeletedProjects(workspace?.uuid);
+  const restoreProject = useRestoreProject(workspace?.uuid);
 
   const effectiveProject = projectUuid ?? projects[0]?.uuid;
   const { data: trash, isLoading } = useTrash(effectiveProject);
@@ -55,6 +62,42 @@ export function TrashPage() {
           ) : undefined
         }
       />
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Deleted projects</h2>
+        {trashProjectsLoading ? (
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-9 w-full" />
+          </div>
+        ) : (deletedProjects ?? []).length === 0 ? (
+          <p className="text-xs text-slate-400 dark:text-slate-500">No deleted projects.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+            {(deletedProjects ?? []).map((p) => (
+              <li key={p.uuid} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="min-w-0 flex-1 truncate text-sm text-slate-900 dark:text-slate-100">{p.name}</span>
+                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px font-mono text-tiny text-slate-500 dark:bg-slate-700/60 dark:text-slate-400">
+                  {p.key}
+                </span>
+                <span className="shrink-0 text-xs text-slate-400 dark:text-slate-500">
+                  deleted {formatDeletedAt((p as { deletedAt?: string | null }).deletedAt)}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => restoreProject.mutate(p.uuid)}
+                  disabled={restoreProject.isPending}
+                  aria-label={`Restore project ${p.name}`}
+                  className="shrink-0"
+                >
+                  <Icon name="Undo2" size={13} /> Restore
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-xs text-slate-500 dark:text-slate-400">

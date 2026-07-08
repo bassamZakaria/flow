@@ -84,6 +84,7 @@ export const timeInStatusDefinition: ReportDefinition<TimeInStatusParams> = {
       .leftJoin('workflow_phase', 'wp', 'wp.id = ws.workflow_phase_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('sl.duration_minutes IS NOT NULL')
       .andWhere('sl.duration_minutes > 0')
       .andWhere('sl.from_workflow_step_id IS NOT NULL')

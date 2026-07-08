@@ -28,7 +28,6 @@ const GLOBAL_ROUTES = [
   { name: 'Workload', path: '/workload' },
   { name: 'Standup', path: '/standup' },
   { name: 'Members', path: '/members' },
-  { name: 'Import', path: '/import' },
   { name: 'Profile', path: '/profile' },
   { name: 'HR Requests', path: '/hr/requests' },
   { name: 'HR Calendar', path: '/hr/calendar' },

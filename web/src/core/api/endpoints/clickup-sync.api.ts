@@ -12,6 +12,8 @@ export interface CreateClickupMappingBody {
   clickupListId: string;
   clickupListName: string;
   projectUuid?: string;
+  /** Rename for the new Flow project; defaults to clickupListName when omitted. */
+  projectName?: string;
 }
 
 export const clickupSyncApi = {

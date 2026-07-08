@@ -55,29 +55,6 @@ describe('Standup Page', () => {
   });
 });
 
-describe('Import Page', () => {
-  beforeEach(() => {
-    cy.interceptApi();
-    cy.visit('/import');
-    cy.waitForApp();
-  });
-
-  it('renders the import page', () => {
-    cy.contains(/Import/i).should('be.visible');
-  });
-
-  it('shows file upload area', () => {
-    cy.get('input[type="file"]').should('exist');
-  });
-
-  it('shows ClickUp import instructions', () => {
-    cy.get('[data-cy="main-content"]').then(($main) => {
-      const text = $main.text();
-      expect(text).to.match(/CSV|ClickUp|import/i);
-    });
-  });
-});
-
 describe('Gantt Page', () => {
   let projectUuid: string;
 

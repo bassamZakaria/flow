@@ -12,6 +12,7 @@ import { humanizeStatus } from '@/core/utils/formatters';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { ViewTabBar } from '@/ui/composites/views/view-tab-bar';
 import { ProjectViewSwitcher } from '@/ui/composites/shared/project-view-switcher';
+import { ProjectActionsMenu } from '@/ui/composites/project/project-actions-menu';
 
 interface GanttStep {
   stepUuid: string;
@@ -130,9 +131,12 @@ export function GanttPage() {
           </div>
         }
         primaryAction={
-          <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
-            <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => runScheduling.mutate()} disabled={runScheduling.isPending}>
+              <Icon name="Play" size="sm" /> {runScheduling.isPending ? 'Running…' : 'Run scheduler'}
+            </Button>
+            <ProjectActionsMenu project={project} />
+          </div>
         }
       />
 

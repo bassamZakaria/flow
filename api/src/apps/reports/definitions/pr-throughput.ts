@@ -52,7 +52,8 @@ export const prThroughputDefinition: ReportDefinition<PrThroughputParams> = {
         .innerJoin('task', 't', 't.id = pr.task_id')
         .innerJoin('project', 'p', 'p.id = t.project_id')
         .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
-        .andWhere('t.deleted_at IS NULL');
+        .andWhere('t.deleted_at IS NULL')
+        .andWhere('p.deleted_at IS NULL');
       if (repos.length > 0) qb.andWhere('pr.repo IN (:...repos)', { repos });
       if (authors.length > 0) qb.andWhere('pr.author IN (:...authors)', { authors });
       return qb;

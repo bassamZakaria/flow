@@ -368,7 +368,7 @@ export class WorkflowMigrationService {
     let needsMappingTotal = 0;
 
     for (const assignment of assignments) {
-      if (!assignment.project) continue;
+      if (!assignment.project || assignment.project.deletedAt) continue;
       if (assignment.project.workspaceId !== workspaceId) continue;
 
       const inFlight = await this.tasks.find({

@@ -157,7 +157,6 @@ describe('App Shell Buttons', () => {
         { cy: 'nav-workload', path: '/workload' },
         { cy: 'nav-daily-standup', path: '/standup' },
         { cy: 'nav-members', path: '/members' },
-        { cy: 'nav-import-clickup', path: '/import' },
       ];
 
       pages.forEach(({ cy: dataCy, path }) => {

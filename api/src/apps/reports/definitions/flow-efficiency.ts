@@ -78,6 +78,7 @@ export const flowEfficiencyDefinition: ReportDefinition<FlowEfficiencyParams> = 
       )
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('t.overall_status = :done', { done: TaskOverallStatus.Done })
       .andWhere(`COALESCE(t.deployed_at, t.updated_at) >= :from::date`, { from })
       .andWhere(`COALESCE(t.deployed_at, t.updated_at) < (:to::date + INTERVAL '1 day')`, { to });

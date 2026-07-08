@@ -174,14 +174,6 @@ export function CommandPalette({ open, onOpenChange, onQuickCreateTask }: Props)
         onSelect: () => navigate('/trash'),
       },
       {
-        id: 'nav-import',
-        icon: <Icon name="Download" size="md" />,
-        title: 'Import ClickUp',
-        subtitle: 'Import data from ClickUp',
-        section: 'navigation',
-        onSelect: () => navigate('/import'),
-      },
-      {
         id: 'nav-profile',
         icon: <Icon name="User" size="md" />,
         title: 'Profile & Preferences',

@@ -61,6 +61,7 @@ export const workloadByAssigneeDefinition: ReportDefinition<WorkloadByAssigneePa
       .leftJoin('user', 'u', 'u.id = t.assignee_id')
       .where('p.workspace_id = :workspaceId', { workspaceId: ctx.workspaceId })
       .andWhere('t.deleted_at IS NULL')
+      .andWhere('p.deleted_at IS NULL')
       .andWhere('t.overall_status IN (:...statuses)', { statuses });
 
     if (spaceUuids.length > 0) qb.andWhere('s.uuid IN (:...spaceUuids)', { spaceUuids });

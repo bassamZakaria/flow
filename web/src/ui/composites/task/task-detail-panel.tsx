@@ -19,7 +19,7 @@ import {
   statusColor,
 } from '@/core/utils/formatters';
 import { useLifecycleSteps, useLifecycleTransition, useStartLifecycleStep, useUpdateLifecycleStep } from '@/core/hooks/use-lifecycle';
-import { useAddWatcher, useCreateTask, useRemoveWatcher, useSubtasks, useTask, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
+import { useAddWatcher, useCreateTask, useDeleteTask, useRemoveWatcher, useSubtasks, useTask, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
 import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
@@ -31,7 +31,7 @@ import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
 import { PermissionKey } from '@/core/types/permission';
 import { useProjectWorkflowAssignment } from '@/core/hooks/use-project-workflow';
 import { computeOrderedSteps } from '@/core/utils/workflow-order';
-import { SideSheet, Button, Select, Input, Menu, MenuItem } from '@/ui/primitives';
+import { SideSheet, Button, Select, Input, Menu, MenuItem, Dialog } from '@/ui/primitives';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { Avatar } from '../../primitives/avatar';
 import { AssigneePicker } from './assignee-picker';
@@ -90,6 +90,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const isEpic = task?.type === 'EPIC';
   const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
   const updateTask = useUpdateTask();
+  const deleteTask = useDeleteTask();
   const { data: usersData } = useUsers();
   const users = usersData?.items ?? [];
   const { user: authUser } = useAuth();
@@ -105,6 +106,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const currentMember = wsMembers?.find((m) => m.user?.uuid === authUser?.uuid);
   const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
   const canOverride = can(PermissionKey.WorkflowsManage);
+  const canDelete = can(PermissionKey.TasksDelete);
 
   const { data: projectAssignment } = useProjectWorkflowAssignment(projectUuid);
   const enforced = projectAssignment?.workflow?.enforceConnections === true;
@@ -129,6 +131,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const [descDraft, setDescDraft] = useState('');
   const [activeTab, setActiveTab] = useState<'comments' | 'activity'>('comments');
   const [showDeployDialog, setShowDeployDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [layout, setLayout] = useState<'stacked' | 'split'>(() => {
     if (typeof window === 'undefined') return 'split';
     // New default: split (lifecycle on the right). Honor an explicit override.
@@ -366,6 +369,19 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
               </a>
             );
           })()}
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => setShowDeleteDialog(true)}
+              title="Delete task"
+              aria-label="Delete task"
+              data-cy="task-delete"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-slate-500 ring-1 ring-inset ring-slate-200 hover:bg-red-50 hover:text-red-600 hover:ring-red-200 dark:text-slate-400 dark:ring-slate-700 dark:hover:bg-red-900/20 dark:hover:text-red-400 dark:hover:ring-red-800"
+            >
+              <Icon name="Trash2" className="h-3 w-3" />
+              Delete
+            </button>
+          )}
         </div>
       }
     >
@@ -649,6 +665,37 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
           onClose={() => setShowDeployDialog(false)}
         />
       )}
+      <Dialog
+        open={showDeleteDialog}
+        onOpenChange={setShowDeleteDialog}
+        title="Move task to trash?"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setShowDeleteDialog(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              data-cy="task-delete-confirm"
+              disabled={deleteTask.isPending}
+              onClick={() =>
+                deleteTask.mutate(task.uuid, {
+                  onSuccess: () => {
+                    setShowDeleteDialog(false);
+                    onOpenChange(false);
+                  },
+                })
+              }
+            >
+              {deleteTask.isPending ? 'Deleting…' : 'Delete'}
+            </Button>
+          </div>
+        }
+      >
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          You can restore it from Trash.
+        </p>
+      </Dialog>
     </SideSheet>
   );
 }

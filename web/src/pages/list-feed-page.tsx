@@ -43,6 +43,7 @@ import { CreateTaskDialog } from '@/ui/composites/task/create-task-dialog';
 import { ManageAccessDialog } from '@/ui/settings/manage-access-dialog';
 import { ProjectMigrationBanner } from '@/ui/composites/workflow/project-migration-banner';
 import { ProjectWorkflowSettingsDialog } from '@/ui/composites/workflow/project-workflow-settings-dialog';
+import { ProjectActionsMenu } from '@/ui/composites/project/project-actions-menu';
 
 const TaskDetailPanel = lazy(() =>
   import('@/ui/composites/task/task-detail-panel').then((m) => ({ default: m.TaskDetailPanel })),
@@ -305,13 +306,16 @@ export function ListFeedPage() {
           </>
         }
         primaryAction={
-          <Button
-            size="sm"
-            data-cy="new-task-button"
-            onClick={() => setShowCreate(true)}
-          >
-            <Icon name="Plus" size="sm" /> New task
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              data-cy="new-task-button"
+              onClick={() => setShowCreate(true)}
+            >
+              <Icon name="Plus" size="sm" /> New task
+            </Button>
+            <ProjectActionsMenu project={project} />
+          </div>
         }
       />
 

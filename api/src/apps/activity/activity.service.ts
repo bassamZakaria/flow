@@ -66,6 +66,10 @@ export class ActivityService {
     }
     qb.andWhere('a.workspace_id = :wid', { wid: dto.workspaceId });
 
+    // Exclude activity anchored to a soft-deleted project; keep rows with no project.
+    qb.leftJoin('project', 'p', 'p.id = a.project_id')
+      .andWhere('(a.project_id IS NULL OR p.deleted_at IS NULL)');
+
     if (dto.entityType) qb.andWhere('a.entity_type = :type', { type: dto.entityType });
     if (dto.entityId) qb.andWhere('a.entity_id = :id', { id: dto.entityId });
     if (dto.actorUuid) qb.andWhere('actor.uuid = :auuid', { auuid: dto.actorUuid });

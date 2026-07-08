@@ -46,6 +46,7 @@ export enum AuditAction {
   ProjectCreated = 'project.created',
   ProjectUpdated = 'project.updated',
   ProjectDeleted = 'project.deleted',
+  ProjectRestored = 'project.restored',
   ListCreated = 'list.created',
   ListUpdated = 'list.updated',
   ListDeleted = 'list.deleted',

@@ -23,7 +23,6 @@ import { BoardsModule } from '@/apps/boards/boards.module';
 import { TasksModule } from '@/apps/tasks/tasks.module';
 import { TimeTrackingModule } from '@/apps/time-tracking/time-tracking.module';
 import { ActivityModule } from '@/apps/activity/activity.module';
-import { ImportModule } from '@/apps/import/import.module';
 import { SpacesModule } from '@/apps/spaces/spaces.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { AuthModule } from '@/apps/auth/auth.module';
@@ -96,7 +95,6 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       TasksModule,
       TimeTrackingModule,
       ActivityModule,
-      ImportModule,
       SquadsModule,
       AuthModule,
       PermissionsModule,

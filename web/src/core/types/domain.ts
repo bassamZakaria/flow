@@ -106,6 +106,7 @@ export interface Project {
   defaultBoardId?: number | null;
   spaceId: number;
   folderId?: number | null;
+  deletedAt?: string | null;
 }
 
 export interface BoardColumn {

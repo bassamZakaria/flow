@@ -132,7 +132,6 @@ export function AppShell() {
   useHotkey('w', () => navigate('/workload'), { shift: true, description: 'Go to Workload' });
   useHotkey('s', () => navigate('/standup'), { shift: true, description: 'Go to Standup' });
   useHotkey('q', () => navigate('/squads'), { shift: true, description: 'Go to Squads' });
-  useHotkey('i', () => navigate('/import'), { shift: true, description: 'Go to Import' });
   useHotkey('u', () => navigate('/profile'), { shift: true, description: 'Go to Profile' });
 
   useHotkey('f', () => {
