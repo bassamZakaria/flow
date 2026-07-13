@@ -19,9 +19,10 @@ export class User extends BaseDeletableEntity {
   @Column({ type: 'boolean', default: true })
   isActive!: boolean;
 
-  // Platform-wide administrator (global user CRUD via @SystemAdmin routes).
-  // Set deliberately per user — NOT derived from workspace roles, so holding
-  // Owner/Admin in some workspace does not grant global admin.
+  // Platform-wide administrator flag, set deliberately per user. The
+  // @SystemAdmin guard grants access when this flag is true OR the user
+  // holds OWNER/ADMIN in at least one active (non-soft-deleted) workspace —
+  // this column itself is never derived from workspace roles.
   @Column({ name: 'is_system_admin', type: 'boolean', default: false })
   isSystemAdmin!: boolean;
 

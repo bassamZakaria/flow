@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Between, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { Between, DataSource, LessThanOrEqual, MoreThanOrEqual, Repository } from 'typeorm';
 import {
   GoogleSyncStatus,
   VacationRequest,
@@ -21,6 +21,7 @@ export class HrService {
   constructor(
     @InjectRepository(VacationRequest) private readonly vacationRepo: Repository<VacationRequest>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   async create(dto: CreateVacationRequestDto): Promise<VacationRequest> {
@@ -84,6 +85,7 @@ export class HrService {
     }
     const decider = await this.userRepo.findOne({ where: { uuid: dto.deciderUuid } });
     if (!decider) ExceptionUtility.notFound('User', dto.deciderUuid);
+    await this.assertCanDecide(decider!, rec.requesterId);
     rec.status = VacationStatus.Approved;
     rec.decidedById = decider!.id;
     rec.decidedAt = new Date();
@@ -99,6 +101,7 @@ export class HrService {
     }
     const decider = await this.userRepo.findOne({ where: { uuid: dto.deciderUuid } });
     if (!decider) ExceptionUtility.notFound('User', dto.deciderUuid);
+    await this.assertCanDecide(decider!, rec.requesterId);
     rec.status = VacationStatus.Rejected;
     rec.decidedById = decider!.id;
     rec.decidedAt = new Date();
@@ -119,6 +122,34 @@ export class HrService {
     const rec = await this.findByUuid(uuid);
     if (rec.requester?.uuid !== userUuid) {
       ExceptionUtility.forbidden('You may only modify your own vacation request');
+    }
+  }
+
+  /**
+   * Approve/reject scoping: a global system admin may decide any request.
+   * A workspace OWNER/ADMIN may only decide requests from a requester who
+   * shares at least one active (non-soft-deleted) workspace with them where
+   * the decider holds OWNER/ADMIN. Everyone else is forbidden.
+   */
+  private async assertCanDecide(decider: User, requesterId: number): Promise<void> {
+    if (decider.isSystemAdmin) return;
+
+    const rows = (await this.dataSource.query(
+      `SELECT EXISTS (
+         SELECT 1
+         FROM "workspace_member" decider_wm
+         JOIN "workspace" w ON w.id = decider_wm.workspace_id AND w.deleted_at IS NULL
+         JOIN "workspace_member" requester_wm
+           ON requester_wm.workspace_id = decider_wm.workspace_id
+          AND requester_wm.user_id = $2
+         WHERE decider_wm.user_id = $1
+           AND decider_wm.role IN ('OWNER', 'ADMIN')
+       ) AS "authorized"`,
+      [decider.id, requesterId],
+    )) as Array<{ authorized: boolean }>;
+
+    if (!rows[0]?.authorized) {
+      ExceptionUtility.forbidden('You may only decide vacation requests for members of your workspace');
     }
   }
 
