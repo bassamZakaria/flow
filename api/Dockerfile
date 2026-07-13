@@ -17,7 +17,7 @@ RUN npm run build -w api
 FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
 RUN apk upgrade --no-cache
-RUN npm install -g npm@latest && npm cache clean --force
+RUN npm install -g npm@12.0.1 && npm cache clean --force
 RUN apk add --no-cache tini && addgroup -S app && adduser -S app -G app
 WORKDIR /repo
 COPY --from=build --chown=app:app /repo/node_modules ./node_modules
