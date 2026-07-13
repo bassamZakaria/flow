@@ -4,7 +4,7 @@
 # so the build context is the repo root and `npm ci -w api` installs from the
 # single root package-lock.json.
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY api/package.json ./api/
@@ -14,8 +14,10 @@ COPY tsconfig.base.json ./
 COPY api ./api
 RUN npm run build -w api
 
-FROM node:20-alpine AS runtime
+FROM node:22-alpine AS runtime
 ENV NODE_ENV=production
+RUN apk upgrade --no-cache
+RUN npm install -g npm@12.0.1 && npm cache clean --force
 RUN apk add --no-cache tini && addgroup -S app && adduser -S app -G app
 WORKDIR /repo
 COPY --from=build --chown=app:app /repo/node_modules ./node_modules
