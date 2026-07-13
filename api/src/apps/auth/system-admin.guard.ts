@@ -42,6 +42,10 @@ export class SystemAdminGuard implements CanActivate {
               EXISTS (
                 SELECT 1 FROM "workspace_member" wm
                 WHERE wm.user_id = u.id AND wm.role IN ('OWNER', 'ADMIN')
+                  AND EXISTS (
+                    SELECT 1 FROM "workspace" w
+                    WHERE w.id = wm.workspace_id AND w.deleted_at IS NULL
+                  )
               ) AS "isWorkspaceAdmin"
        FROM "user" u
        WHERE u.uuid = $1

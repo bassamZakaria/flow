@@ -9,8 +9,10 @@ import { ProjectsService } from '@/apps/projects/projects.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import { InvitationsService } from '@/apps/invitations/invitations.service';
+import { HrService } from '@/apps/hr/hr.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
+import { VacationType } from '@/data-service/entities/hr/vacation-request.entity';
 
 let app: INestApplication;
 let users: UsersService;
@@ -19,6 +21,7 @@ let projects: ProjectsService;
 let spaces: SpacesService;
 let tasks: TasksService;
 let invitations: InvitationsService;
+let hr: HrService;
 let ds: DataSource;
 
 let n = 0;
@@ -45,6 +48,7 @@ beforeAll(async () => {
   spaces = app.get(SpacesService);
   tasks = app.get(TasksService);
   invitations = app.get(InvitationsService);
+  hr = app.get(HrService);
   ds = app.get(DataSource);
 });
 
@@ -95,6 +99,22 @@ describe('A5 — @SystemAdmin allows the global flag or workspace Owner/Admin', 
   it('a user with no workspace membership is denied /users', async () => {
     const user = await users.create({ email: email('a5none'), firstName: 'a5none', lastName: 'User' });
     const token = (await mintTestToken(app, user.email)).token;
+    const res = await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('a workspace admin whose only membership is in a soft-deleted workspace is denied /users', async () => {
+    const { ws } = await seedWorkspace('a5deleted');
+    const admin = await users.create({
+      email: email('a5deleted'),
+      firstName: 'a5deleted',
+      lastName: 'Admin',
+    });
+    await workspaces.addMember(ws.uuid, { userUuid: admin.uuid, role: WorkspaceRole.Admin });
+    await workspaces.remove(ws.uuid);
+    const token = (await mintTestToken(app, admin.email)).token;
     const res = await request(app.getHttpServer())
       .get('/users')
       .set('Authorization', `Bearer ${token}`);
@@ -204,5 +224,66 @@ describe('A10 — confused-deputy: cannot link/reparent across workspaces', () =
       .set('Authorization', `Bearer ${token}`)
       .send({ parentTaskUuid: foreignParent.uuid });
     expect(res.status).toBe(403);
+  });
+});
+
+describe('HR approve/reject — decider must share an active workspace with the requester', () => {
+  it('a workspace admin can approve a request from a member of their own workspace', async () => {
+    const { ws } = await seedWorkspace('hrscope1');
+    const member = await users.create({ email: email('hrscope1m'), firstName: 'M', lastName: 'X' });
+    await workspaces.addMember(ws.uuid, { userUuid: member.uuid, role: WorkspaceRole.Member });
+    const admin = await users.create({ email: email('hrscope1a'), firstName: 'A', lastName: 'D' });
+    await workspaces.addMember(ws.uuid, { userUuid: admin.uuid, role: WorkspaceRole.Admin });
+
+    const rec = await hr.create({
+      requesterUuid: member.uuid,
+      type: VacationType.Vacation,
+      startDate: new Date('2027-01-01'),
+      endDate: new Date('2027-01-02'),
+    });
+
+    const token = (await mintTestToken(app, admin.email)).token;
+    const res = await request(app.getHttpServer())
+      .post(`/hr/vacation-requests/${rec.uuid}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ deciderUuid: admin.uuid });
+    expect(res.status).toBeLessThan(400);
+  });
+
+  it('a workspace admin of an unrelated workspace is denied approving a stranger\'s request', async () => {
+    const a = await seedWorkspace('hrscope2a');
+    const b = await seedWorkspace('hrscope2b');
+    const stranger = await users.create({ email: email('hrscope2s'), firstName: 'S', lastName: 'X' });
+    await workspaces.addMember(b.ws.uuid, { userUuid: stranger.uuid, role: WorkspaceRole.Member });
+
+    const rec = await hr.create({
+      requesterUuid: stranger.uuid,
+      type: VacationType.Vacation,
+      startDate: new Date('2027-02-01'),
+      endDate: new Date('2027-02-02'),
+    });
+
+    const token = (await mintTestToken(app, a.owner.email)).token;
+    const res = await request(app.getHttpServer())
+      .post(`/hr/vacation-requests/${rec.uuid}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ deciderUuid: a.owner.uuid });
+    expect(res.status).toBe(403);
+  });
+
+  it('a global system admin can approve any request', async () => {
+    const stranger = await users.create({ email: email('hrscope3'), firstName: 'St', lastName: 'X' });
+    const rec = await hr.create({
+      requesterUuid: stranger.uuid,
+      type: VacationType.Vacation,
+      startDate: new Date('2027-03-01'),
+      endDate: new Date('2027-03-02'),
+    });
+    const { token, user } = await mintTestToken(app, email('hrscope3admin'), { systemAdmin: true });
+    const res = await request(app.getHttpServer())
+      .post(`/hr/vacation-requests/${rec.uuid}/approve`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ deciderUuid: user.uuid });
+    expect(res.status).toBeLessThan(400);
   });
 });

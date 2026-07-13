@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
 import { createTestApp } from './helpers/test-app';
 import { UsersService } from '@/apps/users/users.service';
 import { HrService } from '@/apps/hr/hr.service';
@@ -10,6 +11,7 @@ import {
 let app: INestApplication;
 let users: UsersService;
 let hr: HrService;
+let ds: DataSource;
 let counter = 0;
 
 function uniqueEmail(p: string) {
@@ -24,6 +26,15 @@ async function seedUser(prefix: string) {
   });
 }
 
+// Deciders in these unit-level tests call hr.approve/reject directly with no
+// workspace context, so they're minted as global system admins to satisfy
+// the decider-scoping check (see HrService.assertCanDecide).
+async function seedDecider(prefix: string) {
+  const decider = await seedUser(prefix);
+  await ds.query('UPDATE "user" SET is_system_admin = true WHERE id = $1', [decider.id]);
+  return decider;
+}
+
 function addDays(base: string, days: number): string {
   const d = new Date(`${base}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -34,6 +45,7 @@ beforeAll(async () => {
   app = await createTestApp();
   users = app.get(UsersService);
   hr = app.get(HrService);
+  ds = app.get(DataSource);
 });
 
 afterAll(async () => {
@@ -119,7 +131,7 @@ describe('HR / VacationRequests', () => {
 
     it('refuses to update a non-pending request', async () => {
       const user = await seedUser('updapproved');
-      const decider = await seedUser('decider1');
+      const decider = await seedDecider('decider1');
       const rec = await hr.create({
         requesterUuid: user.uuid,
         type: VacationType.Vacation,
@@ -137,7 +149,7 @@ describe('HR / VacationRequests', () => {
   describe('approve / reject / cancel', () => {
     it('approves a pending request', async () => {
       const user = await seedUser('appR');
-      const decider = await seedUser('dec');
+      const decider = await seedDecider('dec');
       const rec = await hr.create({
         requesterUuid: user.uuid,
         type: VacationType.Vacation,
@@ -155,7 +167,7 @@ describe('HR / VacationRequests', () => {
 
     it('refuses to approve an already approved request', async () => {
       const user = await seedUser('reapp');
-      const decider = await seedUser('dec2');
+      const decider = await seedDecider('dec2');
       const rec = await hr.create({
         requesterUuid: user.uuid,
         type: VacationType.Vacation,
@@ -170,7 +182,7 @@ describe('HR / VacationRequests', () => {
 
     it('rejects a pending request', async () => {
       const user = await seedUser('rej');
-      const decider = await seedUser('dec3');
+      const decider = await seedDecider('dec3');
       const rec = await hr.create({
         requesterUuid: user.uuid,
         type: VacationType.Sick,
@@ -199,7 +211,7 @@ describe('HR / VacationRequests', () => {
 
     it('refuses to cancel an already-rejected request', async () => {
       const user = await seedUser('cxlrej');
-      const decider = await seedUser('dec4');
+      const decider = await seedDecider('dec4');
       const rec = await hr.create({
         requesterUuid: user.uuid,
         type: VacationType.Vacation,
@@ -234,7 +246,7 @@ describe('HR / VacationRequests', () => {
 
     it('calendar returns only approved overlapping entries', async () => {
       const user = await seedUser('cal');
-      const decider = await seedUser('caldec');
+      const decider = await seedDecider('caldec');
       const rec = await hr.create({
         requesterUuid: user.uuid,
         type: VacationType.Vacation,
@@ -253,7 +265,7 @@ describe('HR / VacationRequests', () => {
 
     it('outToday returns approved requests covering today', async () => {
       const user = await seedUser('today');
-      const decider = await seedUser('todaydec');
+      const decider = await seedDecider('todaydec');
       const today = new Date();
       const yesterday = addDays(today.toISOString().slice(0, 10), -1);
       const tomorrow = addDays(today.toISOString().slice(0, 10), 1);
