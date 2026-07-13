@@ -11,9 +11,10 @@ export const SYSTEM_ADMIN_KEY = 'systemAdminRequired';
 /**
  * Marks a handler as requiring system-admin privileges.
  *
- * "System admin" here means: the calling user is an Owner or Admin of at least
- * one workspace. Used for global, non-workspace-scoped mutations such as
- * `/users` CRUD that the WorkspaceScopeGuard cannot anchor to a workspace.
+ * "System admin" here means: the calling user has the global `is_system_admin`
+ * flag, OR holds role OWNER/ADMIN in at least one workspace. Used for global,
+ * non-workspace-scoped mutations such as `/users` CRUD that the
+ * WorkspaceScopeGuard cannot anchor to a workspace.
  */
 export const SystemAdmin = () => SetMetadata(SYSTEM_ADMIN_KEY, true);
 
@@ -34,13 +35,21 @@ export class SystemAdminGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request & { user?: JwtPayload }>();
     if (!req.user?.sub) ExceptionUtility.unauthorized('Authentication required');
 
-    // Gate on the real platform-admin flag, NOT on holding Owner/Admin in some
-    // workspace (which any user can self-provision by creating a workspace).
+    // Product decision: workspace Owners/Admins get system-admin parity, loosening
+    // the earlier A5 hardening that gated exclusively on is_system_admin.
     const rows = (await this.dataSource.query(
-      `SELECT is_system_admin FROM "user" WHERE uuid = $1 LIMIT 1`,
+      `SELECT u.is_system_admin AS "isSystemAdmin",
+              EXISTS (
+                SELECT 1 FROM "workspace_member" wm
+                WHERE wm.user_id = u.id AND wm.role IN ('OWNER', 'ADMIN')
+              ) AS "isWorkspaceAdmin"
+       FROM "user" u
+       WHERE u.uuid = $1
+       LIMIT 1`,
       [req.user.sub],
-    )) as Array<{ is_system_admin: boolean }>;
-    if (!rows[0]?.is_system_admin) ExceptionUtility.forbidden('System admin role required');
+    )) as Array<{ isSystemAdmin: boolean; isWorkspaceAdmin: boolean }>;
+    const allowed = rows[0]?.isSystemAdmin || rows[0]?.isWorkspaceAdmin;
+    if (!allowed) ExceptionUtility.forbidden('System admin role required');
 
     return true;
   }

@@ -52,14 +52,14 @@ afterAll(async () => {
   await app?.close();
 });
 
-describe('A5 — @SystemAdmin gates on the real flag, not workspace role', () => {
-  it('a workspace owner without the flag is denied /users', async () => {
-    const { owner } = await seedWorkspace('a5deny');
+describe('A5 — @SystemAdmin allows the global flag or workspace Owner/Admin', () => {
+  it('a workspace owner without the flag is allowed /users', async () => {
+    const { owner } = await seedWorkspace('a5owner');
     const token = (await mintTestToken(app, owner.email)).token;
     const res = await request(app.getHttpServer())
       .get('/users')
       .set('Authorization', `Bearer ${token}`);
-    expect(res.status).toBe(403);
+    expect(res.status).toBeLessThan(400);
   });
 
   it('a user with is_system_admin=true is allowed /users', async () => {
@@ -68,6 +68,37 @@ describe('A5 — @SystemAdmin gates on the real flag, not workspace role', () =>
       .get('/users')
       .set('Authorization', `Bearer ${token}`);
     expect(res.status).toBeLessThan(400);
+  });
+
+  it('a workspace admin without the flag is allowed /users', async () => {
+    const { ws } = await seedWorkspace('a5admin');
+    const admin = await users.create({ email: email('a5admin'), firstName: 'a5admin', lastName: 'Admin' });
+    await workspaces.addMember(ws.uuid, { userUuid: admin.uuid, role: WorkspaceRole.Admin });
+    const token = (await mintTestToken(app, admin.email)).token;
+    const res = await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBeLessThan(400);
+  });
+
+  it('a workspace member without the flag is denied /users', async () => {
+    const { ws } = await seedWorkspace('a5member');
+    const member = await users.create({ email: email('a5member'), firstName: 'a5member', lastName: 'Member' });
+    await workspaces.addMember(ws.uuid, { userUuid: member.uuid, role: WorkspaceRole.Member });
+    const token = (await mintTestToken(app, member.email)).token;
+    const res = await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
+  });
+
+  it('a user with no workspace membership is denied /users', async () => {
+    const user = await users.create({ email: email('a5none'), firstName: 'a5none', lastName: 'User' });
+    const token = (await mintTestToken(app, user.email)).token;
+    const res = await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(403);
   });
 });
 
