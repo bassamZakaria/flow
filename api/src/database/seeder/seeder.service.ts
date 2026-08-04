@@ -71,11 +71,12 @@ export class SeederService {
         for (const table of snapshot.order) {
           const rows = snapshot.tables[table];
           if (!rows || rows.length === 0) continue;
-          if (!existingTables.has(table)) {
+          const liveColumns = existingTables.get(table);
+          if (!liveColumns) {
             this.logger.warn(`  ${table}: skipped (table missing — legacy schema)`);
             continue;
           }
-          await this.insertRows(manager, table, rows);
+          await this.insertRows(manager, table, rows, liveColumns);
           this.logger.log(`  ${table}: ${rows.length} rows`);
         }
       });
@@ -90,20 +91,33 @@ export class SeederService {
     });
   }
 
-  private async loadExistingTables(manager: EntityManager): Promise<Set<string>> {
+  private async loadExistingTables(manager: EntityManager): Promise<Map<string, Set<string>>> {
     const rows = (await manager.query(
-      `SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema()`,
-    )) as Array<{ name: string }>;
-    return new Set(rows.map((r) => r.name));
+      `SELECT table_name AS name, column_name AS column FROM information_schema.columns WHERE table_schema = current_schema()`,
+    )) as Array<{ name: string; column: string }>;
+    const tables = new Map<string, Set<string>>();
+    for (const row of rows) {
+      const columns = tables.get(row.name) ?? new Set<string>();
+      columns.add(row.column);
+      tables.set(row.name, columns);
+    }
+    return tables;
   }
 
   private async insertRows(
     manager: EntityManager,
     table: string,
     rows: Array<Record<string, unknown>>,
+    liveColumns: Set<string>,
   ): Promise<void> {
     assertSafeIdentifier(table);
-    const columns = Object.keys(rows[0]);
+    const snapshotColumns = Object.keys(rows[0]);
+    const columns = snapshotColumns.filter((c) => liveColumns.has(c));
+    const dropped = snapshotColumns.filter((c) => !liveColumns.has(c));
+    if (dropped.length > 0) {
+      this.logger.warn(`  ${table}: dropping stale columns — ${dropped.join(', ')}`);
+    }
+    if (columns.length === 0) return;
     columns.forEach(assertSafeIdentifier);
     const quotedTable = `"${table}"`;
     const quotedCols = columns.map((c) => `"${c}"`).join(', ');
@@ -119,7 +133,7 @@ export class SeederService {
   private async truncateSnapshotTables(
     manager: EntityManager,
     tables: string[],
-    existingTables: Set<string>,
+    existingTables: Map<string, Set<string>>,
   ): Promise<void> {
     const targets = tables.filter((t) => existingTables.has(t));
     targets.forEach(assertSafeIdentifier);
