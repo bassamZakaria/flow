@@ -14,6 +14,7 @@
     "lint": "npm run lint -w api && npm run lint -w web",
     "api:dev": "npm run dev -w api",
     "api:seed": "npm run seed -w api",
+    "api:seed:dump": "npm run seed:dump -w api",
     "api:migration:run": "npm run migration:run -w api",
     "web:dev": "npm run dev -w web",
     "e2e": "npm run cy:run -w web",

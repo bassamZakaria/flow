@@ -34,9 +34,10 @@ auto-scheduling, HR module, and a swappable design system.
    - [Frontend — Wiring](#frontend--wiring)
 7. [Configuration](#-configuration)
 8. [Scripts](#-scripts)
-9. [Testing](#-testing)
-10. [Claude Code Agents](#-claude-code-agents)
-11. [Contributing](#-contributing)
+9. [Seed data](#-seed-data)
+10. [Testing](#-testing)
+11. [Claude Code Agents](#-claude-code-agents)
+12. [Contributing](#-contributing)
 
 ---
 
@@ -81,9 +82,12 @@ npm run dev
 | **Swagger** | http://localhost:4000/api/docs | Live OpenAPI reference |
 | **Postgres** | `postgres://flow:flow@localhost:5432/flow` | from `docker-compose.yml` |
 
-> **Tip:** the dev seed creates 3 users, 1 workspace, the default "Web App"
-> workflow, and 8 tasks spread across lifecycle states — including a running
-> timer for the dev user so the Header Timer widget has something to render.
+> **Tip:** the dev seed replays a committed snapshot of a real development
+> database — **25 users, 1 workspace, 6 projects, 53 tasks and ~3,150 rows**
+> across 43 tables (comments, checklists, watchers, daily plans, squads, PR
+> links, time entries, vacation requests). Everyone who clones the repo gets
+> byte-identical data, with the same IDs and relationships. See
+> [Seed data](#-seed-data).
 
 ---
 
@@ -276,7 +280,7 @@ Workflows are versioned, immutable on publish, and per-project pinnable.
 - **Request correlation** — every log line carries a `requestId` via `nestjs-cls`.
 - **Swagger at `/api/docs`** — live OpenAPI reference (use this instead of a hand-kept catalog).
 - **Hand-written migrations** — `QueryRunner.query` only, naming `TIMESTAMP-Description.ts`. **13 migrations** under `api/src/database/migrations/`.
-- **Idempotent seed** — 3 users, 1 workspace, 1 project, 8 tasks across lifecycle states, default workflow, running timer.
+- **Idempotent seed** — replays a committed snapshot: 25 users, 1 workspace, 6 projects, 53 tasks, ~3,150 rows over 43 tables. See [Seed data](#-seed-data).
 - **Security baseline (2026-04)** — `helmet` (CSP, X-Frame-Options, HSTS), `@nestjs/throttler` global + auth-route stricter limit, DOMPurify in markdown, MIME + extension allowlist on uploads, `AUTH_JWT_SECRET` validated with no fallback.
 
 ### Frontend — Pages & Routes
@@ -474,9 +478,57 @@ few buckets — full reference and defaults are in
 | `npm run e2e` | `cypress run` over the 59 E2E suites. |
 | `npm run e2e:open` | `cypress open` for interactive runs. |
 | `npm run api:seed` | Re-run the idempotent dev seed. |
+| `npm run api:seed:dump` | Rewrite `snapshot.json` from your local DB — see [Seed data](#-seed-data). |
 | `npm run api:migration:run` | Run pending migrations (production). |
 | `docker compose up -d postgres` | Start local Postgres + auto-create `flow` and `flow_test`. |
 | `docker compose down -v` | Stop Postgres and **wipe** the data volume. |
+
+---
+
+## 🌱 Seed data
+
+Everyone develops against **the same data**. `api/src/database/seeder/snapshot.json`
+is a committed dump of a real development database — 43 tables, ~3,150 rows,
+with original IDs, UUIDs and relationships preserved — replayed by
+`SeederService` on any empty database.
+
+```bash
+docker compose up -d postgres   # fresh volume
+npm run dev                     # SEED_ON_STARTUP=true seeds on first boot
+```
+
+The seeder is a no-op once a workspace exists, so it never clobbers local work.
+To wipe and reseed deliberately, set `SEED_FORCE_RESET=true` (truncates the
+snapshot's tables first) or `docker compose down -v` for a clean volume.
+
+### Regenerating the snapshot
+
+Shape your local database however you need, then capture it:
+
+```bash
+npm run api:seed:dump           # rewrites snapshot.json from your local DB
+```
+
+Commit the result and everyone else picks it up on their next seed. Two things
+to know before you do:
+
+- **Credentials are never dumped.** `workspace_clickup_integration`,
+  `user_google_integration` and `workspace_invitation` hold live API tokens and
+  OAuth refresh tokens; `dump-snapshot.ts` skips them, along with the
+  time-sensitive `notification` / `reminder` / `activity_log` tables. Don't add
+  them back — this file is public to everyone with repo access.
+- **Empty tables are skipped**, so a table only appears in the snapshot if it
+  had rows when you dumped.
+
+To bulk-fill the satellite tables (comments, checklists, watchers, PR links,
+daily plans, squads) around the core rows before dumping:
+
+```bash
+node api/scripts/seed-bulk-data.cjs --scale 1
+```
+
+It uses a fixed PRNG seed, so repeated runs generate identical data and the
+snapshot diff stays reviewable.
 
 ---
 
