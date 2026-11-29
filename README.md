@@ -49,7 +49,7 @@ reloads the demo data. API docs (Swagger) are at <http://localhost:4000/api/docs
   in-flight tasks, with a manual step mapping when stages were removed. Moves follow the
   stage order by default; extra moves ("can move to") can be enforced, with an owner/admin override.
 - **Lifecycle editor.** An ordered list of phases and stages with move up/down, inline
-  editing and per-stage allowed moves. Keyboard and mobile friendly
+  editing and per-stage allowed moves. Keyboard, screen-reader and mobile friendly
   ([design note](docs/lifecycle-editor.md)).
 - **Views.** Kanban board, list (inline edit, group-by, saved views), Gantt timeline,
   calendar, mind map, workload heatmap, workspace-wide "Everything" feed.
@@ -97,7 +97,7 @@ More detail in [docs/architecture.md](docs/architecture.md).
 |---|---|
 | `npm run dev` | API and web in watch mode |
 | `npm run db:up` / `db:migrate` / `db:seed` / `db:reset` | Start Postgres, migrate, load demo data, wipe and reload |
-| `npm test` | API integration tests (needs `npm run db:up`) and web unit tests |
+| `npm test` | API integration tests (need `npm run db:up`; on another port set `TEST_DATABASE_URL=postgres://flow:flow@localhost:5433/flow_test`) and web unit tests |
 | `npm run typecheck` | `tsc --noEmit` for both workspaces |
 | `npm run lint` | ESLint over both workspaces |
 | `npm run e2e` | Cypress suite (needs Chrome and a running web dev server) |

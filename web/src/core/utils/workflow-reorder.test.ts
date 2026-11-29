@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MoveDirection, canMoveStep, moveStepBy, reorderStep } from './workflow-reorder';
+import { MoveDirection, canMoveStep, moveStepBy, normalizePositions, reorderStep, toggleConnection } from './workflow-reorder';
 import {
   WorkflowStepBehavior,
   type WorkflowPhase,
@@ -144,5 +144,31 @@ describe('moveStepBy', () => {
     expect(canMoveStep(tree, 'a', MoveDirection.Down)).toBe(true);
     const lastTree = { phases, steps: [...steps.slice(0, 2), s('c', 'p3', 'C', 2)], connections };
     expect(canMoveStep(lastTree, 'c', MoveDirection.Down)).toBe(false);
+  });
+});
+
+describe('normalizePositions', () => {
+  it('renumbers steps to follow the new phase order', () => {
+    const phases = [p('p1', 'One', 1), p('p2', 'Two', 0)];
+    const steps = [s('a', 'p1', 'A', 0), s('b', 'p2', 'B', 1)];
+    const out = normalizePositions({ phases, steps, connections: [] });
+    expect(out.phases.map((x) => `${x.uuid}:${x.position}`)).toEqual(['p2:0', 'p1:1']);
+    expect(out.steps.map((x) => `${x.uuid}:${x.position}`)).toEqual(['b:0', 'a:1']);
+  });
+});
+
+describe('toggleConnection', () => {
+  const existing = [{ uuid: 'keep', fromStepUuid: 'a', toStepUuid: 'c', label: 'Hotfix' }];
+
+  it('adds a new connection and keeps existing ones untouched', () => {
+    const out = toggleConnection(existing, 'a', 'b', true);
+    expect(out[0]).toBe(existing[0]);
+    expect(out[1]).toMatchObject({ fromStepUuid: 'a', toStepUuid: 'b', label: null });
+    expect(toggleConnection(existing, 'a', 'c', true)).toBe(existing);
+  });
+
+  it('removes only the matching connection', () => {
+    expect(toggleConnection(existing, 'a', 'c', false)).toEqual([]);
+    expect(toggleConnection(existing, 'a', 'b', false)).toEqual(existing);
   });
 });

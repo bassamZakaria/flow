@@ -139,6 +139,7 @@ export class Environment {
   // allow trivial token forgery.
   @IsString()
   @MinLength(32, { message: 'AUTH_JWT_SECRET must be at least 32 characters' })
+  @Matches(/^[^#\s]\S*$/, { message: 'AUTH_JWT_SECRET must not contain whitespace or start with # (an inline comment in a .env file becomes the value).' })
   @Matches(/^(?!flow-dev-jwt-secret-change-me-in-prod$).+$/, {
     message: 'AUTH_JWT_SECRET must not be the well-known placeholder; rotate it (openssl rand -base64 48).',
   })

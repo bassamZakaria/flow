@@ -4,9 +4,6 @@
   "sourceRoot": "src",
   "compilerOptions": {
     "deleteOutDir": true,
-    "tsConfigPath": "tsconfig.build.json",
-    "assets": [
-      { "include": "database/seeder/snapshot.json", "outDir": "dist" }
-    ]
+    "tsConfigPath": "tsconfig.build.json"
   }
 }

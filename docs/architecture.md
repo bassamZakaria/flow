@@ -190,7 +190,7 @@ Reachability rules:
 - The next step in global order is always allowed.
 - Explicit connections add extra moves (skip ahead, loop back, branch).
 - Connections are enforced only when `workflow.enforceConnections` is on. Then a move to
-  an unreachable step is rejected with 403, unless the request sets `override: true`,
+  an unreachable step is rejected with 403, unless the request sets `override: true` (workspace Owner/Admin only, otherwise 403),
   which is logged as `LIFECYCLE_TRANSITION_OVERRIDE`. With the flag off, any step is a
   valid target and connections are informational.
 

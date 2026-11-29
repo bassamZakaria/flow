@@ -133,9 +133,10 @@ export function WorkflowEditorPage() {
       )}
       {!isReadOnly && editor.validation && editor.validation.errors.length > 0 && (
         <div className="flex items-center gap-3 border-b border-red-200 bg-red-50 px-6 py-2 dark:border-red-900/40 dark:bg-red-900/20">
-          <span className="text-xs text-red-700 dark:text-red-300">
-            {editor.validation.errors.length} validation error(s) — fix before publishing.
-          </span>
+          <div className="text-xs text-red-700 dark:text-red-300">
+            <p>{editor.validation.errors.length} validation error(s) — fix before publishing.</p>
+            {editor.validation.errors.filter(e => !e.stepUuid).map((e, i) => <p key={i}>· {e.message}</p>)}
+          </div>
         </div>
       )}
 

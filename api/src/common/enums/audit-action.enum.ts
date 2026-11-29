@@ -3,6 +3,7 @@ export enum AuditAction {
   AuthLogin = 'auth.login',
   AuthLogout = 'auth.logout',
   AuthLoginFailed = 'auth.loginFailed',
+  AuthDemoLogin = 'auth.demoLogin',
 
   // Invitations
   InvitationSent = 'invitation.sent',

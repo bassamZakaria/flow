@@ -3,7 +3,8 @@ import { DataSource } from 'typeorm';
 import { createTestApp } from './helpers/test-app';
 import { SeederModule } from '@/database/seeder/seeder.module';
 import { SeederService } from '@/database/seeder/seeder.service';
-import { DEMO_PROJECTS, DEMO_TASKS, DEMO_USERS } from '@/database/seeder/demo-data';
+import { DEMO_PROJECTS, DEMO_TASKS, DEMO_USERS, DemoStage, STAGE_STEP } from '@/database/seeder/demo-data';
+import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
@@ -46,6 +47,9 @@ describe('Demo seeder', () => {
     const advanced = await ds.getRepository(Task).find({ relations: { boardColumn: true } });
     expect(new Set(advanced.map((t) => t.boardColumn?.name)).size).toBe(4);
     expect(await ds.getRepository(TaskLifecycleStep).count()).toBeGreaterThan(DEMO_TASKS.length);
+    const deployedIds = (await ds.getRepository(WorkflowStep).findBy({ name: STAGE_STEP[DemoStage.Done]! })).map((s) => s.id);
+    const deployed = advanced.filter((t) => t.currentStepId && deployedIds.includes(t.currentStepId));
+    expect(deployed).toHaveLength(DEMO_TASKS.filter((t) => t.stage === DemoStage.Done).length);
 
     expect(await seeder.run()).toEqual({ created: false });
     expect(await ds.getRepository(Task).count()).toBe(DEMO_TASKS.length);

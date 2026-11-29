@@ -85,16 +85,8 @@ export const defaultPaletteColor = paletteColors[0];
 export const graphColors = {
   /** Default node/edge stroke for "neutral" or "explicit" elements (slate-400). */
   edgeExplicit: '#94a3b8',
-  /** Lighter / dashed edge for implicit-next or background-grid (slate-300). */
-  edgeImplicit: '#cbd5e1',
-  /** Background grid colour (slate-200, light theme). */
-  gridLight: '#e2e8f0',
-  /** Highlight stroke for backward / loop-back edges (blue-400). */
-  edgeBackward: '#60a5fa',
   /** Brand accent fallback when a phase/node has no own colour (brand-500). */
   brandFallback: '#6366f1',
-  /** Inverse stroke used on coloured node borders (slate-50). */
-  inverseStroke: '#f8fafc',
   /** Status-chart series — keep the order stable; consumers may iterate by index. */
   statusSeries: {
     neutral: '#94a3b8', // slate-400

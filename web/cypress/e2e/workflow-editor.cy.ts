@@ -28,11 +28,10 @@ const WORKFLOW_TREE = {
     { uuid: 'phase-dev', name: 'Development', color: '#3b82f6', position: 1 },
   ],
   steps: [
-    { uuid: 'step-1', phaseUuid: 'phase-design', name: 'Design', behaviorKind: 'PLAIN', position: 0, config: {}, canvasX: null, canvasY: null },
-    { uuid: 'step-2', phaseUuid: 'phase-dev', name: 'Development', behaviorKind: 'PLAIN', position: 0, config: {}, canvasX: null, canvasY: null },
+    { uuid: 'step-1', phaseUuid: 'phase-design', name: 'Design', behaviorKind: 'PLAIN', position: 0, config: {} },
+    { uuid: 'step-2', phaseUuid: 'phase-dev', name: 'Development', behaviorKind: 'PLAIN', position: 0, config: {} },
   ],
-  transitions: [],
-  dependencies: [],
+  connections: [],
 };
 
 function stubWorkflowApis() {

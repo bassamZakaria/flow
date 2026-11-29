@@ -47,6 +47,8 @@ describe('Auth', () => {
     });
 
     it('is disabled by default', async () => {
+      delete process.env.AUTH_DEMO_LOGIN;
+      __resetEnvCacheForTests();
       await mintTestToken(app, 'demo-off@test.local');
       expect(auth.providers().demo).toBe(false);
       await expect(auth.loginAsDemoUser('demo-off@test.local')).rejects.toThrow(/not found/i);
@@ -55,10 +57,12 @@ describe('Auth', () => {
     it('signs in an existing active user when enabled', async () => {
       process.env.AUTH_DEMO_LOGIN = 'true';
       __resetEnvCacheForTests();
-      const { user } = await mintTestToken(app, 'demo-on@test.local');
-      const result = await auth.loginAsDemoUser('Demo-On@test.local');
+      const { user } = await mintTestToken(app, 'sam@example.com');
+      const result = await auth.loginAsDemoUser('Sam@example.com');
       expect(auth.verify(result.token).sub).toBe(user.uuid);
-      await expect(auth.loginAsDemoUser('nobody@test.local')).rejects.toThrow(/no active account/i);
+      await mintTestToken(app, 'real-person@test.local');
+      await expect(auth.loginAsDemoUser('real-person@test.local')).rejects.toThrow(/seeded demo accounts/i);
+      await expect(auth.loginAsDemoUser('chris@example.com')).rejects.toThrow(/no active account/i);
     });
 
     it('refuses to boot in production', () => {

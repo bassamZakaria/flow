@@ -8,6 +8,7 @@ import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { User } from '@/data-service/entities/user/user.entity';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
+import { DEMO_USERS } from '@/database/seeder/demo-data';
 
 export interface AuthResult {
   token: string;
@@ -108,15 +109,18 @@ export class AuthService {
 
   async loginAsDemoUser(email: string): Promise<AuthResult> {
     if (!getEnv().AUTH_DEMO_LOGIN) ExceptionUtility.notFound('Demo login');
+    if (!DEMO_USERS.some((u) => u.email === email.trim().toLowerCase())) {
+      ExceptionUtility.forbidden('Demo login only works for the seeded demo accounts');
+    }
     const user = await this.findUserByEmail(email);
     if (!user || !user.isActive || user.invitedAt) {
       ExceptionUtility.forbidden('No active account with that email');
     }
     await this.audit.log({
-      action: AuditAction.AuthLogin,
+      action: AuditAction.AuthDemoLogin,
       actorUserUuid: user.uuid,
       workspaceUuid: null,
-      metadata: { email: user.email, method: 'demo' },
+      metadata: { email: user.email },
     });
     return this.issueToken(user);
   }

@@ -3,6 +3,7 @@ import type {
   WorkflowStep,
   WorkflowConnection,
 } from '@/core/types/workflow';
+import { computeOrderedSteps } from './workflow-order';
 
 export interface ReorderInput {
   phases: WorkflowPhase[];
@@ -15,18 +16,6 @@ export interface ReorderResult {
   connections: WorkflowConnection[];
 }
 
-/**
- * Reorders a step within or across phases. Recomputes step `position` to match the
- * new linear order (phases in position order, steps within each phase in their
- * new local order). Connections whose both endpoints still exist are preserved.
- *
- * - `movedStepUuid`: the step being dragged
- * - `targetPhaseUuid`: phase the step ends up in (may equal current phase)
- * - `targetIndexInPhase`: 0-based index inside the target phase's step list AFTER
- *    the move; if the moved step is being inserted "at the end" pass the new length
- *    of the destination list (i.e. count of steps in target phase post-move minus
- *    one is also acceptable — both produce the same final order).
- */
 export function reorderStep(
   input: ReorderInput,
   movedStepUuid: string,
@@ -103,4 +92,26 @@ function clamp(n: number, lo: number, hi: number): number {
   if (n < lo) return lo;
   if (n > hi) return hi;
   return n;
+}
+
+export function normalizePositions<T extends ReorderInput>(tree: T): T {
+  const phases = [...tree.phases]
+    .sort((a, b) => a.position - b.position)
+    .map((p, i) => ({ ...p, position: i }));
+  const steps = computeOrderedSteps({ phases, steps: tree.steps })
+    .map((s, i) => ({ ...s, position: i }));
+  return { ...tree, phases, steps };
+}
+
+export function toggleConnection(
+  connections: WorkflowConnection[],
+  fromStepUuid: string,
+  toStepUuid: string,
+  allowed: boolean,
+): WorkflowConnection[] {
+  const exists = connections.some(c => c.fromStepUuid === fromStepUuid && c.toStepUuid === toStepUuid);
+  if (allowed) {
+    return exists ? connections : [...connections, { uuid: crypto.randomUUID(), fromStepUuid, toStepUuid, label: null }];
+  }
+  return connections.filter(c => !(c.fromStepUuid === fromStepUuid && c.toStepUuid === toStepUuid));
 }

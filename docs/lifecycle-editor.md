@@ -44,7 +44,11 @@ and most users never open "Can move to".
 
 - **Up/down buttons instead of drag** — keyboard and touch work for free, and a move is
   one obvious action. Focus stays on the button the user pressed after a move (or on its
-  sibling if the row hit the end of the list).
+  sibling if the row hit the end of the list), and a polite live region announces where the
+  item landed. Closing a phase editor returns focus to its Edit button; deleting returns
+  focus to the nearest "Add" button.
+- **Positions stay global** — the engine orders lifecycle rows by step position across all
+  phases, so any phase add/move/delete renumbers every step to match the new phase order.
 - **Connection labels kept, not edited** — the API still stores an optional label per
   connection. Toggling a checkbox only adds or removes rows; existing connections keep
   their UUID and label, so nothing is lost on save.

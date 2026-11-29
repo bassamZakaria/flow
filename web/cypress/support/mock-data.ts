@@ -343,6 +343,8 @@ export const ACTIVITY_ENTRY = {
  * Set up all intercepts with mock data so tests never skip due to missing data.
  */
 export function stubAllApis() {
+  cy.on('window:before:load', (win) => win.localStorage.setItem('fp_token', 'cypress-stub-token'));
+  cy.intercept('GET', '/api/v1/auth/me', { body: { user: USER_1 } }).as('authMe');
   // Workspace
   cy.intercept('GET', '/api/v1/workspaces', { body: { items: [WORKSPACE] } }).as('workspaces');
   cy.intercept('GET', '/api/v1/workspaces/ws-1', { body: WORKSPACE }).as('workspace');

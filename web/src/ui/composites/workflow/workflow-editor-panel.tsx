@@ -14,12 +14,12 @@ import { Switch } from '@/ui/primitives/switch';
 import { Checkbox } from '@/ui/primitives/checkbox';
 import { Icon, type IconProps } from '@/ui/atoms/icon';
 import { Text } from '@/ui/atoms/text';
+import { VisuallyHidden } from '@/ui/atoms/visually-hidden';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { paletteColors } from '@/ui/tokens';
-import { MoveDirection, canMoveStep, moveStepBy, reorderStep } from '@/core/utils/workflow-reorder';
+import { MoveDirection, canMoveStep, moveStepBy, normalizePositions, reorderStep, toggleConnection } from '@/core/utils/workflow-reorder';
 import { computeOrderedSteps } from '@/core/utils/workflow-order';
 
-const PHASE_SWATCHES = paletteColors;
 const NEW_PHASE = '__new__';
 
 const BEHAVIOR_OPTIONS: Array<{ value: WorkflowStepBehavior; label: string; iconName: IconProps['name']; tone: string }> = [
@@ -40,34 +40,41 @@ interface Props {
   onSelectStep: (uuid: string | null) => void;
 }
 
-type FocusRequest = { key: string; fallbackKey: string } | null;
+type FocusFn = (keys: string[]) => void;
+type AnnounceFn = (message: string) => void;
 
-function useMoveFocus(deps: unknown) {
+function useFocusAfterRender(deps: unknown) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [request, setRequest] = useState<FocusRequest>(null);
+  const [keys, setKeys] = useState<string[] | null>(null);
   useEffect(() => {
-    if (!request || !containerRef.current) return;
-    const find = (key: string) =>
-      containerRef.current?.querySelector<HTMLButtonElement>(`[data-move="${key}"]:not(:disabled)`);
-    (find(request.key) ?? find(request.fallbackKey))?.focus();
-    setRequest(null);
-  }, [request, deps]);
-  const focusAfterMove = (id: string, direction: MoveDirection) => {
-    const other = direction === MoveDirection.Up ? MoveDirection.Down : MoveDirection.Up;
-    setRequest({ key: `${id}:${direction}`, fallbackKey: `${id}:${other}` });
-  };
-  return { containerRef, focusAfterMove };
+    if (!keys || !containerRef.current) return;
+    for (const key of keys) {
+      const el = containerRef.current.querySelector<HTMLElement>(`[data-focus="${key}"]:not(:disabled)`);
+      if (el) {
+        el.focus();
+        break;
+      }
+    }
+    setKeys(null);
+  }, [keys, deps]);
+  return { containerRef, focus: setKeys as FocusFn };
 }
+
+const moveKey = (id: string, direction: MoveDirection) => `${id}:${direction}`;
+const otherDirection = (direction: MoveDirection) =>
+  direction === MoveDirection.Up ? MoveDirection.Down : MoveDirection.Up;
 
 export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onChange, onEnforceConnections, onAutoMigrateOnPublish, selectedStepUuid, onSelectStep }: Props) {
   const orderedPhases = useMemo(
     () => [...tree.phases].sort((a, b) => a.position - b.position),
     [tree.phases],
   );
-  const { containerRef, focusAfterMove } = useMoveFocus(tree);
+  const { containerRef, focus } = useFocusAfterRender(tree);
+  const [announcement, setAnnouncement] = useState('');
 
   return (
     <div ref={containerRef} className="mx-auto w-full max-w-3xl space-y-6 px-4 py-5 sm:px-6">
+      <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
         <SettingRow
           label="Enforce connections"
@@ -91,7 +98,7 @@ export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onCh
           />
         </SettingRow>
       </div>
-      <PhasesSection tree={tree} orderedPhases={orderedPhases} onChange={onChange} readOnly={readOnly} onMoved={focusAfterMove} />
+      <PhasesSection tree={tree} orderedPhases={orderedPhases} onChange={onChange} readOnly={readOnly} focus={focus} announce={setAnnouncement} />
       <StagesSection
         workflow={workflow}
         tree={tree}
@@ -101,7 +108,8 @@ export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onCh
         onChange={onChange}
         selectedStepUuid={selectedStepUuid}
         onSelectStep={onSelectStep}
-        onMoved={focusAfterMove}
+        focus={focus}
+        announce={setAnnouncement}
       />
     </div>
   );
@@ -130,10 +138,10 @@ function MoveButtons({
 }) {
   return (
     <div className="flex shrink-0 items-center">
-      <IconButton data-move={`${id}:${MoveDirection.Up}`} disabled={!canUp} onClick={() => onMove(MoveDirection.Up)} aria-label={`Move ${label} up`} title="Move up">
+      <IconButton data-focus={moveKey(id, MoveDirection.Up)} disabled={!canUp} onClick={() => onMove(MoveDirection.Up)} aria-label={`Move ${label} up`} title="Move up">
         <Icon name="ArrowUp" size="xs" />
       </IconButton>
-      <IconButton data-move={`${id}:${MoveDirection.Down}`} disabled={!canDown} onClick={() => onMove(MoveDirection.Down)} aria-label={`Move ${label} down`} title="Move down">
+      <IconButton data-focus={moveKey(id, MoveDirection.Down)} disabled={!canDown} onClick={() => onMove(MoveDirection.Down)} aria-label={`Move ${label} down`} title="Move down">
         <Icon name="ArrowDown" size="xs" />
       </IconButton>
     </div>
@@ -141,23 +149,24 @@ function MoveButtons({
 }
 
 function PhasesSection({
-  tree, orderedPhases, onChange, readOnly, onMoved,
+  tree, orderedPhases, onChange, readOnly, focus, announce,
 }: {
   tree: WorkflowVersionTree;
   orderedPhases: WorkflowPhase[];
   onChange: (next: WorkflowVersionTree) => void;
   readOnly?: boolean;
-  onMoved: (id: string, direction: MoveDirection) => void;
+  focus: FocusFn;
+  announce: AnnounceFn;
 }) {
   const [editingUuid, setEditingUuid] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
-  const [draftColor, setDraftColor] = useState<string>(PHASE_SWATCHES[0]);
+  const [draftColor, setDraftColor] = useState<string>(paletteColors[0]);
   const confirm = useConfirm();
 
   function startCreate() {
     setEditingUuid(NEW_PHASE);
     setDraftName('');
-    setDraftColor(PHASE_SWATCHES[orderedPhases.length % PHASE_SWATCHES.length]);
+    setDraftColor(paletteColors[orderedPhases.length % paletteColors.length]);
   }
 
   function startEdit(phase: WorkflowPhase) {
@@ -166,23 +175,32 @@ function PhasesSection({
     setDraftColor(phase.color);
   }
 
-  function cancelEdit() { setEditingUuid(null); }
+  function closeEditor(focusUuid: string | null) {
+    setEditingUuid(null);
+    focus(focusUuid ? [`edit:${focusUuid}`, 'add-phase'] : ['add-phase']);
+  }
+
+  function cancelEdit() {
+    closeEditor(editingUuid === NEW_PHASE ? null : editingUuid);
+  }
 
   function commit() {
     const name = draftName.trim();
     if (!name) return;
     if (editingUuid === NEW_PHASE) {
-      onChange({
+      const uuid = crypto.randomUUID();
+      onChange(normalizePositions({
         ...tree,
-        phases: [...tree.phases, { uuid: crypto.randomUUID(), name, color: draftColor, position: orderedPhases.length }],
-      });
+        phases: [...tree.phases, { uuid, name, color: draftColor, position: Number.MAX_SAFE_INTEGER }],
+      }));
+      closeEditor(uuid);
     } else if (editingUuid) {
       onChange({
         ...tree,
         phases: tree.phases.map(p => p.uuid === editingUuid ? { ...p, name, color: draftColor } : p),
       });
+      closeEditor(editingUuid);
     }
-    cancelEdit();
   }
 
   function move(phase: WorkflowPhase, direction: MoveDirection) {
@@ -192,11 +210,12 @@ function PhasesSection({
     const next = [...orderedPhases];
     [next[from], next[to]] = [next[to], next[from]];
     const positionByUuid = new Map(next.map((p, i) => [p.uuid, i]));
-    onChange({
+    onChange(normalizePositions({
       ...tree,
       phases: tree.phases.map(p => ({ ...p, position: positionByUuid.get(p.uuid) ?? p.position })),
-    });
-    onMoved(phase.uuid, direction);
+    }));
+    focus([moveKey(phase.uuid, direction), moveKey(phase.uuid, otherDirection(direction))]);
+    announce(`Phase ${phase.name} moved to position ${to + 1} of ${orderedPhases.length}`);
   }
 
   async function deletePhase(phase: WorkflowPhase) {
@@ -211,13 +230,15 @@ function PhasesSection({
       if (!ok) return;
     }
     const removed = new Set(stepsInPhase.map(s => s.uuid));
-    onChange({
+    onChange(normalizePositions({
       ...tree,
       phases: tree.phases.filter(x => x.uuid !== phase.uuid),
       steps: tree.steps.filter(s => !removed.has(s.uuid)),
       connections: tree.connections.filter(c => !removed.has(c.fromStepUuid) && !removed.has(c.toStepUuid)),
-    });
-    if (editingUuid === phase.uuid) cancelEdit();
+    }));
+    if (editingUuid === phase.uuid) setEditingUuid(null);
+    focus(['add-phase']);
+    announce(`Phase ${phase.name} deleted`);
   }
 
   return (
@@ -249,7 +270,7 @@ function PhasesSection({
                   </span>
                   {!readOnly && (
                     <div className="flex shrink-0 items-center gap-0.5">
-                      <IconButton onClick={() => startEdit(phase)} aria-label={`Edit phase ${phase.name}`} title="Edit">
+                      <IconButton data-focus={`edit:${phase.uuid}`} onClick={() => startEdit(phase)} aria-label={`Edit phase ${phase.name}`} title="Edit">
                         <Icon name="Pencil" size="xs" />
                       </IconButton>
                       <IconButton
@@ -276,7 +297,7 @@ function PhasesSection({
           />
         </div>
       ) : (
-        <Button variant="secondary" size="sm" onClick={startCreate} className="mt-1.5 w-full justify-center whitespace-nowrap">
+        <Button data-focus="add-phase" variant="secondary" size="sm" onClick={startCreate} className="mt-1.5 w-full justify-center whitespace-nowrap">
           <Icon name="Plus" size="xs" /> Add phase
         </Button>
       ))}
@@ -308,7 +329,7 @@ function PhaseEditor({
         />
       </div>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Phase color">
-        {PHASE_SWATCHES.map((swatch) => (
+        {paletteColors.map((swatch) => (
           <button
             key={swatch} type="button" onClick={() => onColor(swatch)}
             role="radio" aria-checked={color === swatch} aria-label={`Color ${swatch}`}
@@ -326,7 +347,7 @@ function PhaseEditor({
 }
 
 function StagesSection({
-  workflow, tree, orderedPhases, validation, readOnly, onChange, selectedStepUuid, onSelectStep, onMoved,
+  workflow, tree, orderedPhases, validation, readOnly, onChange, selectedStepUuid, onSelectStep, focus, announce,
 }: {
   workflow: Workflow;
   tree: WorkflowVersionTree;
@@ -336,7 +357,8 @@ function StagesSection({
   onChange: (next: WorkflowVersionTree) => void;
   selectedStepUuid: string | null;
   onSelectStep: (uuid: string | null) => void;
-  onMoved: (id: string, direction: MoveDirection) => void;
+  focus: FocusFn;
+  announce: AnnounceFn;
 }) {
   const ordered = useMemo(() => computeOrderedSteps(tree), [tree]);
 
@@ -359,7 +381,11 @@ function StagesSection({
     const result = moveStepBy(tree, step.uuid, direction);
     if (result.steps === tree.steps) return;
     onChange({ ...tree, steps: result.steps, connections: result.connections });
-    onMoved(step.uuid, direction);
+    focus([moveKey(step.uuid, direction), moveKey(step.uuid, otherDirection(direction))]);
+    const moved = result.steps.find(s => s.uuid === step.uuid)!;
+    const inPhase = result.steps.filter(s => s.phaseUuid === moved.phaseUuid).sort((a, b) => a.position - b.position);
+    const phaseName = tree.phases.find(p => p.uuid === moved.phaseUuid)?.name ?? '';
+    announce(`${step.name} moved to ${phaseName}, position ${inPhase.findIndex(s => s.uuid === step.uuid) + 1} of ${inPhase.length}`);
   }
 
   return (
@@ -376,12 +402,13 @@ function StagesSection({
               <div key={phase.uuid}>
                 <div className="flex items-center gap-2 px-1 pb-1.5">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: phase.color }} aria-hidden />
-                  <h3 className="min-w-0 truncate text-2xs font-bold uppercase tracking-[0.12em]" style={{ color: phase.color }}>
+                  <h3 className="min-w-0 truncate text-2xs font-bold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300">
                     {phase.name}
                   </h3>
                   <span className="shrink-0 text-2xs text-slate-400 dark:text-slate-500">{phaseSteps.length}</span>
                   {!readOnly && (
                     <Button
+                      data-focus={`add-stage:${phase.uuid}`}
                       variant="ghost" size="sm" onClick={() => addStep(phase.uuid)}
                       aria-label={`Add stage to ${phase.name}`}
                       className="ml-auto shrink-0 whitespace-nowrap"
@@ -399,7 +426,11 @@ function StagesSection({
                         expanded={selectedStepUuid === step.uuid}
                         onToggle={() => onSelectStep(selectedStepUuid === step.uuid ? null : step.uuid)}
                         onChange={onChange}
-                        onDeselect={() => onSelectStep(null)}
+                        onDeleted={() => {
+                          onSelectStep(null);
+                          focus([`add-stage:${phase.uuid}`]);
+                          announce(`Stage ${step.name} deleted`);
+                        }}
                         canUp={canMoveStep(tree, step.uuid, MoveDirection.Up)}
                         canDown={canMoveStep(tree, step.uuid, MoveDirection.Down)}
                         onMove={(direction) => move(step, direction)}
@@ -422,7 +453,7 @@ function StagesSection({
 }
 
 function StageCard({
-  workflow, tree, step, ordered, validation, readOnly, expanded, onToggle, onChange, onDeselect, canUp, canDown, onMove,
+  workflow, tree, step, ordered, validation, readOnly, expanded, onToggle, onChange, onDeleted, canUp, canDown, onMove,
 }: {
   workflow: Workflow;
   tree: WorkflowVersionTree;
@@ -433,7 +464,7 @@ function StageCard({
   expanded: boolean;
   onToggle: () => void;
   onChange: (next: WorkflowVersionTree) => void;
-  onDeselect: () => void;
+  onDeleted: () => void;
   canUp: boolean;
   canDown: boolean;
   onMove: (direction: MoveDirection) => void;
@@ -469,7 +500,7 @@ function StageCard({
       steps: tree.steps.filter(s => s.uuid !== step.uuid),
       connections: tree.connections.filter(c => c.fromStepUuid !== step.uuid && c.toStepUuid !== step.uuid),
     });
-    onDeselect();
+    onDeleted();
   }
 
   return (
@@ -594,12 +625,7 @@ function CanMoveToField({
   const phaseName = new Map(tree.phases.map(p => [p.uuid, p.name]));
 
   function toggle(targetUuid: string, allowed: boolean) {
-    onChange({
-      ...tree,
-      connections: allowed
-        ? [...tree.connections, { uuid: crypto.randomUUID(), fromStepUuid: step.uuid, toStepUuid: targetUuid, label: null }]
-        : tree.connections.filter(c => !(c.fromStepUuid === step.uuid && c.toStepUuid === targetUuid)),
-    });
+    onChange({ ...tree, connections: toggleConnection(tree.connections, step.uuid, targetUuid, allowed) });
   }
 
   return (
@@ -659,7 +685,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function IconButton({ children, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { 'data-move'?: string }) {
+function IconButton({ children, className, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { 'data-focus'?: string }) {
   return (
     <button
       type="button"

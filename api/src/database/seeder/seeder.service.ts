@@ -1,12 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
+import { Task } from '@/data-service/entities/task/task.entity';
 import { SquadRole } from '@/common/enums/domain.enums';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
@@ -46,8 +47,20 @@ export class SeederService {
   ) {}
 
   async run(): Promise<{ created: boolean }> {
+    const demoWorkspace = await this.dataSource.getRepository(Workspace).findOneBy({ slug: DEMO_WORKSPACE.slug });
+    const demoTaskCount = demoWorkspace
+      ? await this.dataSource.getRepository(Task).count({ where: { project: { workspaceId: demoWorkspace.id } } })
+      : 0;
+    if (demoWorkspace && demoTaskCount === DEMO_TASKS.length) {
+      this.logger.log('Demo data already present — skipping seed. Run `npm run db:reset` for a fresh copy.');
+      return { created: false };
+    }
+    const demoUserCount = await this.dataSource.getRepository(User).count({ where: { email: In(DEMO_USERS.map((u) => u.email)) } });
+    if (demoWorkspace || demoUserCount > 0) {
+      throw new Error('Demo data is only partly present (an earlier seed failed). Run `npm run db:reset`, then seed again.');
+    }
     if ((await this.dataSource.getRepository(Workspace).count()) > 0) {
-      this.logger.log('Database already populated — skipping seed. Run `npm run db:reset` for a fresh demo.');
+      this.logger.log('Database already holds other workspaces — skipping demo seed.');
       return { created: false };
     }
 

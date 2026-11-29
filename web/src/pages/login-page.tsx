@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth, useAuthProviders } from '@/core/hooks/use-auth';
 import { Button } from '@/ui/primitives/button';
 import { Input } from '@/ui/primitives/input';
+import { Skeleton } from '@/ui/primitives/skeleton';
 
 const DEMO_EMAIL = 'alex@example.com';
 
@@ -44,6 +45,7 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
   const providers = useAuthProviders();
   const [demoEmail, setDemoEmail] = useState(DEMO_EMAIL);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined;
+  const googleEnabled = !!googleClientId && !!providers.data?.google;
   const btnRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -98,7 +100,7 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
   }
 
   useEffect(() => {
-    if (!googleClientId || initialized.current) return;
+    if (!googleEnabled || !googleClientId || initialized.current) return;
 
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
@@ -125,7 +127,7 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
     return () => {
       script.remove();
     };
-  }, [googleClientId, handleCredentialResponse]);
+  }, [googleEnabled, googleClientId, handleCredentialResponse]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-950">
@@ -152,6 +154,7 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
                 value={demoEmail}
                 onChange={(e) => setDemoEmail(e.target.value)}
                 autoComplete="email"
+                spellCheck={false}
                 required
               />
               <Button type="submit" disabled={loading} className="w-full justify-center whitespace-nowrap">
@@ -162,18 +165,19 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
               </p>
             </form>
           )}
-          {googleClientId && <div ref={btnRef} className="flex justify-center" />}
-          {providers.isSuccess && !providers.data.demo && !googleClientId && (
+          {providers.isPending && <Skeleton className="h-24 w-full" />}
+          {googleEnabled && <div ref={btnRef} className="flex justify-center" />}
+          {providers.isSuccess && !providers.data.demo && !googleEnabled && (
             <div className="w-full rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
               Sign-in is not configured. Set <code>AUTH_DEMO_LOGIN=true</code> in <code>api/.env</code> for local use, or configure Google sign-in.
             </div>
           )}
           {providers.isError && (
             <div className="w-full rounded-md bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400">
-              Can&apos;t reach the API. Is it running on port 4000?
+              Can&apos;t reach the server. Try again in a moment.
             </div>
           )}
-          {loading && googleClientId && (
+          {loading && googleEnabled && (
             <p className="text-sm text-slate-500 dark:text-slate-400">Signing in...</p>
           )}
           {error && (
