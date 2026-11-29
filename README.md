@@ -51,8 +51,8 @@ If port 5432 is taken, run `FLOW_DB_PORT=5433 npm run db:up` and change the port
   validated config that refuses unsafe production settings.
 - `web/`: React 18, Vite, TanStack Query, Tailwind. UI is layered (atoms → primitives →
   composites → pages) so the design system can be swapped without touching business logic.
-- Tests: about 550 API integration tests against a real Postgres, 140+ web unit tests (Vitest),
-  and a Cypress suite.
+- Tests: about 550 API integration tests against a real Postgres and 140+ web unit tests
+  (Vitest). There is also a Cypress suite, but most of it is out of date (see Status).
 
 `npm test`, `npm run typecheck` and `npm run lint` run the checks. More detail in
 [docs/architecture.md](docs/architecture.md) and the
@@ -61,7 +61,8 @@ If port 5432 is taken, run `FLOW_DB_PORT=5433 npm run db:up` and change the port
 ## Status
 
 A portfolio project, not a maintained product. It was used internally by one team; expect
-rough edges. Auto-scheduling is only a stub, and some Cypress specs are out of date.
+rough edges. Auto-scheduling is only a stub. Only 2 of the 59 Cypress specs pass today
+(the route smoke test and the workflow editor); the rest need updating.
 [docs/security](docs/security) lists a known hardening gap.
 
 ## License
