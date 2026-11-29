@@ -22,6 +22,7 @@ import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service'
 import { ProjectsModule } from '../projects/projects.module';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PermissionsModule } from '../permissions/permissions.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
       TimeEntry,
     ]),
     ProjectsModule,
+    PermissionsModule,
     UsersModule,
     NotificationsModule,
   ],

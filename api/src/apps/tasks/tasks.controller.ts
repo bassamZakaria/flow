@@ -40,6 +40,7 @@ import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorat
 import { PermissionKey } from '@/common/enums/permission.enums';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { PermissionsService } from '@/apps/permissions/permissions.service';
 import { diskStorage } from 'multer';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -103,7 +104,10 @@ function uploadFileFilter(
 @ApiTags('tasks')
 @Controller()
 export class TasksController {
-  constructor(private readonly tasksService: TasksService) {}
+  constructor(
+    private readonly tasksService: TasksService,
+    private readonly permissions: PermissionsService,
+  ) {}
 
   @Post('tasks')
   @RequirePermission(PermissionKey.TasksCreate)
@@ -236,14 +240,16 @@ export class TasksController {
 
   @Post('tasks/:uuid/lifecycle/transition')
   @RequirePermission(PermissionKey.TasksStatus)
-  transitionLifecycle(
+  async transitionLifecycle(
     @Param('uuid') uuid: string,
     @Body() body: TransitionTaskDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     const override = body.override === true;
-    if (override && user?.workspaceRole !== WorkspaceRole.Owner && user?.workspaceRole !== WorkspaceRole.Admin) {
-      ExceptionUtility.forbidden('Only workspace owners and admins can override workflow connections');
+    const canOverride = !!user?.workspaceId && !!user.workspaceRole
+      && await this.permissions.canByWorkspaceId(user.workspaceId, user.workspaceRole as WorkspaceRole, PermissionKey.WorkflowsManage);
+    if (override && !canOverride) {
+      ExceptionUtility.forbidden('Overriding workflow connections needs the "Manage workflows" permission');
     }
     return this.tasksService.transitionLifecycle(uuid, body.toStep, { override });
   }

@@ -190,7 +190,7 @@ Reachability rules:
 - The next step in global order is always allowed.
 - Explicit connections add extra moves (skip ahead, loop back, branch).
 - Connections are enforced only when `workflow.enforceConnections` is on. Then a move to
-  an unreachable step is rejected with 403, unless the request sets `override: true` (workspace Owner/Admin only, otherwise 403),
+  an unreachable step is rejected with 403, unless the request sets `override: true` (needs the `workflows.manage` permission, otherwise 403),
   which is logged as `LIFECYCLE_TRANSITION_OVERRIDE`. With the flag off, any step is a
   valid target and connections are informational.
 
@@ -422,8 +422,9 @@ never decrements. Display form is `${project.key}-${task.taskNumber}`.
 fictional "Acme" workspace through the regular services, so the default workflow, boards,
 memberships and lifecycle rows match what the UI creates: 6 users (`alex@example.com` is
 owner and platform admin), 2 spaces, 3 projects, a squad, and 37 tasks placed on
-lifecycle steps and board columns, with comments and time entries. It skips itself when a
-workspace already exists; `npm run db:reset` recreates the database volume, migrates and
+lifecycle steps and board columns, with comments and time entries. It skips itself when the demo data is
+already there (or the database holds other workspaces), and stops with an error if an earlier
+seed only got partway; `npm run db:reset` recreates the database volume, migrates and
 reseeds.
 
 `SEED_ON_STARTUP=true` seeds on boot in development; production refuses it. With

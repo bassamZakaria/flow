@@ -606,7 +606,7 @@ describe('Bulk routes over HTTP', () => {
 });
 
 describe('Lifecycle override', () => {
-  it('lets owners and admins override enforced connections, not members', async () => {
+  it('lets only roles with Manage workflows override enforced connections', async () => {
     const { user: owner, ws, project } = await seedProjectWithUser('ovr');
     const member = await users.create({ email: uniqueEmail('ovr-member'), firstName: 'Mem', lastName: 'Ber' });
     await workspaces.addMember(ws.uuid, { userUuid: member.uuid, role: WorkspaceRole.Member });

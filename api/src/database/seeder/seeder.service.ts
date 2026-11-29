@@ -48,10 +48,13 @@ export class SeederService {
 
   async run(): Promise<{ created: boolean }> {
     const demoWorkspace = await this.dataSource.getRepository(Workspace).findOneBy({ slug: DEMO_WORKSPACE.slug });
-    const demoTaskCount = demoWorkspace
-      ? await this.dataSource.getRepository(Task).count({ where: { project: { workspaceId: demoWorkspace.id } } })
-      : 0;
-    if (demoWorkspace && demoTaskCount === DEMO_TASKS.length) {
+    const lastDemoTask = DEMO_TASKS[DEMO_TASKS.length - 1];
+    const seedFinished = demoWorkspace
+      ? await this.dataSource.getRepository(Task).exists({
+          where: { title: lastDemoTask.title, project: { workspaceId: demoWorkspace.id } },
+        })
+      : false;
+    if (seedFinished) {
       this.logger.log('Demo data already present — skipping seed. Run `npm run db:reset` for a fresh copy.');
       return { created: false };
     }

@@ -36,7 +36,7 @@ If port 5432 is taken, run `FLOW_DB_PORT=5433 npm run db:up` and change the port
 - **Workflows.** Each workspace defines its own phases and stages. Versions are published and
   pinned per project; publishing can move in-flight tasks to the new version. Tasks follow the
   stage order, and you can allow extra moves (send back for fixes, skip ahead), optionally
-  enforced with an owner/admin override.
+  enforced, with an override for roles that can manage workflows.
 - **Tasks and views.** Board, list, calendar, Gantt timeline and mind map views; subtasks,
   dependencies, checklists, comments, attachments and per-stage assignees and estimates.
 - **Time and people.** Timer and timesheets, a daily planner, standup summaries, squads,

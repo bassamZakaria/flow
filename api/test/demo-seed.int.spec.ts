@@ -1,5 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { TasksService } from '@/apps/tasks/tasks.service';
 import { createTestApp } from './helpers/test-app';
 import { SeederModule } from '@/database/seeder/seeder.module';
 import { SeederService } from '@/database/seeder/seeder.service';
@@ -54,5 +55,15 @@ describe('Demo seeder', () => {
     expect(await seeder.run()).toEqual({ created: false });
     expect(await ds.getRepository(Task).count()).toBe(DEMO_TASKS.length);
     expect(await ds.getRepository(Workspace).count()).toBe(1);
+  });
+
+  it('keeps user changes on rerun and refuses half-seeded data', async () => {
+    const project = await ds.getRepository(Project).findOneByOrFail({ key: DEMO_PROJECTS[0].key });
+    await app.get(TasksService).create({ projectUuid: project.uuid, title: 'Made by a user' });
+    expect(await seeder.run()).toEqual({ created: false });
+
+    await ds.query('TRUNCATE "workspace", "user" CASCADE');
+    await ds.getRepository(User).save(ds.getRepository(User).create({ email: DEMO_USERS[0].email, firstName: 'A', lastName: 'B' }));
+    await expect(seeder.run()).rejects.toThrow(/partly present/);
   });
 });

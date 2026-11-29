@@ -20,7 +20,7 @@ describe('Migrations', () => {
       await ds.dropDatabase();
       await ds.runMigrations();
       const pending = (await ds.driver.createSchemaBuilder().log()).upQueries.map((q) => q.query);
-      expect(pending.filter((q) => /^CREATE TABLE|^ALTER TABLE "[^"]+" (ADD|ALTER COLUMN "[^"]+" TYPE) "?[a-z_]+"? /.test(q) && !/ADD CONSTRAINT/.test(q))).toEqual([]);
+      expect(pending.filter((q) => /^(CREATE TABLE|ALTER TABLE "[^"]+" (ADD "[^"]+"|ALTER COLUMN "[^"]+" TYPE))/.test(q))).toEqual([]);
     } finally {
       await ds.dropDatabase();
       await ds.destroy();

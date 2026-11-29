@@ -61,6 +61,10 @@ function useFocusAfterRender(deps: unknown) {
 }
 
 const moveKey = (id: string, direction: MoveDirection) => `${id}:${direction}`;
+const editPhaseKey = (id: string) => `edit:${id}`;
+const addStageKey = (phaseId: string) => `add-stage:${phaseId}`;
+const ADD_PHASE_KEY = 'add-phase';
+const NEW_PHASE_NAME_KEY = 'new-phase-name';
 const otherDirection = (direction: MoveDirection) =>
   direction === MoveDirection.Up ? MoveDirection.Down : MoveDirection.Up;
 
@@ -78,7 +82,7 @@ export function WorkflowEditorPanel({ workflow, tree, validation, readOnly, onCh
       <div className="space-y-3 rounded-lg border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
         <SettingRow
           label="Enforce connections"
-          hint="When on, tasks can only move to the next stage or a stage listed under “Can move to”. Admins can override a move."
+          hint="When on, tasks can only move to the next stage or a stage listed under “Can move to”. People who can manage workflows can override a move."
         >
           <Switch
             checked={workflow.enforceConnections}
@@ -177,7 +181,7 @@ function PhasesSection({
 
   function closeEditor(focusUuid: string | null) {
     setEditingUuid(null);
-    focus(focusUuid ? [`edit:${focusUuid}`, 'add-phase'] : ['add-phase']);
+    focus(focusUuid ? [editPhaseKey(focusUuid), ADD_PHASE_KEY] : [ADD_PHASE_KEY]);
   }
 
   function cancelEdit() {
@@ -237,7 +241,7 @@ function PhasesSection({
       connections: tree.connections.filter(c => !removed.has(c.fromStepUuid) && !removed.has(c.toStepUuid)),
     }));
     if (editingUuid === phase.uuid) setEditingUuid(null);
-    focus(['add-phase']);
+    focus([ADD_PHASE_KEY, NEW_PHASE_NAME_KEY]);
     announce(`Phase ${phase.name} deleted`);
   }
 
@@ -270,7 +274,7 @@ function PhasesSection({
                   </span>
                   {!readOnly && (
                     <div className="flex shrink-0 items-center gap-0.5">
-                      <IconButton data-focus={`edit:${phase.uuid}`} onClick={() => startEdit(phase)} aria-label={`Edit phase ${phase.name}`} title="Edit">
+                      <IconButton data-focus={editPhaseKey(phase.uuid)} onClick={() => startEdit(phase)} aria-label={`Edit phase ${phase.name}`} title="Edit">
                         <Icon name="Pencil" size="xs" />
                       </IconButton>
                       <IconButton
@@ -297,7 +301,7 @@ function PhasesSection({
           />
         </div>
       ) : (
-        <Button data-focus="add-phase" variant="secondary" size="sm" onClick={startCreate} className="mt-1.5 w-full justify-center whitespace-nowrap">
+        <Button data-focus={ADD_PHASE_KEY} variant="secondary" size="sm" onClick={startCreate} className="mt-1.5 w-full justify-center whitespace-nowrap">
           <Icon name="Plus" size="xs" /> Add phase
         </Button>
       ))}
@@ -320,6 +324,7 @@ function PhaseEditor({
           value={name} onChange={(e) => onName(e.target.value)}
           placeholder={isNew ? 'New phase name' : 'Phase name'}
           aria-label="Phase name"
+          data-focus={isNew ? NEW_PHASE_NAME_KEY : undefined}
           autoFocus
           onKeyDown={(e) => {
             if (e.key === 'Enter') { e.preventDefault(); onSave(); }
@@ -408,7 +413,7 @@ function StagesSection({
                   <span className="shrink-0 text-2xs text-slate-400 dark:text-slate-500">{phaseSteps.length}</span>
                   {!readOnly && (
                     <Button
-                      data-focus={`add-stage:${phase.uuid}`}
+                      data-focus={addStageKey(phase.uuid)}
                       variant="ghost" size="sm" onClick={() => addStep(phase.uuid)}
                       aria-label={`Add stage to ${phase.name}`}
                       className="ml-auto shrink-0 whitespace-nowrap"
@@ -428,7 +433,7 @@ function StagesSection({
                         onChange={onChange}
                         onDeleted={() => {
                           onSelectStep(null);
-                          focus([`add-stage:${phase.uuid}`]);
+                          focus([addStageKey(phase.uuid)]);
                           announce(`Stage ${step.name} deleted`);
                         }}
                         canUp={canMoveStep(tree, step.uuid, MoveDirection.Up)}
