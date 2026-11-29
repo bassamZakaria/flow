@@ -1,19 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Icon } from '@/ui/atoms';
-import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskOverallStatus, TaskPriority, User, externalTaskUrl } from '@/core/types/domain';
+import { LifecycleStepStatus, Task, TaskLifecycleStep, TaskOverallStatus, User, externalTaskUrl } from '@/core/types/domain';
 import { WorkflowStepBehavior } from '@/core/types/workflow';
 import { workflowsApi } from '@/core/api/endpoints/workflows.api';
 import { useQuery } from '@tanstack/react-query';
 import { UpdateTaskBody } from '@/core/api/endpoints/tasks.api';
 import { Badge } from '../../primitives/badge';
 import {
-  displayStatus,
   formatDate,
   formatDuration,
   formatTaskNumber,
   humanizeStatus,
-  lifecycleStepColor,
   parseDurationToMinutes,
   priorityColor,
   statusColor,
@@ -24,7 +22,6 @@ import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core
 import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { useAuth } from '@/core/hooks/use-auth';
-import { useClickOutside } from '@/core/hooks/use-click-outside';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
@@ -45,7 +42,6 @@ import {
   PriorityChip,
   dueDateIconColor,
   dueDateTextColor,
-  priorityIconColor,
 } from '../shared/form-fields';
 import { ChecklistSection } from './checklist-section';
 import { RelationshipsSection } from './relationships-section';
@@ -88,7 +84,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
     (workflowTree?.phases ?? []).map((p) => [p.uuid, p]),
   );
   const isEpic = task?.type === 'EPIC';
-  const { data: subtasks } = useSubtasks(isEpic ? task?.uuid : undefined);
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
   const { data: usersData } = useUsers();

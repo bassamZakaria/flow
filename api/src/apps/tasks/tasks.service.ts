@@ -5,7 +5,6 @@ import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
 import { TaskAttachment } from '@/data-service/entities/task/task-attachment.entity';
 import { TaskDependency } from '@/data-service/entities/task/task-dependency.entity';
-import { Board } from '@/data-service/entities/board/board.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { ProjectList } from '@/data-service/entities/project/project-list.entity';

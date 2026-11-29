@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import {
   BadRequestException,
   ConflictException,
@@ -77,8 +79,6 @@ describe('ExceptionUtility', () => {
  * Reading the file rather than spawning a real grep keeps the test hermetic.
  */
 describe('Auth-area files route through ExceptionUtility (M3 audit guard)', () => {
-  const fs = require('fs') as typeof import('fs');
-  const path = require('path') as typeof import('path');
   const root = path.resolve(__dirname, '..', 'src', 'apps', 'auth');
   const files = [
     'jwt-auth.guard.ts',

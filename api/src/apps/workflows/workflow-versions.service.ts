@@ -33,7 +33,7 @@ export interface VersionTreeResponse {
   connections: WorkflowConnectionResponse[];
 }
 
-export interface VersionTree extends VersionTreeResponse {}
+export type VersionTree = VersionTreeResponse;
 
 export interface PhaseInput {
   uuid?: string;

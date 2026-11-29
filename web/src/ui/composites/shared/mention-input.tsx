@@ -88,7 +88,6 @@ export function MentionInput({ value, onChange, placeholder, className, onSubmit
     mirror.appendChild(span);
     document.body.appendChild(mirror);
 
-    const textareaRect = textarea.getBoundingClientRect();
     const spanRect = span.getBoundingClientRect();
     const mirrorRect = mirror.getBoundingClientRect();
 

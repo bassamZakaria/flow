@@ -25,7 +25,7 @@ export class SchedulingService {
     private readonly projectsService: ProjectsService,
   ) {}
 
-  async schedule(projectUuid: string): Promise<{ scheduled: number }> {
+  async schedule(_projectUuid: string): Promise<{ scheduled: number }> {
     this.logger.warn('Scheduling service is pending rewrite for lifecycle model');
     return { scheduled: 0 };
   }

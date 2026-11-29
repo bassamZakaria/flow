@@ -85,7 +85,7 @@ describe('Domain allowlists', () => {
       const res = await request(app.getHttpServer())
         .post(`/spaces/${spaceUuid}/allowlist`)
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ domain: 'acme.test' });
+        .send({ domain: 'INITECH.test' });
       expect(res.status).toBeLessThan(400);
       expect(res.body?.data?.domain).toBe('initech.test');
     });
@@ -158,7 +158,7 @@ describe('Domain allowlists', () => {
     });
 
     it('Owner bypasses the allowlist', async () => {
-      // Flip owner email to a non-acme domain by using a different user? No — owner IS aw-owner@initech.test.
+      // Flip owner email to a non-initech domain by using a different user? No — owner IS aw-owner@initech.test.
       // Instead, add a domain owner does NOT match, to prove Owner bypass.
       const addRes = await request(app.getHttpServer())
         .post(`/spaces/${spaceUuid}/allowlist`)
@@ -208,8 +208,8 @@ describe('Domain allowlists', () => {
         .send({ domain: 'initech.test' });
       expect(addRes.status).toBeLessThan(400);
 
-      // First clear the space-level restriction so the acme member isn't blocked by it.
-      // (Space allowlist already has initech.test plus nonexistent.test, so acme member still matches.)
+      // First clear the space-level restriction so the initech member isn't blocked by it.
+      // (Space allowlist already has initech.test plus nonexistent.test, so initech member still matches.)
       const res = await request(app.getHttpServer())
         .get(`/projects/${projectUuid}`)
         .set('Authorization', `Bearer ${memberAcmeToken}`);

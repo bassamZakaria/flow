@@ -1,566 +1,451 @@
-# Flow — Architecture
+# Flow - Architecture
 
-Live technical spec. Historical phase logs and the endpoint catalog have been removed — use `/api/docs` (Swagger) for current API shapes.
-
----
-
-## 1. Monorepo Structure
-
-```
-~/dev-projects/flow/
-├── api/                  # NestJS backend
-├── web/                  # Vite + React frontend
-├── docker-compose.yml    # PostgreSQL (optional for local dev)
-├── package.json          # npm workspaces
-└── tsconfig.base.json
-```
-
-- **Package manager**: npm workspaces
-- **Database**: PostgreSQL (single dialect, dev → prod).
-- **Deployment**: Acme staging — AWS ECS Fargate (api) + S3/CloudFront (web) + a shared staging Postgres (Postgres). See `docs/deployment/staging.md`.
+How Flow is put together: a NestJS API, a React SPA and PostgreSQL, built around a
+versioned custom workflow engine. For the lifecycle editor UI see
+[lifecycle-editor.md](./lifecycle-editor.md). For exact request and response shapes use the
+Swagger UI at `/api/docs` (enabled in development, forbidden in production).
 
 ---
 
-## 2. Tech Stack
+## 1. Monorepo
 
-### Backend
-| Concern | Choice |
-|---------|--------|
-| Framework | NestJS 11 |
-| ORM | TypeORM 0.3 + PostgreSQL |
-| Validation | class-validator + class-transformer |
-| Request context | nestjs-cls |
-| Docs | Swagger/OpenAPI |
+Top level: `api/` (NestJS), `web/` (Vite and React), `docs/`, `infra/postgres/init/`
+(creates the `flow` and `flow_test` databases), `docker-compose.yml` (Postgres 16) and
+the npm-workspaces `package.json`.
 
-### Frontend
-| Concern | Choice |
-|---------|--------|
-| Build | Vite 6 |
-| UI | React 19 + shadcn/ui + Tailwind CSS 4 |
-| Server state | TanStack Query v5 |
-| Client state | React Context |
-| Routing | React Router v7 |
-| Drag & Drop | @dnd-kit/core + @dnd-kit/sortable |
-| Forms | React Hook Form + Zod |
+- Package manager: npm workspaces (Node 20+).
+- Database: PostgreSQL only. `DATABASE_URL` is validated at boot.
+- Deployment: `api/Dockerfile` builds the API image; its start command runs
+  `migration:run:prod` and then `node dist/main.js`. The web build is a static SPA
+  (`npm run start -w web` serves `dist/` with `serve`).
+
+## 2. Tech stack
+
+| Layer | Choice |
+|---|---|
+| API framework | NestJS 11, Express |
+| ORM | TypeORM 0.3, PostgreSQL (`pg`), snake_case naming strategy |
+| Validation | class-validator and class-transformer behind a global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) |
+| Request context | nestjs-cls (correlation id) |
+| API docs | Swagger/OpenAPI |
+| Hardening | helmet, CORS allow-list, 1 MB JSON body limit, JWT auth |
+| Scheduled jobs | `@nestjs/schedule` |
+| Web build | Vite 6, TypeScript |
+| UI | React 18, Tailwind CSS 3, in-house atoms/primitives, Lucide icons |
+| Server state | TanStack Query v5 (optimistic updates in `use-tasks`, `use-lifecycle`) |
+| Client state | React Context (auth, theme, undo, toast, confirm dialogs) |
+| Routing | React Router 6 |
+| Drag and drop | dnd-kit (board, focus list, PR dashboard) |
 | Rich text | Tiptap |
-| HTTP | ky |
-| Icons | Lucide React |
+| Mind map | `@xyflow/react` with dagre layout (task mind map only) |
+| Large lists | `@tanstack/react-virtual` (task feed) |
+| Tests | Jest and supertest (API), Vitest and Testing Library, Cypress (web) |
 
 ---
 
-## 3. Backend Architecture
+## 3. Backend
 
-Follows reference-backend's pattern: feature modules under `src/apps/`, centralized data layer under `src/data-service/`, shared infra in `src/common/`.
+### 3.1 Layout
 
-### Folder Structure
+`api/src/` holds `main.ts` (helmet, CORS, Swagger, optional seed), `app.module.ts` (module
+list plus the global pipe, filter, interceptors and guards), `environments.ts` (typed env,
+section 9), `config/` (TypeORM, CLS, naming strategy), `common/` (decorators, DTOs,
+enums, filter, interceptor, `ExceptionUtility`), `data-service/entities/` (all entities,
+grouped by domain), `apps/` (one folder per feature module) and `database/`
+(`migrations/` and `seeder/`).
 
-```
-api/src/
-├── main.ts
-├── app.module.ts
-├── environments.ts
-├── config/
-├── common/
-│   ├── decorators/     # @StringField, @NumberField, @UUIDField, @EnumField, @Transactional
-│   ├── dtos/           # PaginationDto, ApiResponseDto
-│   ├── enums/          # ErrorCodes, SortDirection
-│   ├── filters/        # GlobalException, HTTP, Validation, TypeORM filters
-│   ├── logger/
-│   └── utilities/      # ExceptionUtility
-├── data-service/
-│   ├── entities/       # base*, user, workspace, project, board, task(+phases/steps/deps), squad, time-entry, activity, space, folder, saved-view
-│   └── repositories/   # BaseRepository mixin + one repo per entity
-├── apps/               # auth, users, workspaces, spaces, projects, tasks, boards, phases, squads, time-tracking, activity, standup, saved-views, scheduling, feature-flags, import, health
-└── database/migrations/
-```
+Entities extend one of three bases in `data-service/entities/`: `BaseEntity` (serial
+integer id, `createdAt`, `updatedAt`), `BaseUuidEntity` (adds a public `uuid`) and
+`BaseDeletableEntity` (adds `deletedAt` soft delete). Routes address rows by `uuid`; the
+integer id stays internal.
 
-Each app module follows: `controller → service → repository` with `params-dtos/` and `response-dtos/` subfolders.
+### 3.2 Feature modules (`api/src/apps/`)
 
-### Key Enums
+| Module | Responsibility |
+|---|---|
+| `auth` | Google sign-in, demo login, JWT, `JwtAuthGuard`, `WorkspaceScopeGuard`, `SystemAdminGuard` |
+| `users`, `workspaces`, `invitations`, `allowlists` | Accounts, workspaces and members, email invitations, domain allow-lists |
+| `permissions` | Per-workspace role-to-permission matrix (`role_permission`) |
+| `audit` | `AuditInterceptor` and audit log queries |
+| `spaces`, `projects`, `boards` | Space, folder and project hierarchy, boards and columns |
+| `tasks` | Tasks, comments, attachments, checklists, relationships, dependencies, watchers, lifecycle endpoints |
+| `workflows` | Workflows, versions, project assignment, version migration, default workflow seed |
+| `time-tracking` | Server-side timer, manual entries, time reports |
+| `activity`, `notifications`, `reminders` | Activity log, in-app notifications, reminders (cron every minute) |
+| `standup`, `reports`, `saved-views` | Standup reports, report definitions, saved views |
+| `daily-planner` | Per-user daily plan, cron at 05:00 (seed) and 20:00 (roll-up) on weekdays |
+| `squads`, `hr`, `demos`, `pull-requests` | Squads, vacation requests, demo sessions, GitHub PR links and webhook |
+| `clickup-sync` | Optional ClickUp API sync (section 7) |
+| `scheduling` | Auto-planner (currently a stub, section 10) |
+| `mail`, `health` | Gmail API mailer (optional), `GET /health` |
 
-```
--- Task-level --
-TaskOverallStatus: TODO | ACTIVE | DONE | CANCELLED
-TaskPriority:      URGENT | HIGH | MEDIUM | LOW | NONE
-TaskType:          EPIC | TASK | BUG
+Each module is `controller -> service -> TypeORM repositories/entities`. Cross-module use
+goes through exported services.
 
--- Phase types --
-PhaseType: DESIGN | DEVELOPMENT
+### 3.3 Request pipeline
 
--- Design phase statuses --
-DesignStatus:
-  IDLE | RESEARCH_AND_IDEATION | PENDING_DESIGN | DESIGN |
-  PENDING_DESIGN_REVIEW | DESIGN_REVIEW |
-  PENDING_DESIGN_COMMENT_FIXES | FIX_DESIGN_COMMENTS |
-  COMPLETED
+1. `JwtAuthGuard` authenticates the bearer token (routes marked `@Public()` are skipped).
+2. `WorkspaceScopeGuard` resolves the workspace that owns the addressed project, task,
+   board and so on, and enforces membership. Handlers declare `@MinRole(...)`; the default
+   is Viewer for GET and Member for writes. `@RequirePermission(...)` checks the
+   permission matrix for finer rules.
+3. `SystemAdminGuard` protects platform-admin routes.
+4. The global `ValidationPipe` validates DTOs.
+5. `AuditInterceptor` records audited actions; `ResponseInterceptor` wraps the result.
+6. Any thrown error goes through `GlobalExceptionFilter`.
 
--- Development phase statuses --
-DevStatus:
-  IDLE | PENDING_DEVELOPMENT | DEVELOPMENT |
-  PENDING_PR_REVIEW_AND_TEST | PR_REVIEW_AND_TEST |
-  PENDING_PR_COMMENT_FIXES | FIX_PR_COMMENTS |
-  COMPLETED
+Roles are `OWNER > ADMIN > MEMBER > VIEWER`. Owner and Admin have every permission;
+Member and Viewer defaults live in `permissions/permission-defaults.ts` and can be changed
+per workspace.
 
--- Done/deployment statuses --
-DoneStatus:
-  PENDING_DEPLOYMENT | PENDING_DEMO | PENDING_DOCUMENTATION | COMPLETED
+### 3.4 Conventions
 
--- Review --
-ReviewRoundStatus: PENDING | IN_REVIEW | CHANGES_REQUESTED | APPROVED
-
--- Other --
-WorkspaceRole:  OWNER | ADMIN | MEMBER | VIEWER
-ProjectStatus:  ACTIVE | ARCHIVED
-ActivityAction: CREATED | UPDATED | DELETED | COMMENTED | ASSIGNED |
-                STATUS_CHANGED | PHASE_STARTED | REVIEW_REQUESTED |
-                REVIEW_COMPLETED | ...
-```
-
-### Task Lifecycle Flow
-
-```
-── EPIC LIFECYCLE (simple container) ───────────────────────────
-TODO → IN_PROGRESS → COMPLETED
-  └── Contains Tasks and Bugs (children)
-  └── Status derived from children's progress
-
-── TASK / BUG LIFECYCLE ────────────────────────────────────────
-Task Created (overall_status = TODO)
-  └── Two phases auto-created: DESIGN (IDLE) + DEVELOPMENT (IDLE)
-  └── PENDING statuses = handoff queue
-
-── DESIGN PHASE (can start independently) ──────────────────────
-IDLE → RESEARCH_AND_IDEATION → PENDING_DESIGN → DESIGN
-     → PENDING_DESIGN_REVIEW → DESIGN_REVIEW ←─┐
-     → PENDING_DESIGN_COMMENT_FIXES             │ (review cycle)
-     → FIX_DESIGN_COMMENTS ────────────────────→┘
-     → COMPLETED
-
-── DEVELOPMENT PHASE (can start in parallel with Design) ───────
-IDLE → PENDING_DEVELOPMENT → DEVELOPMENT
-     → PENDING_PR_REVIEW_AND_TEST → PR_REVIEW_AND_TEST ←─┐
-     → PENDING_PR_COMMENT_FIXES                           │ (review cycle)
-     → FIX_PR_COMMENTS ─────────────────────────────────→┘
-     → COMPLETED
-
-── AFTER BOTH PHASES COMPLETE ──────────────────────────────────
-PENDING_DEPLOYMENT → PENDING_DEMO → PENDING_DOCUMENTATION → COMPLETED
-```
-
-**Key rules:**
-- Phases run **independently** — Development can start before Design finishes.
-- `overall_status` is derived: ACTIVE when any phase is active, DONE when both complete.
-- Phase status is a pointer — it can move forward OR backward.
-- Review cycle: reviewer marks `CHANGES_REQUESTED` → a `review_round` row is created, phase reverts to `FIX_*_COMMENTS`; on re-review a new round (N+1) is created; `APPROVED` → phase `COMPLETED`.
-- Step state is always **derived** from phase status: steps before = done, current = active, after = upcoming. No manual reset needed.
+DTOs use the field decorators in `common/decorators/field.decorators.ts` (`StringField`,
+`EnumField`, `UUIDField`, ...), errors are thrown through `ExceptionUtility`, and closed
+value sets are string enums in `common/enums/`.
 
 ---
 
-## 4. Database Schema
+## 4. Workflow engine
 
-### Entity Relationships
+Every project is bound to a workflow version. Tasks do not have a fixed status enum;
+they walk the steps of that version.
+
+### 4.1 Definition model
 
 ```
-User 1──M WorkspaceMember M──1 Workspace
-User 1──M UserCapacity (per workspace)
-Workspace 1──M Space 1──M Folder 1──M Project
-Workspace 1──M Squad 1──M SquadMember M──1 User
-Project 1──M Board 1──M BoardColumn
-Project 1──M Task
-Task 1──M TaskPhase (exactly 2: DESIGN + DEVELOPMENT)
-TaskPhase 1──M TaskPhaseAssignment
-TaskPhase 1──M PhaseStep
-TaskPhase 1──M ReviewRound
-Task 1──M TaskAssignee M──1 User
-Task 1──M TaskDependency (predecessor/successor)
-Task 1──M TaskRelationship (related/blocked-by)
-Task 1──M TaskWatcher M──1 User
-Task 1──M TaskChecklist 1──M ChecklistItem
-Task 1──M TaskComment, TaskAttachment, TimeEntry
-Task M──1 BoardColumn
-SavedView M──1 Project
-StandupReport M──1 Workspace
+Workflow 1--M WorkflowVersion 1--M WorkflowPhase 1--M WorkflowStep
+                    |                                      ^
+                    +--M WorkflowConnection (from step -> to step)
+
+Project 1--1 WorkflowAssignment --> Workflow + pinned WorkflowVersion
 ```
 
-### Core Tables
+| Entity (table) | Key fields |
+|---|---|
+| `Workflow` (`workflow`) | `workspaceId`, `name`, `status` (ACTIVE/INACTIVE), `isSystem`, `enforceConnections`, `autoMigrateOnPublish`, `currentVersionId`, soft delete |
+| `WorkflowVersion` (`workflow_version`) | `versionNumber`, `status` (DRAFT/PUBLISHED/ARCHIVED), `publishedAt`, `publishedById`, `notes` |
+| `WorkflowPhase` (`workflow_phase`) | `name`, `color`, `position` |
+| `WorkflowStep` (`workflow_step`) | `workflowPhaseId`, `name`, `behaviorKind`, `position`, `config` (jsonb) |
+| `WorkflowConnection` (`workflow_connection`) | `fromStepId`, `toStepId`, optional `label`; unique per (version, from, to) |
+| `WorkflowAssignment` (`workflow_assignment`) | one row per project: `workflowId`, `workflowVersionId` |
 
-**user**: id (bigint PK), uuid, email, first_name, last_name, avatar_url, is_active
+Step behaviors (`WorkflowStepBehavior`; the editor labels them Step, Gate and Final):
 
-**workspace**: id, uuid, name, description, slug (unique), color, icon, owner_id
+| Behavior | Effect when a task enters the step |
+|---|---|
+| `PLAIN` | None. The task waits in `TODO` until someone starts it. |
+| `GATE` | A hand-off or queue step. If the gate has no incoming and no outgoing connections it is a pure pass-through and the engine advances to the next step in order (up to 50 hops). A gate that is wired to other steps is a decision point and the task stays. |
+| `TERMINAL` | The step is marked `DONE` immediately, the task's `overallStatus` becomes `DONE` and a `DEPLOYED` activity is logged. |
 
-**workspace_member**: workspace_id + user_id (unique), role
+Step order is global: phases by `position`, then steps by `position` inside the phase.
 
-**project**: id, uuid, workspace_id, name, description, key (e.g. "PROJ"), color, status, default_board_id, task_sequence, created_by_id
+### 4.2 Version lifecycle
 
-**board**: id, uuid, project_id, name, is_default
+- A workspace gets a system workflow ("Default (Web App)") when it is created. It has four
+  phases (Design, Development, Demo, Done) and 17 steps, with `Pending ...` gates in front
+  of each work step, loop-back connections for re-review and a single Terminal step
+  ("Deployed"). System workflows cannot be deleted.
+- `POST workflows/:uuid/versions` creates a DRAFT (cloned from the current version when one
+  exists). Only one draft is returned per workflow unless a clone source is passed.
+- Drafts are edited with a bulk upsert of phases, steps and connections. Only DRAFT
+  versions are editable.
+- `GET workflow-versions/:uuid/validate` and publish run the validator. Errors:
+  no steps, no Terminal step, more than one Terminal step, self-connection, dangling
+  connection, empty phase.
+- Publish archives the previously published version, marks the draft PUBLISHED and sets
+  `workflow.currentVersionId`. The currently published version cannot be archived.
+- A project is assigned a PUBLISHED version. It keeps that pin until it is migrated or
+  reassigned. A project with workflow-bound tasks cannot be unassigned.
 
-**board_column**: id, uuid, board_id, name, color, position (int), wip_limit
+### 4.3 Task runtime
 
-**task**: id, uuid, project_id, board_column_id, task_number, title, description, type, overall_status, done_status (nullable), priority, creator_id, due_date, start_date, estimated_total_minutes, position (decimal for fractional indexing)
-- `overall_status` derived: TODO → ACTIVE → DONE (or CANCELLED).
-- `done_status` tracks post-both-phases stages.
-- `estimated_total_minutes` rolls up from `phase_step` rows.
+`TaskLifecycleService` (`api/src/apps/tasks/task-lifecycle.service.ts`) drives tasks.
 
-**task_phase**: id, uuid, task_id, phase_type, status, estimated_total_minutes, started_at, completed_at
-- Exactly 2 rows per task, auto-created.
-- Independent status; phases can run in parallel.
+| Entity (table) | Role |
+|---|---|
+| `Task` (`task`) | `type` (EPIC/TASK/BUG), `overallStatus` (TODO/ACTIVE/DONE/CANCELLED), `workflowVersionId`, `currentStepId`, `currentPhaseId`, `cycleCount`, `currentDevAttempt`, `deployedVersion`, `deployedAt` |
+| `TaskLifecycleStep` (`task_lifecycle_step`) | One row per workflow step per task: `status` (TODO/ACTIVE/DONE/SKIPPED), `attemptNumber`, `assigneeIds`, `estimatedMinutes`, `timeSpentMinutes`, `enteredAt`, `completedAt` |
+| `TaskStatusLog` (`task_status_log`) | One row per transition: from step, to step, actor (nullable), time |
 
-**phase_step**: id, uuid, task_phase_id, step_key, assignee_id (nullable), estimated_minutes (nullable), actual_minutes (nullable), position
-- One row per status per phase.
-- No status column — state is derived from the parent phase's current status.
-- Enables Gantt chart: each step is a segment with duration from estimates.
+Flow:
 
-**task_dependency**: id, predecessor_task_id, successor_task_id, dependency_type (FINISH_TO_START | START_TO_START | FINISH_TO_FINISH | START_TO_FINISH), lag_minutes
-- Used by auto-planner + Gantt for critical path.
+1. **Create.** `initializeLifecycle` finds the project's assignment (falling back to the
+   workspace's system workflow), creates a `TaskLifecycleStep` row for every step and puts
+   the task on the first step in order, in `TODO`. Epics get no lifecycle rows.
+2. **Start.** `POST lifecycle-steps/:uuid/start` moves the current step from `TODO` to
+   `ACTIVE` and resets `enteredAt`. Only the current step can be started.
+3. **Transition.** `POST tasks/:uuid/lifecycle/transition` with a target step:
+   - The current step is marked `DONE`; time spent accrues only if it was `ACTIVE`.
+   - The target lands in `TODO`. If its position is not after the current step it is a
+     loop-back: `completedAt` is cleared, the step's `attemptNumber` increments and
+     `task.cycleCount` increments.
+   - A `task_status_log` row and a `LIFECYCLE_TRANSITION` activity are written, then the
+     target's behavior runs (section 4.1) and assignees are synced from the steps.
+4. **Deploy.** `POST tasks/:uuid/lifecycle/deploy` records `deployedVersion` and
+   `deployedAt` and transitions to the workflow's Terminal step.
 
-**task_phase_assignment**: id, task_phase_id, user_id, role (ASSIGNEE | REVIEWER), assigned_at
+Reachability rules:
 
-**review_round**: id, uuid, task_phase_id, round_number, status, reviewer_id, started_at, completed_at, feedback
-- Created on entering DESIGN_REVIEW or PR_REVIEW_AND_TEST.
-- `CHANGES_REQUESTED` → phase reverts to `FIX_*`; on re-review, a new round is created.
+- The next step in global order is always allowed.
+- Explicit connections add extra moves (skip ahead, loop back, branch).
+- Connections are enforced only when `workflow.enforceConnections` is on. Then a move to
+  an unreachable step is rejected with 403, unless the request sets `override: true`,
+  which is logged as `LIFECYCLE_TRANSITION_OVERRIDE`. With the flag off, any step is a
+  valid target and connections are informational.
 
-**task_comment**: id, uuid, task_id, author_id, content
+Epics have no lifecycle. Their `overallStatus` is derived from their children: all done
+gives DONE, any active or done child gives ACTIVE, otherwise TODO.
 
-**task_attachment**: id, uuid, task_id, uploaded_by_id, file_name, file_url, file_size, mime_type
+### 4.4 Migrating in-flight tasks
 
-**time_entry**: id, uuid, task_id, task_phase_id (nullable), user_id, description, start_time, end_time (null = running), duration_minutes, is_manual
+Publishing a new version does not touch existing tasks. Migration is explicit (or
+automatic when `autoMigrateOnPublish` is set):
 
-**user_capacity**: id, user_id, workspace_id, hours_per_day, days_off (jsonb)
-
-**activity_log**: id, uuid, entity_type, entity_id, action, actor_id, workspace_id, project_id, old_value, new_value, metadata
-
-### External ID Tracking (ClickUp import)
-
-Every importable entity gets optional `external_id` (varchar, indexed) + `external_source` (varchar). UNIQUE constraint on `(external_source, external_id)` per table. Enables idempotent upsert on re-import.
+- Previews (`tasks/:uuid/migration-preview`, `projects/:uuid/migration-preview`,
+  `workflows/:uuid/migration-impact`) diff the task's version against the target into
+  added, removed, renamed and kept steps, and list removed steps that still hold
+  in-flight tasks.
+- Migrating rebuilds the task's lifecycle rows against the target version, carrying over
+  status, attempt number, assignees, estimates and time spent for surviving steps. If the
+  task's current step was removed, the caller must supply a mapping to a surviving step;
+  the move is written to `task_status_log`.
+- Task, project and workflow-wide variants exist; the workflow-wide one applies one
+  global step mapping to every assigned project.
 
 ---
 
-## 5. ClickUp Import Module
+## 5. Data model
 
-1. User exports data from ClickUp (CSV/JSON).
-2. Uploads via web UI → backend parses the file.
-3. For each entity, lookup by `external_id`: found → update; not found → insert.
-4. Re-import is safe — never duplicates.
-5. Post-MVP: auto-sync via ClickUp API using external IDs.
-
-| ClickUp | Our Entity |
-|---------|-----------|
-| Team/workspace | Workspace |
-| Space / Folder / List | Project |
-| Status columns | PhaseStep mapping |
-| Task | Task + TaskPhases + PhaseSteps |
-| Subtask | Task (child of Epic) |
-| Comment | TaskComment |
-| Time entry | TimeEntry |
-| Member | User |
-
-Endpoint: `POST /import/upload` (multipart) → `{ imported, updated, skipped, errors[] }`.
-
-Backend layout:
+Core relationships (workflow tables are in section 4):
 
 ```
-src/apps/import/
-├── import.module.ts
-├── import.controller.ts
-├── import.service.ts
-├── parsers/clickup-csv.parser.ts, clickup-json.parser.ts
-├── clickup-mapper.service.ts
-└── response-dtos/import-result.response.dto.ts
+User 1--M WorkspaceMember M--1 Workspace
+Workspace 1--M Space 1--M Folder (optional) 1--M Project
+Workspace 1--M Squad 1--M SquadMember M--1 User
+Project 1--M Board 1--M BoardColumn          (4 default columns on project create)
+Project 1--M Task M--1 BoardColumn
+Task 1--M Task (parent / subtask, epics)
+Task 1--M TaskLifecycleStep, TaskStatusLog
+Task: assigneeId (primary) and allAssigneeIds (all assignees, comma-separated ids)
+Task 1--M TaskDependency, TaskRelationship, TaskWatcher
+Task 1--M TaskChecklist 1--M ChecklistItem
+Task 1--M TaskComment, TaskAttachment, TaskPullRequest, TimeEntry
+Workspace 1--M RolePermission, ResourceAllowlistDomain, WorkspaceInvitation
 ```
+
+Other tables, by area: identity and access (`user`, `user_capacity`, `workspace_member`,
+`workspace_invitation`, `role_permission`, `resource_allowlist_domain`, `audit_log`);
+structure (`space`, `folder`, `project`, `project_list`, `board`, `board_column`,
+`saved_view`, `squad`, `squad_member`); time and planning (`time_entry`, `daily_plan*`,
+`reminder`, `vacation_request`); reporting (`activity_log`, `standup_report`,
+`saved_report`, `notification`, `demo_session*`); ClickUp sync (`workspace_clickup_integration`,
+`clickup_list_mapping`, `clickup_sync_state`, `clickup_sync_run`, `clickup_sync_conflict`).
+
+Notes:
+
+- `task_dependency.dependencyType` is one of FINISH_TO_START, START_TO_START,
+  FINISH_TO_FINISH, START_TO_FINISH.
+- `time_entry` rows with `end_time IS NULL` are running timers. Entries can be tied to a
+  lifecycle step through `lifecycleStepKey`.
+- Synced rows carry `externalSource` and `externalId` (tasks, comments, time entries).
+- The schema is evolved with hand-written migrations in `api/src/database/migrations/`
+  (`<timestamp>-<Description>.ts`, plain `QueryRunner.query`). Use the `migration:*`
+  scripts in `api/package.json`.
 
 ---
 
-## 6. Frontend
+## 6. Response envelope and errors
 
-Business logic is decoupled from UI so the theme is swappable.
-
-```
-web/src/
-├── main.tsx
-├── App.tsx
-├── core/                    # never imports from ui/
-│   ├── api/client.ts, endpoints/
-│   ├── hooks/               # use-tasks, use-boards, use-projects, use-phases, use-spaces,
-│   │                        #   use-squads, use-users, use-workspaces, use-views, use-favorites,
-│   │                        #   use-recents, use-activity, use-timer, use-reactions,
-│   │                        #   use-feature-flags, use-auth, use-theme, use-hotkeys,
-│   │                        #   use-undo, use-click-outside, use-debounce
-│   ├── types/
-│   └── utils/
-├── ui/                      # presentational, swappable
-│   ├── components/          # board/, list/, task/, dashboard/, shared/
-│   ├── layouts/
-│   ├── primitives/          # Button, Card, Dialog, Input
-│   └── theme/
-├── pages/                   # dashboard, projects, board, list, gantt, calendar,
-│                            #   timesheets, workload, standup, squads, profile, import, login,
-│                            #   members, hr-calendar, hr-requests
-└── cypress/e2e/
-```
-
-**Separation rules:**
-- `core/` — API, fetching, state, types, logic. Never imports from `ui/`.
-- `ui/` — pure presentational. Props-in, callbacks-out.
-- `pages/` — glue layer.
-
-### Board View — Nested Phase + Step Cards
-
-```
-┌─────────────────────────────────────┐
-│ PROJ-42  Fix login bug        ●HIGH │  ← Task card (expanded)
-├─── Design ──────────────── 17h ─────┤
-│  ✓ Research & Ideation  @Sara   4h  │  ← Phase step sub-cards
-│  ✓ Design               @Sara   8h  │
-│  ● Design Review         @Ahmed  2h │  ← current (highlighted)
-│  ○ Fix Design Comments   @Sara   3h │
-├─── Development ────────── 20h ──────┤
-│  ○ Development           @Khaled 16h│
-│  ○ PR Review & Test      @Ahmed  2h │
-│  ○ Fix PR Comments       @Khaled 2h │
-└─────────────────────────────────────┘
-```
-
-- Task card collapsed shows both phase statuses + total estimate.
-- Expanded reveals Design and Development sections with step sub-cards.
-- Each sub-card: assignee + estimate only.
-- Step state is derived from the phase's current status.
-
-### Routes
-
-```
-/dashboard                → index
-/projects                 → project listing
-/board/:projectUuid       → Kanban
-/list/:projectUuid        → table/list with inline editing
-/gantt/:projectUuid       → Gantt chart
-/calendar/:projectUuid    → Calendar view
-/timesheets               → time tracking
-/workload                 → capacity view
-/standup                  → standup reports
-/squads                   → team management
-/members                  → workspace members
-/profile                  → user profile
-/import                   → ClickUp import
-/hr-requests              → vacation/time-off requests (WIP)
-/hr-calendar              → HR team calendar (WIP)
-/login                    → auth
-```
-
----
-
-## 7. Key Technical Decisions
-
-- **Kanban DnD**: @dnd-kit with fractional indexing — single-row update per move.
-- **Optimistic updates**: React Query `onMutate` with rollback on error.
-- **Time tracking**: server-side timer state (`end_time IS NULL`), client tick via `setInterval`.
-- **File attachments**: Multer → local `./uploads/`, swappable to S3.
-- **Search**: Postgres `ILIKE` for MVP; full-text via `tsvector` later.
-- **Real-time**: none; TanStack Query refetch + optimistic updates.
-
----
-
-## 8. Patterns Reused from reference-backend
-
-| Pattern | Source |
-|---------|--------|
-| BaseEntity (bigint PK + timestamps) | `reference-backend/src/data-service/entities/base.entity.ts` |
-| BaseRepository mixin with CLS transactions | `reference-backend/src/data-service/repositories/base.repository.ts` |
-| Field decorators | `reference-backend/src/common/decorators/field.decorators.ts` |
-| Exception filter chain | `reference-backend/src/common/filters/global-exception.filter.ts` |
-| Module composition | `reference-backend/src/app.module.ts` |
-
----
-
-## 9. Common DTOs & Error Format
-
-### Response envelope
+Every response goes through `ResponseInterceptor` / `GlobalExceptionFilter`.
 
 ```ts
-// Success
-{ success: true, data: T, meta?: { page, pageSize, total } }
+// success
+{ success: true, data: T, meta?: { page?, pageSize?, total? } }
 
-// Error
+// error
 { success: false, error: { code: ErrorCode, message: string, details?: unknown } }
 ```
 
-`ErrorCode` values: `VALIDATION_ERROR` (400) · `UNAUTHORIZED` (401) · `FORBIDDEN` (403) · `NOT_FOUND` (404) · `CONFLICT` (409) · `UNPROCESSABLE` (422) · `RATE_LIMITED` (429) · `INTERNAL` (500).
+`ErrorCode`: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `FORBIDDEN` (403),
+`NOT_FOUND` (404), `CONFLICT` (409), `UNPROCESSABLE` (422), `RATE_LIMITED` (429),
+`INTERNAL` (500). Unmapped 4xx statuses fall back to `VALIDATION_ERROR`.
 
-### Pagination input
-
-```ts
-class PaginationDto {
-  @NumberField({ min: 1, default: 1 })            page: number;
-  @NumberField({ min: 1, max: 100, default: 25 }) pageSize: number;
-  @StringField({ optional: true })                sort?: string;
-  @EnumField(SortDirection, { optional: true })   order?: SortDirection;
-}
-```
-
-### Global exception mapping
-
-| Thrown type | HTTP | Code |
+| Thrown | HTTP | Code |
 |---|---|---|
-| `class-validator` errors | 400 | `VALIDATION_ERROR` |
-| `EntityNotFoundError` | 404 | `NOT_FOUND` |
-| `QueryFailedError` (unique violation) | 409 | `CONFLICT` |
-| `ForbiddenException` | 403 | `FORBIDDEN` |
-| Any other | 500 | `INTERNAL` (scrubbed in prod) |
+| `HttpException` (validation pipe, `ExceptionUtility`, guards) | its own status | mapped from status; `details` carries the response body message |
+| TypeORM `EntityNotFoundError` | 404 | `NOT_FOUND` |
+| TypeORM `QueryFailedError`, unique violation | 409 | `CONFLICT` |
+| TypeORM `QueryFailedError`, other | 500 | `INTERNAL` ("Database error") |
+| Anything else | 500 | `INTERNAL` (message scrubbed in production) |
 
-All exceptions logged via the `logger/` module with a correlation ID from `nestjs-cls`.
+5xx are logged with stack; 4xx as warnings. Both carry the nestjs-cls correlation id.
+`RATE_LIMITED` is defined, but the API has no rate-limiting middleware.
 
----
-
-## 10. Environment Variables
-
-### `api/.env`
-
-```
-NODE_ENV=development
-PORT=4000
-API_PREFIX=/api/v1
-# Postgres only (DATABASE_TYPE removed). Set DATABASE_URL.
-DATABASE_URL=postgres://flow:flow@localhost:5432/flow
-DATABASE_SYNC=false                  # NEVER true in prod — use migrations
-DATABASE_LOGGING=false
-SEED_ON_STARTUP=true                 # dev only
-LOG_LEVEL=info
-CORS_ORIGIN=http://localhost:5173
-UPLOAD_DIR=./uploads
-MAX_UPLOAD_MB=25
-SWAGGER_ENABLED=true
-```
-
-### `web/.env`
-
-```
-VITE_API_URL=http://localhost:4000/api/v1
-VITE_APP_NAME=Flow
-```
-
-`environments.ts` in the backend validates these at boot via `class-validator`. The app fails fast if required vars are missing or malformed.
+List endpoints that take `PaginationDto` accept `page` (default 1), `pageSize`
+(default 25, max 200), `sort` and `order`.
 
 ---
 
-## 11. Fractional Indexing & Task Numbering
+## 7. ClickUp sync (optional)
 
-### Kanban position (`task.position`)
+`apps/clickup-sync` is a pull-based sync from the ClickUp API v2 into Flow. It is
+Owner-only, configured under Workspace settings, and off until a workspace saves an
+integration. There is no file import.
 
-- Column type: `DECIMAL(20, 10)`.
-- Append to column: `position = MAX(position in column) + 1000`, or `1000` if empty.
-- Drag between A (100) and B (200): `position = (100 + 200) / 2 = 150`.
-- Drag to top: `MIN - 1000`. Drag to bottom: `MAX + 1000`.
-- **Rebalance**: if any two adjacent positions in a column differ by less than `0.0001`, renumber the whole column at `1000` increments inside a transaction. Rare.
-- A single drag = one `UPDATE`. Neighbours are untouched.
+- **Integration**: one `workspace_clickup_integration` per workspace (API token, team id,
+  `lastSyncAt`, `authError`). A 401 from ClickUp sets `authError` and blocks runs until the
+  integration is reconnected.
+- **Mappings**: each ClickUp list is mapped to a Flow project (`clickup_list_mapping`) with
+  optional per-list status overrides to `TaskOverallStatus`.
+- **Runs**: `POST workspaces/:uuid/clickup-sync/runs` starts a run (one at a time per
+  integration, otherwise 409). A run fetches tasks updated since `lastSyncAt`, provisions
+  users for ClickUp people by email, then creates or updates tasks keyed by
+  (`externalSource = 'clickup'`, `externalId`), links parent/child tasks, and syncs
+  comments and time entries. Counts and errors land in `clickup_sync_run.stats`.
+  Tasks that parent other synced tasks become EPICs; names containing "bug" become BUGs.
+- **Conflicts**: `clickup_sync_state` stores a snapshot (title, description, status,
+  priority, dates, assignee email, estimate) of the last synced state. On each run:
+  - only ClickUp changed: Flow is updated;
+  - only Flow changed, or nothing changed: skipped;
+  - both changed: an OPEN `clickup_sync_conflict` is recorded with field diffs and nothing
+    is overwritten. An Owner resolves it as `KEPT_FLOW` or `TOOK_CLICKUP`.
+- **Deletes**: tasks that vanished from the ClickUp list are set to CANCELLED (unless they
+  have an open conflict). A task soft-deleted in Flow but still live in ClickUp is
+  restored.
 
-Server is the source of truth — client sends `{ beforeUuid?, afterUuid? }`, server computes the position.
-
-### Task numbers (`task.task_number` → `PROJ-42`)
-
-- `project.task_sequence` starts at 0.
-- On task insert, inside the same transaction:
-
-  ```sql
-  UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $projectId RETURNING task_sequence;
-  ```
-
-- Use the returned value as `task_number`. Row-level lock prevents races.
-- Numbers are **never reused**, even after hard-delete.
-- Display = `${project.key}-${task.task_number}`.
-
----
-
-## 12. Seed Data
-
-`npm run api:seed` runs `SeederService.run()` in a single transaction. Idempotent: every seeded row carries `external_source='seed'` + a stable `external_id`, so re-running upserts.
-
-- **3 users** — Sara (designer), Ahmed (reviewer), Khaled (developer).
-- **1 workspace** — "Flow Team".
-- **1 project** — "Demo Project" (`DEMO`), default board with 4 columns.
-- **8 tasks** spread across lifecycle states (TODO, Design active, Design review, Dev active, PR review with 2 rounds, Done, Epic with children).
-- **Time entries** on `DEMO-4` (closed) + one **running** timer on `DEMO-5`.
-
-`SEED_ON_STARTUP=true` runs the seed after migrations on dev boot. Prod ignores it.
+The sync only runs when an Owner triggers it. There is no scheduler for it.
 
 ---
 
-## 13. Testing Strategy
+## 8. Frontend
 
-Pragmatic pyramid — test paths likely to regress or hard to reason about.
+Business logic is separated from presentation so the visual layer can be swapped.
 
-| Layer | Tool | Scope |
+```
+web/src/
+├── main.tsx, App.tsx          # providers and routes
+├── core/                      # never imports from ui/
+│   ├── api/                   # fetch wrapper (client.ts) + endpoints/<domain>.api.ts
+│   ├── hooks/                 # one hook file per domain (use-tasks, use-lifecycle, ...)
+│   ├── types/, utils/
+│   └── toast/, dialogs/       # context-based toast and confirm dialogs
+├── ui/
+│   ├── tokens.ts              # design tokens
+│   ├── atoms/                 # Icon, Text, Stack, Surface, VisuallyHidden
+│   ├── primitives/            # Button, Input, Dialog, SideSheet, Menu, Badge, ...
+│   ├── composites/            # board, feed, task, workflow, reports, focus, hr, ...
+│   ├── layouts/               # AppShell, Sidebar, PageHeader, WorkspaceSwitcher, ...
+│   ├── members/, settings/    # domain views used by a single page
+└── pages/                     # route components; glue between core and ui
+```
+
+Dependency direction: `pages -> ui/composites -> ui/primitives -> ui/atoms + tokens`;
+`core/` has no dependency on `ui/`. A small allow-list of shell widgets (header timer,
+notification inbox, task detail panel, workflow migration dialogs) may call `core/hooks`
+directly; the rest of the composites receive data through props.
+
+The API client unwraps the envelope and throws `ApiError` (`code`, `status`, `details`).
+Mutations invalidate affected queries; board moves and lifecycle changes update the cache
+optimistically and roll back on error.
+
+### Routes
+
+Defined in `App.tsx`; `/` redirects to `/focus`. Project views live at
+`/board|list|gantt|calendar|mindmap/:projectUuid` (board, list, Gantt and calendar also
+accept `/v/:viewUuid` for saved views). Workspace-level pages include `/dashboard`, `/inbox`,
+`/search`, `/trash`, `/everything`, `/spaces`, `/timesheets`, `/workload`, `/standup`,
+`/reports`, `/demos`, `/pull-requests`, `/squads`, `/members`, `/hr/*` and
+`/workspace/settings/{permissions,audit-log,clickup}`. Workflows are at `/workflows` and
+`/workflows/:workflowUuid[/v/:versionUuid]`; `/invite/:token` works signed out.
+
+---
+
+## 9. Environment
+
+See `api/.env.example`, `api/.env.production.example`, `web/.env.example` and
+`web/.env.production.example`. `api/src/environments.ts` validates the variables at boot
+with class-validator and fails fast. In production it also refuses
+`SWAGGER_ENABLED=true`, `WEBHOOKS_ALLOW_UNSIGNED=true`, `AUTH_DEMO_LOGIN=true`,
+`SEED_ON_STARTUP=true` and the development JWT secret, and requires `AUTH_JWT_SECRET` of
+at least 32 characters. Startup also fails in production if `CORS_ORIGIN` has no
+`http(s)://` origin, and Google sign-in requires `AUTH_ALLOWED_DOMAIN`.
+
+Google sign-in, Gmail mail delivery, the GitHub webhook and ClickUp sync are all optional.
+
+---
+
+## 10. Key technical decisions
+
+### Kanban position
+
+`task.position` is a `float`. New tasks are appended at `MAX(position) + 1000` (or `1000`
+in an empty column). A move sends `beforeUuid` and/or `afterUuid` and the server computes
+the position in `tasks/utils/fractional-position.ts`: midpoint between neighbours,
+`first - 1000` at the top, `last + 1000` at the bottom. One move is one `UPDATE`. The file
+also contains `needsRebalance` and `rebalanceSequence` helpers, but nothing in the service
+calls them yet, so a column is never renumbered automatically.
+
+### Task numbers
+
+`project.task_sequence` starts at 0. Task creation runs, in the same transaction:
+
+```sql
+UPDATE project SET task_sequence = task_sequence + 1 WHERE id = $1 RETURNING task_sequence;
+```
+
+The returned value is `task.task_number`; the row lock prevents races. Numbers are never
+reused: permanent deletion requires the task to be soft-deleted first, and the sequence
+never decrements. Display form is `${project.key}-${task.taskNumber}`.
+
+### Other decisions
+
+- **Time tracking**: the timer lives on the server (`time_entry.end_time IS NULL`); the
+  client only ticks the display. Manual entries are supported.
+- **Attachments**: Multer to local disk under `UPLOAD_DIR` (default `./uploads`), with a
+  MIME/extension allow-list and `MAX_UPLOAD_MB`. Not backed by object storage.
+- **Search**: SQL `LIKE` matching on task titles and descriptions, project names and keys, and comments. No full-text index.
+- **Real time**: none (no WebSocket or SSE). The UI relies on query refetching and
+  optimistic updates.
+- **Scheduled jobs**: the daily planner and reminders use `@nestjs/schedule`. The daily
+  planner takes a Postgres advisory lock so multiple API replicas do not double-run.
+- **Scheduling / Gantt (stub)**: `POST projects/:uuid/scheduling/run` returns
+  `{ scheduled: 0 }` and `GET projects/:uuid/scheduling/gantt` returns `{ items: [] }`.
+  The earlier planner targeted the replaced two-phase model and has not been ported to
+  lifecycle steps. `task_dependency` and `user_capacity` are stored and ready as inputs.
+
+---
+
+## 11. Seed data
+
+`npm run db:seed` runs `SeederService.run()` (`api/src/database/seeder/`). It builds a
+fictional "Acme" workspace through the regular services, so the default workflow, boards,
+memberships and lifecycle rows match what the UI creates: 6 users (`alex@example.com` is
+owner and platform admin), 2 spaces, 3 projects, a squad, and 37 tasks placed on
+lifecycle steps and board columns, with comments and time entries. It skips itself when a
+workspace already exists; `npm run db:reset` recreates the database volume, migrates and
+reseeds.
+
+`SEED_ON_STARTUP=true` seeds on boot in development; production refuses it. With
+`AUTH_DEMO_LOGIN=true` the login page offers one-click sign-in as any seeded user.
+
+---
+
+## 12. Testing
+
+| Layer | Tool | Where |
 |---|---|---|
-| Unit (backend) | Jest | Services, mappers, state-derivation utilities |
-| Integration (backend) | Jest + Postgres (`flow_test` DB) | Controllers → services → real repos |
-| E2E (backend) | Jest + supertest | Full HTTP pipeline against the `flow_test` Postgres DB |
-| Unit (frontend) | Vitest + React Testing Library | Pure components and hooks with mocked API |
-| E2E (frontend) | Cypress | Critical user flows |
+| API unit | Jest | `*.spec.ts` next to the code in `api/src` (lifecycle service, workflow validator, fractional position, reports, demos, ...) |
+| API integration | Jest, supertest, real Postgres | `api/test/*.int.spec.ts` (and a few `*.unit.spec.ts`) |
+| Web unit and component | Vitest, Testing Library, jsdom | `web/src/**/*.test.ts(x)` |
+| Web end-to-end | Cypress | `web/cypress/e2e` |
 
-### Critical-path tests
+Integration tests connect to a real Postgres database (default
+`postgres://flow:flow@localhost:5432/flow_test`) and never mock the database. The helper
+refuses any database whose name does not end in `_test`, then runs with
+`synchronize: true` and `dropSchema: true` so each suite starts clean. Run them serially
+(`npm test -w api` uses `jest --runInBand`). Start Postgres with `npm run db:up`.
 
-1. `task-lifecycle.int.spec.ts` — create task, assert 2 phases + all steps; walk Design forward; enter review; request changes; re-enter review; advance past review via lifecycle transition; assert exactly 2 review rounds (first implicit, second recorded after the CHANGES_REQUESTED cycle).
-2. `clickup-import.int.spec.ts` — import fixture; re-import same file (zero inserts); mutate fixture; re-import (updates only).
-3. `phase-step-state.unit.spec.ts` — for each status, assert derived done/active/upcoming split.
-4. `fractional-position.unit.spec.ts` — append, insert between, drag to top/bottom, trigger rebalance.
-
----
-
-## 14. Scheduling Algorithm
-
-### Inputs
-
-- Tasks → phases → steps, each with `estimated_minutes` and `assignee_id`.
-- `task_dependency` edges (predecessor → successor, type, `lag_minutes`).
-- `user_capacity` per assignee (`hours_per_day`, `days_off`).
-- Project start date.
-
-### Algorithm
-
-1. **Build DAG** — nodes = `phase_step`, edges expand from `task_dependency` (all steps of predecessor → first step of successor for `FINISH_TO_START`).
-2. **Topological sort** — cycle detected → validation error pointing at the offending edge.
-3. **Forward pass** per step in topo order:
-   - `earliest_start = max(earliest_finish of predecessors + lag, assignee_next_available)`
-   - `earliest_finish = schedule(earliest_start, estimated_minutes, assignee.capacity)` — spreads minutes across workdays respecting `hours_per_day` + `days_off`.
-4. **Backward pass** — compute `latest_start` / `latest_finish` from project end.
-5. **Slack** per step = `latest_start - earliest_start`. Slack 0 = **critical path**.
-6. Persist on `phase_step.planned_start`, `planned_finish`, `is_critical`.
-
-### Outputs
-
-- Per-step planned dates → Gantt bars.
-- Critical path → highlighted bars + project finish date.
-- Over-capacity warnings.
-
-Re-run on: task added/removed, estimate changed, dependency changed, capacity changed, explicit user trigger.
-
----
-
-## 15. Out of Scope
-
-| Feature | Status |
-|---|---|
-| Real-time updates (WebSockets/SSE) | Deferred — refetch + optimistic updates are enough |
-| Email notifications | Deferred |
-| Full-text search & filter DSL | Postgres `ILIKE` is sufficient for current volumes |
-| Multi-tenancy hardening | One workspace is fine for internal use |
-| S3 / cloud storage for attachments | Local `./uploads/` with size cap |
-| Custom fields | Fixed schema for now |
-| i18n / l10n | English only |
-| RBAC beyond workspace roles | Four roles cover current needs |
-| Rate limiting | Internal network, low traffic |
-
-Requests that touch anything in this table should be called out and deferred until scope expansion is confirmed.
-
----
-
-## 16. Smoke Test Checklist
-
-Run after any Phase-complete merge to `main`:
-
-1. `npm run api:dev` → NestJS starts against Postgres, Swagger at `/api/docs`.
-2. `GET /api/v1/health` returns green.
-3. Create workspace → create project → default board auto-created with 4 columns.
-4. Create tasks → 2 phases + all steps auto-created → Kanban loads → drag between columns → single-row `position` update.
-5. Advance a task through Design → enter review → request changes → phase reverts and a new `review_round` exists.
-6. Start timer → stop → `time_entry` has correct duration; `GET /time-entries/running` empty after stop.
-7. Import ClickUp fixture → re-import same file → zero inserts, only updates.
-8. `npm run web:dev` → Vite dev server → full flow through UI (list + board).
+Engine coverage: `task-lifecycle.service.spec.ts`, `workflows-controller.int.spec.ts`,
+`workflow-migration-mapping.int.spec.ts`, `tasks-lifecycle-assignee-fanout.int.spec.ts`,
+`workspace-isolation.int.spec.ts` and `clickup-sync.int.spec.ts`.

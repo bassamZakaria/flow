@@ -1,6 +1,7 @@
 import { DataSource, DataSourceOptions, EntitySchema } from 'typeorm';
+import { PG_SESSION_TIMEZONE } from '@/config/typeorm.config';
 
-type EntityClass = string | Function | EntitySchema;
+type EntityClass = string | (new (...args: never[]) => unknown) | EntitySchema;
 
 /**
  * Postgres-only test DataSource. Tests assume a real Postgres reachable at
@@ -46,6 +47,7 @@ export async function createTestDataSource(opts: TestDataSourceOptions): Promise
     synchronize: true,
     dropSchema: true,
     logging: false,
+    extra: PG_SESSION_TIMEZONE,
     ...(opts.options ?? {}),
   } as DataSourceOptions;
   const ds = new DataSource(dsOptions);

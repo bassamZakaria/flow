@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { Icon } from '@/ui/atoms';
 import { useNavigate } from 'react-router-dom';
-import { tasksApi, GlobalSearchResult } from '@/core/api/endpoints/tasks.api';
+import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { ConcludeDemoDialog } from '@/ui/composites/demo/conclude-demo-dialog';
 
 // ---------------------------------------------------------------------------

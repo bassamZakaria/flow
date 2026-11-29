@@ -9,7 +9,6 @@ import { useCallback, useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '../shared/context-menu';
 import { useUpdateTask, useCreateTask, useConvertToEpic, useDeleteTask } from '@/core/hooks/use-tasks';
 import { useToast } from '@/ui/composites/shared/toast';
-import { LifecycleChip } from '../task/lifecycle-chip';
 import { useWorkspacePermissions } from '@/core/hooks/use-permissions';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';

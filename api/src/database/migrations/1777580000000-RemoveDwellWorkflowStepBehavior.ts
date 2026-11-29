@@ -18,7 +18,7 @@ export class RemoveDwellWorkflowStepBehavior1777580000000 implements MigrationIn
     );
   }
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
+  public async down(_queryRunner: QueryRunner): Promise<void> {
     // Irreversible: there's no way to know which PLAIN steps were originally
     // DWELL after the up migration. No-op.
   }

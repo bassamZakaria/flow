@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Button, Card, EmptyState, SkeletonCard } from '@/ui/primitives';
-import { Stack, Inline, Icon } from '@/ui/atoms';
+import { EmptyState, SkeletonCard } from '@/ui/primitives';
+import { Stack, Inline } from '@/ui/atoms';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import {

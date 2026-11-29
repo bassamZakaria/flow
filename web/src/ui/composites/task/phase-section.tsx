@@ -2,7 +2,7 @@ import { useState } from 'react';
 import clsx from 'clsx';
 import { Icon } from '@/ui/atoms';
 import { GroupedPhase, TaskLifecycleStep } from '@/core/types/domain';
-import { Button, Badge } from '@/ui/primitives';
+import { Badge } from '@/ui/primitives';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { useSetCurrentDevAttempt } from '@/core/hooks/use-lifecycle';
 

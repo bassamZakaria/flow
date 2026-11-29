@@ -23,6 +23,7 @@ export function useCreateProject() {
     mutationFn: projectsApi.create,
     onSuccess: (_, vars) => {
       void qc.invalidateQueries({ queryKey: ['projects', vars.workspaceUuid], refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: ['hierarchy', vars.workspaceUuid], refetchType: 'all' });
     },
   });
 }

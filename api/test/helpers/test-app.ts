@@ -42,6 +42,7 @@ import { WorkflowsModule } from '@/apps/workflows/workflows.module';
 import { DailyPlannerModule } from '@/apps/daily-planner/daily-planner.module';
 import { ReportsModule } from '@/apps/reports/reports.module';
 import { DemosModule } from '@/apps/demos/demos.module';
+import { PG_SESSION_TIMEZONE } from '@/config/typeorm.config';
 
 export interface CreateTestAppOptions {
   /** Extra feature modules to mount beyond the default set. */
@@ -80,6 +81,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
             logging: false,
             autoLoadEntities: true,
             namingStrategy: new SnakeNamingStrategy(),
+            extra: PG_SESSION_TIMEZONE,
             entities: [__dirname + '/../../src/data-service/entities/**/*.entity.{ts,js}'],
           };
         },

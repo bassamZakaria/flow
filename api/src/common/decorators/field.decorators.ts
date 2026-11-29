@@ -306,7 +306,7 @@ export function DateField(
   return applyDecorators(...decorators);
 }
 
-interface IsoDateFieldOptions extends CommonOptions {}
+type IsoDateFieldOptions = CommonOptions;
 
 /** ISO-8601 date-string field (kept as string, not parsed to Date). */
 export function IsoDateField(
@@ -402,7 +402,7 @@ export function NestedField(
   return applyDecorators(...decorators);
 }
 
-interface ObjectFieldOptions extends CommonOptions {}
+type ObjectFieldOptions = CommonOptions;
 
 /** Plain JSON object field (no schema validation beyond "is an object"). */
 export function ObjectField(

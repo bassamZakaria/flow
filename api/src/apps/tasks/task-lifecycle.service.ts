@@ -3,7 +3,6 @@ import { EntityManager, In } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { TaskStatusLog } from '@/data-service/entities/task/task-status-log.entity';
-import { PhaseAttempt } from '@/data-service/entities/task/phase-attempt.entity';
 import { LifecycleStepStatus, TaskOverallStatus, TaskType, ActivityAction } from '@/common/enums/domain.enums';
 import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { WorkflowAssignment } from '@/data-service/entities/workflow/workflow-assignment.entity';
@@ -429,11 +428,6 @@ export class TaskLifecycleService {
       .where('ls.taskId = :taskId', { taskId: task.id })
       .orderBy('ls.position', 'ASC')
       .getMany();
-
-    const phaseAttempts = await manager.find(PhaseAttempt, {
-      where: { taskId: task.id },
-      order: { attemptNumber: 'ASC' },
-    });
 
     // Batch-load every distinct user referenced by any step's assignee list,
     // then decorate each step with its resolved User[] so the frontend can

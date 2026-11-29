@@ -41,7 +41,7 @@ describe('Auth', () => {
 
   describe('loginAsDemoUser', () => {
     afterEach(() => {
-      delete process.env.AUTH_DEMO_LOGIN;
+      process.env.AUTH_DEMO_LOGIN = 'false';
       process.env.NODE_ENV = 'test';
       __resetEnvCacheForTests();
     });

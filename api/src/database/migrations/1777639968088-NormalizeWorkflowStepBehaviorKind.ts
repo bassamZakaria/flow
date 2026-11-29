@@ -15,7 +15,7 @@ export class NormalizeWorkflowStepBehaviorKind1777639968088 implements Migration
     `);
   }
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
+  public async down(_queryRunner: QueryRunner): Promise<void> {
     // No-op: original values can't be reconstructed from collapsed values.
   }
 }

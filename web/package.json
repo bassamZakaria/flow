@@ -10,7 +10,6 @@
     "test:watch": "vitest",
     "preview": "vite preview",
     "start": "serve -s dist -l ${PORT:-3000}",
-    "lint": "echo 'no lint'",
     "postinstall": "node scripts/patch-cypress-macos26.cjs",
     "cy:open": "cypress open --browser chrome",
     "cy:run": "cypress run --browser chrome",

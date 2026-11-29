@@ -8,7 +8,6 @@ import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
-import { TasksService } from '@/apps/tasks/tasks.service';
 import { ActivityAction } from '@/common/enums/domain.enums';
 import request from 'supertest';
 
@@ -21,7 +20,6 @@ let users: UsersService;
 let workspaces: WorkspacesService;
 let projects: ProjectsService;
 let spaces: SpacesService;
-let tasks: TasksService;
 
 let counter = 0;
 const ue = (p: string) => `${p}-${++counter}@test.local`;
@@ -50,7 +48,6 @@ beforeAll(async () => {
   workspaces = app.get(WorkspacesService);
   projects = app.get(ProjectsService);
   spaces = app.get(SpacesService);
-  tasks = app.get(TasksService);
 });
 
 afterAll(async () => {

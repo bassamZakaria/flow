@@ -7,9 +7,6 @@ import { SpacesService } from '@/apps/spaces/spaces.service';
 import { TasksService } from '@/apps/tasks/tasks.service';
 import { DataSource } from 'typeorm';
 import { Task } from '@/data-service/entities/task/task.entity';
-import { TaskComment } from '@/data-service/entities/task/task-comment.entity';
-import { TaskChecklist } from '@/data-service/entities/task/task-checklist.entity';
-import { ChecklistItem } from '@/data-service/entities/task/checklist-item.entity';
 import { TaskRelationship } from '@/data-service/entities/task/task-relationship.entity';
 import { TaskDependency } from '@/data-service/entities/task/task-dependency.entity';
 import { TaskWatcher } from '@/data-service/entities/task/task-watcher.entity';
@@ -23,7 +20,6 @@ import {
 } from '@/common/enums/domain.enums';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
-import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import request from 'supertest';
 import { mintTestToken } from './helpers/auth-token';
 

@@ -892,15 +892,6 @@ function TimesheetMemberRow({ member, days }: { member: TimesheetMember; days: s
   const [expanded, setExpanded] = useState(false);
   const deleteEntry = useDeleteTimeEntry();
 
-  const entriesByDay = useMemo(() => {
-    const map: Record<string, typeof member.entries> = {};
-    for (const d of days) map[d] = [];
-    for (const e of member.entries) {
-      if (map[e.date]) map[e.date].push(e);
-    }
-    return map;
-  }, [member.entries, days]);
-
   return (
     <>
       {/* Main row */}

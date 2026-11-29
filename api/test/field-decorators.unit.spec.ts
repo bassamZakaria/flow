@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import {
@@ -174,8 +176,6 @@ describe('Field decorators (M4 audit fix)', () => {
  * the field-decorator set doesn't yet model — leave a note when adding.
  */
 describe('No DTO outside the chokepoint imports class-validator (M4 audit guard)', () => {
-  const fs = require('fs') as typeof import('fs');
-  const path = require('path') as typeof import('path');
   const root = path.resolve(__dirname, '..', 'src');
   const files = [
     'common/dtos/pagination.dto.ts',

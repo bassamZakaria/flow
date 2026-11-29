@@ -2,7 +2,7 @@
   "name": "flow",
   "version": "0.1.0",
   "private": true,
-  "description": "Internal project management tool (ClickUp/Jira clone)",
+  "description": "Project management app with custom workflows, boards, time tracking and reports (NestJS + React)",
   "workspaces": [
     "api",
     "web"
@@ -10,19 +10,27 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w api\" \"npm run dev -w web\"",
     "build": "npm run build -w api && npm run build -w web",
-    "test": "npm run test -w api",
-    "lint": "npm run lint -w api && npm run lint -w web",
+    "test": "npm run test -w api && npm run test -w web",
+    "lint": "eslint .",
     "api:dev": "npm run dev -w api",
     "api:seed": "npm run seed -w api",
-    "api:seed:dump": "npm run seed:dump -w api",
     "api:migration:run": "npm run migration:run -w api",
     "web:dev": "npm run dev -w web",
     "e2e": "npm run cy:run -w web",
-    "e2e:open": "npm run cy:open -w web"
+    "e2e:open": "npm run cy:open -w web",
+    "typecheck": "tsc --noEmit -p api/tsconfig.json && tsc --noEmit -p web/tsconfig.json",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:migrate": "npm run migration:run -w api",
+    "db:seed": "npm run seed -w api",
+    "db:reset": "docker compose down -v && docker compose up -d --wait postgres && npm run db:migrate && npm run db:seed"
   },
   "devDependencies": {
     "concurrently": "^9.1.0",
-    "typescript": "^5.7.2"
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^15.15.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.46.2"
   },
   "engines": {
     "node": ">=20.0.0"

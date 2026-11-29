@@ -319,7 +319,6 @@ export class DemosService {
       }
     }
 
-    let defaultsAssigned = 0;
     for (let i = 0; i < n; i++) {
       if (overrides[i] !== null) {
         result[i] = Math.max(1, Math.floor(overrides[i]!));
@@ -330,7 +329,6 @@ export class DemosService {
         result[i] = Math.max(1, remainder);
       } else {
         result[i] = baseShare;
-        defaultsAssigned += baseShare;
       }
     }
 

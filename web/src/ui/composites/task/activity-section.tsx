@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '@/ui/atoms';
 import { useActivity } from '@/core/hooks/use-activity';
-import { Avatar } from '@/ui/primitives';
 
 interface Props {
   taskId: number;

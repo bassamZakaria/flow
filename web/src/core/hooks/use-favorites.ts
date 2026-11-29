@@ -16,11 +16,6 @@ export function useFavorites() {
     }
   });
 
-  function persist(next: FavoriteItem[]) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setItems(next);
-  }
-
   function addFavorite(label: string, path: string) {
     setItems((prev) => {
       if (prev.some((i) => i.path === path)) return prev;
