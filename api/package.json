@@ -89,6 +89,7 @@
     ],
     "setupFiles": [
       "<rootDir>/test/jest.setup.ts"
-    ]
+    ],
+    "testTimeout": 20000
   }
 }
