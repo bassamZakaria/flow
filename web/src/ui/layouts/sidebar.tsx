@@ -67,6 +67,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { to: '/workspace/settings/permissions', label: 'Permissions', icon: 'Shield', requiresSettingsView: true },
       { to: '/workspace/settings/audit-log',   label: 'Audit log',   icon: 'ScrollText', requiresSettingsView: true },
+      { to: '/workspace/settings/agents',     label: 'Agents',      icon: 'Bot', requiresSettingsView: true },
       { to: '/workspace/settings/clickup',     label: 'ClickUp sync', icon: 'RefreshCw', requiresSettingsView: true },
     ],
   },

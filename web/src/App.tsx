@@ -30,6 +30,7 @@ const ProfilePage = lazy(() => import('@/pages/profile-page').then(m => ({ defau
 const MembersPage = lazy(() => import('@/pages/members-page').then(m => ({ default: m.MembersPage })));
 const WorkspaceSettingsPermissionsPage = lazy(() => import('@/pages/workspace-settings-permissions-page').then(m => ({ default: m.WorkspaceSettingsPermissionsPage })));
 const WorkspaceSettingsAuditLogPage = lazy(() => import('@/pages/workspace-settings-audit-log-page').then(m => ({ default: m.WorkspaceSettingsAuditLogPage })));
+const WorkspaceSettingsAgentsPage = lazy(() => import('@/pages/workspace-settings-agents-page').then(m => ({ default: m.WorkspaceSettingsAgentsPage })));
 const WorkspaceSettingsClickupPage = lazy(() => import('@/pages/workspace-settings-clickup-page').then(m => ({ default: m.WorkspaceSettingsClickupPage })));
 const HrRequestsPage = lazy(() => import('@/pages/hr-requests-page').then(m => ({ default: m.HrRequestsPage })));
 const HrCalendarPage = lazy(() => import('@/pages/hr-calendar-page').then(m => ({ default: m.HrCalendarPage })));
@@ -135,6 +136,7 @@ export function App() {
         <Route path="/members" element={<ErrorBoundary><MembersPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/permissions" element={<ErrorBoundary><WorkspaceSettingsPermissionsPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/audit-log" element={<ErrorBoundary><WorkspaceSettingsAuditLogPage /></ErrorBoundary>} />
+        <Route path="/workspace/settings/agents" element={<ErrorBoundary><WorkspaceSettingsAgentsPage /></ErrorBoundary>} />
         <Route path="/workspace/settings/clickup" element={<ErrorBoundary><WorkspaceSettingsClickupPage /></ErrorBoundary>} />
         <Route path="/reports" element={<ErrorBoundary><ReportsPage /></ErrorBoundary>} />
         <Route path="/profile" element={<ErrorBoundary><ProfilePage /></ErrorBoundary>} />
