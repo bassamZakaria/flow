@@ -4,8 +4,9 @@ A project management app I built solo for a product team that used it every day.
 through a workflow you define (design, development, review, release), and the app tracks who
 owns each stage, how long it took, and what is late.
 
-NestJS + PostgreSQL API, React + TanStack Query front end. This public copy runs on a fictional
-demo company, "Acme", and needs no third-party keys.
+NestJS + PostgreSQL API, React + TanStack Query front end, and an MCP server so AI coding
+agents can work tasks end to end. This public copy runs on a fictional demo company, "Acme",
+and needs no third-party keys.
 
 ![Demo: sign in, dashboard, board, task, lifecycle editor](docs/screenshots/demo.gif)
 
@@ -42,6 +43,10 @@ If port 5432 is taken, run `FLOW_DB_PORT=5433 npm run db:up` and change the port
 - **Time and people.** Timer and timesheets, a daily planner, standup summaries, squads,
   workload, roles and permissions, an audit log.
 - **Reports.** Cycle time, cumulative flow, estimate accuracy and about 20 more.
+- **Agent-friendly SDLC (MCP).** Admins create agent accounts with revocable API keys. Through
+  the bundled MCP server an agent like Claude Code can create or pick up a task, move it
+  through the workflow, link its pull request, and read and answer review comments, all under
+  normal member permissions and the audit log. See [docs/mcp.md](docs/mcp.md).
 - **Integrations (optional, off by default).** Google sign-in, Gmail, GitHub pull-request
   webhooks, ClickUp import and sync.
 
@@ -49,6 +54,7 @@ If port 5432 is taken, run `FLOW_DB_PORT=5433 npm run db:up` and change the port
 
 - `api/`: NestJS 11, TypeORM, PostgreSQL 16. One module per domain, hand-written migrations,
   validated config that refuses unsafe production settings.
+- `mcp/`: MCP server (official TypeScript SDK, stdio) that calls the REST API with an agent key.
 - `web/`: React 18, Vite, TanStack Query, Tailwind. UI is layered (atoms → primitives →
   composites → pages) so the design system can be swapped without touching business logic.
 - Tests: about 550 API integration tests against a real Postgres and 140+ web unit tests

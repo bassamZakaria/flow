@@ -318,6 +318,20 @@ The sync only runs when an Owner triggers it. There is no scheduler for it.
 
 ---
 
+## 7a. Agents and MCP
+
+- **Agent accounts.** `POST /workspaces/:uuid/agents` (Admin+) creates a `user` with
+  `is_agent = true`, a Member `workspace_member` row and an `api_key` row. The key
+  (`flow_ak_` + 32 random bytes) is returned once; only its SHA-256 hash is stored.
+  Keys can be rotated (`POST …/agents/:agentUuid/keys`) and revoked
+  (`DELETE …/keys/:keyUuid`).
+- **Auth.** `JwtAuthGuard` treats bearer tokens with the `flow_ak_` prefix as API keys,
+  looks up the hash among non-revoked keys and sets `req.user` to the agent. From there the
+  normal workspace-scope guard and permission matrix apply, so agents have Member rights.
+- **MCP server.** `mcp/` is a stdio server on the official TypeScript SDK. Every tool calls
+  the REST API with the agent's key; nothing talks to the database directly. See
+  [mcp.md](mcp.md) for tools and setup.
+
 ## 8. Frontend
 
 Business logic is separated from presentation so the visual layer can be swapped.
