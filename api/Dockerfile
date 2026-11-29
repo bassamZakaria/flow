@@ -28,6 +28,6 @@ COPY --from=build --chown=app:app /repo/api/src/database ./api/src/database
 COPY --from=build --chown=app:app /repo/api/src/config ./api/src/config
 USER app
 WORKDIR /repo/api
-EXPOSE 3001
+EXPOSE 3000
 ENTRYPOINT ["/sbin/tini", "--"]
 CMD ["sh", "-c", "export DATABASE_URL=\"${DATABASE_URL:-postgres://${DATABASE_USERNAME}:${DATABASE_PASSWORD}@${DATABASE_HOST}:${DATABASE_PORT:-5432}/${DATABASE_NAME}}\" && npm run migration:run:prod && node dist/main.js"]

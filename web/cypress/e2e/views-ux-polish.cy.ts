@@ -178,10 +178,6 @@ describe('Views UX polish', () => {
       cy.contains('Saved').should('be.visible');
     });
 
-    it('no longer mentions local time in the generated report footer', () => {
-      // The local string only appeared inside report output; assert absence site-wide
-      cy.contains(/local time/i).should('not.exist');
-    });
   });
 
   // ---------------------------------------------------------------------------

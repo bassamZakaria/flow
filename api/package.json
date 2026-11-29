@@ -18,8 +18,7 @@
     "migration:run:prod": "node ../node_modules/typeorm/cli.js migration:run -d dist/config/typeorm.datasource.js",
     "migration:revert:prod": "node ../node_modules/typeorm/cli.js migration:revert -d dist/config/typeorm.datasource.js",
     "test": "jest --runInBand",
-    "test:watch": "jest --watch",
-    "test:e2e": "jest --config ./test/jest-e2e.json"
+    "test:watch": "jest --watch"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

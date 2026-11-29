@@ -6,8 +6,7 @@ critical paths add a section here in their initial PR.
 
 ## Focus / Daily planner
 
-The `/focus` surface (formerly `/today`, redirected for one release window)
-is backed by:
+The `/focus` surface is backed by:
 
 - Tables: `daily_plan`, `daily_plan_item`, `daily_plan_revision`.
 - Schedulers (`api/src/apps/daily-planner/daily-planner.scheduler.ts`):
@@ -37,7 +36,7 @@ WHERE u.is_active = true;
 
 Fix:
 
-- Re-run the seed manually (admin endpoint coming in a follow-up):
+- Re-run the seed manually:
 
 ```sql
 -- Manually seed any missing rows. Safe to re-run; UNIQUE (user_id, plan_date) absorbs dupes.
@@ -61,16 +60,14 @@ SELECT COUNT(*) FROM "daily_plan"
 WHERE plan_date = CURRENT_DATE AND actual_minutes IS NULL;
 ```
 
-Fix: Until the admin endpoint ships, the rollup is recomputed automatically
-on the next 20:00 tick; or you can recompute one user manually by
+Fix: the rollup is recomputed automatically on the next 20:00 tick; or you can recompute one user manually by
 `UPDATE`ing `actual_minutes = (SELECT SUM(duration_minutes) FROM time_entry …)`.
 Idempotent — recompute is deterministic.
 
 ### Symptom: half-committed plan (committed_at set, zero items)
 
 Most likely cause: api restart mid-commit. `commit()` is wrapped in a
-single transaction so this should not occur after the v1 migration;
-flag in observability if it does.
+single transaction so this should not occur; flag it in observability if it does.
 
 ```sql
 -- Find half-committed plans

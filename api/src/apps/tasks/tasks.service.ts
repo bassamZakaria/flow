@@ -911,7 +911,7 @@ export class TasksService {
     // Notifications: dispatched outside the per-task transaction. Standalone
     // mode has committed by here; in bulk mode the outer transaction is still
     // open, so notification/activity rows for earlier tasks survive a later
-    // rollback — accepted for this internal tool (DB-insert-only side effects).
+    // rollback — accepted because these are DB-insert-only side effects.
     //   - Assignee flipped to a new non-null user → ASSIGNED_TO_ME.
     //   - overallStatus changed → STATUS_CHANGED_ON_WATCHED to each watcher.
     // actorId is currently unknown at this layer; the controller doesn't

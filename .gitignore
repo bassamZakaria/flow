@@ -48,15 +48,9 @@ web/cypress/downloads/
 .cache/
 tmp/
 
-# Claude harness state — settings.json auto-updates mid-session; the
-# rest is local-only (process locks, runtime worktrees, build output
-# from those worktrees, machine-specific overrides). `.claude/agents/`
-# IS shared with the team — see README "Claude Code Agents".
-.claude/*
-!.claude/agents/
+# Local AI-assistant state and worktrees
+.claude/
 .superpowers/
-
-# Superpowers isolated worktrees
 .worktrees/
 
 .playwright-mcp/
