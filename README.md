@@ -45,8 +45,8 @@ If port 5432 is taken, run `FLOW_DB_PORT=5433 npm run db:up` and change the port
 - **Reports.** Cycle time, cumulative flow, estimate accuracy and about 20 more.
 - **Agent-friendly SDLC (MCP).** Admins create agent accounts with revocable API keys. Through
   the bundled MCP server an agent like Claude Code can create or pick up a task, move it
-  through the workflow, link its pull request, and read and answer review comments, all under
-  normal member permissions and the audit log. See [docs/mcp.md](docs/mcp.md).
+  through the workflow, link its pull request, and read and answer review comments, with
+  normal member permissions inside its own workspace. See [docs/mcp.md](docs/mcp.md).
 - **Integrations (optional, off by default).** Google sign-in, Gmail, GitHub pull-request
   webhooks, ClickUp import and sync.
 

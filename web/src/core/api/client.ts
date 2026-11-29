@@ -2,6 +2,8 @@ import { ApiResponse } from '@/core/types/api';
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
+export const API_BASE_URL = new URL(BASE_URL, window.location.origin).href.replace(/\/+$/, '');
+
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;

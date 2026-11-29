@@ -10,6 +10,8 @@ import {
   useRevokeAgentKey,
 } from '@/core/hooks/use-agents';
 import { PermissionKey } from '@/core/types/permission';
+import { API_BASE_URL } from '@/core/api/client';
+import { copyToClipboard } from '@/core/utils/standup';
 import type { Agent } from '@/core/types/agent';
 import { Badge, Button, Card, EmptyState, Input, Skeleton, Spinner } from '@/ui/primitives';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
@@ -31,7 +33,7 @@ function mcpConfig(apiKey: string): string {
         flow: {
           command: 'node',
           args: ['<path-to-repo>/mcp/dist/index.js'],
-          env: { FLOW_API_URL: `${window.location.origin}/api/v1`, FLOW_API_KEY: apiKey },
+          env: { FLOW_API_URL: API_BASE_URL, FLOW_API_KEY: apiKey },
         },
       },
     },
@@ -42,17 +44,24 @@ function mcpConfig(apiKey: string): string {
 
 function CopyButton({ text, label }: { text: string; label: string }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
-    <Button
-      variant="secondary"
-      className="whitespace-nowrap shrink-0"
-      aria-label={label}
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => setCopied(true));
-      }}
-    >
-      {copied ? 'Copied' : 'Copy'}
-    </Button>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button
+        variant="secondary"
+        className="whitespace-nowrap shrink-0"
+        aria-label={label}
+        onClick={() => {
+          void copyToClipboard(text).then((ok) => {
+            setCopied(ok);
+            setFailed(!ok);
+          });
+        }}
+      >
+        {copied ? 'Copied' : 'Copy'}
+      </Button>
+      {failed && <span className="text-xs text-red-600 dark:text-red-400">Couldn't copy. Select the text and copy it manually.</span>}
+    </div>
   );
 }
 
@@ -247,7 +256,7 @@ export function WorkspaceSettingsAgentsPage() {
       </form>
 
       {actionError && <p className="text-sm text-red-600 dark:text-red-400">{actionError}</p>}
-      {revealed && <KeyCallout revealed={revealed} onDismiss={() => setRevealed(null)} />}
+      {revealed && <KeyCallout key={revealed.apiKey} revealed={revealed} onDismiss={() => setRevealed(null)} />}
 
       {isLoading ? (
         <div className="space-y-3">

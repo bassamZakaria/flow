@@ -8,8 +8,9 @@ comments.
 ## How it works
 
 - An admin creates an **agent** under *Workspace settings → Agents*. An agent is a separate
-  Flow account with the **Member** role, so it gets exactly the permissions a member has and
-  every change shows up under its name in activity and the audit log.
+  Flow account with the **Member** role, so it gets the permissions a member has. Tasks it
+  creates and comments it writes carry its name. (Stage moves are logged without an actor
+  today, the same as moves made in the web app.)
 - Each agent gets an API key (`flow_ak_…`). Only a SHA-256 hash is stored; the key is shown
   once. Admins can issue additional keys and revoke any of them; a revoked key stops working
   immediately.
@@ -62,7 +63,7 @@ The equivalent JSON block (Claude Desktop's `claude_desktop_config.json`, or a p
 | `whoami` | The agent account and workspace the key belongs to |
 | `list_projects` | Projects and their keys (`WEB`, `API`, …) |
 | `list_my_tasks` | Tasks assigned to the agent (open ones by default) |
-| `search_tasks` | Search titles, task keys and comments |
+| `search_tasks` | Search titles, descriptions and task keys |
 | `get_task` | Description, current stage, every stage, comments and linked PRs |
 | `create_task` | New task in a project, assigned to the agent unless told otherwise |
 | `update_task` | Title, description, priority or overall status |

@@ -10,6 +10,15 @@ export enum TaskPriority {
   None = 'NONE',
 }
 
+enum StepStatus {
+  Todo = 'TODO',
+  Active = 'ACTIVE',
+}
+
+enum StepBehavior {
+  Terminal = 'TERMINAL',
+}
+
 export enum TaskStatus {
   Todo = 'TODO',
   Active = 'ACTIVE',
@@ -31,13 +40,13 @@ interface Task {
   dueDate?: string | null;
 }
 interface SearchHit { uuid: string; title: string; taskNumber: number; projectKey: string }
-interface LifecycleRow { uuid: string; status: string; workflowStep: { uuid: string; name: string } }
+interface LifecycleRow { uuid: string; status: string; workflowStep: { uuid: string; name: string; behaviorKind?: string } }
 interface Lifecycle {
   currentStepUuid: string | null;
   phases: Array<{ phaseName: string; steps: LifecycleRow[] }>;
 }
 interface Comment { uuid: string; content: string; createdAt: string; author?: { firstName: string; lastName: string; email: string } | null }
-interface PullRequest { url: string; title?: string | null; state?: string | null }
+interface PullRequest { url: string; title?: string | null; status?: string | null }
 
 const TASK_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -52,14 +61,20 @@ export function textToHtml(text: string): string {
 
 export function htmlToText(html: string): string {
   return html
+    .replace(/<\/p>\s*<\/li>/gi, '</li>')
+    .replace(/<a\s[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/gi, '$2 ($1)')
+    .replace(/<li[^>]*>/gi, '- ')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>\s*<p>/gi, '\n\n')
+    .replace(/<\/(p|h[1-6]|blockquote|pre)>/gi, '\n\n')
+    .replace(/<\/(li|tr|div)>/gi, '\n')
     .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -82,12 +97,16 @@ export class FlowContext {
     return { me: this.me, workspace: this.workspace };
   }
 
-  async listProjects(): Promise<Project[]> {
-    if (!this.projects) {
+  async listProjects(refresh = false): Promise<Project[]> {
+    if (!this.projects || refresh) {
       const { workspace } = await this.whoami();
-      this.projects = (await this.api.get<{ items: Project[] }>(`/workspaces/${workspace.uuid}/projects`)).items;
+      this.projects = (await this.api.get<{ items: Project[] }>(`/workspaces/${workspace.uuid}/projects`, { pageSize: '200' })).items;
     }
     return this.projects;
+  }
+
+  async findProject(match: (p: Project) => boolean): Promise<Project | undefined> {
+    return (await this.listProjects()).find(match) ?? (await this.listProjects(true)).find(match);
   }
 
   async resolveTask(ref: string): Promise<Task> {
@@ -101,7 +120,7 @@ export class FlowContext {
   }
 
   async keyOf(task: Task): Promise<string> {
-    const project = (await this.listProjects()).find((p) => p.id === task.projectId);
+    const project = await this.findProject((p) => p.id === task.projectId);
     return project ? `${project.key}-${task.taskNumber}` : `#${task.taskNumber}`;
   }
 
@@ -145,20 +164,26 @@ export function registerFlowTools(server: McpServer, api: FlowApi): void {
     },
     async ({ status }) => {
       const { me, workspace } = await ctx.whoami();
-      const page = await api.get<{ items: Task[] }>(`/workspaces/${workspace.uuid}/tasks`, {
-        assigneeUuid: me.uuid,
-        status,
-        pageSize: '100',
-        topLevelOnly: 'true',
-      });
-      const open = status ? page.items : page.items.filter((t) => t.overallStatus === TaskStatus.Todo || t.overallStatus === TaskStatus.Active);
-      return result(await Promise.all(open.map((t) => ctx.summary(t))));
+      const statuses = status ? [status] : [TaskStatus.Active, TaskStatus.Todo];
+      const pages = await Promise.all(
+        statuses.map((s) =>
+          api.get<{ items: Task[]; meta?: { total?: number } }>(`/workspaces/${workspace.uuid}/tasks`, {
+            assigneeUuid: me.uuid,
+            status: s,
+            pageSize: '200',
+            topLevelOnly: 'true',
+          }),
+        ),
+      );
+      const tasks = pages.flatMap((p) => p.items);
+      const truncated = pages.some((p) => (p.meta?.total ?? p.items.length) > p.items.length);
+      return result({ tasks: await Promise.all(tasks.map((t) => ctx.summary(t))), truncated });
     },
   );
 
   server.registerTool(
     'search_tasks',
-    { title: 'Search tasks', description: 'Search task titles, keys and comments.', inputSchema: { query: z.string().min(2) } },
+    { title: 'Search tasks', description: 'Search task titles, descriptions and keys (e.g. "WEB-12").', inputSchema: { query: z.string().min(2) } },
     async ({ query }) => {
       const { workspace } = await ctx.whoami();
       const { tasks } = await api.get<{ tasks: SearchHit[] }>(`/workspaces/${workspace.uuid}/search`, { q: query });
@@ -188,7 +213,7 @@ export function registerFlowTools(server: McpServer, api: FlowApi): void {
         currentStage: rows[currentIndex] ? { name: rows[currentIndex].workflowStep.name, status: rows[currentIndex].status } : null,
         stages: rows.map((r) => `${r.phase} / ${r.workflowStep.name} (${r.status})`),
         comments: comments.map((c) => ({ uuid: c.uuid, author: c.author ? `${c.author.firstName} ${c.author.lastName}`.trim() : null, at: c.createdAt, text: htmlToText(c.content) })),
-        pullRequests: prs.map((p) => ({ url: p.url, title: p.title ?? null, state: p.state ?? null })),
+        pullRequests: prs.map((p) => ({ url: p.url, title: p.title ?? null, status: p.status ?? null })),
       });
     },
   );
@@ -200,14 +225,14 @@ export function registerFlowTools(server: McpServer, api: FlowApi): void {
       description: 'Create a task in a project. Assigned to this account unless assignToMe is false.',
       inputSchema: {
         projectKey: z.string().describe('Project key, e.g. "WEB"'),
-        title: z.string().min(1).max(500),
+        title: z.string().min(1).max(300),
         description: z.string().optional().describe('Plain text; blank lines separate paragraphs'),
         priority: z.nativeEnum(TaskPriority).optional(),
         assignToMe: z.boolean().optional(),
       },
     },
     async ({ projectKey, title, description, priority, assignToMe }) => {
-      const project = (await ctx.listProjects()).find((p) => p.key.toUpperCase() === projectKey.toUpperCase());
+      const project = await ctx.findProject((p) => p.key.toUpperCase() === projectKey.toUpperCase());
       if (!project) throw new Error(`No project with key ${projectKey}. Use list_projects.`);
       const { me } = await ctx.whoami();
       const created = await api.post<Task>('/tasks', {
@@ -228,7 +253,7 @@ export function registerFlowTools(server: McpServer, api: FlowApi): void {
       description: 'Change title, description, priority or overall status.',
       inputSchema: {
         task: taskRef,
-        title: z.string().min(1).max(500).optional(),
+        title: z.string().min(1).max(300).optional(),
         description: z.string().optional(),
         priority: z.nativeEnum(TaskPriority).optional(),
         status: z.nativeEnum(TaskStatus).optional(),
@@ -250,27 +275,40 @@ export function registerFlowTools(server: McpServer, api: FlowApi): void {
     'move_task',
     {
       title: 'Move task to a stage',
-      description: 'Move a task to the next workflow stage, or to a named stage, and start it so it shows as in progress.',
+      description:
+        'Without a stage: start the current stage if it has not started, otherwise move to the next one. With a stage name: move there. The new stage is started unless start is false; final stages complete the task.',
       inputSchema: {
         task: taskRef,
-        stage: z.string().optional().describe('Stage name, e.g. "PR Review". Omit for the next stage.'),
+        stage: z.string().optional().describe('Stage name, e.g. "PR Review". Omit to start or advance.'),
         start: z.boolean().optional().describe('Start the stage after moving (default true)'),
       },
     },
     async ({ task, stage, start }) => {
       const t = await ctx.resolveTask(task);
-      const before = flattenStages(await api.get<Lifecycle>(`/tasks/${t.uuid}/lifecycle`));
+      let lifecycle = await api.get<Lifecycle>(`/tasks/${t.uuid}/lifecycle`);
+      const { rows, currentIndex } = flattenStages(lifecycle);
+      const current = rows[currentIndex];
       const target = stage
-        ? before.rows.find((r) => r.workflowStep.name.toLowerCase() === stage.toLowerCase())
-        : before.rows[before.currentIndex + 1];
-      if (!target) throw new Error(stage ? `No stage named "${stage}". Stages: ${before.rows.map((r) => r.workflowStep.name).join(', ')}` : 'Task is already at its last stage.');
-      if (target.workflowStep.uuid !== before.rows[before.currentIndex]?.workflowStep.uuid) {
-        await api.post(`/tasks/${t.uuid}/lifecycle/transition`, { toStep: target.workflowStep.uuid });
+        ? rows.find((r) => r.workflowStep.name.toLowerCase() === stage.toLowerCase())
+        : current?.status === StepStatus.Todo
+          ? current
+          : rows[currentIndex + 1];
+      if (!target) {
+        throw new Error(stage ? `No stage named "${stage}". Stages: ${rows.map((r) => r.workflowStep.name).join(', ')}` : 'Task is already at its last stage.');
       }
-      if (start !== false) await api.post(`/lifecycle-steps/${target.uuid}/start`);
-      const status = t.overallStatus === TaskStatus.Todo ? TaskStatus.Active : t.overallStatus;
-      if (status !== t.overallStatus) await api.patch(`/tasks/${t.uuid}`, { overallStatus: status });
-      return result({ ...(await ctx.summary({ ...t, overallStatus: status })), stage: target.workflowStep.name, started: start !== false });
+      if (target.workflowStep.uuid !== current?.workflowStep.uuid) {
+        lifecycle = await api.post<Lifecycle>(`/tasks/${t.uuid}/lifecycle/transition`, { toStep: target.workflowStep.uuid });
+      }
+      const after = flattenStages(lifecycle);
+      const landed = after.rows[after.currentIndex];
+      const startable = landed?.status === StepStatus.Todo && landed.workflowStep.behaviorKind !== StepBehavior.Terminal;
+      const started = start !== false && startable;
+      if (started) await api.post(`/lifecycle-steps/${landed.uuid}/start`);
+      let fresh = await api.get<Task>(`/tasks/${t.uuid}`);
+      if (started && fresh.overallStatus === TaskStatus.Todo) {
+        fresh = { ...fresh, ...(await api.patch<Task>(`/tasks/${t.uuid}`, { overallStatus: TaskStatus.Active })) };
+      }
+      return result({ ...(await ctx.summary(fresh)), stage: landed?.workflowStep.name ?? target.workflowStep.name, started });
     },
   );
 
@@ -320,7 +358,7 @@ export function registerFlowTools(server: McpServer, api: FlowApi): void {
             text: [
               `Work on Flow task ${task}.`,
               `1. Call get_task("${task}") and read the description, current stage and every comment.`,
-              `2. Call move_task("${task}") to move it to the next stage (or a named stage such as "Development") so the team sees it in progress.`,
+              `2. Call move_task("${task}", stage: "Development") (or another named stage) so the team sees it in progress.`,
               '3. Implement the change in the repository and open a pull request.',
               `4. Call link_pull_request("${task}", <url>) and add_comment("${task}", <short summary of what changed and how it was tested>).`,
               `5. When review comments arrive, call list_comments("${task}"), address each one, reply with add_comment, then move_task to the review stage again.`,

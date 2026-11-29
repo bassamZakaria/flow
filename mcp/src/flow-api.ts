@@ -27,6 +27,9 @@ export function createFlowApi(baseUrl: string, apiKey: string, fetchImpl: typeof
     if (!res.ok || json?.success === false) {
       throw new FlowApiError(res.status, json?.error?.message ?? `Flow API ${method} ${path} failed with ${res.status}`);
     }
+    if (res.status !== 204 && json?.success !== true) {
+      throw new FlowApiError(res.status, `${url.origin}${url.pathname} did not return a Flow API response. Check FLOW_API_URL.`);
+    }
     return json?.data as T;
   }
   return {
