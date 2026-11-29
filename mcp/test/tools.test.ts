@@ -24,8 +24,10 @@ function fakeApi(routes: Record<string, unknown>) {
 }
 
 const base = {
-  'GET /auth/me': { user: { uuid: 'me-1', email: 'bot@agents.flow.local', firstName: 'Bot' } },
-  'GET /workspaces': { items: [{ uuid: 'ws-1', name: 'Acme', slug: 'acme' }] },
+  'GET /auth/me': {
+    user: { uuid: 'me-1', email: 'bot@agents.flow.local', firstName: 'Bot' },
+    workspace: { uuid: 'ws-1', name: 'Acme', slug: 'acme' },
+  },
   'GET /workspaces/ws-1/projects': { items: [{ id: 7, uuid: 'p-1', key: 'WEB', name: 'Website' }] },
   'GET /workspaces/ws-1/search': { tasks: [{ uuid: 't-1', title: 'Hero', taskNumber: 3, projectKey: 'WEB' }] },
   'GET /tasks/t-1': { uuid: 't-1', title: 'Hero', taskNumber: 3, projectId: 7, overallStatus: 'TODO', priority: 'HIGH' },
@@ -67,6 +69,7 @@ describe('flow MCP tools', () => {
     const { call } = await connect({});
     expect((await call('move_task', { task: 'WEB-3', stage: 'Nope' })).text).toContain('Stages: Design, Development');
     expect((await call('get_task', { task: 'WEB-99' })).text).toContain('No task with key WEB-99');
+    expect((await call('get_task', { task: '../workspaces/ws-1' })).error).toBe(true);
   });
 
   it('creates tasks assigned to the agent with HTML description', async () => {

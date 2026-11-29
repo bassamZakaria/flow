@@ -11,7 +11,11 @@ comments.
   Flow account with the **Member** role, so it gets exactly the permissions a member has and
   every change shows up under its name in activity and the audit log.
 - Each agent gets an API key (`flow_ak_…`). Only a SHA-256 hash is stored; the key is shown
-  once. Keys can be rotated and revoked; a revoked key stops working immediately.
+  once. Admins can issue additional keys and revoke any of them; a revoked key stops working
+  immediately.
+- A key only works inside the workspace that issued it. It is refused on routes outside that
+  workspace (creating workspaces, system-admin routes and so on), and agents cannot be added
+  to other workspaces.
 - The MCP server (`mcp/`) runs locally over stdio and calls Flow's REST API with that key, so
   every tool goes through the same validation and permission checks as the web app.
 
@@ -24,7 +28,17 @@ npm run build -w mcp
 
 Create an agent in the app and copy its key, then add the server to your MCP client.
 
-**Claude Code** (`.mcp.json` in your project, or `claude mcp add`):
+**Claude Code**: add it to your user config so the key never lands in a repository:
+
+```bash
+claude mcp add flow --scope user \
+  -e FLOW_API_URL=http://localhost:4000/api/v1 \
+  -e FLOW_API_KEY=flow_ak_... \
+  -- node /path/to/flow/mcp/dist/index.js
+```
+
+The equivalent JSON block (Claude Desktop's `claude_desktop_config.json`, or a project
+`.mcp.json` if you keep the key out of git):
 
 ```json
 {
@@ -40,8 +54,6 @@ Create an agent in the app and copy its key, then add the server to your MCP cli
   }
 }
 ```
-
-Claude Desktop uses the same block in `claude_desktop_config.json`.
 
 ## Tools
 

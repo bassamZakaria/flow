@@ -97,6 +97,7 @@ export class AgentsService {
       actorUserUuid: actorUuid ?? null,
       resourceType: 'Agent',
       resourceUuid: agentUuid,
+      metadata: { keyUuid: key.uuid },
     });
     return { key: toKeyView(key), apiKey: plaintext };
   }
@@ -115,6 +116,7 @@ export class AgentsService {
       actorUserUuid: actorUuid ?? null,
       resourceType: 'Agent',
       resourceUuid: agentUuid,
+      metadata: { keyUuid },
     });
     return toKeyView(key);
   }

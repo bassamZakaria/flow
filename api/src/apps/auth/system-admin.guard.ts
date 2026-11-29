@@ -34,6 +34,7 @@ export class SystemAdminGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<Request & { user?: JwtPayload }>();
     if (!req.user?.sub) ExceptionUtility.unauthorized('Authentication required');
+    if (req.user.apiKeyWorkspaceId !== undefined) ExceptionUtility.forbidden('Agent API keys cannot use system admin routes');
 
     // Product decision: workspace Owners/Admins get system-admin parity, loosening
     // the earlier A5 hardening that gated exclusively on is_system_admin.

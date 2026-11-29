@@ -40,6 +40,7 @@ interface Comment { uuid: string; content: string; createdAt: string; author?: {
 interface PullRequest { url: string; title?: string | null; state?: string | null }
 
 const TASK_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d+$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function textToHtml(text: string): string {
   const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -72,14 +73,11 @@ export class FlowContext {
   constructor(private readonly api: FlowApi) {}
 
   async whoami(): Promise<{ me: Me; workspace: Workspace }> {
-    if (!this.me) {
-      const { user } = await this.api.get<{ user: Me }>('/auth/me');
+    if (!this.me || !this.workspace) {
+      const { user, workspace } = await this.api.get<{ user: Me; workspace?: Workspace }>('/auth/me');
+      if (!workspace) throw new Error('FLOW_API_KEY must be an agent API key (flow_ak_…).');
       this.me = { uuid: user.uuid, email: user.email, firstName: user.firstName };
-    }
-    if (!this.workspace) {
-      const { items } = await this.api.get<{ items: Workspace[] }>('/workspaces');
-      if (!items.length) throw new Error('This API key is not a member of any workspace.');
-      this.workspace = { uuid: items[0].uuid, name: items[0].name, slug: items[0].slug };
+      this.workspace = workspace;
     }
     return { me: this.me, workspace: this.workspace };
   }
@@ -120,7 +118,11 @@ function flattenStages(lifecycle: Lifecycle) {
 
 export function registerFlowTools(server: McpServer, api: FlowApi): void {
   const ctx = new FlowContext(api);
-  const taskRef = z.string().describe('Task key like "WEB-12" or the task UUID');
+  const taskRef = z
+    .string()
+    .trim()
+    .refine((v) => TASK_KEY.test(v) || UUID.test(v), 'Use a task key like "WEB-12" or a task UUID')
+    .describe('Task key like "WEB-12" or the task UUID');
 
   server.registerTool(
     'whoami',

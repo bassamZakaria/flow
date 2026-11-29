@@ -13,6 +13,7 @@ import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 import { DEMO_USERS } from '@/database/seeder/demo-data';
 import { ApiKey } from '@/data-service/entities/user/api-key.entity';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 
 export const API_KEY_PREFIX = 'flow_ak_';
 const LAST_USED_WRITE_INTERVAL_MS = 60_000;
@@ -140,13 +141,18 @@ export class AuthService {
   async verifyApiKey(plaintext: string): Promise<JwtPayload> {
     const key = await this.apiKeys.findOne({
       where: { keyHash: hashApiKey(plaintext), revokedAt: IsNull() },
-      relations: { user: true },
+      relations: { user: true, workspace: true },
     });
-    if (!key?.user?.isActive) ExceptionUtility.unauthorized('Invalid or revoked API key');
+    if (!key?.user?.isActive || !key.workspace) ExceptionUtility.unauthorized('Invalid or revoked API key');
     if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS) {
       await this.apiKeys.update(key.id, { lastUsedAt: new Date() });
     }
-    return { sub: key.user.uuid, email: key.user.email, iat: 0, exp: 0 };
+    return { sub: key.user.uuid, email: key.user.email, iat: 0, exp: 0, apiKeyWorkspaceId: key.workspaceId, apiKeyUuid: key.uuid };
+  }
+
+  async apiKeyWorkspace(workspaceId: number): Promise<{ uuid: string; name: string; slug: string }> {
+    const ws = await this.apiKeys.manager.findOneByOrFail(Workspace, { id: workspaceId });
+    return { uuid: ws.uuid, name: ws.name, slug: ws.slug };
   }
 
   verify(token: string): JwtPayload {

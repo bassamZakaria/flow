@@ -63,4 +63,22 @@ describe('Agents and API keys', () => {
     expect((await http().post(`/workspaces/${workspaceUuid}/agents`).set('Authorization', `Bearer ${memberToken}`).send({ name: 'Nope' })).status).toBe(403);
     expect((await http().get(`/projects/${projectUuid}/tasks`).set('Authorization', 'Bearer flow_ak_not-a-real-key')).status).toBe(401);
   });
+
+  it('confines a key to its own workspace and keeps it away from admin routes', async () => {
+    const created = await http().post(`/workspaces/${workspaceUuid}/agents`).set('Authorization', `Bearer ${ownerToken}`).send({ name: 'Scoped Bot' });
+    const { agent, apiKey } = created.body.data;
+    const asAgent = (r: request.Test) => r.set('Authorization', `Bearer ${apiKey}`);
+
+    const me = await asAgent(http().get('/auth/me'));
+    expect(me.body.data.workspace.uuid).toBe(workspaceUuid);
+
+    expect((await asAgent(http().post('/workspaces')).send({ name: 'Agent-owned' })).status).toBe(403);
+    expect((await asAgent(http().get('/users'))).status).toBe(403);
+
+    const other = await mintTestToken(app, 'agents-other-owner@test.local');
+    const otherWs = await app.get(WorkspacesService).create({ name: 'Other WS', ownerUuid: other.user.uuid });
+    const add = await http().post(`/workspaces/${otherWs.uuid}/members`).set('Authorization', `Bearer ${other.token}`).send({ userUuid: agent.uuid, role: WorkspaceRole.Member });
+    expect(add.status).toBe(403);
+    expect((await asAgent(http().get(`/workspaces/${otherWs.uuid}/projects`))).status).toBe(403);
+  });
 });

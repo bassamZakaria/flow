@@ -204,6 +204,7 @@ export class WorkspacesService {
   async addMember(workspaceUuid: string, dto: AddMemberDto): Promise<WorkspaceMember> {
     const ws = await this.findByUuid(workspaceUuid);
     const user = await this.usersService.findByUuid(dto.userUuid);
+    if (user.isAgent) ExceptionUtility.forbidden('Agents belong to the workspace that created them');
     const existing = await this.memberRepo.findOne({
       where: { workspaceId: ws.id, userId: user.id },
     });

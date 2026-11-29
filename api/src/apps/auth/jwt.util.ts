@@ -21,6 +21,8 @@ export interface JwtPayload {
   email: string;
   iat: number;
   exp: number;
+  apiKeyWorkspaceId?: number;
+  apiKeyUuid?: string;
   [key: string]: unknown;
 }
 

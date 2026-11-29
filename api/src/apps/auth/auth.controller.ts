@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post, UseGuards, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard, Public } from './jwt-auth.guard';
-import { SkipWorkspaceScope } from './workspace-scope.guard';
+import { AllowApiKeyOutsideWorkspace, SkipWorkspaceScope } from './workspace-scope.guard';
 import { EmailField, StringField } from '@/common/decorators/field.decorators';
 import { Request } from 'express';
 import { JwtPayload } from './jwt.util';
@@ -51,6 +51,7 @@ export class AuthController {
   @Get('me')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
+  @AllowApiKeyOutsideWorkspace()
   async me(@Req() req: Request & { user?: JwtPayload }) {
     if (!req.user?.sub) ExceptionUtility.unauthorized();
     const user = await this.usersService.findByUuid(req.user.sub);
@@ -62,6 +63,9 @@ export class AuthController {
         lastName: user.lastName,
         avatarUrl: user.avatarUrl,
       },
+      ...(req.user.apiKeyWorkspaceId !== undefined
+        ? { workspace: await this.authService.apiKeyWorkspace(req.user.apiKeyWorkspaceId) }
+        : {}),
     };
   }
 
