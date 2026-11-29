@@ -291,6 +291,9 @@ export class InvitationsService {
     // auto-accept, direct add): OWNER is only ever set at workspace creation, so
     // a stored/legacy OWNER invitation must not mint a second owner on accept.
     const effectiveRole = role === WorkspaceRole.Owner ? WorkspaceRole.Admin : role;
+    if ((await this.users.findOneBy({ id: userId }))?.isAgent) {
+      ExceptionUtility.forbidden('Agents belong to the workspace that created them');
+    }
     const existing = await this.members.findOne({ where: { workspaceId, userId } });
     if (existing) return;
     await this.members.save(this.members.create({ workspaceId, userId, role: effectiveRole }));

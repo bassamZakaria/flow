@@ -1,3 +1,4 @@
+import { AgentKeyAllowed } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
@@ -46,6 +47,7 @@ export class ProjectsController {
     return this.projectsService.create(dto);
   }
 
+  @AgentKeyAllowed()
   @Get('workspaces/:workspaceUuid/projects')
   findAllForWorkspace(
     @Param('workspaceUuid') workspaceUuid: string,

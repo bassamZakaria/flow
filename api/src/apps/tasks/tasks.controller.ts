@@ -1,3 +1,4 @@
+import { AgentKeyAllowed } from '@/apps/auth/workspace-scope.guard';
 import {
   BadRequestException,
   Body,
@@ -109,6 +110,7 @@ export class TasksController {
     private readonly permissions: PermissionsService,
   ) {}
 
+  @AgentKeyAllowed()
   @Post('tasks')
   @RequirePermission(PermissionKey.TasksCreate)
   create(@Body() dto: CreateTaskDto, @CurrentUser() user?: AuthenticatedUser) {
@@ -137,6 +139,7 @@ export class TasksController {
     return { moved: count };
   }
 
+  @AgentKeyAllowed()
   @Get('workspaces/:workspaceUuid/search')
   globalSearch(@Query('q') q: string, @CurrentUser() user?: AuthenticatedUser) {
     if (!user?.workspaceId) return { tasks: [], projects: [], comments: [] };
@@ -152,6 +155,7 @@ export class TasksController {
     return this.tasksService.listForProject(projectUuid, dto, user?.sub);
   }
 
+  @AgentKeyAllowed()
   @Get('workspaces/:workspaceUuid/tasks')
   listForWorkspace(
     @Param('workspaceUuid') workspaceUuid: string,
@@ -177,6 +181,7 @@ export class TasksController {
     return this.tasksService.presetCountsForWorkspace(workspaceUuid, user?.sub);
   }
 
+  @AgentKeyAllowed()
   @Get('tasks/:uuid')
   findOne(@Param('uuid') uuid: string) {
     return this.tasksService.findHydrated(uuid);
@@ -187,6 +192,7 @@ export class TasksController {
     return this.tasksService.getDerivedAssignees(uuid);
   }
 
+  @AgentKeyAllowed()
   @Patch('tasks/:uuid')
   update(@Param('uuid') uuid: string, @Body() dto: UpdateTaskDto) {
     return this.tasksService.update(uuid, dto);
@@ -233,11 +239,13 @@ export class TasksController {
   }
 
   // ---------- Lifecycle ----------
+  @AgentKeyAllowed()
   @Get('tasks/:uuid/lifecycle')
   getLifecycle(@Param('uuid') uuid: string) {
     return this.tasksService.getLifecycleSteps(uuid);
   }
 
+  @AgentKeyAllowed()
   @Post('tasks/:uuid/lifecycle/transition')
   @RequirePermission(PermissionKey.TasksStatus)
   async transitionLifecycle(
@@ -278,6 +286,7 @@ export class TasksController {
     return this.tasksService.updateLifecycleStep(uuid, body);
   }
 
+  @AgentKeyAllowed()
   @Post('lifecycle-steps/:uuid/start')
   @RequirePermission(PermissionKey.TasksStatus)
   startLifecycleStep(@Param('uuid') uuid: string) {
@@ -285,11 +294,13 @@ export class TasksController {
   }
 
   // ---------- Comments ----------
+  @AgentKeyAllowed()
   @Get('tasks/:uuid/comments')
   listComments(@Param('uuid') uuid: string) {
     return this.tasksService.listComments(uuid);
   }
 
+  @AgentKeyAllowed()
   @Post('tasks/:uuid/comments')
   @RequirePermission(PermissionKey.CommentsWrite)
   addComment(

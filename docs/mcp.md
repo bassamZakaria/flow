@@ -14,9 +14,10 @@ comments.
 - Each agent gets an API key (`flow_ak_…`). Only a SHA-256 hash is stored; the key is shown
   once. Admins can issue additional keys and revoke any of them; a revoked key stops working
   immediately.
-- A key only works inside the workspace that issued it. It is refused on routes outside that
-  workspace (creating workspaces, system-admin routes and so on), and agents cannot be added
-  to other workspaces.
+- Keys fail closed: they are accepted only on the routes the MCP tools need (tasks,
+  comments, stages, pull requests, projects, search and `/auth/me`) and only inside the
+  workspace that issued them. Everything else, including system-admin routes and creating
+  workspaces, answers 403. Agents cannot be added or invited to other workspaces.
 - The MCP server (`mcp/`) runs locally over stdio and calls Flow's REST API with that key, so
   every tool goes through the same validation and permission checks as the web app.
 

@@ -80,6 +80,18 @@ describe('move_task', () => {
     expect(has(calls, 'POST', '/lifecycle-steps/r-2/start')).toBe(true);
   });
 
+  it('advances to the next stage when the current one is already active', async () => {
+    const { call, calls } = await connect({
+      'GET /tasks/t-1/lifecycle': lifecycle('s-1', [row('r-1', 's-1', 'Design', 'ACTIVE'), row('r-2', 's-2', 'Development', 'TODO')]),
+      'POST /tasks/t-1/lifecycle/transition': lifecycle('s-2', [row('r-1', 's-1', 'Design', 'DONE'), row('r-2', 's-2', 'Development', 'TODO')]),
+      'GET /tasks/t-1': task('ACTIVE'),
+    });
+    const out = JSON.parse((await call('move_task', { task: 'WEB-3' })).text);
+    expect(out).toMatchObject({ stage: 'Development', started: true, status: 'ACTIVE' });
+    expect(calls.find((c) => c.path === '/tasks/t-1/lifecycle/transition')?.body).toEqual({ toStep: 's-2' });
+    expect(calls.some((c) => c.method === 'PATCH')).toBe(false);
+  });
+
   it('does not start or reopen a final stage', async () => {
     const { call, calls } = await connect({
       'GET /tasks/t-1/lifecycle': lifecycle('s-1', [row('r-1', 's-1', 'Review', 'ACTIVE'), row('r-9', 's-9', 'Deployed', 'TODO', 'TERMINAL')]),

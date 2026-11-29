@@ -36,9 +36,8 @@ export const MinRole = (role: WorkspaceRole) => SetMetadata(MIN_ROLE_KEY, role);
 /** Mark a controller/handler as exempt from the workspace-scope check. */
 export const SkipWorkspaceScope = () => SetMetadata(SKIP_WORKSPACE_SCOPE_KEY, true);
 
-export const API_KEY_OUTSIDE_WORKSPACE_KEY = 'apiKeyOutsideWorkspace';
-/** Lets agent API keys call this route even though it is not tied to the key's workspace. */
-export const AllowApiKeyOutsideWorkspace = () => SetMetadata(API_KEY_OUTSIDE_WORKSPACE_KEY, true);
+export const AGENT_KEY_ALLOWED_KEY = 'agentKeyAllowed';
+export const AgentKeyAllowed = () => SetMetadata(AGENT_KEY_ALLOWED_KEY, true);
 
 const ROLE_RANK: Record<WorkspaceRole, number> = {
   [WorkspaceRole.Viewer]: 1,
@@ -96,28 +95,22 @@ export class WorkspaceScopeGuard implements CanActivate {
     ]);
     const req = context.switchToHttp().getRequest<Request & { user?: JwtPayload }>();
     const keyWorkspaceId = req.user?.apiKeyWorkspaceId;
-    const keyMayLeaveWorkspace = this.reflector.getAllAndOverride<boolean>(API_KEY_OUTSIDE_WORKSPACE_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
-    const denyKeyOutsideWorkspace = () => {
-      if (keyWorkspaceId !== undefined && !keyMayLeaveWorkspace) {
-        ExceptionUtility.forbidden('Agent API keys can only be used inside their own workspace');
-      }
-    };
-    if (skip) {
-      denyKeyOutsideWorkspace();
-      return true;
+    // Agent keys fail closed: only routes vetted with @AgentKeyAllowed() accept them, because
+    // query/body workspace anchors could otherwise point an arbitrary route at the key's workspace.
+    if (keyWorkspaceId !== undefined) {
+      const allowed = this.reflector.getAllAndOverride<boolean>(AGENT_KEY_ALLOWED_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]);
+      if (!allowed) ExceptionUtility.forbidden('This endpoint is not available to agent API keys');
     }
+    if (skip) return true;
 
     // No user means the route is `@Public()`. There's no identity to enforce on.
     if (!req.user) return true;
 
     const workspaceId = await this.resolveWorkspaceId(req);
-    if (workspaceId === null) {
-      denyKeyOutsideWorkspace();
-      return true;
-    }
+    if (workspaceId === null) return true; // non-workspace-scoped route
     if (keyWorkspaceId !== undefined && keyWorkspaceId !== workspaceId) {
       ExceptionUtility.forbidden('This API key belongs to another workspace');
     }

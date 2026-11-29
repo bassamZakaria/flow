@@ -147,7 +147,7 @@ export class AuthService {
     if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS) {
       await this.apiKeys.update(key.id, { lastUsedAt: new Date() });
     }
-    return { sub: key.user.uuid, email: key.user.email, iat: 0, exp: 0, apiKeyWorkspaceId: key.workspaceId, apiKeyUuid: key.uuid };
+    return { sub: key.user.uuid, email: key.user.email, iat: 0, exp: 0, apiKeyWorkspaceId: key.workspaceId };
   }
 
   async apiKeyWorkspace(workspaceId: number): Promise<{ uuid: string; name: string; slug: string }> {

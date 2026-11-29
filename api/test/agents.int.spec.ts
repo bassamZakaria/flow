@@ -6,6 +6,8 @@ import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { DataSource } from 'typeorm';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 
 describe('Agents and API keys', () => {
   let app: INestApplication;
@@ -80,5 +82,32 @@ describe('Agents and API keys', () => {
     const add = await http().post(`/workspaces/${otherWs.uuid}/members`).set('Authorization', `Bearer ${other.token}`).send({ userUuid: agent.uuid, role: WorkspaceRole.Member });
     expect(add.status).toBe(403);
     expect((await asAgent(http().get(`/workspaces/${otherWs.uuid}/projects`))).status).toBe(403);
+  });
+
+  it('refuses keys on routes outside the agent allowlist, even with a self-workspace anchor', async () => {
+    const { apiKey } = (await http().post(`/workspaces/${workspaceUuid}/agents`).set('Authorization', `Bearer ${ownerToken}`).send({ name: 'Anchor Bot' })).body.data;
+    const asAgent = (r: request.Test) => r.set('Authorization', `Bearer ${apiKey}`);
+    expect((await asAgent(http().get(`/hr/vacation-requests/out-today?workspaceUuid=${workspaceUuid}`))).status).toBe(403);
+    expect((await asAgent(http().delete(`/tasks/bulk?workspaceUuid=${workspaceUuid}`)).send({ uuids: [] })).status).toBe(403);
+    expect((await asAgent(http().get(`/workspaces/${workspaceUuid}/members`))).status).toBe(403);
+  });
+
+  it('refuses to invite an agent into another workspace', async () => {
+    const { agent } = (await http().post(`/workspaces/${workspaceUuid}/agents`).set('Authorization', `Bearer ${ownerToken}`).send({ name: 'Invite Bot' })).body.data;
+    const other = await mintTestToken(app, 'agents-inviter@test.local');
+    const otherWs = await app.get(WorkspacesService).create({ name: 'Inviter WS', ownerUuid: other.user.uuid });
+    const res = await http().post(`/workspaces/${otherWs.uuid}/invitations`).set('Authorization', `Bearer ${other.token}`).send({ emails: [agent.email] });
+    expect(res.body.data.results[0]).toMatchObject({ status: 'error', message: expect.stringContaining('Agents belong') });
+    const members = await http().get(`/workspaces/${otherWs.uuid}/members`).set('Authorization', `Bearer ${other.token}`);
+    expect(JSON.stringify(members.body.data)).not.toContain(agent.uuid);
+  });
+
+  it('rejects keys whose workspace was deleted', async () => {
+    const owner = await mintTestToken(app, 'agents-gone@test.local');
+    const ws = await app.get(WorkspacesService).create({ name: 'Gone WS', ownerUuid: owner.user.uuid });
+    const { apiKey } = (await http().post(`/workspaces/${ws.uuid}/agents`).set('Authorization', `Bearer ${owner.token}`).send({ name: 'Gone Bot' })).body.data;
+    expect((await http().get('/auth/me').set('Authorization', `Bearer ${apiKey}`)).status).toBe(200);
+    await app.get(DataSource).getRepository(Workspace).softDelete({ uuid: ws.uuid });
+    expect((await http().get('/auth/me').set('Authorization', `Bearer ${apiKey}`)).status).toBe(401);
   });
 });

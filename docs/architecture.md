@@ -327,10 +327,11 @@ The sync only runs when an Owner triggers it. There is no scheduler for it.
   (`DELETE …/keys/:keyUuid`).
 - **Auth.** `JwtAuthGuard` treats bearer tokens with the `flow_ak_` prefix as API keys,
   looks up the hash among non-revoked keys and sets `req.user` to the agent plus the key's
-  workspace. `WorkspaceScopeGuard` then refuses the key on any other workspace and on
-  routes without a workspace (only `GET /auth/me` is allowed, and it returns the key's
-  workspace); `SystemAdminGuard` refuses keys outright; agents cannot be added to other
-  workspaces. Inside its workspace the agent has normal Member rights.
+  workspace. `WorkspaceScopeGuard` accepts keys only on handlers marked `@AgentKeyAllowed()`
+  (the routes the MCP tools call, plus `GET /auth/me`, which returns the key's workspace) and
+  only when the resolved workspace is the key's own; `SystemAdminGuard` refuses keys
+  outright; agents cannot be added or invited to other workspaces. Inside its workspace the
+  agent has normal Member rights.
 - **MCP server.** `mcp/` is a stdio server on the official TypeScript SDK. Every tool calls
   the REST API with the agent's key; nothing talks to the database directly. See
   [mcp.md](mcp.md) for tools and setup.

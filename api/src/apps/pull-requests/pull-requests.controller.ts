@@ -1,3 +1,4 @@
+import { AgentKeyAllowed } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post, Query, RawBodyRequest, Req, UnauthorizedException } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { PullRequestsService, GitHubPrPayload } from './pull-requests.service';
@@ -28,11 +29,13 @@ export class PullRequestsController {
     return true;
   }
 
+  @AgentKeyAllowed()
   @Get('tasks/:taskUuid/pull-requests')
   list(@Param('taskUuid') taskUuid: string) {
     return this.prService.listForTask(taskUuid);
   }
 
+  @AgentKeyAllowed()
   @Post('tasks/:taskUuid/pull-requests')
   add(@Param('taskUuid') taskUuid: string, @Body() body: AttachPullRequestDto) {
     return this.prService.addToTask(taskUuid, body.url);
