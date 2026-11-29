@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ApiKey } from '@/data-service/entities/user/api-key.entity';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtAuthGuard } from './jwt-auth.guard';
@@ -11,6 +13,7 @@ import { AuditModule } from '../audit/audit.module';
 
 @Module({
   imports: [
+    TypeOrmModule.forFeature([ApiKey]),
     UsersModule,
     PermissionsModule,
     InvitationsModule,

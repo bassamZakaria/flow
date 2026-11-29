@@ -26,6 +26,9 @@ export class User extends BaseDeletableEntity {
   @Column({ name: 'is_system_admin', type: 'boolean', default: false })
   isSystemAdmin!: boolean;
 
+  @Column({ name: 'is_agent', type: 'boolean', default: false })
+  isAgent!: boolean;
+
   @Index('idx_user_invited_at', { where: 'invited_at IS NOT NULL' })
   @Column({ name: 'invited_at', type: 'timestamp', nullable: true })
   invitedAt?: Date | null;

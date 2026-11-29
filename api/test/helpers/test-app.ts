@@ -26,6 +26,7 @@ import { SpacesModule } from '@/apps/spaces/spaces.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { AuthModule } from '@/apps/auth/auth.module';
 import { PermissionsModule } from '@/apps/permissions/permissions.module';
+import { AgentsModule } from '@/apps/agents/agents.module';
 import { HrModule } from '@/apps/hr/hr.module';
 import { PullRequestsModule } from '@/apps/pull-requests/pull-requests.module';
 import { SavedViewsModule } from '@/apps/saved-views/saved-views.module';
@@ -98,6 +99,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
       SquadsModule,
       AuthModule,
       PermissionsModule,
+      AgentsModule,
       HrModule,
       PullRequestsModule,
       SavedViewsModule,

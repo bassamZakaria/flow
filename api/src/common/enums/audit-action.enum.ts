@@ -5,6 +5,11 @@ export enum AuditAction {
   AuthLoginFailed = 'auth.loginFailed',
   AuthDemoLogin = 'auth.demoLogin',
 
+  // Agents
+  AgentCreated = 'agent.created',
+  AgentKeyCreated = 'agent.keyCreated',
+  AgentKeyRevoked = 'agent.keyRevoked',
+
   // Invitations
   InvitationSent = 'invitation.sent',
   InvitationPreRegistered = 'invitation.preRegistered',

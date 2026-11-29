@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, Repository } from 'typeorm';
+import { createHash } from 'node:crypto';
 import { OAuth2Client } from 'google-auth-library';
 import { UsersService } from '../users/users.service';
 import { InvitationsService } from '../invitations/invitations.service';
@@ -9,6 +12,14 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 import { DEMO_USERS } from '@/database/seeder/demo-data';
+import { ApiKey } from '@/data-service/entities/user/api-key.entity';
+
+export const API_KEY_PREFIX = 'flow_ak_';
+const LAST_USED_WRITE_INTERVAL_MS = 60_000;
+
+export function hashApiKey(plaintext: string): string {
+  return createHash('sha256').update(plaintext).digest('hex');
+}
 
 export interface AuthResult {
   token: string;
@@ -23,6 +34,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly invitations: InvitationsService,
     private readonly audit: AuditService,
+    @InjectRepository(ApiKey) private readonly apiKeys: Repository<ApiKey>,
   ) {
     const env = getEnv();
     if (env.GOOGLE_CLIENT_ID) {
@@ -123,6 +135,18 @@ export class AuthService {
       metadata: { email: user.email },
     });
     return this.issueToken(user);
+  }
+
+  async verifyApiKey(plaintext: string): Promise<JwtPayload> {
+    const key = await this.apiKeys.findOne({
+      where: { keyHash: hashApiKey(plaintext), revokedAt: IsNull() },
+      relations: { user: true },
+    });
+    if (!key?.user?.isActive) ExceptionUtility.unauthorized('Invalid or revoked API key');
+    if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > LAST_USED_WRITE_INTERVAL_MS) {
+      await this.apiKeys.update(key.id, { lastUsedAt: new Date() });
+    }
+    return { sub: key.user.uuid, email: key.user.email, iat: 0, exp: 0 };
   }
 
   verify(token: string): JwtPayload {

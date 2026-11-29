@@ -29,6 +29,7 @@ import { RemindersModule } from '@/apps/reminders/reminders.module';
 import { SquadsModule } from '@/apps/squads/squads.module';
 import { HrModule } from '@/apps/hr/hr.module';
 import { PermissionsModule } from '@/apps/permissions/permissions.module';
+import { AgentsModule } from '@/apps/agents/agents.module';
 import { MailModule } from '@/apps/mail/mail.module';
 import { InvitationsModule } from '@/apps/invitations/invitations.module';
 import { AllowlistsModule } from '@/apps/allowlists/allowlists.module';
@@ -68,6 +69,7 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     SquadsModule,
     HrModule,
     PermissionsModule,
+    AgentsModule,
     MailModule,
     InvitationsModule,
     AllowlistsModule,

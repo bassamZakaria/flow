@@ -1,7 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
-import { AuthService } from './auth.service';
+import { API_KEY_PREFIX, AuthService } from './auth.service';
 import { JwtPayload } from './jwt.util';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
@@ -24,7 +24,7 @@ export class JwtAuthGuard implements CanActivate {
     private readonly reflector: Reflector,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -37,6 +37,10 @@ export class JwtAuthGuard implements CanActivate {
       ExceptionUtility.unauthorized('Missing Authorization: Bearer token');
     }
     const token = authHeader.slice('Bearer '.length).trim();
+    if (token.startsWith(API_KEY_PREFIX)) {
+      req.user = await this.authService.verifyApiKey(token);
+      return true;
+    }
     try {
       req.user = this.authService.verify(token);
       return true;
