@@ -9,7 +9,7 @@ Swagger UI at `/api/docs` (enabled in development, forbidden in production).
 
 ## 1. Monorepo
 
-Top level: `api/` (NestJS), `web/` (Vite and React), `docs/`, `infra/postgres/init/`
+Top level: `api/` (NestJS), `web/` (Vite and React), `mcp/` (MCP server), `docs/`, `infra/postgres/init/`
 (creates the `flow` and `flow_test` databases), `docker-compose.yml` (Postgres 16) and
 the npm-workspaces `package.json`.
 
