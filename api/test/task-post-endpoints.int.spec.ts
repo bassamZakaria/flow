@@ -17,7 +17,10 @@ import {
   TaskOverallStatus,
   TaskPriority,
   TaskType,
+  WorkspaceRole,
 } from '@/common/enums/domain.enums';
+import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import request from 'supertest';
@@ -599,5 +602,32 @@ describe('Bulk routes over HTTP', () => {
     expect(res.body?.data?.moved).toBe(1);
     const moved = await ds.getRepository(Task).findOneByOrFail({ id: child.id });
     expect(moved.parentTaskId).toBe(parent.id);
+  });
+});
+
+describe('Lifecycle override', () => {
+  it('lets owners and admins override enforced connections, not members', async () => {
+    const { user: owner, ws, project } = await seedProjectWithUser('ovr');
+    const member = await users.create({ email: uniqueEmail('ovr-member'), firstName: 'Mem', lastName: 'Ber' });
+    await workspaces.addMember(ws.uuid, { userUuid: member.uuid, role: WorkspaceRole.Member });
+    await ds.getRepository(Workflow).update({ workspaceId: (await ds.getRepository(Workspace).findOneByOrFail({ uuid: ws.uuid })).id }, { enforceConnections: true });
+    const task = await tasks.create({ projectUuid: project.uuid, title: 'Override me' });
+    const rows = await ds.getRepository(TaskLifecycleStep).find({
+      where: { taskId: (await ds.getRepository(Task).findOneByOrFail({ uuid: task.uuid })).id },
+      relations: { workflowStep: true },
+      order: { position: 'ASC' },
+    });
+    const far = rows[rows.length - 1].workflowStep.uuid;
+    const ownerToken = (await mintTestToken(app, owner.email)).token;
+    const memberToken = (await mintTestToken(app, member.email)).token;
+    const transition = (token: string, toStep: string, override: boolean) =>
+      request(app.getHttpServer())
+        .post(`/tasks/${task.uuid}/lifecycle/transition`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ toStep, override });
+
+    expect((await transition(memberToken, far, false)).status).toBe(403);
+    expect((await transition(memberToken, far, true)).status).toBe(403);
+    expect((await transition(ownerToken, far, true)).status).toBeLessThan(300);
   });
 });

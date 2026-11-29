@@ -38,6 +38,8 @@ import { getEnv } from '@/environments';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { PermissionKey } from '@/common/enums/permission.enums';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { diskStorage } from 'multer';
 import * as path from 'path';
 import * as fs from 'fs';
@@ -234,8 +236,16 @@ export class TasksController {
 
   @Post('tasks/:uuid/lifecycle/transition')
   @RequirePermission(PermissionKey.TasksStatus)
-  transitionLifecycle(@Param('uuid') uuid: string, @Body() body: TransitionTaskDto) {
-    return this.tasksService.transitionLifecycle(uuid, body.toStep, { override: body.override === true });
+  transitionLifecycle(
+    @Param('uuid') uuid: string,
+    @Body() body: TransitionTaskDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    const override = body.override === true;
+    if (override && user?.workspaceRole !== WorkspaceRole.Owner && user?.workspaceRole !== WorkspaceRole.Admin) {
+      ExceptionUtility.forbidden('Only workspace owners and admins can override workflow connections');
+    }
+    return this.tasksService.transitionLifecycle(uuid, body.toStep, { override });
   }
 
   @Post('tasks/:uuid/lifecycle/deploy')

@@ -35,7 +35,7 @@ async function bootstrap() {
 
   app.setGlobalPrefix(env.API_PREFIX.replace(/^\//, ''));
 
-  // Trust the immediate proxy hop (e.g. ALB, CloudFront). Without this,
+  // Trust the immediate proxy hop (e.g. a load balancer or CDN). Without this,
   // req.ip returns the proxy address and X-Forwarded-For becomes attacker-
   // controllable for audit logging and rate limiting.
   app.set('trust proxy', 1);

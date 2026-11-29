@@ -47,16 +47,16 @@ reloads the demo data. API docs (Swagger) are at <http://localhost:4000/api/docs
 - **Custom workflows.** Each workspace defines phases and stages (Step / Gate / Final),
   versioned and immutable once published. Projects pin a version; publishing can migrate
   in-flight tasks, with a manual step mapping when stages were removed. Moves follow the
-  stage order by default; extra moves ("can move to") can be enforced, with an admin override.
+  stage order by default; extra moves ("can move to") can be enforced, with an owner/admin override.
 - **Lifecycle editor.** An ordered list of phases and stages with move up/down, inline
   editing and per-stage allowed moves. Keyboard and mobile friendly
   ([design note](docs/lifecycle-editor.md)).
-- **Views.** Kanban board, list (inline edit, group-by, saved views), Gantt with critical
-  path, calendar, mind map, workload heatmap, workspace-wide "Everything" feed.
+- **Views.** Kanban board, list (inline edit, group-by, saved views), Gantt timeline,
+  calendar, mind map, workload heatmap, workspace-wide "Everything" feed.
 - **Tasks.** Subtasks, epics, typed dependencies, checklists, attachments, comments,
   watchers, per-stage assignees and estimates, trash and restore, bulk actions, search.
-- **Time and planning.** Server-side timer, timesheets, a daily "Focus" planner, CPM-style
-  auto-scheduling, vacation requests.
+- **Time and planning.** Server-side timer, timesheets, a daily "Focus" planner, vacation
+  requests. (Auto-scheduling exists only as a stub endpoint.)
 - **Team.** Workspaces with Owner / Admin / Member / Viewer roles, a permission matrix,
   squads, invitations, daily standup views, notifications and reminders, audit log.
 - **Reports.** Over 20 report definitions (cumulative flow, cycle and lead time, burn-up, aging WIP, estimate accuracy, bug trends…), saved reports, CSV export.
