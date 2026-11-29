@@ -101,6 +101,26 @@ export class AuthService {
     return this.issueToken(user);
   }
 
+  providers(): { google: boolean; demo: boolean } {
+    const env = getEnv();
+    return { google: !!env.GOOGLE_CLIENT_ID, demo: env.AUTH_DEMO_LOGIN };
+  }
+
+  async loginAsDemoUser(email: string): Promise<AuthResult> {
+    if (!getEnv().AUTH_DEMO_LOGIN) ExceptionUtility.notFound('Demo login');
+    const user = await this.findUserByEmail(email);
+    if (!user || !user.isActive || user.invitedAt) {
+      ExceptionUtility.forbidden('No active account with that email');
+    }
+    await this.audit.log({
+      action: AuditAction.AuthLogin,
+      actorUserUuid: user.uuid,
+      workspaceUuid: null,
+      metadata: { email: user.email, method: 'demo' },
+    });
+    return this.issueToken(user);
+  }
+
   verify(token: string): JwtPayload {
     return verifyJwt(token, this.secret());
   }

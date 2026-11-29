@@ -8,7 +8,6 @@ import { GlobalExceptionFilter } from '@/common/filters/global-exception.filter'
 import { ResponseInterceptor } from '@/common/interceptors/response.interceptor';
 import { clsConfig } from '@/config/cls.config';
 import { buildTypeOrmOptions } from '@/config/typeorm.config';
-import { DataServiceModule } from '@/data-service/data-service.module';
 
 import { HealthModule } from '@/apps/health/health.module';
 import { UsersModule } from '@/apps/users/users.module';
@@ -49,7 +48,6 @@ import { SeederModule } from '@/database/seeder/seeder.module';
     ClsModule.forRoot(clsConfig),
     ScheduleModule.forRoot(),
     TypeOrmModule.forRoot(buildTypeOrmOptions()),
-    DataServiceModule,
     HealthModule,
     UsersModule,
     WorkspacesModule,

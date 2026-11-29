@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useAuth } from '@/core/hooks/use-auth';
+import { useAuth, useAuthProviders } from '@/core/hooks/use-auth';
+import { Button } from '@/ui/primitives/button';
+import { Input } from '@/ui/primitives/input';
+
+const DEMO_EMAIL = 'alex@example.com';
 
 declare global {
   interface Window {
@@ -36,7 +40,9 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
-  const { login } = useAuth();
+  const { login, loginAsDemoUser } = useAuth();
+  const providers = useAuthProviders();
+  const [demoEmail, setDemoEmail] = useState(DEMO_EMAIL);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || undefined;
   const btnRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +82,20 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
     },
     [login, goReturnTo],
   );
+
+  async function handleDemoSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      await loginAsDemoUser(demoEmail.trim());
+      goReturnTo();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed');
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!googleClientId || initialized.current) return;
@@ -121,11 +141,36 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
         </div>
 
         <div className="flex flex-col items-center gap-4">
-          {googleClientId ? (
-            <div ref={btnRef} className="flex justify-center" />
-          ) : (
+          {providers.data?.demo && (
+            <form onSubmit={handleDemoSubmit} className="w-full space-y-2" aria-label="Demo sign-in">
+              <label htmlFor="demo-email" className="block text-xs font-medium text-slate-600 dark:text-slate-300">
+                Demo account
+              </label>
+              <Input
+                id="demo-email"
+                type="email"
+                value={demoEmail}
+                onChange={(e) => setDemoEmail(e.target.value)}
+                autoComplete="email"
+                required
+              />
+              <Button type="submit" disabled={loading} className="w-full justify-center whitespace-nowrap">
+                {loading ? 'Signing in…' : 'Sign in as demo user'}
+              </Button>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No password needed. Try alex, priya, jordan, sam, taylor or chris @example.com.
+              </p>
+            </form>
+          )}
+          {googleClientId && <div ref={btnRef} className="flex justify-center" />}
+          {providers.isSuccess && !providers.data.demo && !googleClientId && (
             <div className="w-full rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-              Sign-in is not configured. Ask an admin to set <code>VITE_GOOGLE_CLIENT_ID</code>.
+              Sign-in is not configured. Set <code>AUTH_DEMO_LOGIN=true</code> in <code>api/.env</code> for local use, or configure Google sign-in.
+            </div>
+          )}
+          {providers.isError && (
+            <div className="w-full rounded-md bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400">
+              Can&apos;t reach the API. Is it running on port 4000?
             </div>
           )}
           {loading && googleClientId && (
@@ -138,9 +183,6 @@ export function LoginPage({ defaultReturnTo }: LoginPageProps = {}) {
           )}
         </div>
 
-        <p className="text-center text-xs text-slate-400 dark:text-slate-500">
-          Only invited members can sign in. Ask an admin to invite you.
-        </p>
       </div>
     </div>
   );

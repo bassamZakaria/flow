@@ -13,7 +13,15 @@ interface AuthResponse {
   user: AuthUser;
 }
 
+export interface AuthProviders {
+  google: boolean;
+  demo: boolean;
+}
+
 export const authApi = {
+  providers: () => apiClient.get<AuthProviders>('/auth/providers'),
+  loginAsDemoUser: (email: string) =>
+    apiClient.post<AuthResponse>('/auth/demo', { email }),
   loginWithGoogle: (idToken: string) =>
     apiClient.post<AuthResponse>('/auth/google', { idToken }),
   me: () => apiClient.get<{ user: AuthUser }>('/auth/me'),

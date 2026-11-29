@@ -12,7 +12,6 @@ import { __resetEnvCacheForTests } from '@/environments';
 import { GlobalExceptionFilter } from '@/common/filters/global-exception.filter';
 import { ResponseInterceptor } from '@/common/interceptors/response.interceptor';
 import { clsConfig } from '@/config/cls.config';
-import { DataServiceModule } from '@/data-service/data-service.module';
 import { SnakeNamingStrategy } from '@/config/typeorm-naming-strategy';
 
 import { HealthModule } from '@/apps/health/health.module';
@@ -56,7 +55,7 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
   if (!process.env.AUTH_JWT_SECRET) {
     process.env.AUTH_JWT_SECRET = 'test-jwt-secret-please-do-not-use-in-prod-32+chars';
   }
-  const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'acme.test', 'test', 'workflow-fix.test', 'migration-mapping.test'];
+  const TEST_DOMAINS = ['test.local', 'cu.test', 'external.test', 'infra.test', 'isolation.test', 'acme.com', 'initech.test', 'acme.test', 'test', 'workflow-fix.test', 'migration-mapping.test'];
   const existingDomains = (process.env.AUTH_ALLOWED_DOMAIN ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   for (const d of TEST_DOMAINS) {
     if (!existingDomains.includes(d)) {
@@ -85,7 +84,6 @@ export async function createTestApp(options: CreateTestAppOptions = {}): Promise
           };
         },
       }),
-      DataServiceModule,
       HealthModule,
       UsersModule,
       WorkspacesModule,

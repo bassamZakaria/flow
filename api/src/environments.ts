@@ -46,6 +46,8 @@ function loadDotEnv(): void {
 
 loadDotEnv();
 
+export const DEV_JWT_SECRET = 'local-dev-only-jwt-secret-never-use-in-production';
+
 export enum NodeEnv {
   Development = 'development',
   Production = 'production',
@@ -90,9 +92,6 @@ export class Environment {
   @IsBoolean()
   SEED_ON_STARTUP: boolean = false;
 
-  /** When true (and SEED_ON_STARTUP=true), truncate all snapshot tables before reapplying. Use to force a re-seed of an already-populated database. Intended as a one-shot toggle: flip on, deploy, flip off. */
-  @IsBoolean()
-  SEED_FORCE_RESET: boolean = false;
 
   @IsString()
   @IsOptional()
@@ -147,14 +146,17 @@ export class Environment {
 
   // --- GitHub webhook ---
   // Mandatory in production: unsigned webhooks let anyone forge PR events.
-  @ValidateIf((o: Environment) => o.NODE_ENV === NodeEnv.Production || !o.WEBHOOKS_ALLOW_UNSIGNED)
+  @ValidateIf((o: Environment) => o.NODE_ENV === NodeEnv.Production)
   @IsString()
-  @MinLength(16, { message: 'GITHUB_WEBHOOK_SECRET must be set (or WEBHOOKS_ALLOW_UNSIGNED=true for local dev only)' })
+  @MinLength(16, { message: 'GITHUB_WEBHOOK_SECRET must be set in production' })
   GITHUB_WEBHOOK_SECRET: string = '';
 
   /** Dev-only escape hatch: when true AND NODE_ENV !== production, accept unsigned webhooks. NEVER enable in any shared environment. */
   @IsBoolean()
   WEBHOOKS_ALLOW_UNSIGNED: boolean = false;
+
+  @IsBoolean()
+  AUTH_DEMO_LOGIN: boolean = false;
 
   // --- Mail ---
   // Gmail API via Google Workspace service account with domain-wide delegation.
@@ -190,8 +192,6 @@ export function getEnv(): Environment {
         : undefined,
     SEED_ON_STARTUP:
       process.env.SEED_ON_STARTUP !== undefined ? toBool(process.env.SEED_ON_STARTUP) : undefined,
-    SEED_FORCE_RESET:
-      process.env.SEED_FORCE_RESET !== undefined ? toBool(process.env.SEED_FORCE_RESET) : undefined,
     LOG_LEVEL: process.env.LOG_LEVEL,
     APP_VERSION: process.env.APP_VERSION,
     CORS_ORIGIN: process.env.CORS_ORIGIN,
@@ -205,6 +205,8 @@ export function getEnv(): Environment {
     AUTH_ALLOWED_DOMAIN: process.env.AUTH_ALLOWED_DOMAIN,
     AUTH_JWT_SECRET: process.env.AUTH_JWT_SECRET,
     GITHUB_WEBHOOK_SECRET: process.env.GITHUB_WEBHOOK_SECRET,
+    AUTH_DEMO_LOGIN:
+      process.env.AUTH_DEMO_LOGIN !== undefined ? toBool(process.env.AUTH_DEMO_LOGIN) : undefined,
     WEBHOOKS_ALLOW_UNSIGNED:
       process.env.WEBHOOKS_ALLOW_UNSIGNED !== undefined ? toBool(process.env.WEBHOOKS_ALLOW_UNSIGNED) : undefined,
     GOOGLE_SERVICE_ACCOUNT_JSON: process.env.GOOGLE_SERVICE_ACCOUNT_JSON,
@@ -226,6 +228,12 @@ export function getEnv(): Environment {
   }
   if (env.NODE_ENV === NodeEnv.Production && env.WEBHOOKS_ALLOW_UNSIGNED) {
     throw new Error('WEBHOOKS_ALLOW_UNSIGNED is forbidden in production.');
+  }
+  if (env.NODE_ENV === NodeEnv.Production && env.AUTH_DEMO_LOGIN) {
+    throw new Error('AUTH_DEMO_LOGIN is forbidden in production: it signs anyone in without a password.');
+  }
+  if (env.NODE_ENV === NodeEnv.Production && env.AUTH_JWT_SECRET === DEV_JWT_SECRET) {
+    throw new Error('AUTH_JWT_SECRET is the .env.example development value; generate one with: openssl rand -base64 48');
   }
   if (env.NODE_ENV === NodeEnv.Production && env.SEED_ON_STARTUP) {
     throw new Error('SEED_ON_STARTUP must be false in production.');

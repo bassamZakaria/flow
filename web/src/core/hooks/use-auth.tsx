@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { authApi, AuthUser } from '@/core/api/endpoints/auth.api';
 import { ApiError } from '@/core/api/client';
 
@@ -10,6 +11,7 @@ interface AuthState {
   user: AuthUser | null;
   loading: boolean;
   login: (idToken: string) => Promise<void>;
+  loginAsDemoUser: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -18,6 +20,7 @@ const AuthContext = createContext<AuthState>({
   user: null,
   loading: true,
   login: async () => {},
+  loginAsDemoUser: async () => {},
   logout: async () => {},
 });
 
@@ -50,13 +53,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const login = useCallback(async (idToken: string) => {
-    const res = await authApi.loginWithGoogle(idToken);
+  const storeSession = useCallback((res: { token: string; user: AuthUser }) => {
     localStorage.setItem(TOKEN_KEY, res.token);
     localStorage.setItem(USER_KEY, JSON.stringify(res.user));
     setToken(res.token);
     setUser(res.user);
   }, []);
+
+  const login = useCallback(
+    async (idToken: string) => storeSession(await authApi.loginWithGoogle(idToken)),
+    [storeSession],
+  );
+
+  const loginAsDemoUser = useCallback(
+    async (email: string) => storeSession(await authApi.loginAsDemoUser(email)),
+    [storeSession],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -71,8 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ token, user, loading, login, logout }),
-    [token, user, loading, login, logout],
+    () => ({ token, user, loading, login, loginAsDemoUser, logout }),
+    [token, user, loading, login, loginAsDemoUser, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -84,4 +96,8 @@ export function useAuth() {
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
+}
+
+export function useAuthProviders() {
+  return useQuery({ queryKey: ['auth-providers'], queryFn: authApi.providers, staleTime: Infinity });
 }

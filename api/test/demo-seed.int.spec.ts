@@ -1,0 +1,54 @@
+import { INestApplication } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { createTestApp } from './helpers/test-app';
+import { SeederModule } from '@/database/seeder/seeder.module';
+import { SeederService } from '@/database/seeder/seeder.service';
+import { DEMO_PROJECTS, DEMO_TASKS, DEMO_USERS } from '@/database/seeder/demo-data';
+import { User } from '@/data-service/entities/user/user.entity';
+import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
+import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-member.entity';
+import { Project } from '@/data-service/entities/project/project.entity';
+import { Task } from '@/data-service/entities/task/task.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+
+describe('Demo seeder', () => {
+  let app: INestApplication;
+  let ds: DataSource;
+  let seeder: SeederService;
+
+  beforeAll(async () => {
+    app = await createTestApp({ extraImports: [SeederModule] });
+    ds = app.get(DataSource);
+    seeder = app.get(SeederService);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('creates the demo workspace and is a no-op on the second run', async () => {
+    expect(await seeder.run()).toEqual({ created: true });
+
+    const workspace = await ds.getRepository(Workspace).findOneByOrFail({ slug: 'acme' });
+    expect(workspace.name).toBe('Acme');
+    expect(await ds.getRepository(User).count()).toBe(DEMO_USERS.length);
+    expect(await ds.getRepository(Project).count()).toBe(DEMO_PROJECTS.length);
+    expect(await ds.getRepository(Task).count()).toBe(DEMO_TASKS.length);
+
+    const alex = await ds.getRepository(User).findOneByOrFail({ email: 'alex@example.com' });
+    expect(alex.isSystemAdmin).toBe(true);
+    const membership = await ds
+      .getRepository(WorkspaceMember)
+      .findOneByOrFail({ workspaceId: workspace.id, userId: alex.id });
+    expect(membership.role).toBe(WorkspaceRole.Owner);
+
+    const advanced = await ds.getRepository(Task).find({ relations: { boardColumn: true } });
+    expect(new Set(advanced.map((t) => t.boardColumn?.name)).size).toBe(4);
+    expect(await ds.getRepository(TaskLifecycleStep).count()).toBeGreaterThan(DEMO_TASKS.length);
+
+    expect(await seeder.run()).toEqual({ created: false });
+    expect(await ds.getRepository(Task).count()).toBe(DEMO_TASKS.length);
+    expect(await ds.getRepository(Workspace).count()).toBe(1);
+  });
+});

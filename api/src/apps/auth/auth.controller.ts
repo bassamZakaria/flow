@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard, Public } from './jwt-auth.guard';
 import { SkipWorkspaceScope } from './workspace-scope.guard';
-import { StringField } from '@/common/decorators/field.decorators';
+import { EmailField, StringField } from '@/common/decorators/field.decorators';
 import { Request } from 'express';
 import { JwtPayload } from './jwt.util';
 import { UsersService } from '../users/users.service';
@@ -14,6 +14,11 @@ import { ExceptionUtility } from '@/common/utilities/exception.utility';
 class GoogleLoginDto {
   @StringField()
   idToken!: string;
+}
+
+class DemoLoginDto {
+  @EmailField()
+  email!: string;
 }
 
 @ApiTags('auth')
@@ -29,6 +34,18 @@ export class AuthController {
   @Post('google')
   googleLogin(@Body() dto: GoogleLoginDto) {
     return this.authService.loginWithGoogle(dto.idToken);
+  }
+
+  @Public()
+  @Get('providers')
+  providers() {
+    return this.authService.providers();
+  }
+
+  @Public()
+  @Post('demo')
+  demoLogin(@Body() dto: DemoLoginDto) {
+    return this.authService.loginAsDemoUser(dto.email);
   }
 
   @Get('me')

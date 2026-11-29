@@ -135,7 +135,7 @@ describe('PullRequests', () => {
           state: 'open',
           merged: false,
           merged_at: null,
-          user: { login: 'bassam' },
+          user: { login: 'octodev' },
           base: { repo: { full_name: 'acme/repo' } },
         },
       };
@@ -145,7 +145,7 @@ describe('PullRequests', () => {
       const list = await prs.listForTask(task.uuid);
       expect(list).toHaveLength(1);
       expect(list[0].number).toBe(500);
-      expect(list[0].author).toBe('bassam');
+      expect(list[0].author).toBe('octodev');
     });
 
     it('returns linked=0 when no task keys are in the PR text', async () => {
@@ -190,7 +190,7 @@ describe('PullRequests', () => {
           state: 'open',
           merged: false,
           merged_at: null,
-          user: { login: 'bassam' },
+          user: { login: 'octodev' },
           base: { repo: { full_name: 'acme/repo' } },
         },
       };
@@ -217,7 +217,7 @@ describe('PullRequests', () => {
           state: 'open',
           merged: false,
           merged_at: null,
-          user: { login: 'bassam' },
+          user: { login: 'octodev' },
           base: { repo: { full_name: 'acme/repo' } },
         },
       });
@@ -242,7 +242,7 @@ describe('PullRequests', () => {
           state: 'open',
           merged: false,
           merged_at: null,
-          user: { login: 'bassam' },
+          user: { login: 'octodev' },
           base: { repo: { full_name: 'acme/repo' } },
         },
       };

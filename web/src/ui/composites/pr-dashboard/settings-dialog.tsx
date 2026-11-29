@@ -133,7 +133,7 @@ export function SettingsDialog({ open, onOpenChange, initial, onSave, loadRepos 
                     handleAddClick();
                   }
                 }}
-                placeholder="acme-org  or  acme-org/mobile"
+                placeholder="your-org  or  owner/repo"
                 aria-label="Add organization or repository"
                 error={error ?? undefined}
               />
@@ -142,7 +142,7 @@ export function SettingsDialog({ open, onOpenChange, initial, onSave, loadRepos 
               </Button>
             </div>
             <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-              Type an org (e.g. <code>acme-org</code>) to browse and pick which repos to include,
+              Type an org (e.g. <code>your-org</code>) to browse and pick which repos to include,
               or a specific repo as <code>owner/repo</code>.
             </p>
             {entries.length === 0 ? (

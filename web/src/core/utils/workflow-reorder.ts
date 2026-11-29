@@ -69,6 +69,36 @@ export function reorderStep(
   return { steps: newSteps, connections };
 }
 
+export enum MoveDirection {
+  Up = 'up',
+  Down = 'down',
+}
+
+export function moveStepBy(input: ReorderInput, stepUuid: string, direction: MoveDirection): ReorderResult {
+  const unchanged = { steps: input.steps, connections: input.connections };
+  const step = input.steps.find((s) => s.uuid === stepUuid);
+  if (!step) return unchanged;
+  const orderedPhases = [...input.phases].sort((a, b) => a.position - b.position);
+  const phaseIdx = orderedPhases.findIndex((p) => p.uuid === step.phaseUuid);
+  const stepsIn = (phaseUuid: string) =>
+    input.steps.filter((s) => s.phaseUuid === phaseUuid).sort((a, b) => a.position - b.position);
+  const idx = stepsIn(step.phaseUuid).findIndex((s) => s.uuid === stepUuid);
+  const lastIdx = stepsIn(step.phaseUuid).length - 1;
+
+  if (direction === MoveDirection.Up) {
+    if (idx > 0) return reorderStep(input, stepUuid, step.phaseUuid, idx - 1);
+    const prev = orderedPhases[phaseIdx - 1];
+    return prev ? reorderStep(input, stepUuid, prev.uuid, stepsIn(prev.uuid).length) : unchanged;
+  }
+  if (idx < lastIdx) return reorderStep(input, stepUuid, step.phaseUuid, idx + 1);
+  const next = orderedPhases[phaseIdx + 1];
+  return next ? reorderStep(input, stepUuid, next.uuid, 0) : unchanged;
+}
+
+export function canMoveStep(input: ReorderInput, stepUuid: string, direction: MoveDirection): boolean {
+  return moveStepBy(input, stepUuid, direction).steps !== input.steps;
+}
+
 function clamp(n: number, lo: number, hi: number): number {
   if (n < lo) return lo;
   if (n > hi) return hi;

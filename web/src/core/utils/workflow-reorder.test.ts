@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reorderStep } from './workflow-reorder';
+import { MoveDirection, canMoveStep, moveStepBy, reorderStep } from './workflow-reorder';
 import {
   WorkflowStepBehavior,
   type WorkflowPhase,
@@ -116,5 +116,33 @@ describe('reorderStep', () => {
     const out = reorderStep({ phases, steps, connections }, 'missing', 'ph', 0);
     expect(out.steps).toBe(steps);
     expect(out.connections).toBe(connections);
+  });
+});
+
+describe('moveStepBy', () => {
+  const phases = [p('p1', 'One', 0), p('p2', 'Two', 1), p('p3', 'Empty', 2)];
+  const steps = [s('a', 'p1', 'A', 0), s('b', 'p1', 'B', 1), s('c', 'p2', 'C', 2)];
+  const connections = [cx('c1', 'a', 'c')];
+  const tree = { phases, steps, connections };
+  const order = (out: { steps: WorkflowStep[] }) =>
+    [...out.steps].sort((x, y) => x.position - y.position).map((st) => `${st.uuid}:${st.phaseUuid}`);
+
+  it('swaps with the neighbour inside a phase', () => {
+    expect(order(moveStepBy(tree, 'b', MoveDirection.Up))).toEqual(['b:p1', 'a:p1', 'c:p2']);
+    expect(order(moveStepBy(tree, 'a', MoveDirection.Down))).toEqual(['b:p1', 'a:p1', 'c:p2']);
+  });
+
+  it('crosses into the neighbouring phase at the edges', () => {
+    expect(order(moveStepBy(tree, 'c', MoveDirection.Up))).toEqual(['a:p1', 'b:p1', 'c:p1']);
+    expect(order(moveStepBy(tree, 'b', MoveDirection.Down))).toEqual(['a:p1', 'b:p2', 'c:p2']);
+    expect(order(moveStepBy(tree, 'c', MoveDirection.Down))).toEqual(['a:p1', 'b:p1', 'c:p3']);
+  });
+
+  it('keeps connections and reports when a move is impossible', () => {
+    expect(moveStepBy(tree, 'b', MoveDirection.Up).connections).toEqual(connections);
+    expect(canMoveStep(tree, 'a', MoveDirection.Up)).toBe(false);
+    expect(canMoveStep(tree, 'a', MoveDirection.Down)).toBe(true);
+    const lastTree = { phases, steps: [...steps.slice(0, 2), s('c', 'p3', 'C', 2)], connections };
+    expect(canMoveStep(lastTree, 'c', MoveDirection.Down)).toBe(false);
   });
 });

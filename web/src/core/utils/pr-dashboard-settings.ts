@@ -6,11 +6,9 @@ export interface PrDashboardSettings {
   entries: string[];
 }
 
-const DEFAULT_ENTRIES = ['acme-org', 'acme-org/mobile'];
-
 const EMPTY_SAVED: PrDashboardSettings = { token: '', entries: [] };
 
-const DEFAULTS: PrDashboardSettings = { token: '', entries: DEFAULT_ENTRIES };
+const DEFAULTS = EMPTY_SAVED;
 
 export function loadPrDashboardSettings(): PrDashboardSettings {
   if (typeof window === 'undefined') return DEFAULTS;

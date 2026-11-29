@@ -10,7 +10,6 @@
     "start": "node dist/main.js",
     "start:prod": "NODE_ENV=production node dist/main.js",
     "seed": "ts-node -r tsconfig-paths/register src/database/seeder/run-seed.ts",
-    "seed:dump": "ts-node -r tsconfig-paths/register src/database/seeder/dump-snapshot.ts",
     "db:up": "docker compose -f ../docker-compose.yml up -d postgres",
     "db:down": "docker compose -f ../docker-compose.yml down",
     "db:reset": "docker compose -f ../docker-compose.yml down -v && docker compose -f ../docker-compose.yml up -d postgres",

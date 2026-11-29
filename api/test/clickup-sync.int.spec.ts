@@ -366,9 +366,9 @@ describe('ClickUp sync — field fidelity (integration)', () => {
     } as Parameters<WorkspacesService['create']>[0]);
     workspaceId = (await ds.getRepository(Workspace).findOneByOrFail({ uuid: ws.uuid })).id;
 
-    fake.lists.F1 = { id: 'F1', name: 'Globex', statuses: LIST.statuses };
+    fake.lists.F1 = { id: 'F1', name: 'Acme Web', statuses: LIST.statuses };
     await sync.saveIntegration(workspaceId, 'good-token');
-    await sync.createMapping(workspaceId, { clickupListId: 'F1', clickupListName: 'Globex' });
+    await sync.createMapping(workspaceId, { clickupListId: 'F1', clickupListName: 'Acme Web' });
   });
 
   afterAll(async () => {
@@ -379,17 +379,17 @@ describe('ClickUp sync — field fidelity (integration)', () => {
     fake.tasks.F1 = [
       cuTask({
         id: 'f-parent',
-        name: 'Globex Website Translation',
+        name: 'Acme Website Translation',
         description: '  Localize the marketing site  ',
-        creator: { id: 900, email: 'creator@globex.test', username: 'Cathy Creator' },
-        assignees: [{ id: 901, email: 'sam@globex.test', username: 'Sam Rivera' }],
+        creator: { id: 900, email: 'creator@acme.test', username: 'Cathy Creator' },
+        assignees: [{ id: 901, email: 'jordan@acme.test', username: 'Jordan Lee' }],
         custom_fields: [
           { id: 'c1', name: 'Stage', type: 'drop_down', value: 1, type_config: { options: [{ id: 'o0', name: 'Spec', orderindex: 0 }, { id: 'o1', name: 'Build', orderindex: 1 }] } },
           { id: 'c2', name: 'Effort', type: 'number', value: 8 },
           { id: 'c3', name: 'Empty', type: 'short_text', value: '' },
         ],
       }),
-      cuTask({ id: 'f-design', name: '[Design] Globex Website Translation', parent: 'f-parent' }),
+      cuTask({ id: 'f-design', name: '[Design] Acme Website Translation', parent: 'f-parent' }),
       cuTask({ id: 'f-bug', name: 'RTL layout bug', parent: 'f-parent' }),
     ];
 
@@ -416,14 +416,14 @@ describe('ClickUp sync — field fidelity (integration)', () => {
     expect(bug.type).toBe(TaskType.Bug);
 
     // Provisioned users are inactive stubs tagged to clickup.
-    const creator = await ds.getRepository(User).findOneByOrFail({ email: 'creator@globex.test' });
+    const creator = await ds.getRepository(User).findOneByOrFail({ email: 'creator@acme.test' });
     expect(creator.isActive).toBe(false);
     expect(creator.externalSource).toBe('clickup');
   });
 
   it('imports time entries and dedupes them on re-sync', async () => {
     fake.timeEntries['f-design'] = [
-      { id: 'te-1', user: { id: 901, email: 'sam@globex.test' }, start: '1717200000000', end: '1717205400000', duration: '5400000', description: 'Design work' },
+      { id: 'te-1', user: { id: 901, email: 'jordan@acme.test' }, start: '1717200000000', end: '1717205400000', duration: '5400000', description: 'Design work' },
     ];
     const future = String(Date.now() + 60_000);
     fake.tasks.F1 = fake.tasks.F1.map((t) => (t.id === 'f-design' ? { ...t, date_updated: future } : t));
@@ -470,12 +470,12 @@ describe('ClickUp sync — field fidelity (integration)', () => {
       ...fake.tasks.F1,
       cuTask({
         id: 'f-multi',
-        name: 'Globex ERP Meeting',
+        name: 'Acme ERP Meeting',
         date_updated: String(Date.now() + 240_000),
         assignees: [
-          { id: 950, email: 'lead@globex.test', username: 'Team Lead' },
-          { id: 951, email: 'eng@globex.test', username: 'Engineer' },
-          { id: 952, email: 'pm@globex.test', username: 'Product' },
+          { id: 950, email: 'lead@acme.test', username: 'Team Lead' },
+          { id: 951, email: 'eng@acme.test', username: 'Engineer' },
+          { id: 952, email: 'pm@acme.test', username: 'Product' },
         ],
       }),
     ];
@@ -487,9 +487,9 @@ describe('ClickUp sync — field fidelity (integration)', () => {
       .getRepository(Task)
       .findOneByOrFail({ externalSource: 'clickup', externalId: 'f-multi' });
 
-    const lead = await userRepo.findOneByOrFail({ email: 'lead@globex.test' });
-    const eng = await userRepo.findOneByOrFail({ email: 'eng@globex.test' });
-    const pm = await userRepo.findOneByOrFail({ email: 'pm@globex.test' });
+    const lead = await userRepo.findOneByOrFail({ email: 'lead@acme.test' });
+    const eng = await userRepo.findOneByOrFail({ email: 'eng@acme.test' });
+    const pm = await userRepo.findOneByOrFail({ email: 'pm@acme.test' });
 
     expect(task.assigneeId).toBe(lead.id); // primary = first ClickUp assignee
     expect((task.allAssigneeIds ?? []).map(Number).sort()).toEqual(

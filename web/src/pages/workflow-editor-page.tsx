@@ -16,7 +16,6 @@ import { WorkflowVersionStatus, type WorkflowStatus } from '@/core/types/workflo
 import { Skeleton } from '@/ui/primitives/skeleton';
 import { WorkflowEditorHeader } from '@/ui/composites/workflow/workflow-editor-header';
 import { WorkflowEditorPanel } from '@/ui/composites/workflow/workflow-editor-panel';
-import { WorkflowFlowChart } from '@/ui/composites/workflow/workflow-flow-chart';
 import { PublishImpactDialog } from '@/ui/composites/workflow/publish-impact-dialog';
 import { useConfirm } from '@/ui/composites/shared/confirm-dialog';
 import { useToast } from '@/ui/composites/shared/toast';
@@ -140,7 +139,7 @@ export function WorkflowEditorPage() {
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex-1 overflow-auto bg-slate-50 dark:bg-slate-950">
         <WorkflowEditorPanel
           workflow={workflow}
           tree={tree}
@@ -152,14 +151,6 @@ export function WorkflowEditorPage() {
           selectedStepUuid={selectedStepUuid}
           onSelectStep={setSelectedStepUuid}
         />
-        <div className="flex-1">
-          <WorkflowFlowChart
-            tree={tree}
-            validation={editor.validation}
-            selectedStepUuid={selectedStepUuid}
-            onSelectStep={setSelectedStepUuid}
-          />
-        </div>
       </div>
 
       {publishedVersion && (

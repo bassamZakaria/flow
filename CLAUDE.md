@@ -9,7 +9,7 @@
 - Column types: use `'timestamp'` for date/time columns (never `'datetime'`, never `'text'` for dates). Booleans are native; JSON columns use `'jsonb'`.
 - Tests connect to a real Postgres at `flow_test`; helpers wipe the schema before each run via `dropSchema: true` + `synchronize: true`. Never mock the database.
 
-## Backend (NestJS) — aligned with reference-backend conventions
+## Backend (NestJS)
 
 - Folder-per-feature inside `api/src/apps/<feature>/`: controller, service, DTOs (subfoldered as `request-dtos/`, `response-dtos/`, `params-dtos/` when more than one), entities live under `api/src/data-service/entities/<domain>/`.
 - Module pattern: `controller → service → entity`. One module per domain. Register entities in `TypeOrmModule.forFeature()`.

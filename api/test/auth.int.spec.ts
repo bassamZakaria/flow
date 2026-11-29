@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { createTestApp } from './helpers/test-app';
 import { mintTestToken } from './helpers/auth-token';
 import { AuthService } from '@/apps/auth/auth.service';
+import { __resetEnvCacheForTests, getEnv } from '@/environments';
 
 let app: INestApplication;
 let auth: AuthService;
@@ -35,6 +36,36 @@ describe('Auth', () => {
 
     it('throws on a bogus token', () => {
       expect(() => auth.verify('not-a-valid-token')).toThrow();
+    });
+  });
+
+  describe('loginAsDemoUser', () => {
+    afterEach(() => {
+      delete process.env.AUTH_DEMO_LOGIN;
+      process.env.NODE_ENV = 'test';
+      __resetEnvCacheForTests();
+    });
+
+    it('is disabled by default', async () => {
+      await mintTestToken(app, 'demo-off@test.local');
+      expect(auth.providers().demo).toBe(false);
+      await expect(auth.loginAsDemoUser('demo-off@test.local')).rejects.toThrow(/not found/i);
+    });
+
+    it('signs in an existing active user when enabled', async () => {
+      process.env.AUTH_DEMO_LOGIN = 'true';
+      __resetEnvCacheForTests();
+      const { user } = await mintTestToken(app, 'demo-on@test.local');
+      const result = await auth.loginAsDemoUser('Demo-On@test.local');
+      expect(auth.verify(result.token).sub).toBe(user.uuid);
+      await expect(auth.loginAsDemoUser('nobody@test.local')).rejects.toThrow(/no active account/i);
+    });
+
+    it('refuses to boot in production', () => {
+      process.env.AUTH_DEMO_LOGIN = 'true';
+      process.env.NODE_ENV = 'production';
+      __resetEnvCacheForTests();
+      expect(() => getEnv()).toThrow(/AUTH_DEMO_LOGIN is forbidden in production/);
     });
   });
 });

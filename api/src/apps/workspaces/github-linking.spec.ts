@@ -31,10 +31,10 @@ describe('GitHub linking — UsersService.applyGithubLogin', () => {
       User,
       ds.manager.create(User, { email: `a-${u}@x.test`, firstName: 'A', lastName: 'A' }),
     );
-    await users.applyGithubLogin(user, 'BassamZ');
+    await users.applyGithubLogin(user, 'OctoDev');
     await ds.manager.save(User, user);
     const reloaded = await users.findByUuid(user.uuid);
-    expect(reloaded.githubLogin).toBe('bassamz');
+    expect(reloaded.githubLogin).toBe('octodev');
   });
 
   it('clears the login when given null or empty', async () => {

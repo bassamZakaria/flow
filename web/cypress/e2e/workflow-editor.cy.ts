@@ -73,10 +73,12 @@ describe('Workflow editor', () => {
     cy.contains('Default (Web App)').should('exist');
   });
 
-  it('renders the workflow flow chart with React Flow canvas', () => {
+  it('renders the stage list with move buttons and no canvas', () => {
     cy.visit(`/workflows/${WORKFLOW.uuid}`);
     cy.waitForApp();
-    cy.get('.react-flow').should('exist');
-    cy.get('[aria-label="Fit View"]').should('exist');
+    cy.contains('h2', 'Stages').should('exist');
+    cy.get('.react-flow').should('not.exist');
+    cy.contains('button', 'Development').click();
+    cy.contains('legend', 'Can move to').should('exist');
   });
 });

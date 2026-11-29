@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1.6
-# Multi-stage build for the Flow NestJS API. Targets linux/arm64 to match the
-# a container runtime. The repo is an npm workspaces monorepo,
-# so the build context is the repo root and `npm ci -w api` installs from the
+# Multi-stage build for the Flow NestJS API. The repo is an npm workspaces
+# monorepo, so the build context is the repo root and `npm ci -w api` installs from the
 # single root package-lock.json.
 
 FROM node:22-alpine AS build
