@@ -12,7 +12,7 @@ import { Request } from 'express';
 @ApiTags('pull-requests')
 @Controller()
 export class PullRequestsController {
-  // In-memory replay guard. Good enough for the current single-replica staging;
+  // In-memory replay guard. Good enough for the current single-replica deployment;
   // a shared store (Redis/DB) is needed before scaling out.
   private readonly seenDeliveries = new Map<string, number>();
 
@@ -68,7 +68,7 @@ export class PullRequestsController {
     // Always require the signature unless the explicit dev escape hatch is on
     // AND we're not in production. Production env validation also rejects an
     // empty GITHUB_WEBHOOK_SECRET, but the controller enforces it independently
-    // so a misconfigured staging box can't silently accept unsigned payloads.
+    // so a misconfigured server can't silently accept unsigned payloads.
     const allowUnsigned = env.WEBHOOKS_ALLOW_UNSIGNED && env.NODE_ENV !== NodeEnv.Production;
     if (!secret) {
       if (!allowUnsigned) throw new UnauthorizedException('Webhook secret not configured');
