@@ -72,6 +72,14 @@ describe('Demo seeder', () => {
     expect(await ds.getRepository(Task).count()).toBe(DEMO_TASKS.length + 1);
   });
 
+  it('treats soft-deleted users as existing data', async () => {
+    await ds.query('TRUNCATE "workspace", "user" CASCADE');
+    const users = ds.getRepository(User);
+    await users.softRemove(await users.save(users.create({ email: 'kept@test.local', firstName: 'Kept', lastName: 'User' })));
+    expect(await seeder.run()).toEqual({ created: false });
+    expect(await users.count({ withDeleted: true })).toBe(1);
+  });
+
   it('cleans up after a failed seed so the next run starts fresh', async () => {
     await ds.query('TRUNCATE "workspace", "user" CASCADE');
     const create = jest.spyOn(app.get(TasksService), 'create').mockRejectedValueOnce(new Error('boom'));

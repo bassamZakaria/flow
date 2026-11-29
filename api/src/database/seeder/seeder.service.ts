@@ -52,8 +52,8 @@ export class SeederService {
 
   async run(): Promise<{ created: boolean }> {
     const hasData =
-      (await this.dataSource.getRepository(User).count()) > 0 ||
-      (await this.dataSource.getRepository(Workspace).count()) > 0;
+      (await this.dataSource.getRepository(User).count({ withDeleted: true })) > 0 ||
+      (await this.dataSource.getRepository(Workspace).count({ withDeleted: true })) > 0;
     if (hasData) {
       this.logger.log('Database already has users or workspaces — skipping demo seed. Run `npm run db:reset` for a fresh demo.');
       return { created: false };
@@ -62,7 +62,9 @@ export class SeederService {
       await this.seed();
     } catch (err) {
       // Safe only because seeding starts from empty user and workspace tables: everything they reference is demo data.
-      await this.dataSource.query('TRUNCATE "workspace", "user" CASCADE');
+      await this.dataSource
+        .query('TRUNCATE "workspace", "user" CASCADE')
+        .catch((cleanupErr) => this.logger.error(`Cleanup after failed seed also failed: ${cleanupErr}`));
       throw err;
     }
     this.logger.log(

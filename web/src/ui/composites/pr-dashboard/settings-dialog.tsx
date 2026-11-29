@@ -117,7 +117,7 @@ export function SettingsDialog({ open, onOpenChange, initial, onSave, loadRepos 
               placeholder="ghp_… or github_pat_…"
               autoComplete="off"
               spellCheck={false}
-              helperText="Stored only in this browser's localStorage. Use a fine-grained, read-only token (repo read, read:org). Public repos work without it."
+              helperText="Stored only in this browser's localStorage. Use a read-only token: fine-grained (Pull requests and Metadata: Read) or classic (repo, read:org). Public repos work without it."
             />
           </div>
 
