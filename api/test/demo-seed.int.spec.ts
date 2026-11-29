@@ -12,7 +12,7 @@ import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-mem
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
-import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { LifecycleStepStatus, WorkspaceRole } from '@/common/enums/domain.enums';
 
 describe('Demo seeder', () => {
   let app: INestApplication;
@@ -57,13 +57,27 @@ describe('Demo seeder', () => {
     expect(await ds.getRepository(Workspace).count()).toBe(1);
   });
 
-  it('keeps user changes on rerun and refuses half-seeded data', async () => {
+  it('in-flight demo tasks have a started stage and every task has an estimate', async () => {
+    const tasks = await ds.getRepository(Task).find();
+    expect(tasks.every((t) => (t.estimatedTotalMinutes ?? 0) > 0)).toBe(true);
+    const inFlight = DEMO_TASKS.filter((t) => [DemoStage.Design, DemoStage.Development, DemoStage.Review].includes(t.stage));
+    expect(await ds.getRepository(TaskLifecycleStep).countBy({ status: LifecycleStepStatus.Active })).toBe(inFlight.length);
+  });
+
+  it('keeps user changes on rerun', async () => {
     const project = await ds.getRepository(Project).findOneByOrFail({ key: DEMO_PROJECTS[0].key });
     await app.get(TasksService).create({ projectUuid: project.uuid, title: 'Made by a user' });
     expect(await seeder.run()).toEqual({ created: false });
+    expect(await ds.getRepository(Task).count()).toBe(DEMO_TASKS.length + 1);
+  });
 
+  it('cleans up after a failed seed so the next run starts fresh', async () => {
     await ds.query('TRUNCATE "workspace", "user" CASCADE');
-    await ds.getRepository(User).save(ds.getRepository(User).create({ email: DEMO_USERS[0].email, firstName: 'A', lastName: 'B' }));
-    await expect(seeder.run()).rejects.toThrow(/partly present/);
+    const create = jest.spyOn(app.get(TasksService), 'create').mockRejectedValueOnce(new Error('boom'));
+    await expect(seeder.run()).rejects.toThrow('boom');
+    create.mockRestore();
+    expect(await ds.getRepository(User).count()).toBe(0);
+    expect(await ds.getRepository(Workspace).count()).toBe(0);
+    expect(await seeder.run()).toEqual({ created: true });
   });
 });

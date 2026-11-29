@@ -24,6 +24,8 @@ import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import request from 'supertest';
+import { PermissionsService } from '@/apps/permissions/permissions.service';
+import { PermissionKey } from '@/common/enums/permission.enums';
 import { mintTestToken } from './helpers/auth-token';
 
 let app: INestApplication;
@@ -610,6 +612,8 @@ describe('Lifecycle override', () => {
     const { user: owner, ws, project } = await seedProjectWithUser('ovr');
     const member = await users.create({ email: uniqueEmail('ovr-member'), firstName: 'Mem', lastName: 'Ber' });
     await workspaces.addMember(ws.uuid, { userUuid: member.uuid, role: WorkspaceRole.Member });
+    const admin = await users.create({ email: uniqueEmail('ovr-admin'), firstName: 'Ad', lastName: 'Min' });
+    await workspaces.addMember(ws.uuid, { userUuid: admin.uuid, role: WorkspaceRole.Admin });
     await ds.getRepository(Workflow).update({ workspaceId: (await ds.getRepository(Workspace).findOneByOrFail({ uuid: ws.uuid })).id }, { enforceConnections: true });
     const task = await tasks.create({ projectUuid: project.uuid, title: 'Override me' });
     const rows = await ds.getRepository(TaskLifecycleStep).find({
@@ -617,9 +621,11 @@ describe('Lifecycle override', () => {
       relations: { workflowStep: true },
       order: { position: 'ASC' },
     });
+    const first = rows[0].workflowStep.uuid;
     const far = rows[rows.length - 1].workflowStep.uuid;
     const ownerToken = (await mintTestToken(app, owner.email)).token;
     const memberToken = (await mintTestToken(app, member.email)).token;
+    const adminToken = (await mintTestToken(app, admin.email)).token;
     const transition = (token: string, toStep: string, override: boolean) =>
       request(app.getHttpServer())
         .post(`/tasks/${task.uuid}/lifecycle/transition`)
@@ -628,6 +634,13 @@ describe('Lifecycle override', () => {
 
     expect((await transition(memberToken, far, false)).status).toBe(403);
     expect((await transition(memberToken, far, true)).status).toBe(403);
-    expect((await transition(ownerToken, far, true)).status).toBeLessThan(300);
+
+    await app.get(PermissionsService).updateMatrix(ws.uuid, [
+      { role: WorkspaceRole.Admin, permissionKey: PermissionKey.WorkflowsManage, enabled: false },
+      { role: WorkspaceRole.Member, permissionKey: PermissionKey.WorkflowsManage, enabled: true },
+    ]);
+    expect((await transition(adminToken, far, true)).status).toBe(403);
+    expect((await transition(memberToken, far, true)).status).toBeLessThan(300);
+    expect((await transition(ownerToken, first, true)).status).toBeLessThan(300);
   });
 });

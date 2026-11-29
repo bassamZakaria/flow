@@ -422,9 +422,9 @@ never decrements. Display form is `${project.key}-${task.taskNumber}`.
 fictional "Acme" workspace through the regular services, so the default workflow, boards,
 memberships and lifecycle rows match what the UI creates: 6 users (`alex@example.com` is
 owner and platform admin), 2 spaces, 3 projects, a squad, and 37 tasks placed on
-lifecycle steps and board columns, with comments and time entries. It skips itself when the demo data is
-already there (or the database holds other workspaces), and stops with an error if an earlier
-seed only got partway; `npm run db:reset` recreates the database volume, migrates and
+lifecycle steps and board columns, with comments and time entries. It skips itself when the database already
+has users or workspaces, and if it fails partway it truncates what it created, so a rerun
+starts clean; `npm run db:reset` recreates the database volume, migrates and
 reseeds.
 
 `SEED_ON_STARTUP=true` seeds on boot in development; production refuses it. With

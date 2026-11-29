@@ -246,7 +246,7 @@ export class TasksController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     const override = body.override === true;
-    const canOverride = !!user?.workspaceId && !!user.workspaceRole
+    const canOverride = override && !!user?.workspaceId && !!user.workspaceRole
       && await this.permissions.canByWorkspaceId(user.workspaceId, user.workspaceRole as WorkspaceRole, PermissionKey.WorkflowsManage);
     if (override && !canOverride) {
       ExceptionUtility.forbidden('Overriding workflow connections needs the "Manage workflows" permission');

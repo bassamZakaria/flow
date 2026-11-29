@@ -217,7 +217,7 @@ export class TaskLifecycleService {
       if (!reachable.has(target!.workflowStepId)) {
         if (!opts.override) {
           ExceptionUtility.forbidden(
-            `Step "${target!.workflowStep.name}" is not reachable from the current step. Add a connection or use admin override.`,
+            `Step "${target!.workflowStep.name}" is not reachable from the current step. Add a connection, or override the move (needs the Manage workflows permission).`,
           );
         }
       }

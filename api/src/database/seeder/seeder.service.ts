@@ -1,14 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, In } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { Workspace } from '@/data-service/entities/workspace/workspace.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Workflow } from '@/data-service/entities/workflow/workflow.entity';
 import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.entity';
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
-import { Task } from '@/data-service/entities/task/task.entity';
+import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
 import { SquadRole } from '@/common/enums/domain.enums';
+import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
@@ -23,6 +24,7 @@ import {
   DEMO_TASKS,
   DEMO_USERS,
   DEMO_WORKSPACE,
+  DemoStage,
   DemoUser,
   STAGE_COLUMN,
   STAGE_STEP,
@@ -30,6 +32,8 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const GENERAL_SPACE = 'General';
+const STEP_ESTIMATE_MINUTES = 90;
+const IN_FLIGHT_STAGES = new Set([DemoStage.Design, DemoStage.Development, DemoStage.Review]);
 
 @Injectable()
 export class SeederService {
@@ -47,26 +51,27 @@ export class SeederService {
   ) {}
 
   async run(): Promise<{ created: boolean }> {
-    const demoWorkspace = await this.dataSource.getRepository(Workspace).findOneBy({ slug: DEMO_WORKSPACE.slug });
-    const lastDemoTask = DEMO_TASKS[DEMO_TASKS.length - 1];
-    const seedFinished = demoWorkspace
-      ? await this.dataSource.getRepository(Task).exists({
-          where: { title: lastDemoTask.title, project: { workspaceId: demoWorkspace.id } },
-        })
-      : false;
-    if (seedFinished) {
-      this.logger.log('Demo data already present — skipping seed. Run `npm run db:reset` for a fresh copy.');
+    const hasData =
+      (await this.dataSource.getRepository(User).count()) > 0 ||
+      (await this.dataSource.getRepository(Workspace).count()) > 0;
+    if (hasData) {
+      this.logger.log('Database already has users or workspaces — skipping demo seed. Run `npm run db:reset` for a fresh demo.');
       return { created: false };
     }
-    const demoUserCount = await this.dataSource.getRepository(User).count({ where: { email: In(DEMO_USERS.map((u) => u.email)) } });
-    if (demoWorkspace || demoUserCount > 0) {
-      throw new Error('Demo data is only partly present (an earlier seed failed). Run `npm run db:reset`, then seed again.');
+    try {
+      await this.seed();
+    } catch (err) {
+      // Safe only because seeding starts from empty user and workspace tables: everything they reference is demo data.
+      await this.dataSource.query('TRUNCATE "workspace", "user" CASCADE');
+      throw err;
     }
-    if ((await this.dataSource.getRepository(Workspace).count()) > 0) {
-      this.logger.log('Database already holds other workspaces — skipping demo seed.');
-      return { created: false };
-    }
+    this.logger.log(
+      `Demo data created: ${DEMO_USERS.length} users, ${DEMO_PROJECTS.length} projects, ${DEMO_TASKS.length} tasks`,
+    );
+    return { created: true };
+  }
 
+  private async seed(): Promise<void> {
     const userUuid = new Map<DemoUser, string>();
     for (const u of DEMO_USERS) {
       const user = await this.users.create({ email: u.email, firstName: u.firstName, lastName: u.lastName });
@@ -107,7 +112,7 @@ export class SeederService {
     const steps = await this.dataSource
       .getRepository(WorkflowStep)
       .find({ where: { workflowVersionId: workflow.currentVersionId! } });
-    const stepUuid = new Map(steps.map((s) => [s.name, s.uuid]));
+    const stepByName = new Map(steps.map((s) => [s.name, s]));
 
     const projectInfo = new Map<string, { uuid: string; columns: Map<string, string> }>();
     for (const p of DEMO_PROJECTS) {
@@ -140,10 +145,21 @@ export class SeederService {
         assigneeUuid: uuidOf(t.assignee),
         creatorUuid: uuidOf(DemoUser.Alex),
         dueDate: new Date(now + t.dueInDays * DAY_MS),
+        lifecycleSteps: steps.map((s) => ({
+          stepUuid: s.uuid,
+          assigneeUuids: [uuidOf(t.assignee)],
+          ...(s.behaviorKind === WorkflowStepBehavior.Gate ? {} : { estimatedMinutes: STEP_ESTIMATE_MINUTES }),
+        })),
       });
 
-      const stepName = STAGE_STEP[t.stage];
-      if (stepName) await this.tasks.transitionLifecycle(task.uuid, stepUuid.get(stepName)!);
+      const step = STAGE_STEP[t.stage] ? stepByName.get(STAGE_STEP[t.stage]!)! : null;
+      if (step) await this.tasks.transitionLifecycle(task.uuid, step.uuid);
+      if (step && IN_FLIGHT_STAGES.has(t.stage)) {
+        const row = await this.dataSource
+          .getRepository(TaskLifecycleStep)
+          .findOneByOrFail({ task: { uuid: task.uuid }, workflowStepId: step.id });
+        await this.tasks.startLifecycleStep(row.uuid);
+      }
 
       if (t.comment) {
         await this.tasks.addComment(task.uuid, { content: `<p>${t.comment.text}</p>`, authorUuid: uuidOf(t.comment.author) });
@@ -160,10 +176,5 @@ export class SeederService {
       }
       taskIndex++;
     }
-
-    this.logger.log(
-      `Demo data created: ${DEMO_USERS.length} users, ${DEMO_PROJECTS.length} projects, ${DEMO_TASKS.length} tasks`,
-    );
-    return { created: true };
   }
 }
