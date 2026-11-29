@@ -12,7 +12,7 @@ import { WorkspaceMember } from '@/data-service/entities/workspace/workspace-mem
 import { Project } from '@/data-service/entities/project/project.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
-import { LifecycleStepStatus, WorkspaceRole } from '@/common/enums/domain.enums';
+import { LifecycleStepStatus, TaskOverallStatus, WorkspaceRole } from '@/common/enums/domain.enums';
 
 describe('Demo seeder', () => {
   let app: INestApplication;
@@ -62,6 +62,7 @@ describe('Demo seeder', () => {
     expect(tasks.every((t) => (t.estimatedTotalMinutes ?? 0) > 0)).toBe(true);
     const inFlight = DEMO_TASKS.filter((t) => [DemoStage.Design, DemoStage.Development, DemoStage.Review].includes(t.stage));
     expect(await ds.getRepository(TaskLifecycleStep).countBy({ status: LifecycleStepStatus.Active })).toBe(inFlight.length);
+    expect(await ds.getRepository(Task).countBy({ overallStatus: TaskOverallStatus.Active })).toBe(inFlight.length);
   });
 
   it('keeps user changes on rerun', async () => {

@@ -394,30 +394,6 @@ export class TaskLifecycleService {
     await manager.update(Task, taskId, { estimatedTotalMinutes: total });
   }
 
-  async recomputeOverallStatus(manager: EntityManager, task: Task): Promise<Task> {
-    if (task.overallStatus === TaskOverallStatus.Cancelled) return task;
-    if (task.type === TaskType.Epic) {
-      const children = await manager.find(Task, { where: { parentTaskId: task.id } });
-      if (children.length === 0) {
-        task.overallStatus = TaskOverallStatus.Todo;
-      } else {
-        const allDone = children.every((c) => c.overallStatus === TaskOverallStatus.Done);
-        const anyActive = children.some(
-          (c) => c.overallStatus === TaskOverallStatus.Active || c.overallStatus === TaskOverallStatus.Done,
-        );
-        task.overallStatus = allDone ? TaskOverallStatus.Done : anyActive ? TaskOverallStatus.Active : TaskOverallStatus.Todo;
-      }
-      return manager.save(Task, task);
-    }
-
-    if (task.currentStepId) {
-      task.overallStatus = TaskOverallStatus.Active;
-    } else {
-      task.overallStatus = TaskOverallStatus.Todo;
-    }
-    return manager.save(Task, task);
-  }
-
   async getGroupedLifecycle(manager: EntityManager, task: Task): Promise<GroupedLifecycle> {
     const currentAttempt = task.currentDevAttempt ?? 1;
 

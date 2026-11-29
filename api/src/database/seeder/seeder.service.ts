@@ -8,7 +8,7 @@ import { WorkflowStep } from '@/data-service/entities/workflow/workflow-step.ent
 import { BoardColumn } from '@/data-service/entities/board/board-column.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { TaskLifecycleStep } from '@/data-service/entities/task/task-lifecycle-step.entity';
-import { SquadRole } from '@/common/enums/domain.enums';
+import { SquadRole, TaskOverallStatus } from '@/common/enums/domain.enums';
 import { WorkflowStepBehavior } from '@/common/enums/workflow.enums';
 import { UsersService } from '@/apps/users/users.service';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
@@ -159,6 +159,7 @@ export class SeederService {
           .getRepository(TaskLifecycleStep)
           .findOneByOrFail({ task: { uuid: task.uuid }, workflowStepId: step.id });
         await this.tasks.startLifecycleStep(row.uuid);
+        await this.tasks.update(task.uuid, { overallStatus: TaskOverallStatus.Active });
       }
 
       if (t.comment) {
