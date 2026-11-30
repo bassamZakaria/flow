@@ -33,11 +33,11 @@ export function useSquadMembers(squadUuid: string | undefined) {
   });
 }
 
-export function useUserSquads(userUuid: string | undefined) {
+export function useUserSquads(workspaceUuid: string | undefined, userUuid: string | undefined) {
   return useQuery({
-    queryKey: ['user-squads', userUuid],
-    queryFn: () => squadsApi.listForUser(userUuid!),
-    enabled: !!userUuid,
+    queryKey: ['user-squads', workspaceUuid, userUuid],
+    queryFn: () => squadsApi.listForUser(workspaceUuid!, userUuid!),
+    enabled: !!workspaceUuid && !!userUuid,
   });
 }
 

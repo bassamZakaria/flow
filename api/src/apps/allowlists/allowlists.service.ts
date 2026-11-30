@@ -6,6 +6,8 @@ import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import type { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 @Injectable()
 export class AllowlistsService {
@@ -115,7 +117,7 @@ export class AllowlistsService {
     const rows = (await this.repo.manager.query(
       `SELECT p.id, p.uuid, s.uuid AS space_uuid
          FROM project p LEFT JOIN space s ON s.id = p.space_id
-        WHERE p.workspace_id = $1 AND p.deleted_at IS NULL`,
+        WHERE p.workspace_id = $1`,
       [workspaceId],
     )) as Array<{ id: number; uuid: string; space_uuid: string | null }>;
     const projectAllowed = await this.filterAllowedUuids(
@@ -128,5 +130,11 @@ export class AllowlistsService {
     return rows
       .filter((r) => !projectAllowed.has(r.uuid) || (r.space_uuid !== null && !spaceAllowed.has(r.space_uuid)))
       .map((r) => r.id);
+  }
+
+  async hiddenProjectIdsFor(caller?: AuthenticatedUser): Promise<number[]> {
+    if (!caller?.workspaceId) return [];
+    if (caller.workspaceRole === WorkspaceRole.Owner || caller.workspaceRole === WorkspaceRole.Admin) return [];
+    return this.hiddenProjectIds(caller.workspaceId, caller.email);
   }
 }

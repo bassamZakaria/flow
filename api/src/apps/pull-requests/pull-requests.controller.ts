@@ -46,7 +46,7 @@ export class PullRequestsController {
     @Query() dto: LookupPullRequestDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.prService.lookupTasksForPr(dto.repo, dto.number, user?.workspaceId);
+    return this.prService.lookupTasksForPr(dto.repo, dto.number, user);
   }
 
   @Delete('pull-requests/:uuid')

@@ -288,6 +288,54 @@ describe('Domain allowlists', () => {
       expect((await as(http().get(`/tasks/${taskUuid}`), ownerToken)).status).toBe(200);
     });
 
+    it('fails closed on malformed ids, links to hidden tasks, hidden time and soft-deleted projects', async () => {
+      const http = () => request(app.getHttpServer());
+      const as = (r: request.Test, token: string) => r.set('Authorization', `Bearer ${token}`);
+      const projects = app.get(ProjectsService);
+      const hidden = await projects.create({
+        workspaceUuid,
+        spaceUuid: spaceUuidUnrestricted,
+        name: 'Fail-closed hidden',
+        key: 'FCH',
+      } as Parameters<ProjectsService['create']>[0]);
+      const open = await projects.create({
+        workspaceUuid,
+        spaceUuid: spaceUuidUnrestricted,
+        name: 'Fail-closed open',
+        key: 'FCO',
+      } as Parameters<ProjectsService['create']>[0]);
+      await as(http().post(`/projects/${hidden.uuid}/allowlist`), adminToken).send({ domain: 'initech.test' });
+      const hiddenTask = (await as(http().post('/tasks'), ownerToken).send({ projectUuid: hidden.uuid, title: 'Hidden roadmap' })).body.data.uuid as string;
+      const openTask = (await as(http().post('/tasks'), memberAcmeToken).send({ projectUuid: open.uuid, title: 'Open work' })).body.data.uuid as string;
+
+      const nul = await as(http().delete(`/tasks/${hiddenTask}`), memberAcmeToken).send({ projectUuid: `${open.uuid}\u0000` });
+      expect(nul.status).toBe(400);
+      expect((await as(http().get(`/tasks/${hiddenTask}`), ownerToken)).status).toBe(200);
+
+      const link = await as(http().post(`/tasks/${openTask}/relationships`), memberAcmeToken).send({ targetTaskUuid: hiddenTask });
+      expect(link.status).toBe(404);
+      const child = await as(http().post('/tasks'), memberAcmeToken).send({ projectUuid: open.uuid, title: 'Child', parentTaskUuid: hiddenTask });
+      expect(child.status).toBe(404);
+
+      const owner = (await mintTestToken(app, 'aw-owner@initech.test')).user;
+      const logged = await as(http().post('/time-entries'), ownerToken).send({
+        taskUuid: hiddenTask,
+        userUuid: owner.uuid,
+        startTime: '2026-11-23T09:00:00.000Z',
+        endTime: '2026-11-23T10:30:00.000Z',
+      });
+      expect(logged.status).toBe(201);
+      const weekly = async (token: string) =>
+        (await as(http().get('/time-entries/reports/timesheet-weekly').query({ workspaceUuid, weekStart: '2026-11-23' }), token))
+          .body.data.grandTotal as number;
+      expect(await weekly(memberInitechToken)).toBe(90);
+      expect(await weekly(memberAcmeToken)).toBe(0);
+
+      expect((await as(http().delete(`/projects/${hidden.uuid}`), ownerToken)).status).toBeLessThan(300);
+      const bulk = await as(http().post('/tasks/bulk'), memberAcmeToken).send({ uuids: [hiddenTask], patch: { title: 'Hacked' } });
+      expect(bulk.status).toBe(404);
+    });
+
     it('bulk edit needs at least the Member role', async () => {
       const http = () => request(app.getHttpServer());
       const viewer = await mintTestToken(app, 'aw-viewer@initech.test');

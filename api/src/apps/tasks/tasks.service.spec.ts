@@ -51,7 +51,7 @@ describe('TasksService', () => {
         { provide: LifecycleAssigneeSyncService, useValue: mockService() },
         { provide: AuditService, useValue: { log: jest.fn() } },
         { provide: WorkspaceMemberGuard, useValue: { assertAllMembers: jest.fn().mockResolvedValue([]) } },
-        { provide: AllowlistsService, useValue: { hiddenProjectIds: jest.fn().mockResolvedValue([]) } },
+        { provide: AllowlistsService, useValue: { hiddenProjectIds: jest.fn().mockResolvedValue([]), hiddenProjectIdsFor: jest.fn().mockResolvedValue([]) } },
         { provide: PermissionsService, useValue: { canByWorkspaceId: jest.fn().mockResolvedValue(true) } },
       ],
     }).compile();

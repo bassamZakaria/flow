@@ -137,7 +137,7 @@ export function PullRequestsPage() {
     () => (data?.prs ?? []).map((p) => ({ repo: p.repo, number: p.pr.number })),
     [data],
   );
-  const { map: linkedMap } = usePrLookups(lookupKeys, lookupKeys.length > 0);
+  const { map: linkedMap } = usePrLookups(workspaceUuid, lookupKeys, lookupKeys.length > 0);
 
   useEffect(() => {
     if (settings.entries.length === 0 && !settingsOpen) {

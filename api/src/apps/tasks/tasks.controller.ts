@@ -1,4 +1,4 @@
-import { AgentKeyAllowed } from '@/apps/auth/workspace-scope.guard';
+import { AgentKeyAllowed, UserScoped } from '@/apps/auth/workspace-scope.guard';
 import {
   BadRequestException,
   Body,
@@ -122,17 +122,20 @@ export class TasksController {
   // Bulk routes MUST precede the `tasks/:uuid` routes below: Nest matches in
   // declaration order, so `tasks/:uuid` would otherwise capture "bulk" as the
   // uuid and shadow the bulk delete/move handlers (they'd 404).
+  @UserScoped()
   @Post('tasks/bulk')
   bulk(@Body() dto: BulkUpdateTasksDto, @CurrentUser() user?: AuthenticatedUser) {
     return this.tasksService.bulkUpdate(dto, user?.sub);
   }
 
+  @UserScoped()
   @Delete('tasks/bulk')
   async bulkRemove(@Body() dto: BulkRemoveTasksDto, @CurrentUser() user?: AuthenticatedUser) {
     const count = await this.tasksService.bulkRemove(dto.uuids, user?.sub);
     return { removed: count };
   }
 
+  @UserScoped()
   @Post('tasks/bulk/move')
   async bulkMove(@Body() dto: BulkMoveTasksDto, @CurrentUser() user?: AuthenticatedUser) {
     const count = await this.tasksService.bulkMove(dto, user?.sub);

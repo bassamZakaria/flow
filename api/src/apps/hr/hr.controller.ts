@@ -1,3 +1,4 @@
+import { UserScoped } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { HrService } from './hr.service';
@@ -13,6 +14,7 @@ import { SystemAdmin } from '@/apps/auth/system-admin.guard';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 @ApiTags('hr')
+@UserScoped()
 @Controller('hr/vacation-requests')
 export class HrController {
   constructor(private readonly hrService: HrService) {}

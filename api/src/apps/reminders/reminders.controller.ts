@@ -1,3 +1,4 @@
+import { UserScoped } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RemindersService } from './reminders.service';
@@ -38,12 +39,14 @@ export class RemindersController {
     return this.reminders.listForTask(taskUuid, uuid);
   }
 
+  @UserScoped()
   @Get('reminders')
   async listForUser(@Query() dto: ListRemindersDto, @CurrentUser() user?: AuthenticatedUser) {
     const uuid = await this.resolveUserUuid(user);
     return this.reminders.listForUser(uuid, { upcomingOnly: dto.upcoming === 'true' });
   }
 
+  @UserScoped()
   @Delete('reminders/:uuid')
   @HttpCode(204)
   async remove(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {

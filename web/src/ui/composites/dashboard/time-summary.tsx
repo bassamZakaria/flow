@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Icon } from '@/ui/atoms';
 import { Card } from '@/ui/primitives';
 import { apiClient } from '@/core/api/client';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { TimeEntry } from '@/core/types/domain';
 import { formatDuration } from '@/core/utils/formatters';
 
@@ -34,22 +35,27 @@ function computeMinutes(entries: TimeEntry[]): number {
 }
 
 export function TimeSummary() {
+  const workspaceUuid = useCurrentWorkspace().workspace?.uuid;
   const { data: weekData, isLoading: weekLoading } = useQuery({
-    queryKey: ['dashboard-time-week'],
+    queryKey: ['dashboard-time-week', workspaceUuid],
     queryFn: () =>
       apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', {
+        workspaceUuid,
         pageSize: 100,
         from: startOfWeek(),
       }),
+    enabled: !!workspaceUuid,
   });
 
   const { data: monthData, isLoading: monthLoading } = useQuery({
-    queryKey: ['dashboard-time-month'],
+    queryKey: ['dashboard-time-month', workspaceUuid],
     queryFn: () =>
       apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', {
+        workspaceUuid,
         pageSize: 100,
         from: startOfMonth(),
       }),
+    enabled: !!workspaceUuid,
   });
 
   const isLoading = weekLoading || monthLoading;

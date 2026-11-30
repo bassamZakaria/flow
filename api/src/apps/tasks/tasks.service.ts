@@ -367,7 +367,7 @@ export class TasksService {
     currentUserUuid?: string,
     caller?: AuthenticatedUser,
   ): Promise<import('./dtos/response-dtos/preset-counts.dto').PresetCountsDto> {
-    const hidden = await this.hiddenProjectIdsFor(caller);
+    const hidden = await this.allowlists.hiddenProjectIdsFor(caller);
     return this.runPresetCounts(
       () => {
         const qb = this.taskRepo
@@ -591,17 +591,11 @@ export class TasksService {
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
-  private async hiddenProjectIdsFor(caller?: AuthenticatedUser): Promise<number[]> {
-    if (!caller?.workspaceId) return [];
-    if (caller.workspaceRole === WorkspaceRole.Owner || caller.workspaceRole === WorkspaceRole.Admin) return [];
-    return this.allowlists.hiddenProjectIds(caller.workspaceId, caller.email);
-  }
-
   private async hideDisallowedProjects(
     qbs: Array<{ andWhere: (where: string, params: Record<string, unknown>) => unknown }>,
     caller?: AuthenticatedUser,
   ): Promise<void> {
-    const hidden = await this.hiddenProjectIdsFor(caller);
+    const hidden = await this.allowlists.hiddenProjectIdsFor(caller);
     if (hidden.length === 0) return;
     for (const qb of qbs) qb.andWhere('p.id NOT IN (:...hiddenProjectIds)', { hiddenProjectIds: hidden });
   }

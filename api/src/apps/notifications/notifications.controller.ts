@@ -1,3 +1,4 @@
+import { UserScoped } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
@@ -6,6 +7,7 @@ import { AuthenticatedUser, CurrentUser } from '@/apps/auth/current-user.decorat
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 
 @ApiTags('notifications')
+@UserScoped()
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}

@@ -27,12 +27,16 @@ export function useAddPullRequest() {
   });
 }
 
-export function usePrLookups(prs: Array<{ repo: string; number: number }>, enabled = true) {
+export function usePrLookups(
+  workspaceUuid: string | undefined,
+  prs: Array<{ repo: string; number: number }>,
+  enabled = true,
+) {
   const queries = useQueries({
     queries: prs.map(({ repo, number }) => ({
-      queryKey: ['pr-lookup', repo, number] as const,
-      queryFn: () => pullRequestsApi.lookup(repo, number),
-      enabled,
+      queryKey: ['pr-lookup', workspaceUuid, repo, number] as const,
+      queryFn: () => pullRequestsApi.lookup(workspaceUuid!, repo, number),
+      enabled: enabled && !!workspaceUuid,
       staleTime: 30_000,
     })),
   });

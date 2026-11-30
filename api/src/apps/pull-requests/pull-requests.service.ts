@@ -7,6 +7,8 @@ import { Project } from '@/data-service/entities/project/project.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { LinkedTaskSummary } from './dtos/pr.dto';
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
+import type { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 export interface MatchedAuthor {
   uuid: string;
@@ -48,6 +50,7 @@ export class PullRequestsService {
     @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   async listForTask(taskUuid: string): Promise<TaskPullRequestWithMember[]> {
@@ -125,8 +128,10 @@ export class PullRequestsService {
   async lookupTasksForPr(
     repo: string,
     number: number,
-    workspaceId?: number,
+    caller?: AuthenticatedUser,
   ): Promise<LinkedTaskSummary[]> {
+    if (!caller?.workspaceId) ExceptionUtility.forbidden('This request is not tied to a workspace');
+    const hidden = await this.allowlists.hiddenProjectIdsFor(caller);
     const qb = this.prRepo
       .createQueryBuilder('pr')
       .innerJoin(Task, 'task', 'task.id = pr.task_id')
@@ -134,10 +139,9 @@ export class PullRequestsService {
       .where('pr.repo = :repo', { repo })
       .andWhere('pr.number = :number', { number })
       .andWhere('task.deleted_at IS NULL')
-      .andWhere('project.deleted_at IS NULL');
-    if (typeof workspaceId === 'number') {
-      qb.andWhere('project.workspace_id = :workspaceId', { workspaceId });
-    }
+      .andWhere('project.deleted_at IS NULL')
+      .andWhere('project.workspace_id = :workspaceId', { workspaceId: caller!.workspaceId });
+    if (hidden.length > 0) qb.andWhere('project.id NOT IN (:...hidden)', { hidden });
     const rows = await qb
       .select([
         'task.uuid AS task_uuid',

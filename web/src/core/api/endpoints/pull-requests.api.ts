@@ -16,6 +16,6 @@ export const pullRequestsApi = {
 
   /** Reverse lookup: given a `(repo, number)` pair, return the tasks already
    *  linked to that PR in the current user's workspace. */
-  lookup: (repo: string, number: number) =>
-    apiClient.get<LinkedTaskSummary[]>('/pull-requests/lookup', { repo, number }),
+  lookup: (workspaceUuid: string, repo: string, number: number) =>
+    apiClient.get<LinkedTaskSummary[]>('/pull-requests/lookup', { workspaceUuid, repo, number }),
 };

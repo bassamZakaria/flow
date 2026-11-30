@@ -16,9 +16,10 @@ export const squadsApi = {
       workspaceUuid,
     }),
 
-  listForUser: (userUuid: string) =>
+  listForUser: (workspaceUuid: string, userUuid: string) =>
     apiClient.get<{ items: UserSquadLink[]; totalCapacityPercent: number }>(
       `/squads/for-user/${userUuid}`,
+      { workspaceUuid },
     ),
 
   get: (uuid: string) => apiClient.get<Squad>(`/squads/${uuid}`),

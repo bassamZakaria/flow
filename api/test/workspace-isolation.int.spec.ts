@@ -286,11 +286,11 @@ describe('Workspace isolation — guard coverage gaps', () => {
       expect(uuids).not.toContain(demoSessionB.uuid);
     });
 
-    it('rejects listing without workspaceUuid (400)', async () => {
+    it('rejects listing without workspaceUuid (403)', async () => {
       const res = await request(app.getHttpServer())
         .get('/demo-sessions')
         .set('Authorization', `Bearer ${tokenA}`);
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(403);
     });
 
     it('rejects listing a non-member workspace (403)', async () => {

@@ -8,7 +8,7 @@ import { UpdateWorkspaceDto } from './dtos/update-workspace.dto';
 import { AddMemberDto, UpdateMemberRoleDto } from './dtos/add-member.dto';
 import { SetMemberGithubLoginDto } from './dtos/github-author.dto';
 import { PaginationDto } from '@/common/dtos/pagination.dto';
-import { MinRole, SkipWorkspaceScope } from '@/apps/auth/workspace-scope.guard';
+import { MinRole, SkipWorkspaceScope, UserScoped } from '@/apps/auth/workspace-scope.guard';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { RequirePermission } from '@/apps/auth/require-permission.decorator';
@@ -31,6 +31,7 @@ export class WorkspacesController {
     return this.workspacesService.create({ ...dto, ownerUuid: user?.sub ?? dto.ownerUuid });
   }
 
+  @UserScoped()
   @Get()
   async findAll(
     @Query() dto: PaginationDto,

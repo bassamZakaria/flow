@@ -6,9 +6,10 @@ import { User } from '@/data-service/entities/user/user.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { TimeTrackingController } from './time-tracking.controller';
 import { TimeTrackingService } from './time-tracking.service';
+import { AllowlistsModule } from '@/apps/allowlists/allowlists.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TimeEntry, Task, User, Project])],
+  imports: [TypeOrmModule.forFeature([TimeEntry, Task, User, Project]), AllowlistsModule],
   controllers: [TimeTrackingController],
   providers: [TimeTrackingService],
   exports: [TimeTrackingService],

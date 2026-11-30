@@ -5,6 +5,7 @@ import { CreateSquadDto } from './dtos/create-squad.dto';
 import { UpdateSquadDto } from './dtos/update-squad.dto';
 import { AddSquadMemberDto, UpdateSquadMemberRoleDto } from './dtos/squad-member.dto';
 import { MinRole } from '@/apps/auth/workspace-scope.guard';
+import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 @ApiTags('squads')
@@ -29,8 +30,12 @@ export class SquadsController {
   }
 
   @Get('for-user/:userUuid')
-  listForUser(@Param('userUuid') userUuid: string) {
-    return this.squadsService.listSquadsForUser(userUuid);
+  listForUser(
+    @Param('userUuid') userUuid: string,
+    @Query('workspaceUuid') _workspaceUuid: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.squadsService.listSquadsForUser(userUuid, user?.workspaceId);
   }
 
   @Get(':uuid')

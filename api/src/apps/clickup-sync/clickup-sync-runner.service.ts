@@ -231,7 +231,7 @@ export class ClickupSyncRunnerService {
       : null;
     const actorId = actor?.id ?? null;
     const conflict = await this.conflictRepo.findOne({
-      where: { uuid: conflictUuid },
+      where: { uuid: conflictUuid, task: { project: { workspaceId } } },
       relations: { task: { assignee: true } },
     });
     if (!conflict) ExceptionUtility.notFound('Sync conflict', conflictUuid);

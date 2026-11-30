@@ -117,7 +117,7 @@ export function TimesheetsPage() {
   const goToThisWeek = () => setWeekDate(getMonday(new Date()));
 
   const currentUserUuid = timesheetView === 'me' ? (authUser as any)?.uuid : undefined;
-  const { data: tsData, isLoading: tsLoading } = useTimesheetWeekly(weekStart, currentUserUuid);
+  const { data: tsData, isLoading: tsLoading } = useTimesheetWeekly(ws?.uuid, weekStart, currentUserUuid);
 
   // ----------- Time Entries (legacy) tab -----------
   const [dateFrom, setDateFrom] = useState(() => {
@@ -130,15 +130,16 @@ export function TimesheetsPage() {
   const [selectedProject, setSelectedProject] = useState('');
 
   const { data: entriesData, isLoading: entriesLoading } = useQuery({
-    queryKey: ['timesheets', dateFrom, dateTo, selectedUser],
+    queryKey: ['timesheets', ws?.uuid, dateFrom, dateTo, selectedUser],
     queryFn: () =>
       apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', {
+        workspaceUuid: ws!.uuid,
         from: new Date(dateFrom).toISOString(),
         to: new Date(dateTo + 'T23:59:59').toISOString(),
         ...(selectedUser ? { userUuid: selectedUser } : {}),
         pageSize: 100,
       }),
-    enabled: tab === 'entries',
+    enabled: tab === 'entries' && !!ws?.uuid,
   });
   const entries = entriesData?.items ?? [];
 
@@ -161,27 +162,29 @@ export function TimesheetsPage() {
 
   // ----------- Estimates vs Actuals tab -----------
   const { data: evaData, isLoading: evaLoading } = useQuery({
-    queryKey: ['estimates-vs-actuals', selectedProject, dateFrom, dateTo],
+    queryKey: ['estimates-vs-actuals', ws?.uuid, selectedProject, dateFrom, dateTo],
     queryFn: () =>
       timeTrackingApi.estimatesVsActuals({
+        workspaceUuid: ws!.uuid,
         ...(selectedProject ? { projectUuid: selectedProject } : {}),
         from: new Date(dateFrom).toISOString(),
         to: new Date(dateTo + 'T23:59:59').toISOString(),
       }),
-    enabled: tab === 'estimates',
+    enabled: tab === 'estimates' && !!ws?.uuid,
   });
 
   // ----------- Reports tab (summary grouped by task/user/day) -----------
   const [reportGroupBy, setReportGroupBy] = useState<ReportGroupBy>('user');
   const { data: reportData, isLoading: reportLoading } = useQuery({
-    queryKey: ['report-summary', dateFrom, dateTo, reportGroupBy],
+    queryKey: ['report-summary', ws?.uuid, dateFrom, dateTo, reportGroupBy],
     queryFn: () =>
       apiClient.get<ReportSummaryResponse>('/time-entries/reports/summary', {
+        workspaceUuid: ws!.uuid,
         from: new Date(dateFrom).toISOString(),
         to: new Date(dateTo + 'T23:59:59').toISOString(),
         groupBy: reportGroupBy,
       }),
-    enabled: tab === 'reports',
+    enabled: tab === 'reports' && !!ws?.uuid,
   });
 
   // ----------- Log-time dialog (manual entry create UI) -----------

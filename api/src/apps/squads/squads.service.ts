@@ -147,10 +147,12 @@ export class SquadsService {
 
   async listSquadsForUser(
     userUuid: string,
+    workspaceId: number | undefined,
   ): Promise<{ items: UserSquadLink[]; totalCapacityPercent: number }> {
+    if (!workspaceId) ExceptionUtility.forbidden('This request is not tied to a workspace');
     const user = await this.usersService.findByUuid(userUuid);
     const rows = await this.memberRepo.find({
-      where: { userId: user.id },
+      where: { userId: user.id, squad: { workspaceId } },
       relations: { squad: true },
       order: { createdAt: 'ASC' },
     });
