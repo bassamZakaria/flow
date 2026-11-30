@@ -9,6 +9,7 @@ import {
 import { Icon } from '@/ui/atoms';
 import { useNavigate } from 'react-router-dom';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { ConcludeDemoDialog } from '@/ui/composites/demo/conclude-demo-dialog';
 
 // ---------------------------------------------------------------------------
@@ -47,6 +48,7 @@ export function CommandPalette({ open, onOpenChange, onQuickCreateTask }: Props)
   const listRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
   const previousFocus = useRef<Element | null>(null);
+  const workspaceUuid = useCurrentWorkspace().workspace?.uuid;
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -228,7 +230,7 @@ export function CommandPalette({ open, onOpenChange, onQuickCreateTask }: Props)
   // ---------------------------------------------------------------------------
 
   useEffect(() => {
-    if (!debouncedQuery || debouncedQuery.length < 2) {
+    if (!workspaceUuid || !debouncedQuery || debouncedQuery.length < 2) {
       setSearchResults([]);
       setSearching(false);
       return;
@@ -237,7 +239,7 @@ export function CommandPalette({ open, onOpenChange, onQuickCreateTask }: Props)
     let cancelled = false;
     setSearching(true);
 
-    tasksApi.globalSearch(debouncedQuery).then((result) => {
+    tasksApi.globalSearch(workspaceUuid, debouncedQuery).then((result) => {
       if (cancelled) return;
 
       const items: PaletteItem[] = [];
@@ -285,7 +287,7 @@ export function CommandPalette({ open, onOpenChange, onQuickCreateTask }: Props)
     });
 
     return () => { cancelled = true; };
-  }, [debouncedQuery, navigate]);
+  }, [workspaceUuid, debouncedQuery, navigate]);
 
   // ---------------------------------------------------------------------------
   // Build the flat list of visible items

@@ -19,6 +19,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AuditService } from '../audit/audit.service';
 import { WorkspaceMemberGuard } from '../users/workspace-member.guard';
 import { AllowlistsService } from '../allowlists/allowlists.service';
+import { PermissionsService } from '../permissions/permissions.service';
 
 const mockRepo = () => ({ findOne: jest.fn(), find: jest.fn(), save: jest.fn(), delete: jest.fn(), create: jest.fn(), createQueryBuilder: jest.fn() });
 const mockService = () => ({});
@@ -51,6 +52,7 @@ describe('TasksService', () => {
         { provide: AuditService, useValue: { log: jest.fn() } },
         { provide: WorkspaceMemberGuard, useValue: { assertAllMembers: jest.fn().mockResolvedValue([]) } },
         { provide: AllowlistsService, useValue: { hiddenProjectIds: jest.fn().mockResolvedValue([]) } },
+        { provide: PermissionsService, useValue: { canByWorkspaceId: jest.fn().mockResolvedValue(true) } },
       ],
     }).compile();
 

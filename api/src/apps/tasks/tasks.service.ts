@@ -51,6 +51,8 @@ import { computeNewPosition } from './utils/fractional-position';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
+import { PermissionsService } from '@/apps/permissions/permissions.service';
+import { PermissionKey } from '@/common/enums/permission.enums';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 import { WorkspaceMemberGuard } from '@/apps/users/workspace-member.guard';
 
@@ -76,6 +78,7 @@ export class TasksService {
     private readonly audit: AuditService,
     private readonly workspaceMembers: WorkspaceMemberGuard,
     private readonly allowlists: AllowlistsService,
+    private readonly permissions: PermissionsService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -362,16 +365,21 @@ export class TasksService {
   async presetCountsForWorkspace(
     workspaceUuid: string,
     currentUserUuid?: string,
+    caller?: AuthenticatedUser,
   ): Promise<import('./dtos/response-dtos/preset-counts.dto').PresetCountsDto> {
+    const hidden = await this.hiddenProjectIdsFor(caller);
     return this.runPresetCounts(
-      () =>
-        this.taskRepo
+      () => {
+        const qb = this.taskRepo
           .createQueryBuilder('t')
           .innerJoin('t.project', 'p')
           .where('p.workspace_id = (SELECT id FROM workspace WHERE uuid = :wsuuid)', {
             wsuuid: workspaceUuid,
           })
-          .andWhere('p.deleted_at IS NULL'),
+          .andWhere('p.deleted_at IS NULL');
+        if (hidden.length > 0) qb.andWhere('p.id NOT IN (:...hiddenProjectIds)', { hiddenProjectIds: hidden });
+        return qb;
+      },
       currentUserUuid,
     );
   }
@@ -583,13 +591,17 @@ export class TasksService {
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
+  private async hiddenProjectIdsFor(caller?: AuthenticatedUser): Promise<number[]> {
+    if (!caller?.workspaceId) return [];
+    if (caller.workspaceRole === WorkspaceRole.Owner || caller.workspaceRole === WorkspaceRole.Admin) return [];
+    return this.allowlists.hiddenProjectIds(caller.workspaceId, caller.email);
+  }
+
   private async hideDisallowedProjects(
     qbs: Array<{ andWhere: (where: string, params: Record<string, unknown>) => unknown }>,
     caller?: AuthenticatedUser,
   ): Promise<void> {
-    if (!caller?.workspaceId) return;
-    if (caller.workspaceRole === WorkspaceRole.Owner || caller.workspaceRole === WorkspaceRole.Admin) return;
-    const hidden = await this.allowlists.hiddenProjectIds(caller.workspaceId, caller.email);
+    const hidden = await this.hiddenProjectIdsFor(caller);
     if (hidden.length === 0) return;
     for (const qb of qbs) qb.andWhere('p.id NOT IN (:...hiddenProjectIds)', { hiddenProjectIds: hidden });
   }
@@ -1384,27 +1396,37 @@ export class TasksService {
    * where any authenticated user could mutate arbitrary tasks by uuid.
    * `callerUuid` is optional so service-level callers (tests) can opt out.
    */
+  // Security: bulk routes carry only task uuids, so the global WorkspaceScopeGuard cannot
+  // anchor them. Role, permission and allowlist checks for those routes live here.
   private async assertBulkWorkspaceAccess(
     manager: EntityManager,
     tasks: Task[],
     callerUuid: string | undefined,
+    permission?: PermissionKey,
   ): Promise<void> {
     if (!callerUuid || tasks.length === 0) return;
     const projectIds = [...new Set(tasks.map((t) => t.projectId))];
-    const foreign = (await manager.query(
-      `SELECT 1
+    const rows = (await manager.query(
+      `SELECT DISTINCT p.workspace_id AS "workspaceId", wm.role AS role, u.email AS email
          FROM project p
-        WHERE p.id = ANY($1)
-          AND NOT EXISTS (
-            SELECT 1 FROM workspace_member wm
-              JOIN "user" u ON u.id = wm.user_id
-             WHERE wm.workspace_id = p.workspace_id AND u.uuid = $2
-          )
-        LIMIT 1`,
+         JOIN "user" u ON u.uuid = $2
+         LEFT JOIN workspace_member wm ON wm.workspace_id = p.workspace_id AND wm.user_id = u.id
+        WHERE p.id = ANY($1)`,
       [projectIds, callerUuid],
-    )) as unknown[];
-    if (foreign.length > 0) {
+    )) as Array<{ workspaceId: number; role: WorkspaceRole | null; email: string }>;
+    if (rows.length === 0 || rows.some((r) => !r.role)) {
       ExceptionUtility.forbidden('One or more tasks belong to a workspace you are not a member of');
+    }
+    for (const { workspaceId, role, email } of rows) {
+      if (role === WorkspaceRole.Viewer) {
+        ExceptionUtility.forbidden(`Requires ${WorkspaceRole.Member} role on this workspace (have ${role})`);
+      }
+      if (permission && !(await this.permissions.canByWorkspaceId(workspaceId, role!, permission))) {
+        ExceptionUtility.forbidden(`Permission '${permission}' is disabled for role ${role} on this workspace`);
+      }
+      if (role === WorkspaceRole.Owner || role === WorkspaceRole.Admin) continue;
+      const hidden = new Set(await this.allowlists.hiddenProjectIds(workspaceId, email));
+      if (projectIds.some((id) => hidden.has(id))) ExceptionUtility.notFound('Task');
     }
   }
 
@@ -1473,7 +1495,7 @@ export class TasksService {
     if (dto.uuids.length === 0) return 0;
     return this.dataSource.transaction(async (manager) => {
       const tasks = await this.findForBulk(manager, dto.uuids);
-      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid);
+      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid, PermissionKey.TasksEdit);
       for (const task of tasks) {
         await this.update(task.uuid, dto.patch, manager);
       }
@@ -1485,7 +1507,7 @@ export class TasksService {
     if (uuids.length === 0) return 0;
     return this.dataSource.transaction(async (manager) => {
       const tasks = await this.findForBulk(manager, uuids);
-      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid);
+      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid, PermissionKey.TasksDelete);
       for (const task of tasks) {
         // Reuse per-row remove so soft-delete + activity log stay consistent.
         await this.remove(task.uuid, manager);

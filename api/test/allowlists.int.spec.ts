@@ -230,32 +230,65 @@ describe('Domain allowlists', () => {
       expect(res.status).toBe(404);
     });
 
-    it('workspace task list and search hide tasks of a non-matching project', async () => {
+    it('task routes, list, search, preset counts and bulk respect the project allowlist', async () => {
       const http = () => request(app.getHttpServer());
-      const created = await http()
-        .post('/tasks')
-        .set('Authorization', `Bearer ${ownerToken}`)
-        .send({ projectUuid, title: 'Allowlisted secret plan' });
+      const as = (r: request.Test, token: string) => r.set('Authorization', `Bearer ${token}`);
+      const restricted = await app.get(ProjectsService).create({
+        workspaceUuid,
+        spaceUuid: spaceUuidUnrestricted,
+        name: 'Project-only allowlist',
+        key: 'PON',
+      } as Parameters<ProjectsService['create']>[0]);
+      const projectUuid = restricted.uuid;
+      expect((await as(http().post(`/projects/${projectUuid}/allowlist`), adminToken).send({ domain: 'initech.test' })).status).toBeLessThan(400);
+      const created = await as(http().post('/tasks'), ownerToken).send({ projectUuid, title: 'Allowlisted secret plan' });
       expect(created.status).toBe(201);
       const taskUuid = created.body.data.uuid as string;
+      const comment = await as(http().post(`/tasks/${taskUuid}/comments`), ownerToken).send({ content: 'secret plan notes' });
+      expect(comment.status).toBe(201);
 
       const seen = async (token: string) => {
-        const list = await http().get(`/workspaces/${workspaceUuid}/tasks`).set('Authorization', `Bearer ${token}`);
-        const search = await http()
-          .get(`/workspaces/${workspaceUuid}/search`)
-          .query({ q: 'secret plan' })
-          .set('Authorization', `Bearer ${token}`);
-        expect(list.status).toBe(200);
-        expect(search.status).toBe(200);
+        const list = await as(http().get(`/workspaces/${workspaceUuid}/tasks`), token);
+        const search = await as(http().get(`/workspaces/${workspaceUuid}/search`).query({ q: 'secret plan' }), token);
+        const projectSearch = await as(http().get(`/workspaces/${workspaceUuid}/search`).query({ q: 'PON' }), token);
+        const counts = await as(http().get(`/workspaces/${workspaceUuid}/tasks/preset-counts`), token);
+        const direct = await as(http().get(`/tasks/${taskUuid}`), token);
+        for (const res of [list, search, projectSearch, counts]) expect(res.status).toBe(200);
         return {
           list: (list.body.data.items as Array<{ uuid: string }>).some((t) => t.uuid === taskUuid),
-          search: (search.body.data.tasks as Array<{ uuid: string }>).some((t) => t.uuid === taskUuid),
-          project: (search.body.data.projects as Array<{ uuid: string }>).length,
+          task: (search.body.data.tasks as Array<{ uuid: string }>).some((t) => t.uuid === taskUuid),
+          comment: (search.body.data.comments as Array<{ taskUuid: string }>).some((c) => c.taskUuid === taskUuid),
+          project: (projectSearch.body.data.projects as Array<{ uuid: string }>).some((p) => p.uuid === projectUuid),
+          counted: (counts.body.data.recentlyUpdated as number) > 0,
+          direct: direct.status,
         };
       };
 
-      expect(await seen(memberInitechToken)).toMatchObject({ list: true, search: true });
-      expect(await seen(memberAcmeToken)).toEqual({ list: false, search: false, project: 0 });
+      expect(await seen(memberInitechToken)).toEqual({ list: true, task: true, comment: true, project: true, counted: true, direct: 200 });
+      expect(await seen(memberAcmeToken)).toEqual({ list: false, task: false, comment: false, project: false, counted: false, direct: 404 });
+
+      const bulk = await as(http().post('/tasks/bulk'), memberAcmeToken).send({ uuids: [taskUuid], patch: { title: 'Hacked' } });
+      expect(bulk.status).toBe(404);
+      const patch = await as(http().patch(`/tasks/${taskUuid}`), memberAcmeToken).send({ title: 'Hacked' });
+      expect(patch.status).toBe(404);
+    });
+
+    it('bulk edit needs at least the Member role', async () => {
+      const http = () => request(app.getHttpServer());
+      const viewer = await mintTestToken(app, 'aw-viewer@initech.test');
+      await app.get(WorkspacesService).addMember(workspaceUuid, { userUuid: viewer.user.uuid, role: WorkspaceRole.Viewer });
+      const created = await http().post('/tasks').set('Authorization', `Bearer ${ownerToken}`).send({ projectUuid, title: 'Viewer target' });
+      const taskUuid = created.body.data.uuid as string;
+      const bulk = await http()
+        .post('/tasks/bulk')
+        .set('Authorization', `Bearer ${viewer.token}`)
+        .send({ uuids: [taskUuid], patch: { title: 'Viewer edit' } });
+      expect(bulk.status).toBe(403);
+      const removed = await http()
+        .delete('/tasks/bulk')
+        .set('Authorization', `Bearer ${viewer.token}`)
+        .send({ uuids: [taskUuid] });
+      expect(removed.status).toBe(403);
     });
   });
 

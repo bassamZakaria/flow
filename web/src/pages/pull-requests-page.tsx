@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   DndContext,
   PointerSensor,
@@ -52,9 +52,6 @@ import { LinkTaskDialog } from '@/ui/composites/pr-dashboard/link-task-dialog';
 import { CategorizedPr } from '@/core/types/github';
 import type { User } from '@/core/types/domain';
 
-// Module-level so the dialog's search effect sees a stable identity.
-const searchTasksForLink = (query: string) =>
-  tasksApi.globalSearch(query).then((r) => r.tasks);
 
 function formatLastUpdated(ts: number | undefined): string {
   if (!ts) return '';
@@ -109,6 +106,11 @@ export function PullRequestsPage() {
   );
 
   const { workspace } = useCurrentWorkspace();
+  const workspaceUuid = workspace?.uuid;
+  const searchTasksForLink = useCallback(
+    async (query: string) => (workspaceUuid ? (await tasksApi.globalSearch(workspaceUuid, query)).tasks : []),
+    [workspaceUuid],
+  );
   const { user: authUser } = useAuth();
   const { data: workspaceMembers } = useWorkspaceMembers(workspace?.uuid);
   const myMember = useMemo(

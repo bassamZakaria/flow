@@ -178,7 +178,7 @@ export class TasksController {
     @Param('workspaceUuid') workspaceUuid: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.tasksService.presetCountsForWorkspace(workspaceUuid, user?.sub);
+    return this.tasksService.presetCountsForWorkspace(workspaceUuid, user?.sub, user);
   }
 
   @AgentKeyAllowed()

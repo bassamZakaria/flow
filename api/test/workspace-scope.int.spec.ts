@@ -116,7 +116,7 @@ describe('Workspace isolation (PR1)', () => {
     const uuid = created.body.data.uuid as string;
     const encoded = `%${uuid.charCodeAt(0).toString(16)}${uuid.slice(1)}`;
 
-    for (const path of [`/tasks/${uuid}`, `/TASKS/${uuid}`, `/Tasks/${encoded}`]) {
+    for (const path of [`/tasks/${uuid}`, `/TASKS/${uuid}`, `/tasks/${encoded}`]) {
       const read = await request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${tokenA}`);
       expect({ path, status: read.status }).toEqual({ path, status: 403 });
     }

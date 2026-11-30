@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ResourceAllowlistDomain } from '@/data-service/entities/workspace/resource-allowlist-domain.entity';
 import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
@@ -92,7 +92,7 @@ export class AllowlistsService {
     email: string | undefined | null,
   ): Promise<Set<string>> {
     if (resourceUuids.length === 0) return new Set();
-    const rows = await this.repo.find({ where: { resourceType } });
+    const rows = await this.repo.find({ where: { resourceType, resourceUuid: In(resourceUuids) } });
     const byResource = new Map<string, string[]>();
     for (const row of rows) {
       if (!byResource.has(row.resourceUuid)) byResource.set(row.resourceUuid, []);
@@ -115,7 +115,7 @@ export class AllowlistsService {
     const rows = (await this.repo.manager.query(
       `SELECT p.id, p.uuid, s.uuid AS space_uuid
          FROM project p LEFT JOIN space s ON s.id = p.space_id
-        WHERE p.workspace_id = $1`,
+        WHERE p.workspace_id = $1 AND p.deleted_at IS NULL`,
       [workspaceId],
     )) as Array<{ id: number; uuid: string; space_uuid: string | null }>;
     const projectAllowed = await this.filterAllowedUuids(

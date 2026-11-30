@@ -196,9 +196,12 @@ export class WorkspaceScopeGuard implements CanActivate {
 
     // Resolve the containing space for project/task/board/etc., so a denied
     // space also denies access to anything underneath it.
-    const ancestorSpaceUuid = await this.resolveContainingSpaceUuid(req, segs);
-    if (ancestorSpaceUuid && !attempts.some((a) => a.type === AllowlistResourceType.Space && a.uuid === ancestorSpaceUuid)) {
-      attempts.push({ type: AllowlistResourceType.Space, uuid: ancestorSpaceUuid });
+    const ancestors = await this.resolveContainers(req, segs);
+    if (ancestors.projectUuid && !attempts.some((a) => a.type === AllowlistResourceType.Project && a.uuid === ancestors.projectUuid)) {
+      attempts.push({ type: AllowlistResourceType.Project, uuid: ancestors.projectUuid });
+    }
+    if (ancestors.spaceUuid && !attempts.some((a) => a.type === AllowlistResourceType.Space && a.uuid === ancestors.spaceUuid)) {
+      attempts.push({ type: AllowlistResourceType.Space, uuid: ancestors.spaceUuid });
     }
 
     for (const a of attempts) {
@@ -208,10 +211,10 @@ export class WorkspaceScopeGuard implements CanActivate {
     }
   }
 
-  private async resolveContainingSpaceUuid(
+  private async resolveContainers(
     req: Request,
     segs: string[],
-  ): Promise<string | null> {
+  ): Promise<{ projectUuid?: string | null; spaceUuid: string | null }> {
     const params = (req.params ?? {}) as Record<string, string | undefined>;
     const body = (req.body ?? {}) as Record<string, string | undefined>;
     const projectUuid =
@@ -224,24 +227,24 @@ export class WorkspaceScopeGuard implements CanActivate {
           'SELECT s.uuid FROM project p LEFT JOIN space s ON s.id = p.space_id WHERE p.uuid = $1 LIMIT 1',
           [projectUuid],
         )) as Array<{ uuid: string | null }>;
-        return rows[0]?.uuid ?? null;
-      } catch { return null; }
+        return { spaceUuid: rows[0]?.uuid ?? null };
+      } catch { return { spaceUuid: null }; }
     }
     const taskUuid =
       params.taskUuid || (params.uuid && segs.includes('tasks') ? params.uuid : undefined);
     if (taskUuid) {
       try {
         const rows = (await this.dataSource.query(
-          `SELECT s.uuid FROM task t
+          `SELECT p.uuid AS project_uuid, s.uuid AS space_uuid FROM task t
              JOIN project p ON p.id = t.project_id
              LEFT JOIN space s ON s.id = p.space_id
             WHERE t.uuid = $1 LIMIT 1`,
           [taskUuid],
-        )) as Array<{ uuid: string | null }>;
-        return rows[0]?.uuid ?? null;
-      } catch { return null; }
+        )) as Array<{ project_uuid: string; space_uuid: string | null }>;
+        return { projectUuid: rows[0]?.project_uuid ?? null, spaceUuid: rows[0]?.space_uuid ?? null };
+      } catch { return { spaceUuid: null }; }
     }
-    return null;
+    return { spaceUuid: null };
   }
 
   private async resolveUserEmail(
@@ -358,11 +361,6 @@ export class WorkspaceScopeGuard implements CanActivate {
       }
       return first;
     }
-
-    // The generic :uuid (added to `attempts` above via primaryUuidKind) already
-    // covers plain entity routes like GET /tasks/:uuid, so no separate
-    // from-the-end fallback is needed — and that fallback mis-resolved
-    // sub-resource routes (see primaryUuidKind).
 
     // Could not tie the route to any workspace. Treat as unscoped — guard allows.
     return null;

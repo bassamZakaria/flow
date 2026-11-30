@@ -6,6 +6,7 @@ import { useAuth } from '@/core/hooks/use-auth';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 
 function elapsedLabel(startIso: string): string {
   const start = new Date(startIso).getTime();
@@ -107,13 +108,14 @@ function StartTimerPopover({
 }) {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 200);
+  const workspaceUuid = useCurrentWorkspace().workspace?.uuid;
   const startTimer = useStartTimer();
   const navigate = useNavigate();
 
   const { data, isFetching } = useQuery({
-    queryKey: ['header-timer-search', debouncedQuery],
-    queryFn: () => tasksApi.globalSearch(debouncedQuery),
-    enabled: debouncedQuery.trim().length > 0,
+    queryKey: ['header-timer-search', workspaceUuid, debouncedQuery],
+    queryFn: () => tasksApi.globalSearch(workspaceUuid!, debouncedQuery),
+    enabled: !!workspaceUuid && debouncedQuery.trim().length > 0,
   });
 
   const tasks = data?.tasks ?? [];

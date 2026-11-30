@@ -82,6 +82,16 @@ describe('Agents and API keys', () => {
     const add = await http().post(`/workspaces/${otherWs.uuid}/members`).set('Authorization', `Bearer ${other.token}`).send({ userUuid: agent.uuid, role: WorkspaceRole.Member });
     expect(add.status).toBe(403);
     expect((await asAgent(http().get(`/workspaces/${otherWs.uuid}/projects`))).status).toBe(403);
+
+    const otherSpace = (await app.get(SpacesService).listForWorkspace(otherWs.uuid, { page: 1, pageSize: 10, skip: 0, take: 10 })).items[0];
+    const otherProject = await app.get(ProjectsService).create({ workspaceUuid: otherWs.uuid, spaceUuid: otherSpace.uuid, name: 'Other P', key: 'OTH' });
+    const otherTask = await http().post('/tasks').set('Authorization', `Bearer ${other.token}`).send({ projectUuid: otherProject.uuid, title: 'Not for agents' });
+    const taskUuid = otherTask.body.data.uuid as string;
+    const encoded = `%${taskUuid.charCodeAt(0).toString(16)}${taskUuid.slice(1)}`;
+    for (const path of [`/tasks/${taskUuid}`, `/TASKS/${taskUuid}`, `/tasks/${encoded}`, `/TASKS/${taskUuid}/comments`]) {
+      const read = await asAgent(http().get(path));
+      expect({ path, status: read.status }).toEqual({ path, status: 403 });
+    }
   });
 
   it('refuses keys on routes outside the agent allowlist, even with a self-workspace anchor', async () => {
