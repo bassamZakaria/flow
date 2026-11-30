@@ -110,4 +110,23 @@ export class AllowlistsService {
     }
     return allowed;
   }
+
+  async hiddenProjectIds(workspaceId: number, email: string | undefined | null): Promise<number[]> {
+    const rows = (await this.repo.manager.query(
+      `SELECT p.id, p.uuid, s.uuid AS space_uuid
+         FROM project p LEFT JOIN space s ON s.id = p.space_id
+        WHERE p.workspace_id = $1`,
+      [workspaceId],
+    )) as Array<{ id: number; uuid: string; space_uuid: string | null }>;
+    const projectAllowed = await this.filterAllowedUuids(
+      AllowlistResourceType.Project,
+      rows.map((r) => r.uuid),
+      email,
+    );
+    const spaceUuids = [...new Set(rows.map((r) => r.space_uuid).filter((u): u is string => !!u))];
+    const spaceAllowed = await this.filterAllowedUuids(AllowlistResourceType.Space, spaceUuids, email);
+    return rows
+      .filter((r) => !projectAllowed.has(r.uuid) || (r.space_uuid !== null && !spaceAllowed.has(r.space_uuid)))
+      .map((r) => r.id);
+  }
 }

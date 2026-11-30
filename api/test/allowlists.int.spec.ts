@@ -222,6 +222,41 @@ describe('Domain allowlists', () => {
         .set('Authorization', `Bearer ${memberInitechToken}`);
       expect(res.status).toBe(200);
     });
+
+    it('case-changed path does not skip the allowlist', async () => {
+      const res = await request(app.getHttpServer())
+        .get(`/PROJECTS/${projectUuid}`)
+        .set('Authorization', `Bearer ${memberAcmeToken}`);
+      expect(res.status).toBe(404);
+    });
+
+    it('workspace task list and search hide tasks of a non-matching project', async () => {
+      const http = () => request(app.getHttpServer());
+      const created = await http()
+        .post('/tasks')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ projectUuid, title: 'Allowlisted secret plan' });
+      expect(created.status).toBe(201);
+      const taskUuid = created.body.data.uuid as string;
+
+      const seen = async (token: string) => {
+        const list = await http().get(`/workspaces/${workspaceUuid}/tasks`).set('Authorization', `Bearer ${token}`);
+        const search = await http()
+          .get(`/workspaces/${workspaceUuid}/search`)
+          .query({ q: 'secret plan' })
+          .set('Authorization', `Bearer ${token}`);
+        expect(list.status).toBe(200);
+        expect(search.status).toBe(200);
+        return {
+          list: (list.body.data.items as Array<{ uuid: string }>).some((t) => t.uuid === taskUuid),
+          search: (search.body.data.tasks as Array<{ uuid: string }>).some((t) => t.uuid === taskUuid),
+          project: (search.body.data.projects as Array<{ uuid: string }>).length,
+        };
+      };
+
+      expect(await seen(memberInitechToken)).toMatchObject({ list: true, search: true });
+      expect(await seen(memberAcmeToken)).toEqual({ list: false, search: false, project: 0 });
+    });
   });
 
 });

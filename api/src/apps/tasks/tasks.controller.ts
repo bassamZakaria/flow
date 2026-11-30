@@ -143,7 +143,7 @@ export class TasksController {
   @Get('workspaces/:workspaceUuid/search')
   globalSearch(@Query('q') q: string, @CurrentUser() user?: AuthenticatedUser) {
     if (!user?.workspaceId) return { tasks: [], projects: [], comments: [] };
-    return this.tasksService.globalSearch(q, user.workspaceId);
+    return this.tasksService.globalSearch(q, user.workspaceId, user);
   }
 
   @Get('projects/:projectUuid/tasks')
@@ -162,7 +162,7 @@ export class TasksController {
     @Query() dto: ListTasksDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.tasksService.listForWorkspace(workspaceUuid, dto, user?.sub);
+    return this.tasksService.listForWorkspace(workspaceUuid, dto, user?.sub, user);
   }
 
   @Get('projects/:projectUuid/tasks/preset-counts')
@@ -194,6 +194,7 @@ export class TasksController {
 
   @AgentKeyAllowed()
   @Patch('tasks/:uuid')
+  @RequirePermission(PermissionKey.TasksEdit)
   update(@Param('uuid') uuid: string, @Body() dto: UpdateTaskDto) {
     return this.tasksService.update(uuid, dto);
   }

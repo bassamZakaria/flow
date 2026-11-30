@@ -14,6 +14,7 @@ import {
   TaskPriority,
   TaskType,
   ActivityAction,
+  WorkspaceRole,
 } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '../activity/activity.service';
@@ -48,6 +49,8 @@ import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { computeNewPosition } from './utils/fractional-position';
 import { AuditService } from '@/apps/audit/audit.service';
+import { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 import { WorkspaceMemberGuard } from '@/apps/users/workspace-member.guard';
 
@@ -72,6 +75,7 @@ export class TasksService {
     private readonly lifecycleSync: LifecycleAssigneeSyncService,
     private readonly audit: AuditService,
     private readonly workspaceMembers: WorkspaceMemberGuard,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -318,6 +322,7 @@ export class TasksService {
     workspaceUuid: string,
     dto: ListTasksDto,
     currentUserUuid?: string,
+    caller?: AuthenticatedUser,
   ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
     const qb = this.taskRepo
       .createQueryBuilder('t')
@@ -331,6 +336,7 @@ export class TasksService {
     if (dto.projectUuid) {
       qb.andWhere('p.uuid = :puuid', { puuid: dto.projectUuid });
     }
+    await this.hideDisallowedProjects([qb], caller);
     return this.runListQuery(qb, dto, currentUserUuid);
   }
 
@@ -577,7 +583,18 @@ export class TasksService {
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
-  async globalSearch(q: string, workspaceId: number): Promise<{
+  private async hideDisallowedProjects(
+    qbs: Array<{ andWhere: (where: string, params: Record<string, unknown>) => unknown }>,
+    caller?: AuthenticatedUser,
+  ): Promise<void> {
+    if (!caller?.workspaceId) return;
+    if (caller.workspaceRole === WorkspaceRole.Owner || caller.workspaceRole === WorkspaceRole.Admin) return;
+    const hidden = await this.allowlists.hiddenProjectIds(caller.workspaceId, caller.email);
+    if (hidden.length === 0) return;
+    for (const qb of qbs) qb.andWhere('p.id NOT IN (:...hiddenProjectIds)', { hiddenProjectIds: hidden });
+  }
+
+  async globalSearch(q: string, workspaceId: number, caller?: AuthenticatedUser): Promise<{
     tasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; projectUuid: string; type: string; overallStatus: string; priority: string }>;
     projects: Array<{ uuid: string; name: string; key: string }>;
     comments: Array<{ uuid: string; excerpt: string; taskUuid: string; taskTitle: string; taskNumber: number; projectKey: string; projectUuid: string; createdAt: string }>;
@@ -621,9 +638,8 @@ export class TasksService {
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('t.updatedAt', 'DESC')
       .limit(15);
-    const tasks = await tasksQb.getRawMany();
 
-    const projects = await this.dataSource
+    const projectsQb = this.dataSource
       .getRepository(Project)
       .createQueryBuilder('p')
       .select(['p.uuid AS uuid', 'p.name AS name', 'p.key AS key'])
@@ -633,10 +649,9 @@ export class TasksService {
       }))
       .andWhere('p.deleted_at IS NULL')
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
-      .limit(5)
-      .getRawMany();
+      .limit(5);
 
-    const commentsRows = await this.commentRepo
+    const commentsQb = this.commentRepo
       .createQueryBuilder('c')
       .leftJoin('c.task', 't')
       .leftJoin('t.project', 'p')
@@ -656,8 +671,14 @@ export class TasksService {
       .andWhere('p.deleted_at IS NULL')
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('c.created_at', 'DESC')
-      .limit(10)
-      .getRawMany();
+      .limit(10);
+
+    await this.hideDisallowedProjects([tasksQb, projectsQb, commentsQb], caller);
+    const [tasks, projects, commentsRows] = await Promise.all([
+      tasksQb.getRawMany(),
+      projectsQb.getRawMany(),
+      commentsQb.getRawMany(),
+    ]);
     const comments = commentsRows.map((r) => ({
       uuid: r.uuid,
       excerpt: String(r.content ?? '').slice(0, 200),

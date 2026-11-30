@@ -107,6 +107,26 @@ describe('Workspace isolation (PR1)', () => {
     expect(res.status).toBe(403);
   });
 
+  it('case-changed or percent-encoded task paths still enforce membership (403)', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/tasks')
+      .set('Authorization', `Bearer ${tokenB}`)
+      .send({ projectUuid: projectB.uuid, title: 'Only for B' });
+    expect(created.status).toBe(201);
+    const uuid = created.body.data.uuid as string;
+    const encoded = `%${uuid.charCodeAt(0).toString(16)}${uuid.slice(1)}`;
+
+    for (const path of [`/tasks/${uuid}`, `/TASKS/${uuid}`, `/Tasks/${encoded}`]) {
+      const read = await request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${tokenA}`);
+      expect({ path, status: read.status }).toEqual({ path, status: 403 });
+    }
+    const patch = await request(app.getHttpServer())
+      .patch(`/TASKS/${uuid}`)
+      .set('Authorization', `Bearer ${tokenA}`)
+      .send({ title: 'Hacked' });
+    expect(patch.status).toBe(403);
+  });
+
   it('allows workspace B owner to read their own workspace', async () => {
     const res = await request(app.getHttpServer())
       .get(`/workspaces/${workspaceB.uuid}`)

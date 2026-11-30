@@ -186,8 +186,7 @@ export class WorkspaceScopeGuard implements CanActivate {
       { type: AllowlistResourceType.Project, uuid: params.projectUuid },
     ];
 
-    const path = req.path ?? req.url ?? '';
-    const segs = path.split('/').filter(Boolean);
+    const segs = this.routeSegments(req);
     if (params.uuid && !attempts.some((a) => a.uuid)) {
       if (segs.includes('spaces'))
         attempts.push({ type: AllowlistResourceType.Space, uuid: params.uuid });
@@ -328,7 +327,7 @@ export class WorkspaceScopeGuard implements CanActivate {
     // and the guard authorizes against the attacker's workspace while the
     // operation touches the victim entity named in the URL.
     if (params.uuid) {
-      const primaryKind = this.primaryUuidKind(req.path ?? req.url ?? '', params.uuid);
+      const primaryKind = this.primaryUuidKind(this.routeSegments(req));
       if (primaryKind) attempts.push({ kind: primaryKind, uuid: params.uuid });
     }
 
@@ -413,26 +412,22 @@ export class WorkspaceScopeGuard implements CanActivate {
     }
   }
 
-  private inferKindFromPath(path: string): RouteKind {
-    const segments = path.split('/').filter(Boolean);
-    for (let i = segments.length - 1; i >= 0; i--) {
-      const kind = this.segmentToKind(segments[i]);
-      if (kind) return kind;
-    }
-    return null;
+  // Security: read the declared route pattern, never the raw URL. Express matches routes
+  // case-insensitively and decodes params, so raw-path matching let /TASKS/<uuid> or a
+  // percent-encoded id skip workspace resolution entirely.
+  private routeSegments(req: Request): string[] {
+    const pattern = (req.route as { path?: unknown } | undefined)?.path;
+    return typeof pattern === 'string' ? pattern.split('/').filter(Boolean) : [];
   }
 
   /**
-   * Resolve the entity kind of the generic `:uuid` param by the collection
-   * segment that immediately PRECEDES its value in the path. This is critical
-   * for sub-resource routes: `/tasks/<uuid>/relationships` names a *task*, but a
-   * from-the-end scan would wrongly pick `relationships`. Getting this wrong lets
-   * a body target (e.g. targetTaskUuid in the caller's own workspace) become the
-   * sole workspace authority while the URL entity belongs to a victim workspace.
+   * Resolve the entity kind of the generic `:uuid` param by the collection segment that
+   * immediately PRECEDES it in the route pattern. Critical for sub-resource routes:
+   * `tasks/:uuid/relationships` names a *task*; picking `relationships` would let a body
+   * target in the caller's own workspace become the sole workspace authority.
    */
-  private primaryUuidKind(path: string, uuidValue: string): RouteKind {
-    const segments = path.split('/').filter(Boolean);
-    const idx = segments.lastIndexOf(uuidValue);
+  private primaryUuidKind(segments: string[]): RouteKind {
+    const idx = segments.indexOf(':uuid');
     if (idx <= 0) return null;
     return this.segmentToKind(segments[idx - 1]);
   }

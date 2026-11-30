@@ -23,6 +23,7 @@ import { ProjectsModule } from '../projects/projects.module';
 import { UsersModule } from '../users/users.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PermissionsModule } from '../permissions/permissions.module';
+import { AllowlistsModule } from '../allowlists/allowlists.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { PermissionsModule } from '../permissions/permissions.module';
     ]),
     ProjectsModule,
     PermissionsModule,
+    AllowlistsModule,
     UsersModule,
     NotificationsModule,
   ],
