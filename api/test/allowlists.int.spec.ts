@@ -13,6 +13,8 @@ import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
 import { WorkspaceRole } from '@/common/enums/domain.enums';
+import { PermissionsService } from '@/apps/permissions/permissions.service';
+import { PermissionKey } from '@/common/enums/permission.enums';
 
 describe('Domain allowlists', () => {
   let app: INestApplication;
@@ -271,6 +273,19 @@ describe('Domain allowlists', () => {
       expect(bulk.status).toBe(404);
       const patch = await as(http().patch(`/tasks/${taskUuid}`), memberAcmeToken).send({ title: 'Hacked' });
       expect(patch.status).toBe(404);
+
+      const visibleProject = await app.get(ProjectsService).create({
+        workspaceUuid,
+        spaceUuid: spaceUuidUnrestricted,
+        name: 'Open project',
+        key: 'OPN',
+      } as Parameters<ProjectsService['create']>[0]);
+      const anchor = { projectUuid: visibleProject.uuid };
+      expect((await as(http().get(`/tasks/${taskUuid}`), memberAcmeToken).send(anchor)).status).toBe(404);
+      expect((await as(http().delete(`/tasks/${taskUuid}`), memberAcmeToken).send(anchor)).status).toBe(404);
+      const planted = await as(http().post('/tasks'), memberAcmeToken).send({ projectUuid, title: 'Planted' });
+      expect(planted.status).toBe(404);
+      expect((await as(http().get(`/tasks/${taskUuid}`), ownerToken)).status).toBe(200);
     });
 
     it('bulk edit needs at least the Member role', async () => {
@@ -289,6 +304,24 @@ describe('Domain allowlists', () => {
         .set('Authorization', `Bearer ${viewer.token}`)
         .send({ uuids: [taskUuid] });
       expect(removed.status).toBe(403);
+
+      await app.get(PermissionsService).updateMatrix(workspaceUuid, [
+        { role: WorkspaceRole.Member, permissionKey: PermissionKey.TasksDelete, enabled: false },
+      ]);
+      const memberDelete = await http()
+        .delete('/tasks/bulk')
+        .set('Authorization', `Bearer ${memberInitechToken}`)
+        .send({ uuids: [taskUuid] });
+      expect(memberDelete.status).toBe(403);
+      await app.get(PermissionsService).updateMatrix(workspaceUuid, [
+        { role: WorkspaceRole.Member, permissionKey: PermissionKey.TasksDelete, enabled: true },
+      ]);
+
+      const missing = await http()
+        .post('/tasks/bulk')
+        .set('Authorization', `Bearer ${memberInitechToken}`)
+        .send({ uuids: ['00000000-0000-4000-8000-000000000000'], patch: { title: 'x' } });
+      expect(missing.status).toBe(404);
     });
   });
 

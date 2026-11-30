@@ -187,64 +187,47 @@ export class WorkspaceScopeGuard implements CanActivate {
     ];
 
     const segs = this.routeSegments(req);
-    if (params.uuid && !attempts.some((a) => a.uuid)) {
-      if (segs.includes('spaces'))
-        attempts.push({ type: AllowlistResourceType.Space, uuid: params.uuid });
-      else if (segs.includes('projects'))
-        attempts.push({ type: AllowlistResourceType.Project, uuid: params.uuid });
+    const primaryKind = params.uuid ? this.primaryUuidKind(segs) : null;
+    if (primaryKind === 'space') attempts.push({ type: AllowlistResourceType.Space, uuid: params.uuid });
+
+    // Security: every project and task named by the route or body adds checks; none may
+    // replace another, or a body projectUuid would hide the route task's own allowlist.
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const asUuid = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+    const projectUuids = [params.projectUuid, asUuid(body.projectUuid), primaryKind === 'project' ? params.uuid : undefined];
+    const taskUuids = [params.taskUuid, primaryKind === 'task' ? params.uuid : undefined];
+    for (const c of await this.resolveContainers(projectUuids, taskUuids)) {
+      attempts.push({ type: AllowlistResourceType.Project, uuid: c.project_uuid });
+      if (c.space_uuid) attempts.push({ type: AllowlistResourceType.Space, uuid: c.space_uuid });
     }
 
-    // Resolve the containing space for project/task/board/etc., so a denied
-    // space also denies access to anything underneath it.
-    const ancestors = await this.resolveContainers(req, segs);
-    if (ancestors.projectUuid && !attempts.some((a) => a.type === AllowlistResourceType.Project && a.uuid === ancestors.projectUuid)) {
-      attempts.push({ type: AllowlistResourceType.Project, uuid: ancestors.projectUuid });
-    }
-    if (ancestors.spaceUuid && !attempts.some((a) => a.type === AllowlistResourceType.Space && a.uuid === ancestors.spaceUuid)) {
-      attempts.push({ type: AllowlistResourceType.Space, uuid: ancestors.spaceUuid });
-    }
-
+    const checked = new Set<string>();
     for (const a of attempts) {
-      if (!a.uuid) continue;
+      if (!a.uuid || checked.has(`${a.type}:${a.uuid}`)) continue;
+      checked.add(`${a.type}:${a.uuid}`);
       const allowed = await this.allowlists.isAllowed(a.type, a.uuid, email);
       if (!allowed) ExceptionUtility.notFound('Resource');
     }
   }
 
   private async resolveContainers(
-    req: Request,
-    segs: string[],
-  ): Promise<{ projectUuid?: string | null; spaceUuid: string | null }> {
-    const params = (req.params ?? {}) as Record<string, string | undefined>;
-    const body = (req.body ?? {}) as Record<string, string | undefined>;
-    const projectUuid =
-      params.projectUuid ||
-      body.projectUuid ||
-      (params.uuid && segs.includes('projects') ? params.uuid : undefined);
-    if (projectUuid) {
-      try {
-        const rows = (await this.dataSource.query(
-          'SELECT s.uuid FROM project p LEFT JOIN space s ON s.id = p.space_id WHERE p.uuid = $1 LIMIT 1',
-          [projectUuid],
-        )) as Array<{ uuid: string | null }>;
-        return { spaceUuid: rows[0]?.uuid ?? null };
-      } catch { return { spaceUuid: null }; }
+    projectUuids: Array<string | undefined>,
+    taskUuids: Array<string | undefined>,
+  ): Promise<Array<{ project_uuid: string; space_uuid: string | null }>> {
+    const projects = projectUuids.filter((u): u is string => !!u);
+    const tasks = taskUuids.filter((u): u is string => !!u);
+    if (projects.length === 0 && tasks.length === 0) return [];
+    try {
+      return (await this.dataSource.query(
+        `SELECT p.uuid AS project_uuid, s.uuid AS space_uuid
+           FROM project p LEFT JOIN space s ON s.id = p.space_id
+          WHERE p.uuid = ANY($1)
+             OR p.id IN (SELECT t.project_id FROM task t WHERE t.uuid = ANY($2))`,
+        [projects, tasks],
+      )) as Array<{ project_uuid: string; space_uuid: string | null }>;
+    } catch {
+      return [];
     }
-    const taskUuid =
-      params.taskUuid || (params.uuid && segs.includes('tasks') ? params.uuid : undefined);
-    if (taskUuid) {
-      try {
-        const rows = (await this.dataSource.query(
-          `SELECT p.uuid AS project_uuid, s.uuid AS space_uuid FROM task t
-             JOIN project p ON p.id = t.project_id
-             LEFT JOIN space s ON s.id = p.space_id
-            WHERE t.uuid = $1 LIMIT 1`,
-          [taskUuid],
-        )) as Array<{ project_uuid: string; space_uuid: string | null }>;
-        return { projectUuid: rows[0]?.project_uuid ?? null, spaceUuid: rows[0]?.space_uuid ?? null };
-      } catch { return { spaceUuid: null }; }
-    }
-    return { spaceUuid: null };
   }
 
   private async resolveUserEmail(

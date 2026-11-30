@@ -1385,19 +1385,18 @@ export class TasksService {
   // back every earlier write in the batch. Tasks are processed in input order.
   private async findForBulk(manager: EntityManager, uuids: string[]): Promise<Task[]> {
     const found = await manager.find(Task, { where: { uuid: In(uuids) } });
+    if (found.length < new Set(uuids).size) ExceptionUtility.notFound('Task');
     const order = new Map(uuids.map((u, i) => [u, i]));
     return found.sort((a, b) => (order.get(a.uuid) ?? 0) - (order.get(b.uuid) ?? 0));
   }
 
   /**
    * Bulk routes carry a `uuids[]` body, so the WorkspaceScopeGuard cannot anchor
-   * them to a workspace — enforce membership here instead. Rejects the batch if
+   * them to a workspace — enforce membership, role, permission and allowlists here. Rejects the batch if
    * any task lives in a workspace the caller is not a member of, closing the hole
    * where any authenticated user could mutate arbitrary tasks by uuid.
    * `callerUuid` is optional so service-level callers (tests) can opt out.
    */
-  // Security: bulk routes carry only task uuids, so the global WorkspaceScopeGuard cannot
-  // anchor them. Role, permission and allowlist checks for those routes live here.
   private async assertBulkWorkspaceAccess(
     manager: EntityManager,
     tasks: Task[],
