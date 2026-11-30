@@ -124,7 +124,7 @@ export const QUERY_FIELD_KINDS: Record<string, RouteKind> = {
   targetVersionUuid: RouteKind.WorkflowVersion,
 };
 
-const SEGMENT_KINDS: Record<string, RouteKind> = {
+export const SEGMENT_KINDS: Record<string, RouteKind> = {
   workspaces: RouteKind.Workspace,
   projects: RouteKind.Project,
   tasks: RouteKind.Task,

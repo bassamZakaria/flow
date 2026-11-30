@@ -58,7 +58,7 @@ export function TimeSummary() {
     enabled: !!workspaceUuid,
   });
 
-  const isLoading = weekLoading || monthLoading;
+  const isLoading = !workspaceUuid || weekLoading || monthLoading;
   const weekEntries = weekData?.items ?? [];
   const monthEntries = monthData?.items ?? [];
 

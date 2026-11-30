@@ -169,8 +169,8 @@ export class SquadsService {
 
   async addMember(squadUuid: string, dto: AddSquadMemberDto): Promise<SquadMember> {
     const squad = await this.findByUuid(squadUuid);
-    await this.workspaceMembers.assertAllMembers([dto.userUuid], squad.workspaceId);
     const user = await this.usersService.findByUuid(dto.userUuid);
+    await this.workspaceMembers.assertAllMembers([dto.userUuid], squad.workspaceId);
     const existing = await this.memberRepo.findOne({
       where: { squadId: squad.id, userId: user.id },
     });

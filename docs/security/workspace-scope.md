@@ -48,6 +48,9 @@ Adding a route or a DTO field that the guard does not know fails this test.
   checked. The reviewed list in `route-scope.int.spec.ts` records each one.
 - **Domain allowlists do not filter every workspace-wide feed.** They apply to every route
   that names a project, space, task or one of their children, and to these lists: task list,
-  search, preset counts, linked tasks, the workspace hierarchy, demo sessions, time entries,
-  time reports and PR lookup. The activity feed, standup, saved and ad-hoc reports
+  search, preset counts, task detail (subtasks, parent, linked tasks), the workspace
+  hierarchy, the activity feed, demo sessions, time entries, time reports, PR lookup and
+  notifications. Standup, saved and ad-hoc reports
   (`POST /workspaces/:workspaceUuid/reports/run`) and the daily plan are not filtered yet.
+  `api/test/route-scope.int.spec.ts` checks every read route for a hidden project's content,
+  but only with the entities that test creates.

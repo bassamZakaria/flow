@@ -1,3 +1,6 @@
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
+import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, IsNull, Repository } from 'typeorm';
@@ -21,7 +24,35 @@ export class NotificationsService {
   constructor(
     @InjectRepository(Notification) private readonly repo: Repository<Notification>,
     private readonly usersService: UsersService,
+    private readonly allowlists: AllowlistsService,
   ) {}
+
+  // Security: a notification carries project content (titles, comment excerpts), so only
+  // workspace members the project's allowlists let through may receive it.
+  private async recipientsWhoCanSee(recipientIds: number[], projectId: number): Promise<number[]> {
+    if (recipientIds.length === 0) return [];
+    const rows = (await this.repo.manager.query(
+      `SELECT u.id, u.email, wm.role, p.uuid AS project_uuid, s.uuid AS space_uuid
+         FROM "user" u
+         JOIN project p ON p.id = $1
+         LEFT JOIN space s ON s.id = p.space_id
+         JOIN workspace_member wm ON wm.user_id = u.id AND wm.workspace_id = p.workspace_id
+        WHERE u.id = ANY($2)`,
+      [projectId, recipientIds],
+    )) as Array<{ id: number; email: string; role: WorkspaceRole; project_uuid: string; space_uuid: string | null }>;
+    const allowed: number[] = [];
+    for (const r of rows) {
+      const bypass = r.role === WorkspaceRole.Owner || r.role === WorkspaceRole.Admin;
+      if (
+        bypass ||
+        ((await this.allowlists.isAllowed(AllowlistResourceType.Project, r.project_uuid, r.email)) &&
+          (!r.space_uuid || (await this.allowlists.isAllowed(AllowlistResourceType.Space, r.space_uuid, r.email))))
+      ) {
+        allowed.push(r.id);
+      }
+    }
+    return allowed;
+  }
 
   /**
    * Creates one notification row per recipient. Silently dedupes recipients
@@ -32,9 +63,10 @@ export class NotificationsService {
     type: NotificationType,
     ctx: NotifyContext,
   ): Promise<void> {
-    const unique = Array.from(new Set(recipientIds)).filter(
+    let unique = Array.from(new Set(recipientIds)).filter(
       (id) => id && id !== ctx.actorId,
     );
+    if (ctx.projectId) unique = await this.recipientsWhoCanSee(unique, ctx.projectId);
     if (unique.length === 0) return;
 
     const rows = unique.map((rid) =>

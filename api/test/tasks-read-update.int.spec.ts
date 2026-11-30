@@ -62,14 +62,14 @@ describe('Tasks — Read', () => {
       projectUuid: project.uuid,
       title: 'Hydrated',
     });
-    const found = await tasks.findHydrated(created.uuid);
+    const found = await tasks.findHydrated(created.uuid, undefined);
     expect(found.title).toBe('Hydrated');
     expect(found.uuid).toBe(created.uuid);
   });
 
   it('findHydrated throws NotFound on unknown uuid', async () => {
     await expect(
-      tasks.findHydrated('00000000-0000-0000-0000-000000000000'),
+      tasks.findHydrated('00000000-0000-0000-0000-000000000000', undefined),
     ).rejects.toThrow();
   });
 
@@ -172,7 +172,7 @@ describe('Tasks — Read', () => {
   it('listSubtasks returns [] for task with no subtasks', async () => {
     const { project } = await seedProject('sub');
     const parent = await tasks.create({ projectUuid: project.uuid, title: 'Parent' });
-    expect(await tasks.listSubtasks(parent.uuid)).toEqual([]);
+    expect(await tasks.listSubtasks(parent.uuid, undefined)).toEqual([]);
   });
 
   it('listForProject filters by isBlocked when a predecessor is open', async () => {
@@ -285,7 +285,7 @@ describe('Tasks — Delete', () => {
     const { project } = await seedProject('del');
     const task = await tasks.create({ projectUuid: project.uuid, title: 'to delete' });
     await tasks.remove(task.uuid);
-    await expect(tasks.findHydrated(task.uuid)).rejects.toThrow();
+    await expect(tasks.findHydrated(task.uuid, undefined)).rejects.toThrow();
   });
 
   it('bulkRemove soft-deletes each task in the list', async () => {
@@ -294,8 +294,8 @@ describe('Tasks — Delete', () => {
     const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
     const count = await tasks.bulkRemove([a.uuid, b.uuid]);
     expect(count).toBe(2);
-    await expect(tasks.findHydrated(a.uuid)).rejects.toThrow();
-    await expect(tasks.findHydrated(b.uuid)).rejects.toThrow();
+    await expect(tasks.findHydrated(a.uuid, undefined)).rejects.toThrow();
+    await expect(tasks.findHydrated(b.uuid, undefined)).rejects.toThrow();
   });
 });
 
@@ -307,7 +307,7 @@ describe('Tasks — Bulk move + permanent delete', () => {
     const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
     const count = await tasks.bulkMove({ uuids: [a.uuid, b.uuid], parentTaskUuid: parent.uuid });
     expect(count).toBe(2);
-    const children = await tasks.listSubtasks(parent.uuid);
+    const children = await tasks.listSubtasks(parent.uuid, undefined);
     expect(children.map((c) => c.uuid).sort()).toEqual([a.uuid, b.uuid].sort());
   });
 
@@ -320,7 +320,7 @@ describe('Tasks — Bulk move + permanent delete', () => {
       parentTaskUuid: parent.uuid,
     });
     await tasks.bulkMove({ uuids: [child.uuid], parentTaskUuid: null });
-    const refetched = await tasks.findHydrated(child.uuid);
+    const refetched = await tasks.findHydrated(child.uuid, undefined);
     expect((refetched as { parentTaskId?: number | null }).parentTaskId ?? null).toBeNull();
   });
 
@@ -401,9 +401,9 @@ describe('Tasks — Search + Trash/Restore', () => {
     const { project } = await seedProject('rest1');
     const a = await tasks.create({ projectUuid: project.uuid, title: 'R' });
     await tasks.remove(a.uuid);
-    await expect(tasks.findHydrated(a.uuid)).rejects.toThrow();
+    await expect(tasks.findHydrated(a.uuid, undefined)).rejects.toThrow();
     await tasks.restore(a.uuid);
-    const back = await tasks.findHydrated(a.uuid);
+    const back = await tasks.findHydrated(a.uuid, undefined);
     expect(back).toBeTruthy();
   });
 });
@@ -424,7 +424,7 @@ describe('Tasks — Relationships (typed kind)', () => {
     const c = await tasks.create({ projectUuid: project.uuid, title: 'C' });
     await tasks.addRelationship(a.uuid, { targetTaskUuid: b.uuid, kind: 'RELATES_TO' });
     await tasks.addRelationship(a.uuid, { targetTaskUuid: c.uuid, kind: 'DUPLICATES' });
-    const list = await tasks.listRelationships(a.uuid);
+    const list = await tasks.listRelationships(a.uuid, undefined);
     const kinds = list.map((l) => l.kind).sort();
     expect(kinds).toEqual(['DUPLICATES', 'RELATES_TO']);
   });
@@ -436,9 +436,9 @@ describe('Tasks — Move (reorder + reparent)', () => {
     const parent = await tasks.create({ projectUuid: project.uuid, title: 'Parent' });
     const loose = await tasks.create({ projectUuid: project.uuid, title: 'Loose' });
     const moved = await tasks.move(loose.uuid, { parentTaskUuid: parent.uuid });
-    const children = await tasks.listSubtasks(parent.uuid);
+    const children = await tasks.listSubtasks(parent.uuid, undefined);
     expect(children.map((c) => c.uuid)).toContain(moved.uuid);
-    const refetched = await tasks.findHydrated(moved.uuid);
+    const refetched = await tasks.findHydrated(moved.uuid, undefined);
     expect((refetched as { parentTaskId?: number | null }).parentTaskId).toBeTruthy();
   });
 
@@ -451,7 +451,7 @@ describe('Tasks — Move (reorder + reparent)', () => {
       parentTaskUuid: parent.uuid,
     });
     const promoted = await tasks.move(child.uuid, { parentTaskUuid: null });
-    const refetched = await tasks.findHydrated(promoted.uuid);
+    const refetched = await tasks.findHydrated(promoted.uuid, undefined);
     expect((refetched as { parentTaskId?: number | null }).parentTaskId ?? null).toBeNull();
   });
 
@@ -472,7 +472,7 @@ describe('Tasks — Move (reorder + reparent)', () => {
     const { project } = await seedProject('mvkeep');
     const a = await tasks.create({ projectUuid: project.uuid, title: 'A' });
     const b = await tasks.create({ projectUuid: project.uuid, title: 'B' });
-    const before = await tasks.findHydrated(a.uuid);
+    const before = await tasks.findHydrated(a.uuid, undefined);
     const beforeCol = (before as { boardColumnId?: number | null }).boardColumnId ?? null;
     const moved = await tasks.move(a.uuid, { afterUuid: b.uuid });
     expect(moved.boardColumnId).toBe(beforeCol);
@@ -572,14 +572,14 @@ describe('Tasks — Checklists/Relationships/Dependencies list endpoints', () =>
   it('listRelationships returns empty for brand new task', async () => {
     const { project } = await seedProject('rel');
     const task = await tasks.create({ projectUuid: project.uuid, title: 'rel task' });
-    const result = await tasks.listRelationships(task.uuid);
+    const result = await tasks.listRelationships(task.uuid, undefined);
     expect(result).toEqual([]);
   });
 
   it('listDependencies returns empty for brand new task', async () => {
     const { project } = await seedProject('dep');
     const task = await tasks.create({ projectUuid: project.uuid, title: 'dep task' });
-    const result = await tasks.listDependencies(task.uuid);
+    const result = await tasks.listDependencies(task.uuid, undefined);
     expect(result).toEqual({ outgoing: [], incoming: [] });
   });
 

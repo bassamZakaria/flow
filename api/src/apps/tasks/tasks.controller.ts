@@ -186,8 +186,8 @@ export class TasksController {
 
   @AgentKeyAllowed()
   @Get('tasks/:uuid')
-  findOne(@Param('uuid') uuid: string) {
-    return this.tasksService.findHydrated(uuid);
+  findOne(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.findHydrated(uuid, user);
   }
 
   @Get('tasks/:uuid/derived-assignees')
@@ -228,8 +228,8 @@ export class TasksController {
   }
 
   @Get('tasks/:uuid/subtasks')
-  listSubtasks(@Param('uuid') uuid: string) {
-    return this.tasksService.listSubtasks(uuid);
+  listSubtasks(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.listSubtasks(uuid, user);
   }
 
   @Post('tasks/:uuid/move')

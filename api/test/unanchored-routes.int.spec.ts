@@ -159,6 +159,18 @@ describe('Workspace-scoped routes without a workspace in the URL', () => {
     expect((await as(http().get('/notifications/unread-count'), dave.token)).status).toBe(401);
   });
 
+  it('a task stays readable after the far end of its links is deleted', async () => {
+    const far = await as(http().post('/tasks'), bob.token).send({ projectUuid: projectB, title: 'Far end' });
+    const near = await as(http().post('/tasks'), bob.token).send({ projectUuid: projectB, title: 'Near end' });
+    const nearUuid = near.body.data.uuid as string;
+    await as(http().post(`/tasks/${nearUuid}/dependencies`), bob.token).send({ successorUuid: far.body.data.uuid });
+    await as(http().post(`/tasks/${nearUuid}/relationships`), bob.token).send({ targetTaskUuid: far.body.data.uuid });
+    expect((await as(http().delete(`/tasks/${far.body.data.uuid}`), bob.token)).status).toBe(204);
+    for (const path of [`/tasks/${nearUuid}`, `/tasks/${nearUuid}/dependencies`, `/tasks/${nearUuid}/relationships`]) {
+      expect((await as(http().get(path), bob.token)).status).toBe(200);
+    }
+  });
+
   it('malformed or unknown ids are rejected before any lookup', async () => {
     const nul = await as(http().delete(`/tasks/${taskB}`), alice.token).send({ projectUuid: 'abc\u0000' });
     expect(nul.status).toBe(400);

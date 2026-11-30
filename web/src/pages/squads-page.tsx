@@ -5,7 +5,7 @@ import { Icon } from '@/ui/atoms';
 import { paletteColors } from '@/ui/tokens';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
-import { useUsers } from '@/core/hooks/use-users';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import {
   useSquadTree,
   useCreateSquad,
@@ -31,8 +31,8 @@ export function SquadsPage() {
   const { data: treeData, isLoading } = useSquadTree(workspace?.uuid);
   const squads = useMemo<SquadTreeNode[]>(() => treeData?.items ?? [], [treeData]);
 
-  const { data: usersData } = useUsers();
-  const users = usersData?.items ?? [];
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const users = useMemo(() => (wsMembers ?? []).map((m) => m.user), [wsMembers]);
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');

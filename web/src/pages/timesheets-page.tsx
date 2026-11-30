@@ -117,7 +117,7 @@ export function TimesheetsPage() {
   const goToThisWeek = () => setWeekDate(getMonday(new Date()));
 
   const currentUserUuid = timesheetView === 'me' ? (authUser as any)?.uuid : undefined;
-  const { data: tsData, isLoading: tsLoading } = useTimesheetWeekly(ws?.uuid, weekStart, currentUserUuid);
+  const { data: tsData, isPending: tsLoading } = useTimesheetWeekly(ws?.uuid, weekStart, currentUserUuid);
 
   // ----------- Time Entries (legacy) tab -----------
   const [dateFrom, setDateFrom] = useState(() => {
@@ -129,7 +129,7 @@ export function TimesheetsPage() {
   const [selectedUser, setSelectedUser] = useState('');
   const [selectedProject, setSelectedProject] = useState('');
 
-  const { data: entriesData, isLoading: entriesLoading } = useQuery({
+  const { data: entriesData, isPending: entriesLoading } = useQuery({
     queryKey: ['timesheets', ws?.uuid, dateFrom, dateTo, selectedUser],
     queryFn: () =>
       apiClient.get<{ items: TimeEntry[]; meta: unknown }>('/time-entries', {
@@ -161,7 +161,7 @@ export function TimesheetsPage() {
   const grandTotal = byUser.reduce((s, r) => s + r.total, 0);
 
   // ----------- Estimates vs Actuals tab -----------
-  const { data: evaData, isLoading: evaLoading } = useQuery({
+  const { data: evaData, isPending: evaLoading } = useQuery({
     queryKey: ['estimates-vs-actuals', ws?.uuid, selectedProject, dateFrom, dateTo],
     queryFn: () =>
       timeTrackingApi.estimatesVsActuals({
@@ -175,7 +175,7 @@ export function TimesheetsPage() {
 
   // ----------- Reports tab (summary grouped by task/user/day) -----------
   const [reportGroupBy, setReportGroupBy] = useState<ReportGroupBy>('user');
-  const { data: reportData, isLoading: reportLoading } = useQuery({
+  const { data: reportData, isPending: reportLoading } = useQuery({
     queryKey: ['report-summary', ws?.uuid, dateFrom, dateTo, reportGroupBy],
     queryFn: () =>
       apiClient.get<ReportSummaryResponse>('/time-entries/reports/summary', {

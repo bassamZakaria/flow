@@ -737,18 +737,22 @@ export class TasksService {
     return task!;
   }
 
-  async listSubtasks(parentUuid: string): Promise<Task[]> {
+  async listSubtasks(parentUuid: string, caller: AuthenticatedUser | undefined): Promise<Task[]> {
     const parent = await this.findByUuid(parentUuid);
-    return this.taskRepo.find({
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
+    const subtasks = await this.taskRepo.find({
       where: { parentTaskId: parent.id },
       relations: { boardColumn: true, assignee: true },
       order: { position: 'ASC' },
     });
+    return subtasks.filter((t) => !hidden.has(t.projectId));
   }
 
-  async findHydrated(uuid: string): Promise<Record<string, unknown>> {
+  async findHydrated(uuid: string, caller: AuthenticatedUser | undefined): Promise<Record<string, unknown>> {
     const task = await this.findByUuid(uuid);
-    const [comments, attachments, outDeps, inDeps, subtasks, parentTask, checklists, assigneeUsers, relationships, watchers] = await Promise.all([
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
+    const visible = (t: Task | null | undefined) => !!t && !hidden.has(t.projectId);
+    const [comments, attachments, allOutDeps, allInDeps, allSubtasks, linkedParent, checklists, assigneeUsers, relationships, watchers] = await Promise.all([
       this.commentRepo.find({
         where: { taskId: task.id },
         relations: { author: true },
@@ -777,9 +781,13 @@ export class TasksService {
             where: { id: In(task.allAssigneeIds.map((s) => Number(s)).filter(Number.isFinite)) },
           })
         : Promise.resolve([] as User[]),
-      this.listRelationships(uuid),
+      this.listRelationships(uuid, caller),
       this.listWatchers(uuid),
     ]);
+    const outDeps = allOutDeps.filter((d) => visible(d.successorTask));
+    const inDeps = allInDeps.filter((d) => visible(d.predecessorTask));
+    const subtasks = allSubtasks.filter(visible);
+    const parentTask = visible(linkedParent) ? linkedParent : null;
     const currentLifecycleStep = await this.lifecycle.computeCurrentStep(
       this.dataSource.manager,
       task.id,
@@ -1721,7 +1729,7 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async listDependencies(
     taskUuid: string,
-    caller?: AuthenticatedUser,
+    caller: AuthenticatedUser | undefined,
   ): Promise<{ outgoing: TaskDependency[]; incoming: TaskDependency[] }> {
     const task = await this.findByUuid(taskUuid);
     const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
@@ -1736,8 +1744,8 @@ export class TasksService {
       }),
     ]);
     return {
-      outgoing: outgoing.filter((d) => !hidden.has(d.successorTask.projectId)),
-      incoming: incoming.filter((d) => !hidden.has(d.predecessorTask.projectId)),
+      outgoing: outgoing.filter((d) => d.successorTask && !hidden.has(d.successorTask.projectId)),
+      incoming: incoming.filter((d) => d.predecessorTask && !hidden.has(d.predecessorTask.projectId)),
     };
   }
 
@@ -1890,7 +1898,7 @@ export class TasksService {
   // -----------------------------------------------------------------------
   async listRelationships(
     taskUuid: string,
-    caller?: AuthenticatedUser,
+    caller: AuthenticatedUser | undefined,
   ): Promise<Array<{ uuid: string; kind: 'RELATES_TO' | 'DUPLICATES'; label: string | null; task: Task }>> {
     const task = await this.findByUuid(taskUuid);
     const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
@@ -1907,7 +1915,7 @@ export class TasksService {
     return [
       ...asSource.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.targetTask })),
       ...asTarget.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.sourceTask })),
-    ].filter((r) => !hidden.has(r.task.projectId));
+    ].filter((r) => r.task && !hidden.has(r.task.projectId));
   }
 
   async addRelationship(taskUuid: string, dto: CreateRelationshipDto): Promise<TaskRelationship> {
@@ -1967,9 +1975,9 @@ export class TasksService {
 
   async addWatcher(taskUuid: string, userUuid: string): Promise<User> {
     const task = await this.findByUuid(taskUuid);
+    const user = await this.usersService.findByUuid(userUuid);
     const project = await this.dataSource.getRepository(Project).findOneOrFail({ where: { id: task.projectId } });
     await this.workspaceMembers.assertAllMembers([userUuid], project.workspaceId);
-    const user = await this.usersService.findByUuid(userUuid);
 
     const existing = await this.watcherRepo.findOne({
       where: { taskId: task.id, userId: user.id },

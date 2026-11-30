@@ -18,11 +18,13 @@ import { NotificationsModule } from '@/apps/notifications/notifications.module';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 import {
   BODY_FIELD_KINDS,
   PATH_PARAM_KINDS,
   QUERY_FIELD_KINDS,
   RouteKind,
+  SEGMENT_KINDS,
   SKIP_WORKSPACE_SCOPE_KEY,
   USER_SCOPED_KEY,
 } from '@/apps/auth/workspace-scope.guard';
@@ -115,14 +117,65 @@ const REVIEWED_NESTED_FIELDS: Record<string, string> = {
   'ConnectionInputDto.fromStepUuid': 'resolved only within the route workflow version',
   'ConnectionInputDto.toStepUuid': 'resolved only within the route workflow version',
   'CreateDemoSessionTaskDto.taskUuid': 'DemosService requires each task in the route project',
-  'CreateDemoSessionTaskDto.timeEntryUuid': 'DemosService requires the entry on that task',
-  'CreateDemoSessionTaskDto.taskCommentUuid': 'DemosService requires the comment on that task',
+};
+
+// Route params the guard does not resolve. Each handler scopes the id inside the entity the
+// guard already checked, or to the caller.
+const REVIEWED_UNTYPED_PARAMS: Record<string, string> = {
+  'DELETE /daily-plans/items/:itemUuid :itemUuid': "DailyPlannerService looks the item up only in the caller's plan for the query workspace",
+  'DELETE /hr/vacation-requests/:uuid :uuid': 'HR is organisation-wide (docs/security/workspace-scope.md)',
+  'DELETE /projects/:uuid/allowlist/:domainUuid :domainUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /reminders/:uuid :uuid': 'exempt route; the handler scopes the id to the caller',
+  'DELETE /spaces/:uuid/allowlist/:domainUuid :domainUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /squads/:uuid/members/:userUuid :userUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /tasks/:uuid/watchers/:userUuid :userUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /users/:uuid :uuid': 'system admin only',
+  'DELETE /workspaces/:uuid/members/:userUuid :userUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /workspaces/:workspaceUuid/agents/:agentUuid/keys/:keyUuid :agentUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /workspaces/:workspaceUuid/agents/:agentUuid/keys/:keyUuid :keyUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /workspaces/:workspaceUuid/clickup-sync/mappings/:mappingUuid :mappingUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'DELETE /workspaces/:workspaceUuid/invitations/:invitationUuid :invitationUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'GET /hr/vacation-requests/:uuid :uuid': 'HR is organisation-wide (docs/security/workspace-scope.md)',
+  'GET /squads/for-user/:userUuid :userUuid': 'a user; the squads listed are limited to the query workspace',
+  'GET /users/:uuid :uuid': 'self only',
+  'GET /workspaces/:workspaceUuid/clickup-sync/mappings/:mappingUuid/statuses :mappingUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'GET /workspaces/:workspaceUuid/clickup-sync/runs/:runUuid :runUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'GET /workspaces/:workspaceUuid/standup/reports/:uuid :uuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'PATCH /daily-plans/items/:itemUuid :itemUuid': "DailyPlannerService looks the item up only in the caller's plan for the query workspace",
+  'PATCH /hr/vacation-requests/:uuid :uuid': 'HR is organisation-wide (docs/security/workspace-scope.md)',
+  'PATCH /squads/:uuid/members/:userUuid :userUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'PATCH /users/:uuid :uuid': 'self only',
+  'PATCH /workspaces/:uuid/members/:userUuid :userUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'PATCH /workspaces/:uuid/members/:userUuid/github-login :userUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'PATCH /workspaces/:workspaceUuid/clickup-sync/mappings/:mappingUuid :mappingUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'POST /hr/vacation-requests/:uuid/approve :uuid': 'HR is organisation-wide (docs/security/workspace-scope.md); needs a system admin',
+  'POST /hr/vacation-requests/:uuid/reject :uuid': 'HR is organisation-wide (docs/security/workspace-scope.md); needs a system admin',
+  'POST /notifications/:uuid/read :uuid': 'exempt route; the handler scopes the id to the caller',
+  'POST /workspaces/:workspaceUuid/agents/:agentUuid/keys :agentUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'POST /workspaces/:workspaceUuid/clickup-sync/conflicts/:conflictUuid/resolve :conflictUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+  'POST /workspaces/:workspaceUuid/invitations/:invitationUuid/resend :invitationUuid': 'the guard checks the parent entity and the service looks the id up only inside it',
+};
+
+const CANARY = 'CANARY-HIDDEN-7f3a';
+
+// Required query values for read routes the content sweep calls.
+const SWEEP_QUERY: Record<string, Record<string, string>> = {
+  'GET /time-entries/reports/timesheet-weekly': { weekStart: '2026-11-23' },
+  'GET /pull-requests/lookup': { repo: 'example/rs', number: '1' },
+  'GET /hr/vacation-requests/calendar': { from: '2026-11-01', to: '2026-11-30' },
+};
+
+// Read routes the content sweep cannot call with valid input. Each one names why that is safe.
+const SWEEP_SKIPPED: Record<string, string> = {
+  'GET /tasks/:uuid/migration-preview': 'needs a workflow version; returns workflow steps, not project content',
+  'GET /projects/:uuid/migration-preview': 'needs a workflow version; returns workflow steps, not project content',
 };
 
 describe('Route scope (every route)', () => {
   let app: INestApplication;
   let outsiderToken: string;
   let ownerToken: string;
+  let hiddenMemberToken: string;
   let routes: Route[];
   const bodyDtos = new Set<Ctor>();
   const queryDtos = new Set<Ctor>();
@@ -153,6 +206,31 @@ describe('Route scope (every route)', () => {
     const task = await as(http().post('/tasks')).send({ projectUuid: project.uuid, title: 'Route scope task' });
     const comment = await as(http().post(`/tasks/${task.body.data.uuid}/comments`)).send({ content: 'hello' });
     const view = await as(http().post(`/projects/${project.uuid}/views`)).send({ name: 'Board', viewType: 'board' });
+
+    const hiddenProject = await app.get(ProjectsService).create({
+      workspaceUuid: ws.uuid,
+      spaceUuid: spaces.items[0].uuid,
+      name: `${CANARY} project`,
+      key: 'RSH',
+    } as Parameters<ProjectsService['create']>[0]);
+    await as(http().post(`/projects/${hiddenProject.uuid}/allowlist`)).send({ domain: 'isolation.test' });
+    const hiddenTask = await as(http().post('/tasks')).send({ projectUuid: hiddenProject.uuid, title: `${CANARY} task` });
+    await as(http().post(`/tasks/${hiddenTask.body.data.uuid}/comments`)).send({ content: `${CANARY} comment` });
+    const taskUuid = task.body.data.uuid as string;
+    const dep = await as(http().post(`/tasks/${taskUuid}/dependencies`)).send({ successorUuid: hiddenTask.body.data.uuid });
+    const rel = await as(http().post(`/tasks/${taskUuid}/relationships`)).send({ targetTaskUuid: hiddenTask.body.data.uuid });
+    await as(http().post('/tasks')).send({ projectUuid: hiddenProject.uuid, title: `${CANARY} subtask`, parentTaskUuid: taskUuid });
+    await as(http().post(`/tasks/${hiddenTask.body.data.uuid}/pull-requests`)).send({ url: 'https://github.com/example/rs/pull/1' });
+    await as(http().post(`/tasks/${taskUuid}/pull-requests`)).send({ url: 'https://github.com/example/rs/pull/1' });
+    const hiddenMember = await mintTestToken(app, 'rs-hidden@acme.com');
+    await app.get(WorkspacesService).addMember(ws.uuid, { userUuid: hiddenMember.user.uuid, role: WorkspaceRole.Member });
+    hiddenMemberToken = hiddenMember.token;
+    await as(http().post(`/tasks/${taskUuid}/watchers`)).send({ userUuid: hiddenMember.user.uuid });
+    await as(http().post(`/tasks/${hiddenTask.body.data.uuid}/comments`)).send({
+      content: `${CANARY} mention @[Hidden](${hiddenMember.user.uuid})`,
+    });
+    realIds[RouteKind.Dependency] = dep.body.data.uuid;
+    realIds[RouteKind.Relationship] = rel.body.data.uuid;
     realIds[RouteKind.Workspace] = ws.uuid;
     realIds[RouteKind.Space] = spaces.items[0].uuid;
     realIds[RouteKind.Project] = project.uuid;
@@ -203,15 +281,6 @@ describe('Route scope (every route)', () => {
     await app.close();
   });
 
-  const SEGMENT_KINDS: Record<string, RouteKind> = {
-    workspaces: RouteKind.Workspace,
-    projects: RouteKind.Project,
-    tasks: RouteKind.Task,
-    spaces: RouteKind.Space,
-    comments: RouteKind.Comment,
-    views: RouteKind.SavedView,
-  };
-
   const paramKind = (path: string, name: string): RouteKind | undefined => {
     if (name !== 'uuid') return PATH_PARAM_KINDS[name];
     const segs = path.split('/').filter(Boolean);
@@ -229,14 +298,40 @@ describe('Route scope (every route)', () => {
     return complete ? filled : null;
   };
 
+  const hasPathAnchor = (path: string) =>
+    path
+      .split('/')
+      .filter(Boolean)
+      .some((seg, i, segs) =>
+        seg === ':uuid' ? i > 0 && segs[i - 1] in SEGMENT_KINDS : seg.startsWith(':') && seg.slice(1) in PATH_PARAM_KINDS,
+      );
+
+  // Routes with no anchor in the path take the workspace from the query; others reject
+  // unknown query fields, so only those get one.
+  const memberQuery = (route: Route): Record<string, string> => ({
+    ...(route.exempt || hasPathAnchor(route.path) ? {} : { workspaceUuid: realIds[RouteKind.Workspace]! }),
+    ...SWEEP_QUERY[route.label],
+  });
+
   const anyPath = (path: string) =>
     path.replace(/:([A-Za-z]+)/g, (_m, name: string) => realIds[paramKind(path, name) as RouteKind] ?? randomUUID());
 
-  const send = (route: Route, path: string, token: string, anchors: Record<string, string> = {}, body = true) => {
+  const sendOnce = (route: Route, path: string, token: string, anchors: Record<string, string>, body: boolean) => {
     const verb = RequestMethod[route.method].toLowerCase() as 'get' | 'post' | 'put' | 'patch' | 'delete';
     const req = http()[verb](path).set('Authorization', `Bearer ${token}`);
     if (Object.keys(anchors).length === 0) return req;
     return body ? req.query(anchors).send(anchors) : req.query(anchors);
+  };
+
+  // A dropped socket is not a response; retry it so a transport hiccup cannot fail or pass a check.
+  const send = async (route: Route, path: string, token: string, anchors: Record<string, string> = {}, body = true) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await sendOnce(route, path, token, anchors, body);
+      } catch (err) {
+        if (attempt >= 3) throw new Error(`${route.label}: ${(err as Error).message}`);
+      }
+    }
   };
 
   it('enumerates the API', () => {
@@ -278,12 +373,43 @@ describe('Route scope (every route)', () => {
       const path = realPath(route.path);
       if (!path) continue;
       checked++;
-      const res = await send(route, path, ownerToken, { workspaceUuid: realIds[RouteKind.Workspace]! }, false);
-      const guardDenied = res.status === 403 || (res.status === 404 && res.body?.message === 'Resource not found');
-      if (guardDenied || res.status >= 500) blocked.push(`${route.label} -> ${res.status} ${res.body?.message ?? ''}`);
+      const res = await send(route, path, ownerToken, memberQuery(route), false);
+      const message = res.body?.error?.message as string | undefined;
+      const guardDenied = res.status === 403 || (res.status === 404 && message === 'Resource not found');
+      if (guardDenied || res.status >= 500) blocked.push(`${route.label} -> ${res.status} ${message ?? ''}`);
     }
     expect(checked).toBeGreaterThan(40);
     expect(blocked).toEqual([]);
+  });
+
+  it('shows a member hidden by an allowlist nothing from that project on any read route', async () => {
+    const leaks: string[] = [];
+    let checked = 0;
+    for (const route of routes.filter((r) => r.method === RequestMethod.GET && !(r.label in SWEEP_SKIPPED))) {
+      const path = realPath(route.path);
+      if (!path) continue;
+      checked++;
+      const res = await send(route, path, hiddenMemberToken, memberQuery(route), false);
+      if (res.status === 400) leaks.push(`${route.label} -> 400 (request not checked)`);
+      if (JSON.stringify(res.body ?? '').includes(CANARY)) leaks.push(`${route.label} -> ${res.status}`);
+    }
+    expect(checked).toBeGreaterThan(40);
+    expect(leaks).toEqual([]);
+  });
+
+  it('types every route param or has it reviewed', () => {
+    const untyped: string[] = [];
+    for (const route of routes) {
+      const segs = route.path.split('/').filter(Boolean);
+      segs.forEach((seg, i) => {
+        if (!seg.startsWith(':')) return;
+        const name = seg.slice(1);
+        const typed = name === 'uuid' ? i > 0 && segs[i - 1] in SEGMENT_KINDS : name in PATH_PARAM_KINDS;
+        const key = `${route.label} ${seg}`;
+        if (!typed && !(key in REVIEWED_UNTYPED_PARAMS)) untyped.push(key);
+      });
+    }
+    expect(untyped.sort()).toEqual([]);
   });
 
   it('knows every UUID field a request DTO accepts', () => {
@@ -310,5 +436,10 @@ describe('Route scope (every route)', () => {
       }
     }
     expect([...unknown].sort()).toEqual([]);
+    const declared = new Set<string>();
+    for (const metas of storage.validationMetadatas.values()) {
+      for (const m of metas) if (m.name === 'isUuid') declared.add(`${m.target.name}.${m.propertyName}`);
+    }
+    expect(Object.keys(REVIEWED_NESTED_FIELDS).filter((k) => !declared.has(k))).toEqual([]);
   });
 });
