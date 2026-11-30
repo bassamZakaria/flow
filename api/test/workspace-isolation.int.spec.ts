@@ -264,13 +264,12 @@ describe('Workspace isolation — guard coverage gaps', () => {
     });
   });
 
-  describe('query params do not compete with a path workspace anchor', () => {
-    it('GET /workspaces/:workspaceUuid/activity?projectUuid= pointing at another workspace returns 200 for a member of both', async () => {
+  describe('a query projectUuid must agree with the path workspace', () => {
+    it('GET /workspaces/:workspaceUuid/activity?projectUuid= pointing at another workspace returns 403, even for a member of both', async () => {
       const res = await request(app.getHttpServer())
         .get(`/workspaces/${workspaceA.uuid}/activity?projectUuid=${projectB.uuid}`)
         .set('Authorization', `Bearer ${tokenBoth}`);
-      expect(res.status).toBe(200);
-      expect(res.body?.data?.items).toEqual([]);
+      expect(res.status).toBe(403);
     });
   });
 

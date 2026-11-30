@@ -1,3 +1,4 @@
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { DemosService } from './demos.service';
 import { DemoSession } from '@/data-service/entities/demo/demo-session.entity';
@@ -62,6 +63,7 @@ describe('DemosService', () => {
       mockRepo() as unknown as Repository<User>,
       dataSource,
       activityService,
+      { hiddenProjectIdsFor: jest.fn().mockResolvedValue([]) } as unknown as AllowlistsService,
     );
   });
 

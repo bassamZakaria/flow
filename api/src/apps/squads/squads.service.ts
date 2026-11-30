@@ -1,3 +1,4 @@
+import { WorkspaceMemberGuard } from '@/apps/users/workspace-member.guard';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -27,6 +28,7 @@ export class SquadsService {
     @InjectRepository(SquadMember) private readonly memberRepo: Repository<SquadMember>,
     private readonly workspacesService: WorkspacesService,
     private readonly usersService: UsersService,
+    private readonly workspaceMembers: WorkspaceMemberGuard,
   ) {}
 
   async create(dto: CreateSquadDto): Promise<Squad> {
@@ -167,6 +169,7 @@ export class SquadsService {
 
   async addMember(squadUuid: string, dto: AddSquadMemberDto): Promise<SquadMember> {
     const squad = await this.findByUuid(squadUuid);
+    await this.workspaceMembers.assertAllMembers([dto.userUuid], squad.workspaceId);
     const user = await this.usersService.findByUuid(dto.userUuid);
     const existing = await this.memberRepo.findOne({
       where: { squadId: squad.id, userId: user.id },

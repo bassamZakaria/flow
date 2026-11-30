@@ -317,8 +317,8 @@ export class TasksController {
   }
 
   @Patch('comments/:uuid')
-  updateComment(@Param('uuid') uuid: string, @Body() dto: UpdateCommentDto) {
-    return this.tasksService.updateComment(uuid, dto);
+  updateComment(@Param('uuid') uuid: string, @Body() dto: UpdateCommentDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.updateComment(uuid, dto, user?.sub);
   }
 
   @Delete('comments/:uuid')
@@ -418,8 +418,8 @@ export class TasksController {
 
   // ---------- Relationships (linked tasks) ----------
   @Get('tasks/:uuid/relationships')
-  listRelationships(@Param('uuid') uuid: string) {
-    return this.tasksService.listRelationships(uuid);
+  listRelationships(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.listRelationships(uuid, user);
   }
 
   @Post('tasks/:uuid/relationships')
@@ -436,8 +436,8 @@ export class TasksController {
 
   // ---------- Dependencies ----------
   @Get('tasks/:uuid/dependencies')
-  listDependencies(@Param('uuid') uuid: string) {
-    return this.tasksService.listDependencies(uuid);
+  listDependencies(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.listDependencies(uuid, user);
   }
 
   @Post('tasks/:uuid/dependencies')

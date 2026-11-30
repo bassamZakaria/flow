@@ -331,6 +331,27 @@ describe('Domain allowlists', () => {
       expect(await weekly(memberInitechToken)).toBe(90);
       expect(await weekly(memberAcmeToken)).toBe(0);
 
+      const rel = await as(http().post(`/tasks/${openTask}/relationships`), ownerToken).send({ targetTaskUuid: hiddenTask });
+      expect(rel.status).toBe(201);
+      const dep = await as(http().post(`/tasks/${openTask}/dependencies`), ownerToken).send({ successorUuid: hiddenTask });
+      expect(dep.status).toBe(201);
+      const rels = await as(http().get(`/tasks/${openTask}/relationships`), memberAcmeToken);
+      expect(rels.status).toBe(200);
+      expect(rels.body.data).toEqual([]);
+      const deps = await as(http().get(`/tasks/${openTask}/dependencies`), memberAcmeToken);
+      expect(deps.body.data.outgoing).toEqual([]);
+      expect((await as(http().get(`/tasks/${openTask}/relationships`), memberInitechToken)).body.data).toHaveLength(1);
+      expect((await as(http().delete(`/relationships/${rel.body.data.uuid}`), memberAcmeToken)).status).toBe(404);
+      expect((await as(http().delete(`/dependencies/${dep.body.data.uuid}`), memberAcmeToken)).status).toBe(404);
+      expect((await as(http().delete(`/dependencies/${dep.body.data.uuid}`), ownerToken)).status).toBe(204);
+      expect((await as(http().delete(`/relationships/${rel.body.data.uuid}`), ownerToken)).status).toBe(204);
+
+      const demos = await as(http().get('/demo-sessions').query({ workspaceUuid, projectUuid: hidden.uuid }), memberAcmeToken);
+      expect(demos.status).toBe(404);
+      const tree = await as(http().get(`/workspaces/${workspaceUuid}/hierarchy`), memberAcmeToken);
+      expect(JSON.stringify(tree.body.data)).not.toContain(hidden.uuid);
+      expect(JSON.stringify((await as(http().get(`/workspaces/${workspaceUuid}/hierarchy`), memberInitechToken)).body.data)).toContain(hidden.uuid);
+
       expect((await as(http().delete(`/projects/${hidden.uuid}`), ownerToken)).status).toBeLessThan(300);
       const bulk = await as(http().post('/tasks/bulk'), memberAcmeToken).send({ uuids: [hiddenTask], patch: { title: 'Hacked' } });
       expect(bulk.status).toBe(404);

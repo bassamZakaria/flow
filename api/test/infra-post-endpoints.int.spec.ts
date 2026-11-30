@@ -534,6 +534,7 @@ describe('Infrastructure POST endpoints (integration)', () => {
         firstName: 'Squad',
         lastName: 'Member',
       });
+      await workspaces.addMember(workspaceUuid, { userUuid: member.uuid, role: WorkspaceRole.Member });
 
       const sm = await squads.addMember(squad.uuid, { userUuid: member.uuid });
 
@@ -547,6 +548,7 @@ describe('Infrastructure POST endpoints (integration)', () => {
         firstName: 'Squad',
         lastName: 'Lead',
       });
+      await workspaces.addMember(workspaceUuid, { userUuid: lead.uuid, role: WorkspaceRole.Member });
 
       const sm = await squads.addMember(squad.uuid, {
         userUuid: lead.uuid,

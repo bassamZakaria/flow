@@ -9,6 +9,8 @@ import { mintTestToken } from './helpers/auth-token';
 import { WorkspacesService } from '@/apps/workspaces/workspaces.service';
 import { SpacesService } from '@/apps/spaces/spaces.service';
 import { ProjectsService } from '@/apps/projects/projects.service';
+import { UsersService } from '@/apps/users/users.service';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
 
 describe('Workspace-scoped routes without a workspace in the URL', () => {
   let app: INestApplication;
@@ -17,6 +19,7 @@ describe('Workspace-scoped routes without a workspace in the URL', () => {
   let wsA: string;
   let wsB: string;
   let taskB: string;
+  let projectB: string;
   const http = () => request(app.getHttpServer());
   const as = (r: request.Test, token: string) => r.set('Authorization', `Bearer ${token}`);
 
@@ -45,6 +48,7 @@ describe('Workspace-scoped routes without a workspace in the URL', () => {
     const b = await setupWorkspace(bob.user.uuid, 'UA B', 'UAB');
     wsA = a.ws;
     wsB = b.ws;
+    projectB = b.project;
     const task = await as(http().post('/tasks'), bob.token).send({ projectUuid: b.project, title: 'Bob secret task' });
     expect(task.status).toBe(201);
     taskB = task.body.data.uuid;
@@ -125,6 +129,34 @@ describe('Workspace-scoped routes without a workspace in the URL', () => {
     expect(own.body.data.items).toEqual([]);
     const bobs = await as(http().get(path).query({ workspaceUuid: wsB }), bob.token);
     expect(bobs.body.data.items).toHaveLength(1);
+  });
+
+  it('project saved views work for members and stay closed to outsiders', async () => {
+    const view = await as(http().post(`/projects/${projectB}/views`), bob.token).send({ name: 'Board', viewType: 'board' });
+    expect(view.status).toBe(201);
+    const path = `/views/${view.body.data.uuid}`;
+    expect((await as(http().get(path), bob.token)).status).toBe(200);
+    expect((await as(http().patch(path), bob.token).send({ name: 'Renamed' })).status).toBe(200);
+    expect((await as(http().get(path), alice.token)).status).toBe(403);
+    expect((await as(http().delete(path), alice.token)).status).toBe(403);
+    expect((await as(http().delete(path), bob.token)).status).toBe(204);
+  });
+
+  it('watchers must be workspace members, and only the author edits a comment', async () => {
+    expect((await as(http().post(`/tasks/${taskB}/watchers`), bob.token).send({ userUuid: alice.user.uuid })).status).toBe(403);
+    const carol = await mintTestToken(app, 'ua-carol@isolation.test');
+    await app.get(WorkspacesService).addMember(wsB, { userUuid: carol.user.uuid, role: WorkspaceRole.Member });
+    const comment = await as(http().post(`/tasks/${taskB}/comments`), bob.token).send({ content: 'original' });
+    const path = `/comments/${comment.body.data.uuid}`;
+    expect((await as(http().patch(path), carol.token).send({ content: 'forged' })).status).toBe(403);
+    expect((await as(http().patch(path), bob.token).send({ content: 'edited' })).status).toBe(200);
+  });
+
+  it('a deactivated user is locked out even with an unexpired token', async () => {
+    const dave = await mintTestToken(app, 'ua-dave@isolation.test');
+    expect((await as(http().get('/notifications/unread-count'), dave.token)).status).toBe(200);
+    await app.get(UsersService).update(dave.user.uuid, { isActive: false } as Parameters<UsersService['update']>[1]);
+    expect((await as(http().get('/notifications/unread-count'), dave.token)).status).toBe(401);
   });
 
   it('malformed or unknown ids are rejected before any lookup', async () => {

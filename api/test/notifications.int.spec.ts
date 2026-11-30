@@ -20,6 +20,10 @@ let notifications: NotificationsService;
 let counter = 0;
 const ue = (p: string) => `${p}-${++counter}@test.local`;
 
+async function join(wsUuid: string, ...members: Array<{ uuid: string }>) {
+  for (const m of members) await workspaces.addMember(wsUuid, { userUuid: m.uuid, role: WorkspaceRole.Member });
+}
+
 async function seedWorkspaceWithProject(prefix: string) {
   const user = await users.create({ email: ue(prefix), firstName: prefix, lastName: 'User' });
   const ws = await workspaces.create({ name: `${prefix} WS`, ownerUuid: user.uuid });
@@ -49,8 +53,9 @@ afterAll(async () => {
 
 describe('Notifications', () => {
   it('mentioning a user in a comment creates one MENTION for them, not the author', async () => {
-    const { user: author, project } = await seedWorkspaceWithProject('nmen');
+    const { user: author, project, ws } = await seedWorkspaceWithProject('nmen');
     const mentioned = await users.create({ email: ue('m'), firstName: 'Target', lastName: 'User' });
+    await join(ws.uuid, mentioned);
     const task = await tasks.create({ projectUuid: project.uuid, title: 'hi', creatorUuid: author.uuid });
 
     await tasks.addComment(task.uuid, {
@@ -60,14 +65,18 @@ describe('Notifications', () => {
 
     const mentionList = await notifications.listForUser(mentioned.uuid, { page: 1, pageSize: 50, skip: 0, take: 50, type: 'MENTION' });
     expect(mentionList.items.length).toBe(1);
+    const outsider = await users.create({ email: ue('out'), firstName: 'Out', lastName: 'Sider' });
+    await tasks.addComment(task.uuid, { content: `hey @[Out](${outsider.uuid})`, authorUuid: author.uuid });
+    expect(await notifications.unreadCount(outsider.uuid)).toBe(0);
     const authorList = await notifications.listForUser(author.uuid, { page: 1, pageSize: 50, skip: 0, take: 50 });
     expect(authorList.items.length).toBe(0);
   });
 
   it('commenting on a task with watchers creates COMMENT_ON_WATCHED for each non-author watcher', async () => {
-    const { user: author, project } = await seedWorkspaceWithProject('nwat');
+    const { user: author, project, ws } = await seedWorkspaceWithProject('nwat');
     const w1 = await users.create({ email: ue('w1'), firstName: 'W1', lastName: 'W' });
     const w2 = await users.create({ email: ue('w2'), firstName: 'W2', lastName: 'W' });
+    await join(ws.uuid, w1, w2);
     const task = await tasks.create({ projectUuid: project.uuid, title: 't', creatorUuid: author.uuid });
     await tasks.addWatcher(task.uuid, w1.uuid);
     await tasks.addWatcher(task.uuid, w2.uuid);
@@ -84,8 +93,9 @@ describe('Notifications', () => {
   });
 
   it('mentioned watchers only get the MENTION (not duplicate COMMENT_ON_WATCHED)', async () => {
-    const { user: author, project } = await seedWorkspaceWithProject('nboth');
+    const { user: author, project, ws } = await seedWorkspaceWithProject('nboth');
     const both = await users.create({ email: ue('both'), firstName: 'Both', lastName: 'U' });
+    await join(ws.uuid, both);
     const task = await tasks.create({ projectUuid: project.uuid, title: 't', creatorUuid: author.uuid });
     await tasks.addWatcher(task.uuid, both.uuid);
 
@@ -145,8 +155,9 @@ describe('Notifications', () => {
   });
 
   it('status change on a watched task notifies watchers', async () => {
-    const { user: author, project } = await seedWorkspaceWithProject('nstat');
+    const { user: author, project, ws } = await seedWorkspaceWithProject('nstat');
     const watcher = await users.create({ email: ue('s'), firstName: 'S', lastName: 'W' });
+    await join(ws.uuid, watcher);
     const task = await tasks.create({ projectUuid: project.uuid, title: 't', creatorUuid: author.uuid });
     await tasks.addWatcher(task.uuid, watcher.uuid);
 
@@ -157,8 +168,9 @@ describe('Notifications', () => {
   });
 
   it('unreadCount + markRead + markAllRead work per user', async () => {
-    const { user: author, project } = await seedWorkspaceWithProject('nread');
+    const { user: author, project, ws } = await seedWorkspaceWithProject('nread');
     const target = await users.create({ email: ue('r'), firstName: 'R', lastName: 'X' });
+    await join(ws.uuid, target);
     const task = await tasks.create({ projectUuid: project.uuid, title: 't', creatorUuid: author.uuid });
     await tasks.addComment(task.uuid, {
       content: `@[R](${target.uuid}) hi`,

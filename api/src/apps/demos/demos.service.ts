@@ -1,3 +1,5 @@
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
+import type { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
@@ -30,6 +32,7 @@ export class DemosService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly activityService: ActivityService,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   async concludeSession(dto: CreateDemoSessionDto): Promise<DemoSessionDetailDto> {
@@ -182,7 +185,7 @@ export class DemosService {
     return this.toDetailDto(session!, session!.project, session!.concludedBy ?? null, taskDtos);
   }
 
-  async list(dto: ListDemoSessionsDto, callerUuid?: string): Promise<PagedDemoSessionsDto> {
+  async list(dto: ListDemoSessionsDto, callerUuid?: string, caller?: AuthenticatedUser): Promise<PagedDemoSessionsDto> {
     if (callerUuid) await this.assertMembership(callerUuid, dto.workspaceUuid);
 
     const page = dto.page ?? 1;
@@ -195,6 +198,8 @@ export class DemosService {
       .innerJoin('project.workspace', 'workspace')
       .andWhere('workspace.uuid = :wu', { wu: dto.workspaceUuid });
 
+    const hidden = await this.allowlists.hiddenProjectIdsFor(caller);
+    if (hidden.length > 0) qb.andWhere('project.id NOT IN (:...hidden)', { hidden });
     if (dto.projectUuid) qb.andWhere('project.uuid = :pu', { pu: dto.projectUuid });
     if (dto.concludedByUuid) qb.andWhere('concludedBy.uuid = :cu', { cu: dto.concludedByUuid });
     if (dto.dateFrom) qb.andWhere('s.heldAt >= :df', { df: dto.dateFrom });

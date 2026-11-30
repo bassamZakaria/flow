@@ -553,7 +553,7 @@ describe('Tasks — Comments GET/PATCH/DELETE', () => {
     const { user, project } = await seedProject('cmt2');
     const task = await tasks.create({ projectUuid: project.uuid, title: 'c2 task' });
     const c = await tasks.addComment(task.uuid, { authorUuid: user.uuid, content: 'orig' });
-    const updated = await tasks.updateComment(c.uuid, { content: 'edited' });
+    const updated = await tasks.updateComment(c.uuid, { content: 'edited' }, user.uuid);
     expect(updated.content).toBe('edited');
     await tasks.removeComment(c.uuid);
     const listAfter = await tasks.listComments(task.uuid);

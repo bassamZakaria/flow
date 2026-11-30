@@ -159,6 +159,11 @@ export class AuthService {
     return verifyJwt(token, this.secret());
   }
 
+  async assertActiveUser(uuid: string): Promise<void> {
+    const user = await this.apiKeys.manager.findOne(User, { where: { uuid } });
+    if (!user?.isActive) ExceptionUtility.unauthorized('This account is disabled');
+  }
+
   private assertDomainAllowed(email: string): void {
     const env = getEnv();
     if (!env.AUTH_ALLOWED_DOMAIN) return;

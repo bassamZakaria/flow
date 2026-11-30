@@ -120,13 +120,8 @@ export const BODY_FIELD_KINDS: Record<string, RouteKind> = {
 
 export const QUERY_FIELD_KINDS: Record<string, RouteKind> = {
   workspaceUuid: RouteKind.Workspace,
-  targetVersionUuid: RouteKind.WorkflowVersion,
-};
-
-// A query projectUuid is only a filter when anything else anchors the request; it anchors the
-// request only for routes that name nothing else.
-export const QUERY_FALLBACK_KINDS: Record<string, RouteKind> = {
   projectUuid: RouteKind.Project,
+  targetVersionUuid: RouteKind.WorkflowVersion,
 };
 
 const SEGMENT_KINDS: Record<string, RouteKind> = {
@@ -185,12 +180,26 @@ const LOOKUPS: Record<RouteKind, string> = {
     'checklist_item ci JOIN task_checklist cl ON cl.id = ci.checklist_id JOIN task t ON t.id = cl.task_id',
     'ci.uuid',
   ),
-  [RouteKind.Dependency]: viaTask('task_dependency d JOIN task t ON t.id = d.predecessor_task_id', 'd.uuid'),
-  [RouteKind.Relationship]: viaTask('task_relationship r JOIN task t ON t.id = r.source_task_id', 'r.uuid'),
+  // Security: a link names two tasks, so both ends must pass the allowlist check.
+  [RouteKind.Dependency]: `
+    SELECT ${PROJECT_COLS}
+    FROM task_dependency d
+      JOIN task t ON t.id IN (d.predecessor_task_id, d.successor_task_id)
+      JOIN project p ON p.id = t.project_id ${SPACE_JOIN}
+    WHERE d.uuid = $1`,
+  [RouteKind.Relationship]: `
+    SELECT ${PROJECT_COLS}
+    FROM task_relationship r
+      JOIN task t ON t.id IN (r.source_task_id, r.target_task_id)
+      JOIN project p ON p.id = t.project_id ${SPACE_JOIN}
+    WHERE r.uuid = $1`,
   [RouteKind.LifecycleStep]: viaTask('task_lifecycle_step ls JOIN task t ON t.id = ls.task_id', 'ls.uuid'),
   [RouteKind.List]: `SELECT ${PROJECT_COLS} FROM project_list pl JOIN project p ON p.id = pl.project_id ${SPACE_JOIN} WHERE pl.uuid = $1 LIMIT 1`,
   [RouteKind.TimeEntry]: viaTask('time_entry e JOIN task t ON t.id = e.task_id', 'e.uuid'),
-  [RouteKind.SavedView]: 'SELECT workspace_id, NULL AS project_uuid, NULL AS space_uuid FROM saved_view WHERE uuid = $1 LIMIT 1',
+  [RouteKind.SavedView]: `
+    SELECT COALESCE(v.workspace_id, p.workspace_id) AS workspace_id, p.uuid AS project_uuid, s.uuid AS space_uuid
+    FROM saved_view v LEFT JOIN project p ON p.id = v.project_id ${SPACE_JOIN}
+    WHERE v.uuid = $1 LIMIT 1`,
   [RouteKind.SavedReport]: 'SELECT workspace_id, NULL AS project_uuid, NULL AS space_uuid FROM saved_report WHERE uuid = $1 LIMIT 1',
   [RouteKind.DemoSession]: `SELECT ${PROJECT_COLS} FROM demo_session d JOIN project p ON p.id = d.project_id ${SPACE_JOIN} WHERE d.uuid = $1 LIMIT 1`,
   [RouteKind.PullRequest]: viaTask('task_pull_request pr JOIN task t ON t.id = pr.task_id', 'pr.uuid'),
@@ -349,21 +358,15 @@ export class WorkspaceScopeGuard implements CanActivate {
     return rows[0]?.id ?? null;
   }
 
-  private anchorsFrom(source: Record<string, unknown>, kinds: Record<string, RouteKind>): Anchor[] {
-    const anchors: Anchor[] = [];
-    for (const [field, kind] of Object.entries(kinds)) {
-      const value = source[field];
-      if (value === undefined || value === null) continue;
-      if (typeof value !== 'string' || !isUUID(value)) ExceptionUtility.badRequest(`Invalid ${field}`);
-      anchors.push({ kind, uuid: value as string });
-    }
-    return anchors;
-  }
-
   private collectAnchors(req: Request): Anchor[] {
     const anchors: Anchor[] = [];
     const add = (source: Record<string, unknown>, kinds: Record<string, RouteKind>) => {
-      anchors.push(...this.anchorsFrom(source, kinds));
+      for (const [field, kind] of Object.entries(kinds)) {
+        const value = source[field];
+        if (value === undefined || value === null) continue;
+        if (typeof value !== 'string' || !isUUID(value)) ExceptionUtility.badRequest(`Invalid ${field}`);
+        anchors.push({ kind, uuid: value as string });
+      }
     };
     const params = (req.params ?? {}) as Record<string, unknown>;
     add(params, PATH_PARAM_KINDS);
@@ -380,15 +383,13 @@ export class WorkspaceScopeGuard implements CanActivate {
   }
 
   private async resolveAnchors(req: Request): Promise<ResolvedAnchor[]> {
-    let anchors = this.collectAnchors(req);
-    if (anchors.length === 0) {
-      anchors = this.anchorsFrom((req.query ?? {}) as Record<string, unknown>, QUERY_FALLBACK_KINDS);
-    }
     const resolved: ResolvedAnchor[] = [];
-    for (const a of anchors) {
+    for (const a of this.collectAnchors(req)) {
       const rows = (await this.dataSource.query(LOOKUPS[a.kind], [a.uuid])) as ResolvedAnchor[];
-      if (!rows[0] || typeof rows[0].workspace_id !== 'number') ExceptionUtility.notFound('Resource');
-      resolved.push(rows[0]);
+      if (rows.length === 0 || rows.some((r) => typeof r.workspace_id !== 'number')) {
+        ExceptionUtility.notFound('Resource');
+      }
+      resolved.push(...rows);
     }
     return resolved;
   }

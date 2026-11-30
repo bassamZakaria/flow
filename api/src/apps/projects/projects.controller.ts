@@ -43,8 +43,8 @@ export class ProjectsController {
 
   @Post('projects')
   @MinRole(WorkspaceRole.Admin)
-  create(@Body() dto: CreateProjectDto) {
-    return this.projectsService.create(dto);
+  create(@Body() dto: CreateProjectDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.projectsService.create({ ...dto, createdByUuid: user?.sub ?? dto.createdByUuid });
   }
 
   @AgentKeyAllowed()

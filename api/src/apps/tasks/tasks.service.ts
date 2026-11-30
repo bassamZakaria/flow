@@ -1577,7 +1577,14 @@ export class TasksService {
     const mentionedUsers = mentionUuids.length
       ? await this.usersService.findByUuids(mentionUuids)
       : [];
-    const mentionedIds = mentionedUsers.map((u) => u.id);
+    const memberRows = mentionedUsers.length
+      ? ((await this.dataSource.query(
+          `SELECT wm.user_id FROM workspace_member wm JOIN project p ON p.workspace_id = wm.workspace_id
+            WHERE p.id = $1 AND wm.user_id = ANY($2)`,
+          [task.projectId, mentionedUsers.map((u) => u.id)],
+        )) as Array<{ user_id: number }>)
+      : [];
+    const mentionedIds = memberRows.map((r) => r.user_id);
     if (mentionedIds.length) {
       await this.notifications.notifyMany(mentionedIds, 'MENTION', {
         actorId: author?.id ?? null,
@@ -1614,10 +1621,13 @@ export class TasksService {
     return saved;
   }
 
-  async updateComment(uuid: string, dto: UpdateCommentDto): Promise<TaskComment> {
+  async updateComment(uuid: string, dto: UpdateCommentDto, callerUuid?: string): Promise<TaskComment> {
     const result = await this.dataSource.transaction(async (manager) => {
-      const comment = await manager.findOne(TaskComment, { where: { uuid } });
+      const comment = await manager.findOne(TaskComment, { where: { uuid }, relations: { author: true } });
       if (!comment) ExceptionUtility.notFound('Comment', uuid);
+      if (!callerUuid || comment!.author?.uuid !== callerUuid) {
+        ExceptionUtility.forbidden('You can only edit your own comments');
+      }
       const oldContent = comment!.content;
       comment!.content = dto.content;
       const saved = await manager.save(TaskComment, comment!);
@@ -1709,8 +1719,12 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Dependencies
   // -----------------------------------------------------------------------
-  async listDependencies(taskUuid: string): Promise<{ outgoing: TaskDependency[]; incoming: TaskDependency[] }> {
+  async listDependencies(
+    taskUuid: string,
+    caller?: AuthenticatedUser,
+  ): Promise<{ outgoing: TaskDependency[]; incoming: TaskDependency[] }> {
     const task = await this.findByUuid(taskUuid);
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
     const [outgoing, incoming] = await Promise.all([
       this.dependencyRepo.find({
         where: { predecessorTaskId: task.id },
@@ -1721,7 +1735,10 @@ export class TasksService {
         relations: { predecessorTask: true },
       }),
     ]);
-    return { outgoing, incoming };
+    return {
+      outgoing: outgoing.filter((d) => !hidden.has(d.successorTask.projectId)),
+      incoming: incoming.filter((d) => !hidden.has(d.predecessorTask.projectId)),
+    };
   }
 
   async addDependency(taskUuid: string, dto: CreateDependencyDto): Promise<TaskDependency> {
@@ -1741,11 +1758,12 @@ export class TasksService {
   async removeDependency(uuid: string): Promise<void> {
     const dep = await this.dependencyRepo.findOne({ where: { uuid } });
     if (!dep) ExceptionUtility.notFound('Dependency', uuid);
+    const depId = dep!.id;
     await this.dependencyRepo.remove(dep!);
     const task = await this.taskRepo.findOne({ where: { id: dep!.successorTaskId } });
     await this.activityService.log({
       entityType: 'task_dependency',
-      entityId: dep!.id,
+      entityId: depId,
       action: ActivityAction.Deleted,
       projectId: task?.projectId ?? null,
       oldValue: {
@@ -1870,8 +1888,12 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Relationships (linked tasks — bidirectional, non-blocking)
   // -----------------------------------------------------------------------
-  async listRelationships(taskUuid: string): Promise<Array<{ uuid: string; kind: 'RELATES_TO' | 'DUPLICATES'; label: string | null; task: Task }>> {
+  async listRelationships(
+    taskUuid: string,
+    caller?: AuthenticatedUser,
+  ): Promise<Array<{ uuid: string; kind: 'RELATES_TO' | 'DUPLICATES'; label: string | null; task: Task }>> {
     const task = await this.findByUuid(taskUuid);
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
     const [asSource, asTarget] = await Promise.all([
       this.relationshipRepo.find({
         where: { sourceTaskId: task.id },
@@ -1885,7 +1907,7 @@ export class TasksService {
     return [
       ...asSource.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.targetTask })),
       ...asTarget.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.sourceTask })),
-    ];
+    ].filter((r) => !hidden.has(r.task.projectId));
   }
 
   async addRelationship(taskUuid: string, dto: CreateRelationshipDto): Promise<TaskRelationship> {
@@ -1915,11 +1937,12 @@ export class TasksService {
   async removeRelationship(uuid: string): Promise<void> {
     const rel = await this.relationshipRepo.findOne({ where: { uuid } });
     if (!rel) ExceptionUtility.notFound('Relationship', uuid);
+    const relId = rel!.id;
     await this.relationshipRepo.remove(rel!);
     const task = await this.taskRepo.findOne({ where: { id: rel!.sourceTaskId } });
     await this.activityService.log({
       entityType: 'task_relationship',
-      entityId: rel!.id,
+      entityId: relId,
       action: ActivityAction.Deleted,
       projectId: task?.projectId ?? null,
       oldValue: {
@@ -1944,6 +1967,8 @@ export class TasksService {
 
   async addWatcher(taskUuid: string, userUuid: string): Promise<User> {
     const task = await this.findByUuid(taskUuid);
+    const project = await this.dataSource.getRepository(Project).findOneOrFail({ where: { id: task.projectId } });
+    await this.workspaceMembers.assertAllMembers([userUuid], project.workspaceId);
     const user = await this.usersService.findByUuid(userUuid);
 
     const existing = await this.watcherRepo.findOne({

@@ -30,11 +30,7 @@ export class SquadsController {
   }
 
   @Get('for-user/:userUuid')
-  listForUser(
-    @Param('userUuid') userUuid: string,
-    @Query('workspaceUuid') _workspaceUuid: string,
-    @CurrentUser() user?: AuthenticatedUser,
-  ) {
+  listForUser(@Param('userUuid') userUuid: string, @CurrentUser() user?: AuthenticatedUser) {
     return this.squadsService.listSquadsForUser(userUuid, user?.workspaceId);
   }
 

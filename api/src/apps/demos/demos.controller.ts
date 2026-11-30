@@ -18,7 +18,7 @@ export class DemosController {
 
   @Get()
   list(@Query() dto: ListDemoSessionsDto, @CurrentUser() user?: AuthenticatedUser) {
-    return this.demosService.list(dto, user?.sub);
+    return this.demosService.list(dto, user?.sub, user);
   }
 
   @Get(':uuid')

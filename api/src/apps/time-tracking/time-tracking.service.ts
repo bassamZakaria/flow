@@ -179,16 +179,13 @@ export class TimeTrackingService {
       else return { items: [], meta: { page: dto.page, pageSize: dto.pageSize, total: 0 } };
     }
 
-    const [rows, total] = await this.entryRepo.findAndCount({
+    const [items, total] = await this.entryRepo.findAndCount({
       where,
       relations: { task: { project: true }, user: true },
       order: { startTime: 'DESC' },
       skip: dto.skip,
       take: dto.take,
     });
-
-    // Drop entries whose task belongs to a soft-deleted project.
-    const items = rows.filter((e) => !e.task?.project?.deletedAt);
 
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }

@@ -1,3 +1,4 @@
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,6 +21,7 @@ export class SpacesController {
     private readonly foldersService: FoldersService,
     @InjectRepository(Project) private readonly projectRepo: Repository<Project>,
     @InjectRepository(Folder) private readonly folderRepo: Repository<Folder>,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   // ---------- Spaces ----------
@@ -125,10 +127,13 @@ export class SpacesController {
     });
 
     // Fetch all projects belonging to these spaces
-    const projects = await this.projectRepo.find({
-      where: spaceIds.map((id) => ({ spaceId: id })),
-      order: { createdAt: 'DESC' },
-    });
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(user));
+    const projects = (
+      await this.projectRepo.find({
+        where: spaceIds.map((id) => ({ spaceId: id })),
+        order: { createdAt: 'DESC' },
+      })
+    ).filter((p) => !hidden.has(p.id));
 
     // Build lookup maps
     const foldersBySpace = new Map<number, typeof folders>();
