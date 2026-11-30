@@ -71,6 +71,13 @@ rough edges. Auto-scheduling is only a stub, and most of the Cypress suite needs
 (the route smoke test and the workflow editor spec pass).
 [docs/security](docs/security) lists a known hardening gap.
 
+## History
+
+This repository starts from a cleaned copy of the original history. The original repository
+is kept private as [bassamZakaria/flow-archive](https://github.com/bassamZakaria/flow-archive),
+so the link only works for its owner. Its `main` branch has 790 commits, from the first commit
+on 2026-04-11 to the last on 2026-08-05.
+
 ## License
 
 No license yet, so all rights are reserved.
