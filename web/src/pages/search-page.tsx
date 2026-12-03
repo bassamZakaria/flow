@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Icon } from '@/ui/atoms';
 import { tasksApi } from '@/core/api/endpoints/tasks.api';
 import { useDebounce } from '@/core/hooks/use-debounce';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
 import { Input, SkeletonSearchResults } from '@/ui/primitives';
 import { PageHeader } from '@/ui/layouts/page-header';
 import { TaskTypeIcon } from '@/ui/composites/shared/task-type-icon';
@@ -13,6 +14,7 @@ export function SearchPage() {
   const initial = params.get('q') ?? '';
   const [q, setQ] = useState(initial);
   const debounced = useDebounce(q, 250);
+  const workspaceUuid = useCurrentWorkspace().workspace?.uuid;
 
   useEffect(() => {
     if (debounced && debounced !== params.get('q')) {
@@ -24,9 +26,9 @@ export function SearchPage() {
   }, [debounced, params, setParams]);
 
   const { data, isFetching } = useQuery({
-    queryKey: ['search', debounced],
-    queryFn: () => tasksApi.globalSearch(debounced),
-    enabled: debounced.trim().length >= 2,
+    queryKey: ['search', workspaceUuid, debounced],
+    queryFn: () => tasksApi.globalSearch(workspaceUuid!, debounced),
+    enabled: !!workspaceUuid && debounced.trim().length >= 2,
   });
 
   const results = data ?? { tasks: [], projects: [], comments: [] };

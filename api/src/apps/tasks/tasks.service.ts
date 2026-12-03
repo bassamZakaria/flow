@@ -14,6 +14,7 @@ import {
   TaskPriority,
   TaskType,
   ActivityAction,
+  WorkspaceRole,
 } from '@/common/enums/domain.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { ActivityService } from '../activity/activity.service';
@@ -48,6 +49,10 @@ import { TaskLifecycleService } from './task-lifecycle.service';
 import { LifecycleAssigneeSyncService } from './lifecycle-assignee-sync.service';
 import { computeNewPosition } from './utils/fractional-position';
 import { AuditService } from '@/apps/audit/audit.service';
+import { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
+import { PermissionsService } from '@/apps/permissions/permissions.service';
+import { PermissionKey } from '@/common/enums/permission.enums';
 import { AuditAction } from '@/common/enums/audit-action.enum';
 import { WorkspaceMemberGuard } from '@/apps/users/workspace-member.guard';
 
@@ -72,6 +77,8 @@ export class TasksService {
     private readonly lifecycleSync: LifecycleAssigneeSyncService,
     private readonly audit: AuditService,
     private readonly workspaceMembers: WorkspaceMemberGuard,
+    private readonly allowlists: AllowlistsService,
+    private readonly permissions: PermissionsService,
   ) {}
 
   // -----------------------------------------------------------------------
@@ -318,6 +325,7 @@ export class TasksService {
     workspaceUuid: string,
     dto: ListTasksDto,
     currentUserUuid?: string,
+    caller?: AuthenticatedUser,
   ): Promise<{ items: Task[]; meta: { page: number; pageSize: number; total: number } }> {
     const qb = this.taskRepo
       .createQueryBuilder('t')
@@ -331,6 +339,7 @@ export class TasksService {
     if (dto.projectUuid) {
       qb.andWhere('p.uuid = :puuid', { puuid: dto.projectUuid });
     }
+    await this.hideDisallowedProjects([qb], caller);
     return this.runListQuery(qb, dto, currentUserUuid);
   }
 
@@ -356,16 +365,21 @@ export class TasksService {
   async presetCountsForWorkspace(
     workspaceUuid: string,
     currentUserUuid?: string,
+    caller?: AuthenticatedUser,
   ): Promise<import('./dtos/response-dtos/preset-counts.dto').PresetCountsDto> {
+    const hidden = await this.allowlists.hiddenProjectIdsFor(caller);
     return this.runPresetCounts(
-      () =>
-        this.taskRepo
+      () => {
+        const qb = this.taskRepo
           .createQueryBuilder('t')
           .innerJoin('t.project', 'p')
           .where('p.workspace_id = (SELECT id FROM workspace WHERE uuid = :wsuuid)', {
             wsuuid: workspaceUuid,
           })
-          .andWhere('p.deleted_at IS NULL'),
+          .andWhere('p.deleted_at IS NULL');
+        if (hidden.length > 0) qb.andWhere('p.id NOT IN (:...hiddenProjectIds)', { hiddenProjectIds: hidden });
+        return qb;
+      },
       currentUserUuid,
     );
   }
@@ -577,7 +591,16 @@ export class TasksService {
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
-  async globalSearch(q: string, workspaceId: number): Promise<{
+  private async hideDisallowedProjects(
+    qbs: Array<{ andWhere: (where: string, params: Record<string, unknown>) => unknown }>,
+    caller?: AuthenticatedUser,
+  ): Promise<void> {
+    const hidden = await this.allowlists.hiddenProjectIdsFor(caller);
+    if (hidden.length === 0) return;
+    for (const qb of qbs) qb.andWhere('p.id NOT IN (:...hiddenProjectIds)', { hiddenProjectIds: hidden });
+  }
+
+  async globalSearch(q: string, workspaceId: number, caller?: AuthenticatedUser): Promise<{
     tasks: Array<{ uuid: string; title: string; taskNumber: number; projectKey: string; projectUuid: string; type: string; overallStatus: string; priority: string }>;
     projects: Array<{ uuid: string; name: string; key: string }>;
     comments: Array<{ uuid: string; excerpt: string; taskUuid: string; taskTitle: string; taskNumber: number; projectKey: string; projectUuid: string; createdAt: string }>;
@@ -621,9 +644,8 @@ export class TasksService {
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('t.updatedAt', 'DESC')
       .limit(15);
-    const tasks = await tasksQb.getRawMany();
 
-    const projects = await this.dataSource
+    const projectsQb = this.dataSource
       .getRepository(Project)
       .createQueryBuilder('p')
       .select(['p.uuid AS uuid', 'p.name AS name', 'p.key AS key'])
@@ -633,10 +655,9 @@ export class TasksService {
       }))
       .andWhere('p.deleted_at IS NULL')
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
-      .limit(5)
-      .getRawMany();
+      .limit(5);
 
-    const commentsRows = await this.commentRepo
+    const commentsQb = this.commentRepo
       .createQueryBuilder('c')
       .leftJoin('c.task', 't')
       .leftJoin('t.project', 'p')
@@ -656,8 +677,14 @@ export class TasksService {
       .andWhere('p.deleted_at IS NULL')
       .andWhere('p.workspace_id = :wid', { wid: workspaceId })
       .orderBy('c.created_at', 'DESC')
-      .limit(10)
-      .getRawMany();
+      .limit(10);
+
+    await this.hideDisallowedProjects([tasksQb, projectsQb, commentsQb], caller);
+    const [tasks, projects, commentsRows] = await Promise.all([
+      tasksQb.getRawMany(),
+      projectsQb.getRawMany(),
+      commentsQb.getRawMany(),
+    ]);
     const comments = commentsRows.map((r) => ({
       uuid: r.uuid,
       excerpt: String(r.content ?? '').slice(0, 200),
@@ -710,18 +737,22 @@ export class TasksService {
     return task!;
   }
 
-  async listSubtasks(parentUuid: string): Promise<Task[]> {
+  async listSubtasks(parentUuid: string, caller: AuthenticatedUser | undefined): Promise<Task[]> {
     const parent = await this.findByUuid(parentUuid);
-    return this.taskRepo.find({
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
+    const subtasks = await this.taskRepo.find({
       where: { parentTaskId: parent.id },
       relations: { boardColumn: true, assignee: true },
       order: { position: 'ASC' },
     });
+    return subtasks.filter((t) => !hidden.has(t.projectId));
   }
 
-  async findHydrated(uuid: string): Promise<Record<string, unknown>> {
+  async findHydrated(uuid: string, caller: AuthenticatedUser | undefined): Promise<Record<string, unknown>> {
     const task = await this.findByUuid(uuid);
-    const [comments, attachments, outDeps, inDeps, subtasks, parentTask, checklists, assigneeUsers, relationships, watchers] = await Promise.all([
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
+    const visible = (t: Task | null | undefined) => !!t && !hidden.has(t.projectId);
+    const [comments, attachments, allOutDeps, allInDeps, allSubtasks, linkedParent, checklists, assigneeUsers, relationships, watchers] = await Promise.all([
       this.commentRepo.find({
         where: { taskId: task.id },
         relations: { author: true },
@@ -750,9 +781,13 @@ export class TasksService {
             where: { id: In(task.allAssigneeIds.map((s) => Number(s)).filter(Number.isFinite)) },
           })
         : Promise.resolve([] as User[]),
-      this.listRelationships(uuid),
+      this.listRelationships(uuid, caller),
       this.listWatchers(uuid),
     ]);
+    const outDeps = allOutDeps.filter((d) => visible(d.successorTask));
+    const inDeps = allInDeps.filter((d) => visible(d.predecessorTask));
+    const subtasks = allSubtasks.filter(visible);
+    const parentTask = visible(linkedParent) ? linkedParent : null;
     const currentLifecycleStep = await this.lifecycle.computeCurrentStep(
       this.dataSource.manager,
       task.id,
@@ -1352,13 +1387,14 @@ export class TasksService {
   // back every earlier write in the batch. Tasks are processed in input order.
   private async findForBulk(manager: EntityManager, uuids: string[]): Promise<Task[]> {
     const found = await manager.find(Task, { where: { uuid: In(uuids) } });
+    if (found.length < new Set(uuids).size) ExceptionUtility.notFound('Task');
     const order = new Map(uuids.map((u, i) => [u, i]));
     return found.sort((a, b) => (order.get(a.uuid) ?? 0) - (order.get(b.uuid) ?? 0));
   }
 
   /**
    * Bulk routes carry a `uuids[]` body, so the WorkspaceScopeGuard cannot anchor
-   * them to a workspace — enforce membership here instead. Rejects the batch if
+   * them to a workspace — enforce membership, role, permission and allowlists here. Rejects the batch if
    * any task lives in a workspace the caller is not a member of, closing the hole
    * where any authenticated user could mutate arbitrary tasks by uuid.
    * `callerUuid` is optional so service-level callers (tests) can opt out.
@@ -1367,23 +1403,31 @@ export class TasksService {
     manager: EntityManager,
     tasks: Task[],
     callerUuid: string | undefined,
+    permission?: PermissionKey,
   ): Promise<void> {
     if (!callerUuid || tasks.length === 0) return;
     const projectIds = [...new Set(tasks.map((t) => t.projectId))];
-    const foreign = (await manager.query(
-      `SELECT 1
+    const rows = (await manager.query(
+      `SELECT DISTINCT p.workspace_id AS "workspaceId", wm.role AS role, u.email AS email
          FROM project p
-        WHERE p.id = ANY($1)
-          AND NOT EXISTS (
-            SELECT 1 FROM workspace_member wm
-              JOIN "user" u ON u.id = wm.user_id
-             WHERE wm.workspace_id = p.workspace_id AND u.uuid = $2
-          )
-        LIMIT 1`,
+         JOIN "user" u ON u.uuid = $2
+         LEFT JOIN workspace_member wm ON wm.workspace_id = p.workspace_id AND wm.user_id = u.id
+        WHERE p.id = ANY($1)`,
       [projectIds, callerUuid],
-    )) as unknown[];
-    if (foreign.length > 0) {
+    )) as Array<{ workspaceId: number; role: WorkspaceRole | null; email: string }>;
+    if (rows.length === 0 || rows.some((r) => !r.role)) {
       ExceptionUtility.forbidden('One or more tasks belong to a workspace you are not a member of');
+    }
+    for (const { workspaceId, role, email } of rows) {
+      if (role === WorkspaceRole.Viewer) {
+        ExceptionUtility.forbidden(`Requires ${WorkspaceRole.Member} role on this workspace (have ${role})`);
+      }
+      if (permission && !(await this.permissions.canByWorkspaceId(workspaceId, role!, permission))) {
+        ExceptionUtility.forbidden(`Permission '${permission}' is disabled for role ${role} on this workspace`);
+      }
+      if (role === WorkspaceRole.Owner || role === WorkspaceRole.Admin) continue;
+      const hidden = new Set(await this.allowlists.hiddenProjectIds(workspaceId, email));
+      if (projectIds.some((id) => hidden.has(id))) ExceptionUtility.notFound('Task');
     }
   }
 
@@ -1452,7 +1496,7 @@ export class TasksService {
     if (dto.uuids.length === 0) return 0;
     return this.dataSource.transaction(async (manager) => {
       const tasks = await this.findForBulk(manager, dto.uuids);
-      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid);
+      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid, PermissionKey.TasksEdit);
       for (const task of tasks) {
         await this.update(task.uuid, dto.patch, manager);
       }
@@ -1464,7 +1508,7 @@ export class TasksService {
     if (uuids.length === 0) return 0;
     return this.dataSource.transaction(async (manager) => {
       const tasks = await this.findForBulk(manager, uuids);
-      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid);
+      await this.assertBulkWorkspaceAccess(manager, tasks, callerUuid, PermissionKey.TasksDelete);
       for (const task of tasks) {
         // Reuse per-row remove so soft-delete + activity log stay consistent.
         await this.remove(task.uuid, manager);
@@ -1541,7 +1585,14 @@ export class TasksService {
     const mentionedUsers = mentionUuids.length
       ? await this.usersService.findByUuids(mentionUuids)
       : [];
-    const mentionedIds = mentionedUsers.map((u) => u.id);
+    const memberRows = mentionedUsers.length
+      ? ((await this.dataSource.query(
+          `SELECT wm.user_id FROM workspace_member wm JOIN project p ON p.workspace_id = wm.workspace_id
+            WHERE p.id = $1 AND wm.user_id = ANY($2)`,
+          [task.projectId, mentionedUsers.map((u) => u.id)],
+        )) as Array<{ user_id: number }>)
+      : [];
+    const mentionedIds = memberRows.map((r) => r.user_id);
     if (mentionedIds.length) {
       await this.notifications.notifyMany(mentionedIds, 'MENTION', {
         actorId: author?.id ?? null,
@@ -1578,10 +1629,13 @@ export class TasksService {
     return saved;
   }
 
-  async updateComment(uuid: string, dto: UpdateCommentDto): Promise<TaskComment> {
+  async updateComment(uuid: string, dto: UpdateCommentDto, callerUuid?: string): Promise<TaskComment> {
     const result = await this.dataSource.transaction(async (manager) => {
-      const comment = await manager.findOne(TaskComment, { where: { uuid } });
+      const comment = await manager.findOne(TaskComment, { where: { uuid }, relations: { author: true } });
       if (!comment) ExceptionUtility.notFound('Comment', uuid);
+      if (!callerUuid || comment!.author?.uuid !== callerUuid) {
+        ExceptionUtility.forbidden('You can only edit your own comments');
+      }
       const oldContent = comment!.content;
       comment!.content = dto.content;
       const saved = await manager.save(TaskComment, comment!);
@@ -1673,8 +1727,12 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Dependencies
   // -----------------------------------------------------------------------
-  async listDependencies(taskUuid: string): Promise<{ outgoing: TaskDependency[]; incoming: TaskDependency[] }> {
+  async listDependencies(
+    taskUuid: string,
+    caller: AuthenticatedUser | undefined,
+  ): Promise<{ outgoing: TaskDependency[]; incoming: TaskDependency[] }> {
     const task = await this.findByUuid(taskUuid);
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
     const [outgoing, incoming] = await Promise.all([
       this.dependencyRepo.find({
         where: { predecessorTaskId: task.id },
@@ -1685,7 +1743,10 @@ export class TasksService {
         relations: { predecessorTask: true },
       }),
     ]);
-    return { outgoing, incoming };
+    return {
+      outgoing: outgoing.filter((d) => d.successorTask && !hidden.has(d.successorTask.projectId)),
+      incoming: incoming.filter((d) => d.predecessorTask && !hidden.has(d.predecessorTask.projectId)),
+    };
   }
 
   async addDependency(taskUuid: string, dto: CreateDependencyDto): Promise<TaskDependency> {
@@ -1705,11 +1766,12 @@ export class TasksService {
   async removeDependency(uuid: string): Promise<void> {
     const dep = await this.dependencyRepo.findOne({ where: { uuid } });
     if (!dep) ExceptionUtility.notFound('Dependency', uuid);
+    const depId = dep!.id;
     await this.dependencyRepo.remove(dep!);
     const task = await this.taskRepo.findOne({ where: { id: dep!.successorTaskId } });
     await this.activityService.log({
       entityType: 'task_dependency',
-      entityId: dep!.id,
+      entityId: depId,
       action: ActivityAction.Deleted,
       projectId: task?.projectId ?? null,
       oldValue: {
@@ -1834,8 +1896,12 @@ export class TasksService {
   // -----------------------------------------------------------------------
   // Relationships (linked tasks — bidirectional, non-blocking)
   // -----------------------------------------------------------------------
-  async listRelationships(taskUuid: string): Promise<Array<{ uuid: string; kind: 'RELATES_TO' | 'DUPLICATES'; label: string | null; task: Task }>> {
+  async listRelationships(
+    taskUuid: string,
+    caller: AuthenticatedUser | undefined,
+  ): Promise<Array<{ uuid: string; kind: 'RELATES_TO' | 'DUPLICATES'; label: string | null; task: Task }>> {
     const task = await this.findByUuid(taskUuid);
+    const hidden = new Set(await this.allowlists.hiddenProjectIdsFor(caller));
     const [asSource, asTarget] = await Promise.all([
       this.relationshipRepo.find({
         where: { sourceTaskId: task.id },
@@ -1849,7 +1915,7 @@ export class TasksService {
     return [
       ...asSource.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.targetTask })),
       ...asTarget.map((r) => ({ uuid: r.uuid, kind: r.kind, label: r.label ?? null, task: r.sourceTask })),
-    ];
+    ].filter((r) => r.task && !hidden.has(r.task.projectId));
   }
 
   async addRelationship(taskUuid: string, dto: CreateRelationshipDto): Promise<TaskRelationship> {
@@ -1879,11 +1945,12 @@ export class TasksService {
   async removeRelationship(uuid: string): Promise<void> {
     const rel = await this.relationshipRepo.findOne({ where: { uuid } });
     if (!rel) ExceptionUtility.notFound('Relationship', uuid);
+    const relId = rel!.id;
     await this.relationshipRepo.remove(rel!);
     const task = await this.taskRepo.findOne({ where: { id: rel!.sourceTaskId } });
     await this.activityService.log({
       entityType: 'task_relationship',
-      entityId: rel!.id,
+      entityId: relId,
       action: ActivityAction.Deleted,
       projectId: task?.projectId ?? null,
       oldValue: {
@@ -1909,6 +1976,8 @@ export class TasksService {
   async addWatcher(taskUuid: string, userUuid: string): Promise<User> {
     const task = await this.findByUuid(taskUuid);
     const user = await this.usersService.findByUuid(userUuid);
+    const project = await this.dataSource.getRepository(Project).findOneOrFail({ where: { id: task.projectId } });
+    await this.workspaceMembers.assertAllMembers([userUuid], project.workspaceId);
 
     const existing = await this.watcherRepo.findOne({
       where: { taskId: task.id, userId: user.id },

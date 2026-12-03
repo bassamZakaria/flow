@@ -58,10 +58,12 @@ export function useStopTimer() {
   });
 }
 
-export function useTimesheetWeekly(weekStart: string, userUuid?: string) {
+export function useTimesheetWeekly(workspaceUuid: string | undefined, weekStart: string, userUuid?: string) {
   return useQuery({
-    queryKey: ['timesheet-weekly', weekStart, userUuid],
-    queryFn: () => timeTrackingApi.timesheetWeekly({ weekStart, ...(userUuid ? { userUuid } : {}) }),
+    queryKey: ['timesheet-weekly', workspaceUuid, weekStart, userUuid],
+    queryFn: () =>
+      timeTrackingApi.timesheetWeekly({ workspaceUuid: workspaceUuid!, weekStart, ...(userUuid ? { userUuid } : {}) }),
+    enabled: !!workspaceUuid,
   });
 }
 

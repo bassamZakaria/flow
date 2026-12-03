@@ -1,4 +1,4 @@
-import { AgentKeyAllowed } from '@/apps/auth/workspace-scope.guard';
+import { AgentKeyAllowed, UserScoped } from '@/apps/auth/workspace-scope.guard';
 import {
   BadRequestException,
   Body,
@@ -122,17 +122,20 @@ export class TasksController {
   // Bulk routes MUST precede the `tasks/:uuid` routes below: Nest matches in
   // declaration order, so `tasks/:uuid` would otherwise capture "bulk" as the
   // uuid and shadow the bulk delete/move handlers (they'd 404).
+  @UserScoped()
   @Post('tasks/bulk')
   bulk(@Body() dto: BulkUpdateTasksDto, @CurrentUser() user?: AuthenticatedUser) {
     return this.tasksService.bulkUpdate(dto, user?.sub);
   }
 
+  @UserScoped()
   @Delete('tasks/bulk')
   async bulkRemove(@Body() dto: BulkRemoveTasksDto, @CurrentUser() user?: AuthenticatedUser) {
     const count = await this.tasksService.bulkRemove(dto.uuids, user?.sub);
     return { removed: count };
   }
 
+  @UserScoped()
   @Post('tasks/bulk/move')
   async bulkMove(@Body() dto: BulkMoveTasksDto, @CurrentUser() user?: AuthenticatedUser) {
     const count = await this.tasksService.bulkMove(dto, user?.sub);
@@ -143,7 +146,7 @@ export class TasksController {
   @Get('workspaces/:workspaceUuid/search')
   globalSearch(@Query('q') q: string, @CurrentUser() user?: AuthenticatedUser) {
     if (!user?.workspaceId) return { tasks: [], projects: [], comments: [] };
-    return this.tasksService.globalSearch(q, user.workspaceId);
+    return this.tasksService.globalSearch(q, user.workspaceId, user);
   }
 
   @Get('projects/:projectUuid/tasks')
@@ -162,7 +165,7 @@ export class TasksController {
     @Query() dto: ListTasksDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.tasksService.listForWorkspace(workspaceUuid, dto, user?.sub);
+    return this.tasksService.listForWorkspace(workspaceUuid, dto, user?.sub, user);
   }
 
   @Get('projects/:projectUuid/tasks/preset-counts')
@@ -178,13 +181,13 @@ export class TasksController {
     @Param('workspaceUuid') workspaceUuid: string,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.tasksService.presetCountsForWorkspace(workspaceUuid, user?.sub);
+    return this.tasksService.presetCountsForWorkspace(workspaceUuid, user?.sub, user);
   }
 
   @AgentKeyAllowed()
   @Get('tasks/:uuid')
-  findOne(@Param('uuid') uuid: string) {
-    return this.tasksService.findHydrated(uuid);
+  findOne(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.findHydrated(uuid, user);
   }
 
   @Get('tasks/:uuid/derived-assignees')
@@ -194,6 +197,7 @@ export class TasksController {
 
   @AgentKeyAllowed()
   @Patch('tasks/:uuid')
+  @RequirePermission(PermissionKey.TasksEdit)
   update(@Param('uuid') uuid: string, @Body() dto: UpdateTaskDto) {
     return this.tasksService.update(uuid, dto);
   }
@@ -224,8 +228,8 @@ export class TasksController {
   }
 
   @Get('tasks/:uuid/subtasks')
-  listSubtasks(@Param('uuid') uuid: string) {
-    return this.tasksService.listSubtasks(uuid);
+  listSubtasks(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.listSubtasks(uuid, user);
   }
 
   @Post('tasks/:uuid/move')
@@ -313,8 +317,8 @@ export class TasksController {
   }
 
   @Patch('comments/:uuid')
-  updateComment(@Param('uuid') uuid: string, @Body() dto: UpdateCommentDto) {
-    return this.tasksService.updateComment(uuid, dto);
+  updateComment(@Param('uuid') uuid: string, @Body() dto: UpdateCommentDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.updateComment(uuid, dto, user?.sub);
   }
 
   @Delete('comments/:uuid')
@@ -414,8 +418,8 @@ export class TasksController {
 
   // ---------- Relationships (linked tasks) ----------
   @Get('tasks/:uuid/relationships')
-  listRelationships(@Param('uuid') uuid: string) {
-    return this.tasksService.listRelationships(uuid);
+  listRelationships(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.listRelationships(uuid, user);
   }
 
   @Post('tasks/:uuid/relationships')
@@ -432,8 +436,8 @@ export class TasksController {
 
   // ---------- Dependencies ----------
   @Get('tasks/:uuid/dependencies')
-  listDependencies(@Param('uuid') uuid: string) {
-    return this.tasksService.listDependencies(uuid);
+  listDependencies(@Param('uuid') uuid: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.tasksService.listDependencies(uuid, user);
   }
 
   @Post('tasks/:uuid/dependencies')

@@ -1,3 +1,4 @@
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { ActivityService } from './activity.service';
@@ -22,14 +23,18 @@ class ListActivityDto extends PaginationDto {
 @ApiTags('activity')
 @Controller('workspaces/:workspaceUuid/activity')
 export class ActivityController {
-  constructor(private readonly activityService: ActivityService) {}
+  constructor(
+    private readonly activityService: ActivityService,
+    private readonly allowlists: AllowlistsService,
+  ) {}
 
   @Get()
-  list(
+  async list(
     @Param('workspaceUuid') _workspaceUuid: string,
     @Query() dto: ListActivityDto,
     @CurrentUser() user?: AuthenticatedUser,
   ) {
-    return this.activityService.list(Object.assign(dto, { workspaceId: user?.workspaceId }));
+    const hiddenProjectIds = await this.allowlists.hiddenProjectIdsFor(user);
+    return this.activityService.list(Object.assign(dto, { workspaceId: user?.workspaceId, hiddenProjectIds }));
   }
 }

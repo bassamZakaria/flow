@@ -41,11 +41,14 @@ export class JwtAuthGuard implements CanActivate {
       req.user = await this.authService.verifyApiKey(token);
       return true;
     }
+    let payload: JwtPayload;
     try {
-      req.user = this.authService.verify(token);
-      return true;
+      payload = this.authService.verify(token);
     } catch (err) {
       ExceptionUtility.unauthorized((err as Error).message);
     }
+    await this.authService.assertActiveUser(payload!.sub);
+    req.user = payload!;
+    return true;
   }
 }

@@ -1,3 +1,4 @@
+import { AllowlistsModule } from '@/apps/allowlists/allowlists.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DemoSession } from '@/data-service/entities/demo/demo-session.entity';
@@ -23,6 +24,7 @@ import { DemosService } from './demos.service';
       TaskComment,
     ]),
     ActivityModule,
+    AllowlistsModule,
   ],
   controllers: [DemosController],
   providers: [DemosService],

@@ -56,6 +56,7 @@ export class ActivityService {
       actorUuid?: string;
       projectUuid?: string;
       workspaceId?: number;
+      hiddenProjectIds?: number[];
     },
   ): Promise<{ items: ActivityLog[]; meta: { page: number; pageSize: number; total: number } }> {
     const qb = this.logRepo.createQueryBuilder('a').leftJoinAndSelect('a.actor', 'actor');
@@ -70,6 +71,9 @@ export class ActivityService {
     qb.leftJoin('project', 'p', 'p.id = a.project_id')
       .andWhere('(a.project_id IS NULL OR p.deleted_at IS NULL)');
 
+    if (dto.hiddenProjectIds?.length) {
+      qb.andWhere('(a.project_id IS NULL OR a.project_id NOT IN (:...hidden))', { hidden: dto.hiddenProjectIds });
+    }
     if (dto.entityType) qb.andWhere('a.entity_type = :type', { type: dto.entityType });
     if (dto.entityId) qb.andWhere('a.entity_id = :id', { id: dto.entityId });
     if (dto.actorUuid) qb.andWhere('actor.uuid = :auuid', { auuid: dto.actorUuid });

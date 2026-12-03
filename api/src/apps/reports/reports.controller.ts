@@ -1,3 +1,4 @@
+import { UserScoped } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
@@ -11,6 +12,7 @@ import { CreateSavedReportDto, UpdateSavedReportDto } from './dtos/saved-report.
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
+  @UserScoped()
   @Get('reports/definitions')
   listDefinitions() {
     return this.reportsService.listDefinitions().map((def) => ({

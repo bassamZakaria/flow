@@ -1,6 +1,7 @@
 import { useRef, useState, useCallback, useEffect, KeyboardEvent, ChangeEvent } from 'react';
 import clsx from 'clsx';
-import { useUsers } from '@/core/hooks/use-users';
+import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
+import { useWorkspaceMembers } from '@/core/hooks/use-workspaces';
 import { User } from '@/core/types/domain';
 
 export interface MentionInputProps {
@@ -42,8 +43,9 @@ export function MentionInput({ value, onChange, placeholder, className, onSubmit
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [dropdownPosition, setDropdownPosition] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
-  const { data: usersData } = useUsers();
-  const allUsers: User[] = usersData?.items ?? [];
+  const { workspace } = useCurrentWorkspace();
+  const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const allUsers: User[] = (wsMembers ?? []).map((m) => m.user);
 
   const filteredUsers = mentionQuery !== null
     ? allUsers.filter((u) => {

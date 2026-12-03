@@ -19,7 +19,6 @@ import {
 import { useLifecycleSteps, useLifecycleTransition, useStartLifecycleStep, useUpdateLifecycleStep } from '@/core/hooks/use-lifecycle';
 import { useAddWatcher, useCreateTask, useDeleteTask, useRemoveWatcher, useSubtasks, useTask, useUpdateTask, useWatchers } from '@/core/hooks/use-tasks';
 import { usePullRequests, useAddPullRequest, useRemovePullRequest } from '@/core/hooks/use-pull-requests';
-import { useUsers } from '@/core/hooks/use-users';
 import { useRunningTimer, useStartTimer, useStopTimer } from '@/core/hooks/use-timer';
 import { useAuth } from '@/core/hooks/use-auth';
 import { useCurrentWorkspace } from '@/core/hooks/use-current-workspace';
@@ -86,8 +85,6 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
   const isEpic = task?.type === 'EPIC';
   const updateTask = useUpdateTask();
   const deleteTask = useDeleteTask();
-  const { data: usersData } = useUsers();
-  const users = usersData?.items ?? [];
   const { user: authUser } = useAuth();
   const timerUserUuid = authUser?.uuid;
 
@@ -98,6 +95,7 @@ export function TaskDetailPanel({ task: taskProp, projectKey, projectUuid, open,
 
   const { workspace } = useCurrentWorkspace();
   const { data: wsMembers } = useWorkspaceMembers(workspace?.uuid);
+  const users = useMemo(() => (wsMembers ?? []).map((m) => m.user), [wsMembers]);
   const currentMember = wsMembers?.find((m) => m.user?.uuid === authUser?.uuid);
   const { can } = useWorkspacePermissions(workspace?.uuid, currentMember?.role);
   const canOverride = can(PermissionKey.WorkflowsManage);

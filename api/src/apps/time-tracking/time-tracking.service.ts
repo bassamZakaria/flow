@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Repository } from 'typeorm';
+import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { TimeEntry } from '@/data-service/entities/time-tracking/time-entry.entity';
 import { Task } from '@/data-service/entities/task/task.entity';
 import { User } from '@/data-service/entities/user/user.entity';
 import { Project } from '@/data-service/entities/project/project.entity';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
+import { AllowlistsService } from '@/apps/allowlists/allowlists.service';
+import type { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 import {
   CreateManualEntryDto,
   EstimatesVsActualsDto,
@@ -23,6 +25,7 @@ export class TimeTrackingService {
     @InjectRepository(Task) private readonly taskRepo: Repository<Task>,
     @InjectRepository(User) private readonly userRepo: Repository<User>,
     @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly allowlists: AllowlistsService,
   ) {}
 
   private async resolveRefs(dto: { taskUuid: string; userUuid: string }) {
@@ -149,13 +152,21 @@ export class TimeTrackingService {
     });
   }
 
-  async list(dto: ListTimeEntriesDto): Promise<{
+  private async scope(caller?: AuthenticatedUser): Promise<{ workspaceId: number; hidden: number[] }> {
+    if (!caller?.workspaceId) ExceptionUtility.forbidden('This request is not tied to a workspace');
+    return { workspaceId: caller!.workspaceId!, hidden: await this.allowlists.hiddenProjectIdsFor(caller) };
+  }
+
+  async list(dto: ListTimeEntriesDto, caller?: AuthenticatedUser): Promise<{
     items: TimeEntry[];
     meta: { page: number; pageSize: number; total: number };
   }> {
     // Build where conditions. Resolve UUIDs to IDs first to avoid
     // query-builder join issues with getManyAndCount + orderBy.
-    const where: Record<string, unknown> = {};
+    const { workspaceId, hidden } = await this.scope(caller);
+    const where: Record<string, unknown> = {
+      task: { project: { workspaceId, ...(hidden.length > 0 ? { id: Not(In(hidden)) } : {}) } },
+    };
 
     if (dto.taskUuid) {
       const task = await this.taskRepo.findOne({ where: { uuid: dto.taskUuid } });
@@ -168,7 +179,7 @@ export class TimeTrackingService {
       else return { items: [], meta: { page: dto.page, pageSize: dto.pageSize, total: 0 } };
     }
 
-    const [rows, total] = await this.entryRepo.findAndCount({
+    const [items, total] = await this.entryRepo.findAndCount({
       where,
       relations: { task: { project: true }, user: true },
       order: { startTime: 'DESC' },
@@ -176,14 +187,16 @@ export class TimeTrackingService {
       take: dto.take,
     });
 
-    // Drop entries whose task belongs to a soft-deleted project; keep entries with no task.
-    const items = rows.filter((e) => !e.task?.project?.deletedAt);
-
     return { items, meta: { page: dto.page, pageSize: dto.pageSize, total } };
   }
 
-  async reportSummary(dto: ReportSummaryDto): Promise<{ totalMinutes: number; byGroup: Array<{ key: string; minutes: number }> }> {
-    const qb = this.entryRepo.createQueryBuilder('e');
+  async reportSummary(dto: ReportSummaryDto, caller?: AuthenticatedUser): Promise<{ totalMinutes: number; byGroup: Array<{ key: string; minutes: number }> }> {
+    const { workspaceId, hidden } = await this.scope(caller);
+    const qb = this.entryRepo.createQueryBuilder('e')
+      .innerJoin('e.task', 't')
+      .innerJoin('t.project', 'p')
+      .where('p.workspace_id = :workspaceId', { workspaceId });
+    if (hidden.length > 0) qb.andWhere('p.id NOT IN (:...hidden)', { hidden });
     if (dto.from) qb.andWhere('e.start_time >= :from', { from: dto.from });
     if (dto.to) qb.andWhere('e.start_time <= :to', { to: dto.to });
 
@@ -206,7 +219,7 @@ export class TimeTrackingService {
     };
   }
 
-  async estimatesVsActuals(dto: EstimatesVsActualsDto): Promise<{
+  async estimatesVsActuals(dto: EstimatesVsActualsDto, caller?: AuthenticatedUser): Promise<{
     items: Array<{
       taskId: number;
       taskUuid: string;
@@ -220,9 +233,12 @@ export class TimeTrackingService {
     }>;
     totals: { estimatedMinutes: number; actualMinutes: number; variance: number; variancePercent: number | null };
   }> {
+    const { workspaceId, hidden } = await this.scope(caller);
     const taskQb = this.taskRepo.createQueryBuilder('t')
       .leftJoinAndSelect('t.project', 'p')
-      .andWhere('p.deleted_at IS NULL');
+      .andWhere('p.deleted_at IS NULL')
+      .andWhere('p.workspace_id = :workspaceId', { workspaceId });
+    if (hidden.length > 0) taskQb.andWhere('p.id NOT IN (:...hidden)', { hidden });
 
     if (dto.projectUuid) {
       const project = await this.dataSource.getRepository(Project).findOne({ where: { uuid: dto.projectUuid } });
@@ -235,6 +251,9 @@ export class TimeTrackingService {
 
     // Get actual time per task
     const entryQb = this.entryRepo.createQueryBuilder('e')
+      .innerJoin('e.task', 't')
+      .innerJoin('t.project', 'p')
+      .where('p.workspace_id = :workspaceId', { workspaceId })
       .select('e.task_id', 'taskId')
       .addSelect('COALESCE(SUM(e.duration_minutes), 0)', 'total')
       .groupBy('e.task_id');
@@ -278,7 +297,7 @@ export class TimeTrackingService {
     return { items, totals };
   }
 
-  async timesheetWeekly(dto: TimesheetWeeklyDto): Promise<{
+  async timesheetWeekly(dto: TimesheetWeeklyDto, caller?: AuthenticatedUser): Promise<{
     weekStart: string;
     weekEnd: string;
     days: string[];
@@ -340,16 +359,19 @@ export class TimeTrackingService {
       days.push(toLocalDate(d));
     }
 
+    const { workspaceId, hidden } = await this.scope(caller);
     const qb = this.entryRepo.createQueryBuilder('e')
       .leftJoinAndSelect('e.task', 't')
       .leftJoinAndSelect('t.project', 'p')
       .leftJoinAndSelect('e.user', 'u')
       .where('e.start_time >= :start', { start: weekStart.toISOString() })
       .andWhere('p.deleted_at IS NULL')
+      .andWhere('p.workspace_id = :workspaceId', { workspaceId })
       .andWhere('e.start_time <= :end', { end: weekEnd.toISOString() })
       .andWhere('e.end_time IS NOT NULL')
       .orderBy('e.start_time', 'ASC');
 
+    if (hidden.length > 0) qb.andWhere('p.id NOT IN (:...hidden)', { hidden });
     if (dto.userUuid) {
       const user = await this.userRepo.findOne({ where: { uuid: dto.userUuid } });
       if (user) qb.andWhere('e.user_id = :uid', { uid: user.id });

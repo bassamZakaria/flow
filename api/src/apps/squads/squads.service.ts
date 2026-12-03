@@ -1,3 +1,4 @@
+import { WorkspaceMemberGuard } from '@/apps/users/workspace-member.guard';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -27,6 +28,7 @@ export class SquadsService {
     @InjectRepository(SquadMember) private readonly memberRepo: Repository<SquadMember>,
     private readonly workspacesService: WorkspacesService,
     private readonly usersService: UsersService,
+    private readonly workspaceMembers: WorkspaceMemberGuard,
   ) {}
 
   async create(dto: CreateSquadDto): Promise<Squad> {
@@ -147,10 +149,12 @@ export class SquadsService {
 
   async listSquadsForUser(
     userUuid: string,
+    workspaceId: number | undefined,
   ): Promise<{ items: UserSquadLink[]; totalCapacityPercent: number }> {
+    if (!workspaceId) ExceptionUtility.forbidden('This request is not tied to a workspace');
     const user = await this.usersService.findByUuid(userUuid);
     const rows = await this.memberRepo.find({
-      where: { userId: user.id },
+      where: { userId: user.id, squad: { workspaceId } },
       relations: { squad: true },
       order: { createdAt: 'ASC' },
     });
@@ -166,6 +170,7 @@ export class SquadsService {
   async addMember(squadUuid: string, dto: AddSquadMemberDto): Promise<SquadMember> {
     const squad = await this.findByUuid(squadUuid);
     const user = await this.usersService.findByUuid(dto.userUuid);
+    await this.workspaceMembers.assertAllMembers([dto.userUuid], squad.workspaceId);
     const existing = await this.memberRepo.findOne({
       where: { squadId: squad.id, userId: user.id },
     });

@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { CommandPalette } from './command-palette';
+import { tasksApi } from '@/core/api/endpoints/tasks.api';
 
 vi.mock('@/core/api/endpoints/tasks.api', () => ({
   tasksApi: {
@@ -22,6 +23,10 @@ vi.mock('react-router-dom', async () => {
 
 vi.mock('@/ui/composites/demo/conclude-demo-dialog', () => ({
   ConcludeDemoDialog: () => null,
+}));
+
+vi.mock('@/core/hooks/use-current-workspace', () => ({
+  useCurrentWorkspace: () => ({ workspace: { uuid: 'ws-1' }, workspaces: [], setWorkspace: () => {}, isLoading: false }),
 }));
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -97,5 +102,13 @@ describe('CommandPalette — navigation coverage (D-003)', () => {
   it('renders nothing when closed', () => {
     render(<CommandPalette open={false} onOpenChange={() => {}} />, { wrapper });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('CommandPalette — search', () => {
+  it('searches inside the current workspace', async () => {
+    render(<CommandPalette open={true} onOpenChange={() => {}} />, { wrapper });
+    fireEvent.change(screen.getByPlaceholderText('Search tasks, projects, or navigate...'), { target: { value: 'login' } });
+    await waitFor(() => expect(tasksApi.globalSearch).toHaveBeenCalledWith('ws-1', 'login'));
   });
 });

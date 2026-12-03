@@ -1,4 +1,4 @@
-import { NumberField, StringField, UrlField } from '@/common/decorators/field.decorators';
+import { NumberField, StringField, UrlField, UUIDField } from '@/common/decorators/field.decorators';
 
 export class AttachPullRequestDto {
   @UrlField({ maxLength: 1000 })
@@ -6,6 +6,9 @@ export class AttachPullRequestDto {
 }
 
 export class LookupPullRequestDto {
+  @UUIDField()
+  workspaceUuid!: string;
+
   @StringField({ minLength: 3, maxLength: 200 })
   repo!: string;
 

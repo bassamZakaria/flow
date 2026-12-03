@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ResourceAllowlistDomain } from '@/data-service/entities/workspace/resource-allowlist-domain.entity';
 import { AllowlistResourceType } from '@/common/enums/allowlist.enums';
 import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import { AuditService } from '@/apps/audit/audit.service';
 import { AuditAction } from '@/common/enums/audit-action.enum';
+import { WorkspaceRole } from '@/common/enums/domain.enums';
+import type { AuthenticatedUser } from '@/apps/auth/current-user.decorator';
 
 @Injectable()
 export class AllowlistsService {
@@ -92,7 +94,7 @@ export class AllowlistsService {
     email: string | undefined | null,
   ): Promise<Set<string>> {
     if (resourceUuids.length === 0) return new Set();
-    const rows = await this.repo.find({ where: { resourceType } });
+    const rows = await this.repo.find({ where: { resourceType, resourceUuid: In(resourceUuids) } });
     const byResource = new Map<string, string[]>();
     for (const row of rows) {
       if (!byResource.has(row.resourceUuid)) byResource.set(row.resourceUuid, []);
@@ -109,5 +111,30 @@ export class AllowlistsService {
       }
     }
     return allowed;
+  }
+
+  async hiddenProjectIds(workspaceId: number, email: string | undefined | null): Promise<number[]> {
+    const rows = (await this.repo.manager.query(
+      `SELECT p.id, p.uuid, s.uuid AS space_uuid
+         FROM project p LEFT JOIN space s ON s.id = p.space_id
+        WHERE p.workspace_id = $1`,
+      [workspaceId],
+    )) as Array<{ id: number; uuid: string; space_uuid: string | null }>;
+    const projectAllowed = await this.filterAllowedUuids(
+      AllowlistResourceType.Project,
+      rows.map((r) => r.uuid),
+      email,
+    );
+    const spaceUuids = [...new Set(rows.map((r) => r.space_uuid).filter((u): u is string => !!u))];
+    const spaceAllowed = await this.filterAllowedUuids(AllowlistResourceType.Space, spaceUuids, email);
+    return rows
+      .filter((r) => !projectAllowed.has(r.uuid) || (r.space_uuid !== null && !spaceAllowed.has(r.space_uuid)))
+      .map((r) => r.id);
+  }
+
+  async hiddenProjectIdsFor(caller?: AuthenticatedUser): Promise<number[]> {
+    if (!caller?.workspaceId) return [];
+    if (caller.workspaceRole === WorkspaceRole.Owner || caller.workspaceRole === WorkspaceRole.Admin) return [];
+    return this.hiddenProjectIds(caller.workspaceId, caller.email);
   }
 }

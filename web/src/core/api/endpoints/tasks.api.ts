@@ -66,8 +66,8 @@ export interface GlobalSearchResult {
 }
 
 export const tasksApi = {
-  globalSearch: (q: string) =>
-    apiClient.get<GlobalSearchResult>('/search', { q }),
+  globalSearch: (workspaceUuid: string, q: string) =>
+    apiClient.get<GlobalSearchResult>(`/workspaces/${workspaceUuid}/search`, { q }),
   listForProject: (projectUuid: string, params?: ListTasksParams) =>
     apiClient.get<Paginated<Task>>(
       `/projects/${projectUuid}/tasks`,

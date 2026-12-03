@@ -2,7 +2,7 @@ import { Body, Controller, Get, Post, UseGuards, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard, Public } from './jwt-auth.guard';
-import { AgentKeyAllowed, SkipWorkspaceScope } from './workspace-scope.guard';
+import { AgentKeyAllowed, SkipWorkspaceScope, UserScoped } from './workspace-scope.guard';
 import { EmailField, StringField } from '@/common/decorators/field.decorators';
 import { Request } from 'express';
 import { JwtPayload } from './jwt.util';
@@ -48,6 +48,7 @@ export class AuthController {
     return this.authService.loginAsDemoUser(dto.email);
   }
 
+  @UserScoped()
   @Get('me')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

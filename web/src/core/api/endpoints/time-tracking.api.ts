@@ -64,9 +64,9 @@ export const timeTrackingApi = {
   stop: (uuid: string) => apiClient.post<TimeEntry>(`/time-entries/${uuid}/stop`),
   running: (userUuid: string) =>
     apiClient.get<TimeEntry | null>('/time-entries/running', { userUuid }),
-  estimatesVsActuals: (params?: { projectUuid?: string; from?: string; to?: string }) =>
+  estimatesVsActuals: (params: { workspaceUuid: string; projectUuid?: string; from?: string; to?: string }) =>
     apiClient.get<EstimatesVsActualsResponse>('/time-entries/reports/estimates-vs-actuals', params),
-  timesheetWeekly: (params: { weekStart: string; userUuid?: string }) =>
+  timesheetWeekly: (params: { workspaceUuid: string; weekStart: string; userUuid?: string }) =>
     apiClient.get<TimesheetWeeklyResponse>('/time-entries/reports/timesheet-weekly', params),
   createManual: (body: { taskUuid: string; userUuid: string; startTime: string; endTime: string; description?: string }) =>
     apiClient.post<TimeEntry>('/time-entries', body),

@@ -53,6 +53,9 @@ export class UpdateTimeEntryDto {
 }
 
 export class ListTimeEntriesDto extends PaginationDto {
+  @UUIDField()
+  workspaceUuid!: string;
+
   @UUIDField({ optional: true })
   taskUuid?: string;
 
@@ -67,11 +70,14 @@ export class ListTimeEntriesDto extends PaginationDto {
 }
 
 export class RunningTimerQueryDto {
-  @UUIDField()
-  userUuid!: string;
+  @UUIDField({ optional: true })
+  userUuid?: string;
 }
 
 export class ReportSummaryDto {
+  @UUIDField()
+  workspaceUuid!: string;
+
   @DateField({ optional: true })
   from?: Date;
 
@@ -83,6 +89,9 @@ export class ReportSummaryDto {
 }
 
 export class EstimatesVsActualsDto {
+  @UUIDField()
+  workspaceUuid!: string;
+
   @UUIDField({ optional: true })
   projectUuid?: string;
 
@@ -94,6 +103,9 @@ export class EstimatesVsActualsDto {
 }
 
 export class TimesheetWeeklyDto {
+  @UUIDField()
+  workspaceUuid!: string;
+
   @DateField()
   weekStart!: Date;
 

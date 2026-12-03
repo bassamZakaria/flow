@@ -69,7 +69,7 @@ If port 5432 is taken, run `FLOW_DB_PORT=5433 npm run db:up` and change the port
 A portfolio project, not a maintained product. It was used internally by one team; expect
 rough edges. Auto-scheduling is only a stub, and most of the Cypress suite needs updating
 (the route smoke test and the workflow editor spec pass).
-[docs/security](docs/security) lists a known hardening gap.
+[docs/security/workspace-scope.md](docs/security/workspace-scope.md) explains how workspace access is enforced and lists its known limits.
 
 ## History
 

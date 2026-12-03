@@ -1,3 +1,4 @@
+import { UserScoped } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { UsersService } from './users.service';
@@ -25,6 +26,7 @@ export class UsersController {
     return this.usersService.findAll(dto);
   }
 
+  @UserScoped()
   @Get(':uuid')
   findOne(@Param('uuid') uuid: string, @CurrentUser() me?: AuthenticatedUser) {
     if (!me?.sub) ExceptionUtility.unauthorized('Authentication required');
@@ -34,6 +36,7 @@ export class UsersController {
     return this.usersService.findByUuid(uuid);
   }
 
+  @UserScoped()
   @Patch(':uuid')
   update(
     @Param('uuid') uuid: string,

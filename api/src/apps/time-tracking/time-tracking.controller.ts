@@ -1,7 +1,9 @@
+import { UserScoped } from '@/apps/auth/workspace-scope.guard';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { TimeTrackingService } from './time-tracking.service';
 import { CurrentUser, AuthenticatedUser } from '@/apps/auth/current-user.decorator';
+import { ExceptionUtility } from '@/common/utilities/exception.utility';
 import {
   CreateManualEntryDto,
   EstimatesVsActualsDto,
@@ -52,27 +54,31 @@ export class TimeTrackingController {
   }
 
   @Get()
-  list(@Query() dto: ListTimeEntriesDto) {
-    return this.timeTrackingService.list(dto);
+  list(@Query() dto: ListTimeEntriesDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.timeTrackingService.list(dto, user);
   }
 
+  @UserScoped()
   @Get('running')
-  running(@Query() dto: RunningTimerQueryDto) {
-    return this.timeTrackingService.findRunningForUser(dto.userUuid);
+  running(@Query() dto: RunningTimerQueryDto, @CurrentUser() user?: AuthenticatedUser) {
+    if (!user?.sub || (dto.userUuid && dto.userUuid !== user.sub)) {
+      ExceptionUtility.forbidden('You may only read your own running timer');
+    }
+    return this.timeTrackingService.findRunningForUser(user!.sub);
   }
 
   @Get('reports/summary')
-  reportSummary(@Query() dto: ReportSummaryDto) {
-    return this.timeTrackingService.reportSummary(dto);
+  reportSummary(@Query() dto: ReportSummaryDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.timeTrackingService.reportSummary(dto, user);
   }
 
   @Get('reports/estimates-vs-actuals')
-  estimatesVsActuals(@Query() dto: EstimatesVsActualsDto) {
-    return this.timeTrackingService.estimatesVsActuals(dto);
+  estimatesVsActuals(@Query() dto: EstimatesVsActualsDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.timeTrackingService.estimatesVsActuals(dto, user);
   }
 
   @Get('reports/timesheet-weekly')
-  timesheetWeekly(@Query() dto: TimesheetWeeklyDto) {
-    return this.timeTrackingService.timesheetWeekly(dto);
+  timesheetWeekly(@Query() dto: TimesheetWeeklyDto, @CurrentUser() user?: AuthenticatedUser) {
+    return this.timeTrackingService.timesheetWeekly(dto, user);
   }
 }
